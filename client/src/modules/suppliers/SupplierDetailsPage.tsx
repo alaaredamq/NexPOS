@@ -214,9 +214,14 @@ export default function SupplierDetailsPage() {
           <section className={styles.card}>
             <div className={styles.cardHead}>
               <h2 className={styles.cardTitle}>{t('DebtInformation')}</h2>
-              {canEdit && (
-                <Button onClick={() => setAddingDebt(true)}>{t('AddTransaction')}</Button>
-              )}
+              <span className={styles.headActions}>
+                <Link className={styles.link} to={`/suppliers/${supplier.id}/statement`}>
+                  {t('Stmt_Button', { ns: 'common' })}
+                </Link>
+                {canEdit && (
+                  <Button onClick={() => setAddingDebt(true)}>{t('AddTransaction')}</Button>
+                )}
+              </span>
             </div>
             <dl className={styles.facts}>
               <div>

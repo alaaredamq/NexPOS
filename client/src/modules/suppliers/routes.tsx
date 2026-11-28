@@ -21,6 +21,11 @@ const pages: RouteObject[] = [
     loader: loadSupplierStrings,
     lazy: async () => ({ Component: (await import('./SupplierDetailsPage')).default }),
   },
+  {
+    path: 'suppliers/:id/statement',
+    loader: loadSupplierStrings,
+    lazy: async () => ({ Component: (await import('./SupplierStatementPage')).default }),
+  },
 ]
 
 /**

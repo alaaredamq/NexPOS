@@ -209,6 +209,55 @@ public static class ReportDocuments
         return new PrintDocument($"Purchase-{number}", lines);
     }
 
+    /// <summary>
+    /// A statement of account on receipt paper (and the same lines as a PDF): opening balance, each movement as a list item (date and
+    /// what it was, then the amount and the balance after it), the period's totals and the closing balance. Everything already formatted.
+    /// </summary>
+    /// <param name="party">"Customer" or "Supplier".</param>
+    /// <param name="entries">Date, description, signed amount, balance after.</param>
+    /// <param name="totals">Label / value rows under the entries; the last one is the closing balance (bold).</param>
+    public static PrintDocument AccountStatement(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string party,
+        string name,
+        IReadOnlyList<(string Label, string Value)> details,
+        string period,
+        string opening,
+        IReadOnlyList<(string Date, string Description, string Amount, string Balance)> entries,
+        IReadOnlyList<(string Label, string Value)> totals,
+        string? balanceNote,
+        string fileName)
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header("STATEMENT OF ACCOUNT"));
+        lines.Add(PrintLine.Row($"{party}:", name, bold: true));
+        lines.AddRange(details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).Select(d => PrintLine.Row($"{d.Label}:", d.Value)));
+        lines.Add(PrintLine.Row("Period:", period));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Row("Opening balance:", opening, bold: true));
+        lines.Add(PrintLine.Separator());
+
+        if (entries.Count == 0)
+            lines.Add(PrintLine.Centered("No movements in this period"));
+        foreach (var entry in entries)
+        {
+            lines.Add(PrintLine.Bold($"{entry.Date}  {entry.Description}"));
+            lines.Add(PrintLine.Row($"  {entry.Amount}", $"Bal {entry.Balance}"));
+        }
+
+        lines.Add(PrintLine.Separator());
+        lines.AddRange(totals.Select((t, i) => PrintLine.Row(t.Label + ":", t.Value, bold: i == totals.Count - 1)));
+        if (!string.IsNullOrWhiteSpace(balanceNote))
+            lines.Add(PrintLine.Centered(balanceNote));
+
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument(fileName, lines);
+    }
+
     public static PrintDocument StockValue(IReadOnlyCollection<StockValueItem> items, string totalValue)
     {
         var lines = new List<PrintLine>

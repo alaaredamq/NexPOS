@@ -23,6 +23,11 @@ const routes: RouteObject[] = [
         loader: loadCustomerStrings,
         lazy: async () => ({ Component: (await import('./CustomerDetailsPage')).default }),
       },
+      {
+        path: 'customers/:id/statement',
+        loader: loadCustomerStrings,
+        lazy: async () => ({ Component: (await import('./CustomerStatementPage')).default }),
+      },
     ],
   },
 ]

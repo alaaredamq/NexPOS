@@ -218,6 +218,13 @@ public sealed class PosCheckoutTests
         using (var scope = Selling(_factory).Services.CreateScope())
             Assert.Equal(cashBefore + paidNow, await scope.ServiceProvider.GetRequiredService<ICashDrawerService>().CalculateExpectedCashAsync(sessionId));
 
+        // The customer's statement shows the sale by its receipt number, for the part put on the account.
+        var statement = await Body(await admin.GetAsync("/api/v1/customers/9/statement"));
+        var line = statement.GetProperty("entries").EnumerateArray().Last();
+        Assert.Equal("Sale", line.GetProperty("kind").GetString());
+        Assert.Equal(sale.GetProperty("receiptNumber").GetString(), line.GetProperty("reference").GetString());
+        Assert.Equal(total - paidNow, line.GetProperty("amount").GetDecimal());
+
         // Voiding the sale takes back only what was put on the account.
         var voided = await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/receipts/{receiptId}/void", new { reason = "test" }));
         Assert.Equal(HttpStatusCode.OK, voided.StatusCode);
