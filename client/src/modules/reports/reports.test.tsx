@@ -274,3 +274,66 @@ describe('profit and loss', () => {
     expect(api.calls.some((c) => c.url.includes('/reports/profit-loss?') && c.url.includes('from=2026-10-01'))).toBe(true)
   })
 })
+
+describe('product report', () => {
+  const productReport = {
+    from: '2026-10-03',
+    to: '2026-10-05',
+    productId: 1,
+    name: 'Cola',
+    barcode: '111',
+    unit: null,
+    category: 'Drinks',
+    stockNow: 30,
+    currencyCode: 'USD',
+    currencyNotation: '$',
+    receipts: 2,
+    quantitySold: 8,
+    salesInclVat: 96,
+    vat: 0,
+    netSales: 96,
+    costOfGoods: 40,
+    profit: 56,
+    marginPercent: 58.3,
+    averagePrice: 12,
+    estimatedCostLines: 0,
+    missingCostLines: 1,
+    stock: { opening: 30, received: 10, sold: 8, returned: 0, adjustedIn: 0, adjustedOut: 2, closing: 30 },
+    days: [{ date: '2026-10-03', quantity: 8, netSales: 96 }],
+    saleLineCount: 2,
+    saleLines: [
+      { receiptId: 7, receiptNumber: 'RCP-20261003-0007', date: '2026-10-03T10:00:00Z', customer: 'Mona Haddad', quantity: 5, unitPrice: 12, total: 60, currencyNotation: '$' },
+      { receiptId: 6, receiptNumber: 'RCP-20261003-0006', date: '2026-10-03T09:00:00Z', customer: null, quantity: 3, unitPrice: 12, total: 36, currencyNotation: '$' },
+    ],
+    purchaseLines: [{ purchaseId: 4, number: 'PUR-000004', date: '2026-10-03T08:00:00Z', supplier: 'Coca-Cola Co', quantity: 10, unitCost: 5, total: 50, currencyNotation: '$' }],
+  }
+
+  it('waits for a product, then shows its sales, profit, stock movement and lines', async () => {
+    open('/reports/product?from=2026-10-03&to=2026-10-05')
+    api.routes['GET /api/v1/reports/product'] = () => json(productReport)
+
+    expect(await screen.findByText('Choose a product to see its report.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/reports/product?'))).toBe(false)
+  })
+
+  it('reads the product from the link and shows the report', async () => {
+    open('/reports/product?productId=1&from=2026-10-03&to=2026-10-05')
+    api.routes['GET /api/v1/reports/product'] = () => json(productReport)
+
+    expect(await screen.findByRole('link', { name: 'Cola' })).toHaveAttribute('href', '/products/1')
+    expect(api.calls.find((c) => c.url.startsWith('/api/v1/reports/product?'))!.url).toContain('productId=1')
+    expect(screen.getByText('Stock movement')).toBeInTheDocument()
+    expect(screen.getByText('Received from suppliers')).toBeInTheDocument()
+    expect(screen.getAllByText(/56\.00/).length).toBeGreaterThan(0) // profit
+    expect(screen.getByText(/have no cost price/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'RCP-20261003-0007' })).toHaveAttribute('href', '/receipts/7')
+    expect(screen.getByText('Walk-in')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PUR-000004' })).toHaveAttribute('href', '/purchases/4')
+  })
+
+  it('is opened from the top products of the sales report for the same period', async () => {
+    open()
+
+    expect(await screen.findByRole('link', { name: 'Cola' })).toHaveAttribute('href', '/reports/product?productId=1&from=2026-10-03&to=2026-10-05')
+  })
+})

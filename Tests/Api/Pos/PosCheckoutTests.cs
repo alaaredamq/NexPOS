@@ -186,7 +186,7 @@ public sealed class PosCheckoutTests
     {
         var (till, userId) = await Till();
         var before = await BalanceOf(till, "Elias Sfeir");
-        var cart = Cart(Usd, [Line(38, quantity: 3)]);
+        var cart = Cart(Usd, [Line(42, quantity: 3)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
         var paidNow = Math.Round(total / 3, 2);
 
@@ -236,7 +236,7 @@ public sealed class PosCheckoutTests
     {
         var (till, _) = await Till();
         var before = await BalanceOf(till, "Elias Sfeir");
-        var cart = Cart(Usd, [Line(39)]);
+        var cart = Cart(Usd, [Line(43)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
 
         await AssertProblem(await Sell(till, Checkout(cart, total, Cash, customerId: 9, addToDebt: true, paidNow: total)), HttpStatusCode.BadRequest, "invalid_amount");

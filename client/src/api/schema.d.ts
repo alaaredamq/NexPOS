@@ -3354,6 +3354,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One product over the local days `from` to `to`: quantity sold, sales, cost and profit (net of VAT, main currency), the
+         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report
+         *                 (403 `plan_upgrade_required` on Basic for more than 7 days).
+         */
+        get: operations["getProductReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/product.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The product report as a CSV: summary, stock movement, sale lines, purchase lines. */
+        get: operations["downloadProductReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -7061,6 +7099,115 @@ export interface components {
             /** Format: double */
             price?: number;
         };
+        ProductPurchaseLineDto: {
+            /** Format: int32 */
+            purchaseId: number;
+            number: string;
+            /** Format: date-time */
+            date: string;
+            supplier: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitCost: number;
+            /** Format: double */
+            total: number;
+            currencyNotation: string;
+        };
+        /**
+         * @description One product over a period: quantity sold, sales and profit (net of VAT, in the shop's main currency at today's rates), the stock
+         *     movement, sales day by day, and the sale and purchase lines behind the figures. Sale and purchase lines keep their own currency.
+         */
+        ProductReportDto: {
+            from: string;
+            to: string;
+            /** Format: int32 */
+            productId: number;
+            name: string;
+            barcode?: string | null;
+            unit?: string | null;
+            category?: string | null;
+            /** Format: double */
+            stockNow: number;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts (not voided) with the product on them.
+             */
+            receipts: number;
+            /** Format: double */
+            quantitySold: number;
+            /**
+             * Format: double
+             * @description What customers paid for it, VAT included, after discounts (a receipt discount is spread over its lines).
+             */
+            salesInclVat: number;
+            /** Format: double */
+            vat: number;
+            /** Format: double */
+            netSales: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            profit: number;
+            /**
+             * Format: double
+             * @description Profit as a percentage of net sales; null with no sales.
+             */
+            marginPercent?: number | null;
+            /**
+             * Format: double
+             * @description Average price paid per unit, VAT included; null with nothing sold.
+             */
+            averagePrice?: number | null;
+            /**
+             * Format: int32
+             * @description Sale lines from before costs were saved with the sale: their cost is today's cost price.
+             */
+            estimatedCostLines: number;
+            /**
+             * Format: int32
+             * @description Sale lines with no cost at all: counted at no cost, so the profit is overstated.
+             */
+            missingCostLines: number;
+            stock: components["schemas"]["ProductStockMovementDto"];
+            /** @description Days with sales, oldest first. */
+            days: components["schemas"]["ProductSalesDayDto"][];
+            /**
+             * Format: int32
+             * @description All the sale lines in the period (Web.Api.Reports.Contracts.ProductReportDto.SaleLines lists the newest 500).
+             */
+            saleLineCount: number;
+            saleLines: components["schemas"]["ProductSaleLineDto"][];
+            purchaseLines: components["schemas"]["ProductPurchaseLineDto"][];
+        };
+        ProductSaleLineDto: {
+            /** Format: int32 */
+            receiptId: number;
+            receiptNumber: string;
+            /** Format: date-time */
+            date: string;
+            customer?: string | null;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitPrice: number;
+            /**
+             * Format: double
+             * @description The line's share of what the customer paid, in the receipt's currency.
+             */
+            total: number;
+            currencyNotation: string;
+        };
+        ProductSalesDayDto: {
+            /** @description `yyyy-MM-dd`, local. */
+            date: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            netSales: number;
+        };
         /** @description The body of create (POST) and update (PUT). Same rules as the old forms. */
         ProductSaveRequest: {
             name: string;
@@ -7102,6 +7249,26 @@ export interface components {
             singleProductId?: number | null;
             /** @description Extra prices. A fully blank row is ignored; otherwise it needs a name and an amount between the purchase price and infinity. */
             priceTiers?: components["schemas"]["ProductPriceTierDto"][];
+        };
+        /** @description The stock over the period, worked back from today's stock through the product history. */
+        ProductStockMovementDto: {
+            /** Format: double */
+            opening: number;
+            /** Format: double */
+            received: number;
+            /** Format: double */
+            sold: number;
+            /**
+             * Format: double
+             * @description Units back from cancelled sales.
+             */
+            returned: number;
+            /** Format: double */
+            adjustedIn: number;
+            /** Format: double */
+            adjustedOut: number;
+            /** Format: double */
+            closing: number;
         };
         ProductSupplierOption: {
             /** Format: int32 */
@@ -19955,6 +20122,131 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProductReport: {
+        parameters: {
+            query: {
+                productId: number;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadProductReportCsv: {
+        parameters: {
+            query: {
+                productId: number;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
