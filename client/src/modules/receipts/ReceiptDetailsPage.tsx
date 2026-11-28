@@ -75,6 +75,18 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
             {t('PrintReceipt')}
           </Button>
           <Button onClick={() => void printing.downloadPdf(`/receipts/${r.id}/pdf`, `${r.receiptNumber}.pdf`)}>{t('DownloadPDF')}</Button>
+          {/* Items and quantities without prices, with lines to sign: for goods delivered or handed to someone other than the payer. */}
+          <Button
+            loading={printing.busy}
+            onClick={() =>
+              void printing.print(`/receipts/${r.id}/delivery-note/print`, `/receipts/${r.id}/delivery-note/pdf`, `Delivery-${r.receiptNumber}.pdf`)
+            }
+          >
+            {t('DeliveryNote')}
+          </Button>
+          <Button onClick={() => void printing.downloadPdf(`/receipts/${r.id}/delivery-note/pdf`, `Delivery-${r.receiptNumber}.pdf`)}>
+            {t('DeliveryNotePdf')}
+          </Button>
           {!r.isVoid && (
             <Can permission={Permissions.Sales_ChangeCustomer}>
               <Button onClick={() => setChangingCustomer(true)}>{tc('SaleCustomer_Change')}</Button>

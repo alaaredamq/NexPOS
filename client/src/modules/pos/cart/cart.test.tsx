@@ -319,6 +319,25 @@ describe('cart panel', () => {
     expect(hold?.body).toEqual({ cart: { currencyId: 1, lines: [{ productId: 1, quantity: 1 }] }, customerId: null, notes: 'back soon' })
   })
 
+  it('prints a proforma of the cart and leaves the cart as it is', async () => {
+    setup()
+    await screen.findByText('Cart is Empty')
+    api.routes['POST /api/v1/pos/proforma/print'] = () => json({ printed: true, message: 'Sent to the receipt printer' })
+    await act(async () => void (await addToCart(cola)))
+    await waitFor(() => expect(total()).toHaveTextContent('2.00'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Proforma' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Proforma invoice' })
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Notes/ }), { target: { value: 'Delivery Friday' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Print' }))
+
+    await waitFor(() => expect(api.calls.some((c) => c.url === '/api/v1/pos/proforma/print')).toBe(true))
+    const sent = api.calls.find((c) => c.url === '/api/v1/pos/proforma/print')
+    expect(sent?.body).toEqual({ cart: { currencyId: 1, lines: [{ productId: 1, quantity: 1 }] }, customerId: null, validDays: 7, notes: 'Delivery Friday' })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Proforma invoice' })).toBeNull())
+    expect(useCartStore.getState().lines).toHaveLength(1)
+  })
+
   it('lets the cashier attach a customer to the held cart', async () => {
     setup()
     await screen.findByText('Cart is Empty')

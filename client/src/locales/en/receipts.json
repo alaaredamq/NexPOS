@@ -139,5 +139,7 @@
   "details.vatMarkE": "E = exempt",
   "details.vatMarkZ": "Z = zero-rated",
   "details.vatNumber": "VAT No.",
-  "details.view": "View"
+  "details.view": "View",
+  "DeliveryNote": "Delivery note",
+  "DeliveryNotePdf": "Delivery note PDF"
 }

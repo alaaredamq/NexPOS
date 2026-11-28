@@ -12,6 +12,7 @@ import { CartLineRow } from './CartLineRow'
 import { DiscountDialog } from './DiscountDialog'
 import { HeldCartsDialog } from './HeldCartsDialog'
 import { HoldDialog } from './HoldDialog'
+import { ProformaDialog } from './ProformaDialog'
 import { PricePickerDialog } from './PricePickerDialog'
 import { money, useCartUi } from './cartUi'
 import { useCartCurrency, useCartTotals } from './useCartTotals'
@@ -161,6 +162,9 @@ export function CartPanel({ onCheckout, checkoutLabel }: Props) {
           {t('Hold')}
         </Button>
         <Button onClick={() => open({ kind: 'held' })}>{t('Retrieve')}</Button>
+        <Button onClick={() => open({ kind: 'proforma' })} disabled={empty || totals.input === null}>
+          {t('proformaButton')}
+        </Button>
         {currencies.length > 1 && (
           <Button onClick={nextCurrency} aria-label={t('cartCurrencyToggle', { currency: notation })}>
             {notation}
@@ -177,6 +181,7 @@ export function CartPanel({ onCheckout, checkoutLabel }: Props) {
       )}
       {dialog?.kind === 'hold' && totals.input && <HoldDialog input={totals.input} notation={totals.notation} onClose={close} />}
       {dialog?.kind === 'held' && <HeldCartsDialog notation={notation} onClose={close} />}
+      {dialog?.kind === 'proforma' && totals.input && <ProformaDialog input={totals.input} notation={totals.notation} onClose={close} />}
       {priceDialogLine && totals.currencyId !== null && (
         <PricePickerDialog
           line={priceDialogLine}

@@ -139,5 +139,7 @@
   "details.vatMarkE": "E = معفى",
   "details.vatMarkZ": "Z = خاضع بنسبة صفر",
   "details.vatNumber": "الرقم الضريبي",
-  "details.view": "العرض"
+  "details.view": "العرض",
+  "DeliveryNote": "إشعار تسليم",
+  "DeliveryNotePdf": "إشعار تسليم PDF"
 }

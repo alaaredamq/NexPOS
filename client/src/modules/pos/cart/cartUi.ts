@@ -24,6 +24,7 @@ export type CartDialog =
   | { kind: 'discount' }
   | { kind: 'hold' }
   | { kind: 'held' }
+  | { kind: 'proforma' }
   | { kind: 'price'; productId: number }
 
 interface CartUiState {
