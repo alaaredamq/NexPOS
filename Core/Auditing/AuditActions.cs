@@ -33,6 +33,8 @@ public static class AuditActions
     public const string ReceiptVoided = "ReceiptVoided";
     public const string OrderCancelled = "OrderCancelled";
     public const string SaleCustomerChanged = "SaleCustomerChanged";
+    public const string ReceiptFileAdded = "ReceiptFileAdded";
+    public const string ReceiptFileRemoved = "ReceiptFileRemoved";
     public const string ProductsImported = "ProductsImported";
     public const string ProductsExported = "ProductsExported";
     public const string StockAdjusted = "StockAdjusted";

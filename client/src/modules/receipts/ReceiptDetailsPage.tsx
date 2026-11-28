@@ -12,6 +12,7 @@ import { formatDateTime, formatMoney, formatNumber, formatPercent, formatQty } f
 import { ChangeCustomerDialog } from '../_shared/ChangeCustomerDialog'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import sales from '../_shared/sales.module.css'
+import { ReceiptFiles } from './ReceiptFiles'
 import { useReceipt, type ReceiptDetail } from './api'
 import { VoidReceiptDialog } from './VoidReceiptDialog'
 
@@ -324,6 +325,8 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
               <Item label={t('Index.Status')}>{statusBadge}</Item>
             </dl>
           </section>
+
+          <ReceiptFiles receiptId={r.id} />
 
           <section className={sales.card} aria-label={t('ReceiptHistory')}>
             <h2 className={sales.cardTitle}>{t('ReceiptHistory')}</h2>

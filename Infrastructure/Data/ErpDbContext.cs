@@ -62,6 +62,7 @@ public class ErpDbContext : DbContext
         public DbSet<Receipt> Receipts { get; set; }
         public DbSet<ReceiptItem> ReceiptItems { get; set; }
         public DbSet<ReceiptPayment> ReceiptPayments { get; set; }
+        public DbSet<ReceiptAttachment> ReceiptAttachments { get; set; }
 
         // Wallets (Whish Money): money the shop holds outside the drawer
         public DbSet<Wallet> Wallets { get; set; }
@@ -368,6 +369,18 @@ public class ErpDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.PaymentMethodId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Files kept with a receipt (the signed paper). Own table: listing receipts never reads the bytes.
+        modelBuilder.Entity<ReceiptAttachment>(entity =>
+        {
+            entity.ToTable("ReceiptAttachments");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ReceiptId);
+            entity.HasOne(e => e.Receipt)
+                .WithMany()
+                .HasForeignKey(e => e.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MainScreenProduct>(entity =>

@@ -141,5 +141,19 @@
   "details.vatNumber": "الرقم الضريبي",
   "details.view": "العرض",
   "DeliveryNote": "إشعار تسليم",
-  "DeliveryNotePdf": "إشعار تسليم PDF"
+  "DeliveryNotePdf": "إشعار تسليم PDF",
+  "Files_Title": "الملفات",
+  "Files_Add": "إضافة ملف",
+  "Files_Hint": "احفظ صورة أو نسخة ممسوحة من الورقة الموقّعة مع الإيصال. صور أو PDF حتى 5 ميغابايت. تُحفظ في النسخ الاحتياطية.",
+  "Files_None": "لا ملفات بعد.",
+  "Files_View": "عرض",
+  "Files_Download": "تنزيل",
+  "Files_Remove": "حذف",
+  "Files_RemoveTitle": "حذف هذا الملف؟",
+  "Files_RemoveMessage": "سيُحذف \"{{name}}\" من الإيصال نهائيًا.",
+  "Files_Added": "تم حفظ الملف مع الإيصال",
+  "Files_AddFailed": "تعذّرت إضافة الملف.",
+  "Files_TooBig": "حجم الملف أكبر من 5 ميغابايت. التقط الصورة بدقة أقل أو امسحها بصيغة PDF.",
+  "Files_OpenFailed": "تعذّر فتح الملف.",
+  "Files_RemoveFailed": "تعذّر حذف الملف."
 }

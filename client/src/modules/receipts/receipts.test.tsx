@@ -93,6 +93,7 @@ function open(path: string, ...permissions: string[]) {
   api.routes['GET /api/v1/receipts'] = (_init, url) => json(page(url.includes('status=void') ? [voided] : [receipt(1), voided]))
   api.routes['GET /api/v1/receipts/stats'] = () => json(stats)
   api.routes['GET /api/v1/receipts/1'] = () => json(detail)
+  api.routes['GET /api/v1/receipts/1/attachments'] = () => json([])
   return mountModule(path, routes)
 }
 
@@ -319,5 +320,44 @@ describe('receipt details', () => {
     api.routes['GET /api/v1/receipts/99'] = () => problem(404, 'receipt_not_found')
 
     expect(await screen.findByText('That receipt was not found.')).toBeInTheDocument()
+  })
+})
+
+describe('receipt files', () => {
+  const file = { id: 5, fileName: 'signed.jpg', contentType: 'image/jpeg', sizeBytes: 230_000, note: null, addedBy: 'layla', createdAt: '2026-10-31T10:05:00Z', url: '/api/v1/receipts/1/attachments/5' }
+
+  it('lists the files kept with the receipt and sends a new one as a form', async () => {
+    open('/receipts/1', ...ADMIN)
+    let kept = [file]
+    api.routes['GET /api/v1/receipts/1/attachments'] = () => json(kept)
+    api.routes['POST /api/v1/receipts/1/attachments'] = () => {
+      kept = [file, { ...file, id: 6, fileName: 'scan.pdf', contentType: 'application/pdf' }]
+      return json(kept[1], 201)
+    }
+
+    expect(await screen.findByText('signed.jpg')).toBeInTheDocument()
+    expect(screen.getByText(/225 KB/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'View' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+
+    const input = screen.getByLabelText('Add a file', { selector: 'input' })
+    fireEvent.change(input, { target: { files: [new File(['%PDF-1.4'], 'scan.pdf', { type: 'application/pdf' })] } })
+
+    expect(await screen.findByText('scan.pdf')).toBeInTheDocument()
+    const sent = api.calls.find((c) => c.method === 'POST' && c.url === '/api/v1/receipts/1/attachments')
+    expect(sent).toBeDefined()
+  })
+
+  it('hides Remove without Sales.Edit and refuses a file over 5 MB before sending it', async () => {
+    open('/receipts/1', Permissions.Sales_View)
+    api.routes['GET /api/v1/receipts/1/attachments'] = () => json([file])
+
+    expect(await screen.findByText('signed.jpg')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
+
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'huge.jpg', { type: 'image/jpeg' })
+    fireEvent.change(screen.getByLabelText('Add a file', { selector: 'input' }), { target: { files: [big] } })
+    expect(await screen.findByText(/bigger than 5 MB/)).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST' && c.url.endsWith('/attachments'))).toBe(false)
   })
 })

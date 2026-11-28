@@ -141,5 +141,19 @@
   "details.vatNumber": "VAT No.",
   "details.view": "View",
   "DeliveryNote": "Delivery note",
-  "DeliveryNotePdf": "Delivery note PDF"
+  "DeliveryNotePdf": "Delivery note PDF",
+  "Files_Title": "Files",
+  "Files_Add": "Add a file",
+  "Files_Hint": "Keep a photo or scan of the signed paper with the receipt. Pictures or PDF, up to 5 MB. Backups keep them.",
+  "Files_None": "No files yet.",
+  "Files_View": "View",
+  "Files_Download": "Download",
+  "Files_Remove": "Remove",
+  "Files_RemoveTitle": "Remove this file?",
+  "Files_RemoveMessage": "\"{{name}}\" will be removed from the receipt for good.",
+  "Files_Added": "File kept with the receipt",
+  "Files_AddFailed": "Could not add the file.",
+  "Files_TooBig": "The file is bigger than 5 MB. Take the photo at a lower resolution or scan to PDF.",
+  "Files_OpenFailed": "Could not open the file.",
+  "Files_RemoveFailed": "Could not remove the file."
 }

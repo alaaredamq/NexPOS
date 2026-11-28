@@ -381,6 +381,7 @@ builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Applic
 builder.Services.AddScoped<Application.Services.Reports.IProfitLossService, Application.Services.Reports.ProfitLossService>();
 builder.Services.AddScoped<Application.Services.Statements.IAccountStatementService, Application.Services.Statements.AccountStatementService>();
 builder.Services.AddScoped<Application.Services.Reports.IProductReportService, Application.Services.Reports.ProductReportService>();
+builder.Services.AddScoped<Application.Services.Sales.IReceiptAttachmentService, Application.Services.Sales.ReceiptAttachmentService>();
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer
