@@ -5,11 +5,13 @@ import { z } from 'zod'
 import { isApiError } from '@/api/http'
 import { Button } from '@/ui/Button'
 import { FormError } from '@/ui/form/FormError'
+import { SelectField } from '@/ui/form/SelectField'
 import { SwitchField } from '@/ui/form/SwitchField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { Modal, ModalBody, ModalFooter } from '@/ui/Modal'
 import { toast } from '@/ui/toast'
+import { vatOptions, VAT_TREATMENTS, type VatTreatment } from '../_shared/vat'
 import { zodResolver } from '../_shared/zodResolver'
 import { useSaveCategory, type Category } from './api'
 import styles from './categories.module.css'
@@ -18,11 +20,12 @@ interface FormValues {
   name: string
   description: string
   isActive: boolean
+  vatTreatment: VatTreatment
 }
 
 interface Props {
   /** The category being edited; omit to create one. */
-  category?: Pick<Category, 'id' | 'name' | 'description' | 'isActive'>
+  category?: Pick<Category, 'id' | 'name' | 'description' | 'isActive' | 'vatTreatment'>
   onClose: () => void
 }
 
@@ -38,13 +41,19 @@ export function CategoryFormModal({ category, onClose }: Props) {
         name: z.string().refine((v) => v.trim().length >= 2 && v.trim().length <= 100, t('NameLengthError', { ns: 'categories' })),
         description: z.string().max(500, t('DescriptionTooLong', { ns: 'categories' })),
         isActive: z.boolean(),
+        vatTreatment: z.enum(VAT_TREATMENTS),
       }),
     [t],
   )
 
   const form = useForm<FormValues>({
     resolver: zodResolver<FormValues>(schema),
-    defaultValues: { name: category?.name ?? '', description: category?.description ?? '', isActive: category?.isActive ?? true },
+    defaultValues: {
+      name: category?.name ?? '',
+      description: category?.description ?? '',
+      isActive: category?.isActive ?? true,
+      vatTreatment: (category?.vatTreatment as VatTreatment | undefined) ?? 'Standard',
+    },
   })
 
   const submit = form.handleSubmit(async (values) => {
@@ -52,7 +61,7 @@ export function CategoryFormModal({ category, onClose }: Props) {
     try {
       await save.mutateAsync({
         id: category?.id,
-        input: { name: values.name.trim(), description: values.description.trim() || null, isActive: values.isActive },
+        input: { name: values.name.trim(), description: values.description.trim() || null, isActive: values.isActive, vatTreatment: values.vatTreatment },
       })
       toast.success(category ? t('CategoryUpdated', { ns: 'categories' }) : t('CategoryCreated', { ns: 'categories' }))
       onClose()
@@ -75,6 +84,7 @@ export function CategoryFormModal({ category, onClose }: Props) {
             <FormError messages={formErrors} />
             <TextField<FormValues> control={form.control} name="name" label={t('CategoryName', { ns: 'categories' })} required autoFocus maxLength={100} />
             <TextField<FormValues> control={form.control} name="description" label={t('Description', { ns: 'categories' })} multiline rows={4} maxLength={500} />
+            <SelectField<FormValues, VatTreatment> control={form.control} name="vatTreatment" label={t('Vat_Label', { ns: 'common' })} hint={t('Vat_CategoryHint', { ns: 'common' })} options={vatOptions(t)} required />
             <SwitchField<FormValues> control={form.control} name="isActive" label={t('CategoryIsActive', { ns: 'categories' })} />
           </div>
         </ModalBody>

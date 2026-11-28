@@ -13,6 +13,8 @@ export interface ProductFormValues {
   purchasePrice: number | null
   sellingPrice: number | null
   unit: string | null
+  /** `Standard`, `ZeroRated`, `Exempt`; null = same as the category. */
+  vatTreatment: string | null
   stockQuantity: number | null
   minStockLevel: number | null
   isActive: boolean
@@ -84,6 +86,7 @@ export function productFormSchema(m: ProductFormMessages, mode: 'create' | 'edit
       purchasePrice: z.number().nullable(),
       sellingPrice: z.number().nullable(),
       unit: z.string().nullable(),
+      vatTreatment: z.string().nullable(),
       stockQuantity: z.number().nullable(),
       minStockLevel: z.number().nullable(),
       isActive: z.boolean(),
@@ -153,6 +156,7 @@ export function emptyProductForm(lookups: ProductLookups | undefined): ProductFo
     purchasePrice: null,
     sellingPrice: null,
     unit: null,
+    vatTreatment: null,
     stockQuantity: 0,
     minStockLevel: 0,
     isActive: true,
@@ -174,6 +178,7 @@ export function formFromProduct(p: ProductDetail): ProductFormValues {
     purchasePrice: p.purchasePrice,
     sellingPrice: p.sellingPrice,
     unit: p.unit ?? null,
+    vatTreatment: p.vatTreatment ?? null,
     stockQuantity: p.stockQuantity,
     minStockLevel: p.minStockLevel,
     isActive: p.isActive,
@@ -199,6 +204,7 @@ export function toSaveRequest(v: ProductFormValues): ProductSaveRequest {
     minStockLevel: v.minStockLevel ?? 0,
     isActive: v.isActive,
     unit: v.unit || null,
+    vatTreatment: v.vatTreatment || null,
     isPack: v.isPack,
     packSize: v.isPack ? v.packSize : null,
     singleProductId: v.isPack ? v.singleProductId : null,

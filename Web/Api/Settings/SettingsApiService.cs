@@ -74,6 +74,9 @@ public sealed class SettingsApiService : ISettingsApiService
     {
         var storeName = request.StoreName.Trim();
         if (storeName.Length == 0) throw new SettingsRuleException(nameof(StoreSettingsRequest.StoreName), _text["Set_StoreNameRequired"]);
+        // A VAT receipt must carry the shop's VAT number, so registering needs one.
+        if (request.VatRegistered == true && Clean(request.TaxId).Length == 0)
+            throw new SettingsRuleException(nameof(StoreSettingsRequest.TaxId), _text["Set_VatNumberRequired"]);
 
         // The other columns of UpdateStoreSettingsRequest are ignored by the service: it copies the receipt fields only.
         var saved = await _store.UpdateStoreSettingsAsync(new UpdateStoreSettingsRequest
@@ -88,6 +91,8 @@ public sealed class SettingsApiService : ISettingsApiService
             FooterLine1 = Clean(request.FooterLine1),
             FooterLine2 = Clean(request.FooterLine2),
             FooterLine3 = Clean(request.FooterLine3),
+            VatRegistered = request.VatRegistered,
+            VatRatePercent = request.VatRatePercent,
         }, userId);
         return ToDto(saved);
     }
@@ -198,6 +203,8 @@ public sealed class SettingsApiService : ISettingsApiService
         FooterLine1 = s.FooterLine1,
         FooterLine2 = s.FooterLine2,
         FooterLine3 = s.FooterLine3,
+        VatRegistered = s.VatRegistered,
+        VatRatePercent = s.VatRatePercent,
     };
 
     private static PrintingSettingsDto ToDto(AppSettingsDTO s, IReadOnlyDictionary<string, Core.Printing.PrinterMode> modes) => new()

@@ -134,7 +134,7 @@ public sealed class ProductCatalogService : IProductCatalogService
     {
         var categories = (await _categories.GetAllAsync()).Where(c => c.IsActive)
             .OrderBy(c => c.Name)
-            .Select(c => new ProductCategoryOption { Id = c.Id, Name = c.Name })
+            .Select(c => new ProductCategoryOption { Id = c.Id, Name = c.Name, VatTreatment = Core.Vat.VatNames.Name(c.VatTreatment) })
             .ToList();
 
         // "No Supplier" is what a new product starts with when the shop has it (also if it was switched off).
@@ -247,6 +247,7 @@ public sealed class ProductCatalogService : IProductCatalogService
             CurrencyId = await ResolveCurrencyAsync(request.CurrencyId, fallback: 1),
             IsActive = request.IsActive,
             Unit = request.Unit,
+            VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment),
         };
 
         var created = await _products.CreateAsync(product);
@@ -271,6 +272,7 @@ public sealed class ProductCatalogService : IProductCatalogService
         product.CurrencyId = await ResolveCurrencyAsync(request.CurrencyId, fallback: product.CurrencyId);
         product.IsActive = request.IsActive;
         product.Unit = request.Unit;
+        product.VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment);
 
         await _products.UpdateAsync(id, product);
         await _prices.ReplaceTiersAsync(id, ToInputs(request.PriceTiers));
@@ -404,6 +406,7 @@ public sealed class ProductCatalogService : IProductCatalogService
             StockQuantity = p.StockQuantity,
             MinStockLevel = p.MinimumStock ?? 0,
             Unit = p.Unit,
+            VatTreatment = Core.Vat.VatNames.Name(p.VatTreatment),
             IsActive = p.IsActive,
             IsPack = p.IsPack,
             PackSize = p.PackSize,

@@ -15,7 +15,7 @@ namespace Infrastructure.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "9.0.8");
+            modelBuilder.HasAnnotation("ProductVersion", "9.0.9");
 
             modelBuilder.Entity("Core.Entities.Backup.Backup", b =>
                 {
@@ -485,6 +485,12 @@ namespace Infrastructure.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<decimal>("VatRatePercent")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("VatRegistered")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Website")
                         .IsRequired()
@@ -1298,6 +1304,9 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("VatTreatment")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
@@ -1333,6 +1342,9 @@ namespace Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("VatTreatment")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.ToTable("ProductCategories");
@@ -1344,7 +1356,8 @@ namespace Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Electronic devices",
                             IsActive = true,
-                            Name = "Electronics"
+                            Name = "Electronics",
+                            VatTreatment = 0
                         },
                         new
                         {
@@ -1352,7 +1365,8 @@ namespace Infrastructure.Migrations
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             Description = "Apparel and garments",
                             IsActive = true,
-                            Name = "Clothing"
+                            Name = "Clothing",
+                            VatTreatment = 0
                         });
                 });
 
@@ -2270,6 +2284,12 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("TaxAmount")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("TaxAmountLbp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("TaxIncluded")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("TotalAmount")
                         .HasColumnType("TEXT");
 
@@ -2366,6 +2386,9 @@ namespace Infrastructure.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("VatTreatment")
+                        .HasColumnType("INTEGER");
 
                     b.Property<decimal?>("WeightOrVolume")
                         .HasPrecision(18, 3)

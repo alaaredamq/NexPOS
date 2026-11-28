@@ -54,7 +54,7 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
         Assert.Equal("Basic", session.GetProperty("license").GetProperty("plan").GetString());
         Assert.Equal(3, session.GetProperty("license").GetProperty("maxActiveUsers").GetInt32());
 
-        var nav = session.GetProperty("nav").EnumerateArray().SelectMany(s => s.GetProperty("items").EnumerateArray()).ToList();
+        var nav = Tests.Api.Infrastructure.NavTree.Pages(session);
         JsonElement Item(string key) => nav.Single(i => i.GetProperty("key").GetString() == key);
         Assert.True(Item("Inventory").GetProperty("locked").GetBoolean());
         Assert.True(Item("AuditLogs").GetProperty("locked").GetBoolean());

@@ -106,7 +106,7 @@ public sealed class CategoryApiService : ICategoryApiService
 
     public async Task<CategoryDto> CreateAsync(CategoryRequest request)
     {
-        var category = new ProductCategory(request.Name.Trim(), Clean(request.Description)) { IsActive = request.IsActive };
+        var category = new ProductCategory(request.Name.Trim(), Clean(request.Description)) { IsActive = request.IsActive, VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment) ?? Core.Enum.VatTreatment.Standard };
         var created = await _categories.CreateAsync(category);
         return ToDto(created, 0);
     }
@@ -115,8 +115,8 @@ public sealed class CategoryApiService : ICategoryApiService
     {
         if (await FindAsync(id) is null) return null;
 
-        // The service copies Name / Description / IsActive onto the tracked entity and clears the category cache.
-        await _categories.UpdateAsync(id, new ProductCategory(request.Name.Trim(), Clean(request.Description)) { IsActive = request.IsActive });
+        // The service copies Name / Description / IsActive / VatTreatment onto the tracked entity and clears the category cache.
+        await _categories.UpdateAsync(id, new ProductCategory(request.Name.Trim(), Clean(request.Description)) { IsActive = request.IsActive, VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment) ?? Core.Enum.VatTreatment.Standard });
 
         var counts = await _categories.GetProductCountsAsync();
         var updated = await _categories.GetByIdAsync(id);
@@ -161,6 +161,7 @@ public sealed class CategoryApiService : ICategoryApiService
         Description = c.Description,
         IsActive = c.IsActive,
         ProductCount = productCount,
+        VatTreatment = Core.Vat.VatNames.Name(c.VatTreatment),
         CreatedAt = c.CreatedAt,
     };
 

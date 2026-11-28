@@ -41,6 +41,8 @@ public class ReceiptService : IReceiptService
             )
             {
                 AmountPaid = request.AmountPaid,
+                TaxIncluded = request.TaxIncluded,
+                TaxAmountLbp = request.TaxAmountLbp,
                 Notes = request.Notes,
                 CustomerName = request.CustomerName,
                 CustomerPhone = request.CustomerPhone
@@ -65,7 +67,16 @@ public class ReceiptService : IReceiptService
                 {
                     receiptItem.ApplyDiscount(itemRequest.DiscountAmount);
                 }
-                
+
+                if (request.TaxIncluded)
+                {
+                    // The VAT is inside the price, worked out by the checkout (VatMath): store it as given, and the line
+                    // total stays what the line sells for - nothing is added on top.
+                    receiptItem.TaxAmount = itemRequest.TaxAmount;
+                    receiptItem.LineTotal = receiptItem.UnitPrice * receiptItem.Quantity - receiptItem.DiscountAmount;
+                    receiptItem.VatTreatment = itemRequest.VatTreatment;
+                }
+
                 receiptItem.Notes = itemRequest.Notes;
                 receipt.ReceiptItems.Add(receiptItem);
             }

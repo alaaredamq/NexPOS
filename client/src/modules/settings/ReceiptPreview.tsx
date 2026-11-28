@@ -14,10 +14,26 @@ export interface ReceiptPreviewValues {
   footerLine1: string
   footerLine2: string
   footerLine3: string
+  vatRegistered?: boolean
+  vatRatePercent?: number | null
 }
 
 /** Keeps a phone number, tax id or URL in one left-to-right run inside Arabic text (Unicode isolates). */
 const ltr = (text: string) => `\u2066${text}\u2069`
+
+/** The VAT lines under the preview's 10.00 total: the VAT is inside it, as on the printed slip. */
+function VatLines({ rate }: { rate: number }) {
+  const { t } = useTranslation('settings')
+  const vat = rate > 0 ? (10 * rate) / (100 + rate) : 0
+  const pct = `${Number(rate.toFixed(2))}%`
+  return (
+    <>
+      <p>{t('PreviewExclVat', { value: (10 - vat).toFixed(2) })}</p>
+      <p>{t('PreviewVat', { rate: ltr(pct), value: vat.toFixed(2) })}</p>
+      <p className={styles.slipCenter}>{t('PreviewPricesIncludeVat')}</p>
+    </>
+  )
+}
 
 /** A mock slip that follows the form as it is typed, so the owner sees where each line lands. The real receipt is printed by the server. */
 export function ReceiptPreview({ values }: { values: ReceiptPreviewValues }) {
@@ -32,7 +48,7 @@ export function ReceiptPreview({ values }: { values: ReceiptPreviewValues }) {
         {v.addressLine1 && <p>{v.addressLine1}</p>}
         {v.addressLine2 && <p>{v.addressLine2}</p>}
         {v.phone && <p>{t('PreviewPhone', { value: ltr(v.phone) })}</p>}
-        {v.taxId && <p>{t('PreviewTaxId', { value: ltr(v.taxId) })}</p>}
+        {v.taxId && <p>{t(v.vatRegistered ? 'PreviewVatNumber' : 'PreviewTaxId', { value: ltr(v.taxId) })}</p>}
       </div>
       <hr className={styles.slipRule} />
       <p>{t('PreviewReceiptNo')}</p>
@@ -47,6 +63,7 @@ export function ReceiptPreview({ values }: { values: ReceiptPreviewValues }) {
       <p>
         <strong>{t('PreviewTotal')}</strong>
       </p>
+      {v.vatRegistered && <VatLines rate={v.vatRatePercent ?? 0} />}
       <hr className={styles.slipRule} />
       <div className={styles.slipCenter}>
         {v.receiptFooterMessage && <p className={styles.slipThanks}>{v.receiptFooterMessage}</p>}

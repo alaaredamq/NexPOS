@@ -4237,6 +4237,8 @@ export interface components {
              * @description Products in the category, deleted ones not counted.
              */
             productCount: number;
+            /** @description The VAT of the category's products (`Standard`, `ZeroRated`, `Exempt`), unless a product sets its own. */
+            vatTreatment: string;
             /**
              * Format: date-time
              * @description UTC.
@@ -4278,6 +4280,8 @@ export interface components {
             name: string;
             description?: string | null;
             isActive?: boolean;
+            /** @description `Standard` (the default), `ZeroRated` or `Exempt`. */
+            vatTreatment?: string | null;
         };
         /** @description The four tiles above the categories list. */
         CategorySummaryDto: {
@@ -6358,6 +6362,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             name: string;
+            /** @description The category's VAT, which its products follow unless they set their own. */
+            vatTreatment: string;
         };
         ProductCurrencyOption: {
             /** Format: int32 */
@@ -6411,6 +6417,8 @@ export interface components {
             /** Format: double */
             minStockLevel: number;
             unit?: string | null;
+            /** @description The product's own VAT (`Standard`, `ZeroRated`, `Exempt`); null = same as its category. */
+            vatTreatment?: string | null;
             isActive: boolean;
             isPack: boolean;
             /** Format: int32 */
@@ -6663,6 +6671,8 @@ export interface components {
             minStockLevel?: number;
             isActive?: boolean;
             unit?: string | null;
+            /** @description `Standard`, `ZeroRated` or `Exempt`; null or omitted = same as the category. */
+            vatTreatment?: string | null;
             /** @description Create only - a product's pack setting cannot be changed afterwards (an update ignores the three pack fields). */
             isPack?: boolean;
             /**
@@ -6979,6 +6989,7 @@ export interface components {
             discountPercentage: number;
             /** Format: double */
             taxAmount: number;
+            vat?: components["schemas"]["ReceiptVatDto"];
             /**
              * Format: double
              * @description Cash rounding the cashier added (positive) or took off (negative); 0 when none.
@@ -7020,6 +7031,8 @@ export interface components {
             discountAmount: number;
             /** Format: double */
             taxAmount: number;
+            /** @description `Z` zero-rated or `E` exempt on a VAT receipt; null for a standard-rated line or a receipt without VAT. */
+            vatMark?: string | null;
             /** Format: double */
             lineTotal: number;
         };
@@ -7096,6 +7109,27 @@ export interface components {
             currencies: components["schemas"]["ReceiptCurrencyStatsDto"][];
             /** @description Valid receipts per payment method, most used first. */
             paymentMethods: components["schemas"]["ReceiptPaymentShareDto"][];
+        };
+        /** @description The VAT lines of a VAT receipt: the VAT is inside Web.Api.Receipts.Contracts.ReceiptDetailDto.TotalAmount. */
+        ReceiptVatDto: {
+            /**
+             * Format: double
+             * @description The standard rate the sale used (11); null when no line was standard-rated.
+             */
+            ratePercent?: number | null;
+            /** Format: double */
+            vat: number;
+            /** Format: double */
+            totalExcludingVat: number;
+            /**
+             * Format: double
+             * @description The VAT in Lebanese pounds at the day's rate; null when the shop had no LBP currency.
+             */
+            vatLbp?: number | null;
+            /** @description The shop's VAT number, as the receipt prints it. */
+            vatNumber?: string | null;
+            hasZeroRated: boolean;
+            hasExempt: boolean;
         };
         /** @description Why a receipt is being voided. */
         ReceiptVoidRequest: {
@@ -7574,6 +7608,13 @@ export interface components {
             footerLine1: string;
             footerLine2: string;
             footerLine3: string;
+            /** @description The shop is VAT-registered: each sale records the VAT inside its prices and receipts show it with Web.Api.Settings.Contracts.StoreSettingsDto.TaxId. */
+            vatRegistered: boolean;
+            /**
+             * Format: double
+             * @description The standard VAT rate in percent (11 in Lebanon). Selling prices include it.
+             */
+            vatRatePercent: number;
         };
         /** @description Body of "save the store details". Blank optional fields are stored as empty text. */
         StoreSettingsRequest: {
@@ -7587,6 +7628,13 @@ export interface components {
             footerLine1?: string | null;
             footerLine2?: string | null;
             footerLine3?: string | null;
+            /** @description Null leaves it as it is. Turning it on needs a VAT number (Web.Api.Settings.Contracts.StoreSettingsRequest.TaxId). */
+            vatRegistered?: boolean | null;
+            /**
+             * Format: double
+             * @description Null leaves it as it is.
+             */
+            vatRatePercent?: number | null;
         };
         /** @description One currency choice of the supplier form. */
         SupplierCurrencyOptionDto: {

@@ -380,7 +380,7 @@ public sealed class ApiPipelineTests
         Assert.Contains("Users.View", permissions);
         Assert.Equal(permissions.OrderBy(p => p, StringComparer.Ordinal), permissions);
 
-        var items = NavPages(session);
+        var items = NavTree.Pages(session);
         var page = items.Single(i => i.GetProperty("key").GetString() == "POS");  // the last page to be migrated (P4)
         Assert.Equal("/app/pos", page.GetProperty("spaPath").GetString());
         Assert.Equal("/en/POS", page.GetProperty("legacyPath").GetString());
@@ -415,7 +415,7 @@ public sealed class ApiPipelineTests
 
         var session = await Body(await cashier.GetAsync("/api/v1/session"));
 
-        var keys = NavPages(session).Select(i => i.GetProperty("key").GetString()).ToList();
+        var keys = NavTree.Pages(session).Select(i => i.GetProperty("key").GetString()).ToList();
         Assert.Contains("POS", keys);
         Assert.Contains("Products", keys);
         Assert.DoesNotContain("Users", keys);
@@ -433,25 +433,9 @@ public sealed class ApiPipelineTests
 
         Assert.Equal("ar", session.GetProperty("language").GetString());
         Assert.Equal("rtl", session.GetProperty("direction").GetString());
-        var users = NavPages(session).Single(i => i.GetProperty("key").GetString() == "Users");
+        var users = NavTree.Pages(session).Single(i => i.GetProperty("key").GetString() == "Users");
         Assert.Equal("/ar/Users", users.GetProperty("legacyPath").GetString());
         Assert.NotEqual(users.GetProperty("labelKey").GetString(), users.GetProperty("label").GetString());
-    }
-
-    /// <summary>Every page of the session's menu tree (the <c>item</c> of each page entry, at any depth), in menu order.</summary>
-    private static List<JsonElement> NavPages(JsonElement session)
-    {
-        var pages = new List<JsonElement>();
-        void Walk(JsonElement nodes)
-        {
-            foreach (var node in nodes.EnumerateArray())
-            {
-                if (node.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object) pages.Add(item);
-                else Walk(node.GetProperty("children"));
-            }
-        }
-        Walk(session.GetProperty("nav"));
-        return pages;
     }
 
     [Fact]

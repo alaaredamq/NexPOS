@@ -18,6 +18,18 @@ public enum PaymentStatus
     Refunded = 3
 }
 
+/// <summary>
+/// How VAT applies to what a product sells for. Zero-rated and exempt both charge no VAT, but a zero-rated sale is
+/// still a taxable sale (it appears in the VAT return at 0%) while an exempt one stays out of it.
+/// </summary>
+public enum VatTreatment
+{
+    /// <summary>The shop's VAT rate (11% in Lebanon).</summary>
+    Standard = 0,
+    ZeroRated = 1,
+    Exempt = 2,
+}
+
 public enum TaxType
 {
     VAT = 0,

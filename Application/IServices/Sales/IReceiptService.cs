@@ -43,6 +43,9 @@ public class CreateReceiptRequest
     public int PaymentMethodId { get; set; }
     public int CurrencyId { get; set; }
     public decimal ExchangeRate { get; set; } = 1.0m;
+    /// <summary><see cref="TaxAmount"/> is VAT inside the prices; each item then carries its own <see cref="ReceiptItemRequest.TaxAmount"/>.</summary>
+    public bool TaxIncluded { get; set; }
+    public decimal? TaxAmountLbp { get; set; }
     public string? Notes { get; set; }
     public string? CustomerName { get; set; }
     public string? CustomerPhone { get; set; }
@@ -67,6 +70,9 @@ public class ReceiptItemRequest
     public decimal UnitPrice { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal TaxRate { get; set; }
+    /// <summary>With <see cref="CreateReceiptRequest.TaxIncluded"/>: the VAT inside what was paid for the line.</summary>
+    public decimal TaxAmount { get; set; }
+    public Core.Enum.VatTreatment? VatTreatment { get; set; }
     public string? Notes { get; set; }
 }
 

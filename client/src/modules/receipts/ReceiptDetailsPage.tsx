@@ -144,7 +144,7 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                       {t('Discount')}
                     </th>
                     <th scope="col" data-align="end">
-                      {t('Tax')}
+                      {r.vat ? t('details.vatIncluded') : t('Tax')}
                     </th>
                     <th scope="col" data-align="end">
                       {t('Total')}
@@ -156,6 +156,11 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                     <tr key={`${line.productName}-${index}`}>
                       <td>
                         <strong>{line.productName}</strong>
+                        {line.vatMark && (
+                          <span className={sales.vatMark} title={line.vatMark === 'E' ? t('details.vatMarkE') : t('details.vatMarkZ')}>
+                            {line.vatMark}
+                          </span>
+                        )}
                         {line.barcode && (
                           <span className={sales.sku} dir="ltr">
                             {line.barcode}
@@ -197,10 +202,12 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                   </dd>
                 </div>
               )}
-              <div>
-                <dt>{t('details.tax')}</dt>
-                <dd className="tabular-nums">{money(r.taxAmount)}</dd>
-              </div>
+              {!r.vat && (
+                <div>
+                  <dt>{t('details.tax')}</dt>
+                  <dd className="tabular-nums">{money(r.taxAmount)}</dd>
+                </div>
+              )}
               {r.adjustment !== 0 && (
                 <div>
                   <dt>{r.adjustment > 0 ? t('details.surcharge') : t('details.adjustment')}</dt>
@@ -214,6 +221,32 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                 <dt>{t('details.totalAmount')}</dt>
                 <dd className="tabular-nums">{money(r.totalAmount)}</dd>
               </div>
+              {r.vat && (
+                <>
+                  <div>
+                    <dt>{t('details.totalExclVat')}</dt>
+                    <dd className="tabular-nums">{money(r.vat.totalExcludingVat)}</dd>
+                  </div>
+                  <div>
+                    <dt>{r.vat.ratePercent != null ? t('details.vatAtRate', { rate: formatPercent(r.vat.ratePercent, 2) }) : t('details.vat')}</dt>
+                    <dd className="tabular-nums">{money(r.vat.vat)}</dd>
+                  </div>
+                  {r.vat.vatLbp != null && r.currencyCode !== 'LBP' && (
+                    <div>
+                      <dt>{t('details.vatInLbp')}</dt>
+                      <dd className="tabular-nums" dir="ltr">
+                        {formatNumber(r.vat.vatLbp, 0)} LBP
+                      </dd>
+                    </div>
+                  )}
+                  {r.vat.vatNumber && (
+                    <div>
+                      <dt>{t('details.vatNumber')}</dt>
+                      <dd dir="ltr">{r.vat.vatNumber}</dd>
+                    </div>
+                  )}
+                </>
+              )}
               <div>
                 <dt>{t('details.amountPaid')}</dt>
                 <dd className="tabular-nums" data-tone="success">
@@ -227,6 +260,13 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                 </div>
               )}
             </dl>
+            {r.vat && (
+              <p className={sales.vatNote}>
+                {[r.vat.hasZeroRated ? t('details.vatMarkZ') : null, r.vat.hasExempt ? t('details.vatMarkE') : null, t('details.pricesIncludeVat')]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            )}
           </section>
 
           {r.payments.length > 0 && (

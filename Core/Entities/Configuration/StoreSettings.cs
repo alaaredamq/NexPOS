@@ -110,6 +110,15 @@ public class StoreSettings : BaseEntity, IEntityBase<int>
     public bool ShowTaxBreakdown { get; set; } = true;
 
     /// <summary>
+    /// The shop is registered for VAT: sales record the VAT included in their prices and receipts show it with
+    /// <see cref="TaxId"/>. Off for a shop that is not registered - then no VAT appears anywhere.
+    /// </summary>
+    public bool VatRegistered { get; set; }
+
+    /// <summary>The standard VAT rate in percent (11 in Lebanon). Selling prices include it.</summary>
+    public decimal VatRatePercent { get; set; } = 11m;
+
+    /// <summary>
     /// Whether to print barcode on receipts
     /// </summary>
     public bool PrintBarcode { get; set; } = true;

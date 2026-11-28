@@ -22,6 +22,9 @@ public class Product : ISSoftDeletable, IEntityBase<int>
     public int CurrencyId { get; set; }
     public int CategoryId { get; set; }
     public bool IsActive { get; set; }
+
+    /// <summary>The product's own VAT; null means "same as its category" (<see cref="ProductCategory.VatTreatment"/>).</summary>
+    public Core.Enum.VatTreatment? VatTreatment { get; set; }
     
     /// <summary>
     /// Unit of measurement for the product (piece, kg, liter, etc.)

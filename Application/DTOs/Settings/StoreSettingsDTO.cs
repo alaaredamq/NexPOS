@@ -92,6 +92,12 @@ public class StoreSettingsDTO
     /// </summary>
     public bool ShowTaxBreakdown { get; set; } = true;
 
+    /// <summary>The shop is VAT-registered: sales record the VAT inside their prices.</summary>
+    public bool VatRegistered { get; set; }
+
+    /// <summary>The standard VAT rate in percent.</summary>
+    public decimal VatRatePercent { get; set; } = 11m;
+
     /// <summary>
     /// Whether to print barcode on receipts
     /// </summary>
@@ -130,6 +136,10 @@ public class UpdateStoreSettingsRequest
     public string LogoPath { get; set; } = string.Empty;
     public int ReturnPolicyDays { get; set; } = 30;
     public bool ShowTaxBreakdown { get; set; } = true;
+    /// <summary>Null leaves the stored value as it is (older callers that only edit the receipt texts).</summary>
+    public bool? VatRegistered { get; set; }
+    /// <summary>Null leaves the stored value as it is.</summary>
+    public decimal? VatRatePercent { get; set; }
     public bool PrintBarcode { get; set; } = true;
     public string SocialMedia { get; set; } = string.Empty;
     public string BusinessRegistrationNumber { get; set; } = string.Empty;

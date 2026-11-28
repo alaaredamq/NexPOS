@@ -109,6 +109,9 @@ public sealed record ReceiptLineDto
 
     public required decimal TaxAmount { get; init; }
 
+    /// <summary>`Z` zero-rated or `E` exempt on a VAT receipt; null for a standard-rated line or a receipt without VAT.</summary>
+    public string? VatMark { get; init; }
+
     public required decimal LineTotal { get; init; }
 }
 
@@ -162,6 +165,9 @@ public sealed record ReceiptDetailDto
 
     public required decimal TaxAmount { get; init; }
 
+    /// <summary>The sale's VAT, for a VAT-registered shop: inside the total, not added to it. Null on a receipt without VAT.</summary>
+    public ReceiptVatDto? Vat { get; init; }
+
     /// <summary>Cash rounding the cashier added (positive) or took off (negative); 0 when none.</summary>
     public required decimal Adjustment { get; init; }
 
@@ -214,4 +220,25 @@ public sealed record ReceiptPrintResultDto
 
     /// <summary>Where to download the same receipt as a PDF when the printer could not be reached.</summary>
     public required string PdfUrl { get; init; }
+}
+
+/// <summary>The VAT lines of a VAT receipt: the VAT is inside <see cref="ReceiptDetailDto.TotalAmount"/>.</summary>
+public sealed record ReceiptVatDto
+{
+    /// <summary>The standard rate the sale used (11); null when no line was standard-rated.</summary>
+    public decimal? RatePercent { get; init; }
+
+    public required decimal Vat { get; init; }
+
+    public required decimal TotalExcludingVat { get; init; }
+
+    /// <summary>The VAT in Lebanese pounds at the day's rate; null when the shop had no LBP currency.</summary>
+    public decimal? VatLbp { get; init; }
+
+    /// <summary>The shop's VAT number, as the receipt prints it.</summary>
+    public string? VatNumber { get; init; }
+
+    public required bool HasZeroRated { get; init; }
+
+    public required bool HasExempt { get; init; }
 }

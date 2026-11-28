@@ -6,6 +6,9 @@ using Application.IServices.Licensing;
 using Application.IServices.Users;
 using Core.Auditing;
 using Core.Discounts;
+using Core.Enum;
+using Core.Vat;
+using Application.Services.Products;
 using Core.Entities.Logging;
 using Core.Entities.Sales;
 using Core.Entities.Inventory;
@@ -84,6 +87,34 @@ namespace Application.Services.Sales
             _logger = logger;
             _auditTrail = auditTrail;
             _wallets = wallets;
+        }
+
+        /// <summary>
+        /// The VAT inside a sale, for a VAT-registered shop (null otherwise): each line by its product's VAT (or its category's),
+        /// over what the customer finally paid (<paramref name="paidTotal"/>, after discounts and any total edit), and the
+        /// sale's VAT in Lebanese pounds at today's rate when the shop has an LBP currency.
+        /// </summary>
+        private async Task<(VatBreakdown Vat, decimal? Lbp)?> WorkOutVatAsync(IReadOnlyList<CartItem> items, decimal paidTotal, int currencyId)
+        {
+            var settings = await _dbContext.StoreSettings.AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync();
+            if (settings is not { VatRegistered: true }) return null;
+
+            var categoryIds = items.Select(i => i.Product?.CategoryId ?? 0).Distinct().ToList();
+            var categories = await _dbContext.ProductCategories.AsNoTracking()
+                .Where(c => categoryIds.Contains(c.Id))
+                .ToDictionaryAsync(c => c.Id, c => c.VatTreatment);
+
+            var lines = items.Select(i => new VatLineInput(
+                i.TotalPrice,
+                VatMath.Resolve(i.Product?.VatTreatment, categories.GetValueOrDefault(i.Product?.CategoryId ?? 0, VatTreatment.Standard))))
+                .ToList();
+            var vat = VatMath.Included(lines, lines.Sum(l => l.Gross) - paidTotal, settings.VatRatePercent);
+
+            var currencies = await _dbContext.Currencies.AsNoTracking().ToListAsync();
+            var sale = currencies.FirstOrDefault(c => c.Id == currencyId);
+            var lbp = currencies.FirstOrDefault(c => c.Code == "LBP" && c.IsActive);
+            decimal? inLbp = sale is null || lbp is null ? null : Math.Round(PriceRules.ConvertViaUsd(vat.Total, sale, lbp), 0, MidpointRounding.AwayFromZero);
+            return (vat, inLbp);
         }
 
         /// <summary>
@@ -360,7 +391,10 @@ namespace Application.Services.Sales
                         // value: a percentage discount has no DiscountAmount on the cart (the cashier typed one or
                         // the other), and reading that field alone printed such sales with no discount at all.
                         var discountAmount = cartDiscount.Amount;
-                        var taxAmount = 0m; // Calculate if you have tax logic
+
+                        // Prices include VAT, so the total does not change: the VAT is worked out of what was paid.
+                        var vat = await WorkOutVatAsync(cartItems, finalTotal, request.CurrencyId);
+                        var taxAmount = vat?.Vat.Total ?? 0m;
 
                         // The subtotal is what the lines add up to, so the receipt reads items -> discount -> total.
                         // Any cash-rounding edit the cashier made to the total shows as its own adjustment line
@@ -381,9 +415,11 @@ namespace Application.Services.Sales
                             PaymentMethodId = request.PaymentMethodId,
                             CurrencyId = request.CurrencyId,
                             ExchangeRate = 1.0m,
+                            TaxIncluded = vat is not null,
+                            TaxAmountLbp = vat?.Lbp,
                             CustomerName = null, // Will use Customer entity
                             CustomerPhone = null,
-                            Items = cartItems.Select(ci => {
+                            Items = cartItems.Select((ci, index) => {
                                 // Get product unit (preserve original case from database)
                                 var productUnit = ci.Product?.Unit;
                                 string? unit = productUnit;
@@ -411,7 +447,9 @@ namespace Application.Services.Sales
                                     WeightOrVolume = ci.WeightOrVolume,
                                     UnitPrice = ci.UnitPrice,
                                     DiscountAmount = 0,
-                                    TaxRate = 0,
+                                    TaxRate = vat?.Vat.Lines[index].Rate ?? 0,
+                                    TaxAmount = vat?.Vat.Lines[index].Vat ?? 0,
+                                    VatTreatment = vat?.Vat.Lines[index].Treatment,
                                     Notes = null
                                 };
                             }).ToList(),

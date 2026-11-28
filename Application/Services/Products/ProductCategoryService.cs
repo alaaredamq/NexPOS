@@ -54,6 +54,7 @@ public class ProductCategoryService : IProductCategoryService
         existing.Name = category.Name;
         existing.Description = category.Description;
         existing.IsActive = category.IsActive;
+        existing.VatTreatment = category.VatTreatment;
         await _repo.SaveAsync(existing);
         _cache.Remove(CacheKeys.Categories);
     }

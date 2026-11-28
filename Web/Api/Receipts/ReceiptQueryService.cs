@@ -62,10 +62,12 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     private readonly IThermalPrinterService _printer;
     private readonly IAuditTrail _audit;
     private readonly IStringLocalizer<SharedResource> _text;
+    private readonly Application.IServices.Settings.IStoreSettingsService _store;
 
     public ReceiptQueryService(
         IReceiptRepository receiptRepo, IReceiptService receipts, ISaleReversalService reversal, ISaleCustomerService saleCustomer,
-        IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text)
+        IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text,
+        Application.IServices.Settings.IStoreSettingsService store)
     {
         _receiptRepo = receiptRepo;
         _receipts = receipts;
@@ -74,6 +76,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         _printer = printer;
         _audit = audit;
         _text = text;
+        _store = store;
     }
 
     public async Task<PagedResult<ReceiptListItemDto>> ListAsync(PagedQuery query, ReceiptListQuery filter)
@@ -158,6 +161,8 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     {
         var r = await FindAsync(id);
         var discount = r.GetDiscount();
+        var vat = Core.Vat.ReceiptVat.Of(r);
+        var vatNumber = vat is null ? null : (await _store.GetStoreSettingsAsync()).TaxId;
 
         string? Name(Core.Entities.Users.User? user)
         {
@@ -185,6 +190,16 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             DiscountAmount = r.DiscountAmount,
             DiscountPercentage = discount.Percentage,
             TaxAmount = r.TaxAmount,
+            Vat = vat is null ? null : new ReceiptVatDto
+            {
+                RatePercent = vat.RatePercent,
+                Vat = vat.Vat,
+                TotalExcludingVat = vat.TotalExcludingVat,
+                VatLbp = vat.VatLbp,
+                VatNumber = string.IsNullOrWhiteSpace(vatNumber) ? null : vatNumber,
+                HasZeroRated = vat.HasZeroRated,
+                HasExempt = vat.HasExempt,
+            },
             Adjustment = r.GetAdjustment(),
             TotalAmount = r.TotalAmount,
             AmountPaid = r.AmountPaid,
@@ -208,6 +223,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
                     UnitPrice = i.UnitPrice,
                     DiscountAmount = i.DiscountAmount,
                     TaxAmount = i.TaxAmount,
+                    VatMark = r.TaxIncluded ? Core.Vat.ReceiptVat.Mark(i.VatTreatment) : null,
                     LineTotal = i.LineTotal,
                 })
                 .ToList(),

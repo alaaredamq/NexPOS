@@ -73,6 +73,7 @@ public class ProductService : IProductService
         existing.SupplierId = product.SupplierId;
         existing.IsActive = product.IsActive;
         existing.Unit = product.Unit;
+        existing.VatTreatment = product.VatTreatment;
         existing.UpdatedAt = DateTime.UtcNow;
         await _repo.SaveAsync(existing);
         if (before != null) await _history.RecordChangesAsync(before, existing, context);

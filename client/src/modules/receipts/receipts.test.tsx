@@ -226,6 +226,29 @@ describe('receipt details', () => {
     expect(screen.getByRole('button', { name: 'Void Receipt' })).toBeInTheDocument()
   })
 
+  it('a VAT receipt shows the VAT inside the total, in LBP too, with the exempt mark and no tax added on top', async () => {
+    open('/receipts/1', ...ADMIN)
+    api.routes['GET /api/v1/receipts/1'] = () =>
+      json({
+        ...detail,
+        taxAmount: 1.6,
+        lines: [
+          { ...detail.lines[0], taxAmount: 1.6, vatMark: null },
+          { productName: 'Bread', barcode: null, quantity: 1, unit: 'piece', unitPrice: 2, discountAmount: 0, taxAmount: 0, lineTotal: 2, vatMark: 'E' },
+        ],
+        vat: { ratePercent: 11, vat: 1.6, totalExcludingVat: 16.4, vatLbp: 143200, vatNumber: '123456-601', hasZeroRated: false, hasExempt: true },
+      })
+
+    expect(await screen.findByText('Total excl. VAT')).toBeInTheDocument()
+    expect(screen.getByText(/16.40/)).toBeInTheDocument()
+    expect(screen.getByText(/^VAT .*11/)).toBeInTheDocument()
+    expect(screen.getByText(/143,200 LBP/)).toBeInTheDocument()
+    expect(screen.getByText('123456-601')).toBeInTheDocument()
+    expect(screen.getByText('E')).toHaveAttribute('title', 'E = exempt')
+    expect(screen.getByText(/Prices include VAT/)).toBeInTheDocument()
+    expect(screen.queryByText('Tax')).not.toBeInTheDocument()
+  })
+
   it('a void receipt shows why, and offers no second void', async () => {
     open('/receipts/1', ...ADMIN)
     api.routes['GET /api/v1/receipts/1'] = () => json({ ...detail, isVoid: true, voidReason: 'Wrong item', voidDate: '2026-10-31T11:00:00Z', voidedBy: 'Layla Admin' })
