@@ -55,3 +55,20 @@ export function useVatReport(range: Range) {
 export const vatReportApi = {
   csv: (range: Range) => http.download('/reports/vat.csv', { query: { ...range } }),
 }
+
+export type ProfitLoss = Schemas['ProfitLossDto']
+export type ProfitLossMonth = Schemas['ProfitLossMonthDto']
+
+/** Profit and loss of a period (every plan, any length). */
+export function useProfitLoss(range: Range) {
+  return useQuery({
+    queryKey: ['reports', 'profit-loss', range] as const,
+    queryFn: ({ signal }) => http.get<ProfitLoss>('/reports/profit-loss', { query: { ...range }, signal }),
+    enabled: range.from !== '' && range.to !== '',
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const profitLossApi = {
+  csv: (range: Range) => http.download('/reports/profit-loss.csv', { query: { ...range } }),
+}

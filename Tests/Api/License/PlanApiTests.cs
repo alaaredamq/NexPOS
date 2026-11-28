@@ -69,6 +69,8 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
         var admin = await Admin();
 
         Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/sales?from=2026-10-01&to=2026-10-07"))).StatusCode);
+        // Profit and loss covers any period in every plan.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/profit-loss?from=2026-07-01&to=2026-09-30"))).StatusCode);
         // Expenses are in every plan.
         Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/expenses"))).StatusCode);
         // The VAT return is not a "longer report": VAT is owed whatever the plan, so Basic gets a whole quarter.

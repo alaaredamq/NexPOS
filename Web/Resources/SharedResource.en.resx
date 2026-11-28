@@ -2541,4 +2541,5 @@
   <data name="Exp_no_whish_wallet" xml:space="preserve"><value>Set up the shop's Whish wallet first (Sales, Whish wallet).</value></data>
   <data name="Exp_already_cancelled" xml:space="preserve"><value>This expense is already cancelled.</value></data>
   <data name="Nav_Expenses" xml:space="preserve"><value>Expenses</value></data>
+  <data name="Nav_ProfitLoss" xml:space="preserve"><value>Profit &amp; loss</value></data>
 </root>

@@ -2541,4 +2541,5 @@
   <data name="Exp_no_whish_wallet" xml:space="preserve"><value>أنشئ محفظة Whish للمتجر أولاً (المبيعات، محفظة Whish).</value></data>
   <data name="Exp_already_cancelled" xml:space="preserve"><value>هذا المصروف ملغى بالفعل.</value></data>
   <data name="Nav_Expenses" xml:space="preserve"><value>المصاريف</value></data>
+  <data name="Nav_ProfitLoss" xml:space="preserve"><value>الأرباح والخسائر</value></data>
 </root>

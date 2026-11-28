@@ -228,3 +228,49 @@ describe('VAT return periods', () => {
     expect(quarterRange(-1, new Date(2027, 1, 3))).toEqual({ from: '2026-10-01', to: '2026-12-31' })
   })
 })
+
+describe('profit and loss', () => {
+  const pl = {
+    from: '2026-10-01',
+    to: '2026-11-30',
+    currencyCode: 'USD',
+    currencyNotation: '$',
+    salesCount: 40,
+    salesInclVat: 1110,
+    vat: 110,
+    netSales: 1000,
+    discounts: 25,
+    costOfGoods: 600,
+    grossProfit: 400,
+    grossMarginPercent: 40,
+    expenses: 650,
+    netProfit: -250,
+    expensesByCategory: [
+      { category: 'Rent', amount: 500 },
+      { category: 'Electricity & generator', amount: 150 },
+    ],
+    months: [
+      { month: '2026-10', netSales: 400, costOfGoods: 240, expenses: 300, netProfit: -140 },
+      { month: '2026-11', netSales: 600, costOfGoods: 360, expenses: 350, netProfit: -110 },
+    ],
+    estimatedCostLines: 3,
+    missingCostLines: 2,
+  }
+
+  it('reads as a statement, calls a negative result a loss, and warns about guessed and missing costs', async () => {
+    open('/reports/profit-loss?from=2026-10-01&to=2026-11-30')
+    api.routes['GET /api/v1/reports/profit-loss'] = () => json(pl)
+
+    const statement = await screen.findByRole('region', { name: 'Statement' })
+    expect(within(statement).getByText('Net sales')).toBeInTheDocument()
+    expect(within(statement).getByText('Cost of goods sold')).toBeInTheDocument()
+    expect(within(statement).getByText('Rent')).toBeInTheDocument()
+    expect(within(statement).getByText('Net loss')).toBeInTheDocument()
+    expect(within(statement).getAllByText(/250\.00/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/^40(.0)?% margin$/)).toBeInTheDocument()
+    expect(screen.getByText(/3 sale line\(s\) are from before costs were saved/)).toBeInTheDocument()
+    expect(screen.getByText(/2 sale line\(s\) are products with no cost price/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/reports/profit-loss?') && c.url.includes('from=2026-10-01'))).toBe(true)
+  })
+})

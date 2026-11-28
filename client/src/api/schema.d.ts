@@ -3266,6 +3266,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profit and loss of the local days `from` to `to` in the main currency: sales less VAT, less cost of goods, less expenses.
+         *                 Every plan, any period (the owner's choice), like the VAT return.
+         */
+        get: operations["getProfitLoss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit-loss.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The profit and loss statement as a CSV. */
+        get: operations["downloadProfitLossCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -6980,6 +7017,86 @@ export interface components {
             lastLoginAt?: string | null;
             /** @description An admin set the PIN: Web.Api.Account.Contracts.ChangePinRequest.CurrentPin is not asked for until it has been replaced. */
             mustChangePin: boolean;
+        };
+        ProfitLossCategoryDto: {
+            category: string;
+            /** Format: double */
+            amount: number;
+        };
+        /** @description Profit and loss of a period, in the shop's main currency (other currencies converted at today's rates). */
+        ProfitLossDto: {
+            /** @description `yyyy-MM-dd`, local days, both inclusive. */
+            from: string;
+            to: string;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts counted (void ones are left out).
+             */
+            salesCount: number;
+            /**
+             * Format: double
+             * @description What customers paid, after discounts, VAT included.
+             */
+            salesInclVat: number;
+            /**
+             * Format: double
+             * @description The VAT inside the sales (owed to the state).
+             */
+            vat: number;
+            /**
+             * Format: double
+             * @description Sales less their VAT.
+             */
+            netSales: number;
+            /**
+             * Format: double
+             * @description Discounts given (already taken off the sales).
+             */
+            discounts: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            grossProfit: number;
+            /**
+             * Format: double
+             * @description Gross profit as a percentage of net sales; 0 without sales.
+             */
+            grossMarginPercent: number;
+            /**
+             * Format: double
+             * @description Recorded expenses, before their VAT when the shop could claim it back.
+             */
+            expenses: number;
+            /** Format: double */
+            netProfit: number;
+            /** @description Largest first. */
+            expensesByCategory: components["schemas"]["ProfitLossCategoryDto"][];
+            /** @description One row per calendar month the period touches, oldest first. */
+            months: components["schemas"]["ProfitLossMonthDto"][];
+            /**
+             * Format: int32
+             * @description Sale lines from before costs were saved with the sale: their cost is the product's cost price today.
+             */
+            estimatedCostLines: number;
+            /**
+             * Format: int32
+             * @description Sale lines whose product has no cost price: counted at no cost.
+             */
+            missingCostLines: number;
+        };
+        ProfitLossMonthDto: {
+            /** @description `yyyy-MM`. */
+            month: string;
+            /** Format: double */
+            netSales: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            expenses: number;
+            /** Format: double */
+            netProfit: number;
         };
         /** @description Body of a cancellation. */
         PurchaseCancelRequest: {
@@ -19312,6 +19429,110 @@ export interface operations {
         };
     };
     downloadVatReportCsv: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProfitLoss: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLossDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadProfitLossCsv: {
         parameters: {
             query: {
                 from: string;

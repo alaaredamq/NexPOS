@@ -14,6 +14,12 @@ const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./ReportsPage')).default }),
       },
       {
+        // Profit and loss: every plan, any period.
+        path: 'reports/profit-loss',
+        loader: () => loadNamespaces('reports', 'common').then(() => null),
+        lazy: async () => ({ Component: (await import('./ProfitLossPage')).default }),
+      },
+      {
         // The VAT return: every plan, any period.
         path: 'reports/vat',
         loader: () => loadNamespaces('reports', 'common').then(() => null),

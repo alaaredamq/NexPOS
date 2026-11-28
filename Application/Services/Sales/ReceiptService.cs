@@ -77,6 +77,7 @@ public class ReceiptService : IReceiptService
                     receiptItem.VatTreatment = itemRequest.VatTreatment;
                 }
 
+                receiptItem.UnitCost = itemRequest.UnitCost;
                 receiptItem.Notes = itemRequest.Notes;
                 receipt.ReceiptItems.Add(receiptItem);
             }

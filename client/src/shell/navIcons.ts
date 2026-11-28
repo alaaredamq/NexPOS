@@ -39,6 +39,8 @@ const NAV_ICON_PATHS: Record<string, string> = {
   'fa-list': 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   // A banknote: running costs.
   'fa-money-bill-wave': 'M3 7h18v10H3z M12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5 M6.5 10v.01 M17.5 14v.01',
+  // A rising line: profit and loss.
+  'fa-chart-line': 'M4 20V4 M4 20h16 M7 15l4-4 3 3 5-6',
 }
 
 const FALLBACK = 'M12 13a1 1 0 100-2 1 1 0 000 2z'

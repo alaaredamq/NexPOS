@@ -170,6 +170,12 @@ public class ReceiptItem : ISSoftDeletable, IEntityBase<int>
     /// <summary>The line's VAT as sold (standard, zero-rated, exempt); null on a receipt without VAT. <see cref="TaxRate"/> holds the rate as a fraction.</summary>
     public Core.Enum.VatTreatment? VatTreatment { get; set; }
 
+    /// <summary>
+    /// The product's cost price per unit at the moment of the sale, in the receipt's currency: profit and loss uses it, so a later
+    /// change of the cost price never rewrites past profit. Null on receipts from before it was kept, and for a product without a cost.
+    /// </summary>
+    public decimal? UnitCost { get; set; }
+
     public string? Notes { get; set; }
 
     #region Navigation Properties

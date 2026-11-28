@@ -73,6 +73,8 @@ public class ReceiptItemRequest
     /// <summary>With <see cref="CreateReceiptRequest.TaxIncluded"/>: the VAT inside what was paid for the line.</summary>
     public decimal TaxAmount { get; set; }
     public Core.Enum.VatTreatment? VatTreatment { get; set; }
+    /// <summary>The cost price per unit at the moment of sale, in the receipt's currency (for profit and loss).</summary>
+    public decimal? UnitCost { get; set; }
     public string? Notes { get; set; }
 }
 

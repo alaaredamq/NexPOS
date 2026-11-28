@@ -392,6 +392,17 @@ namespace Application.Services.Sales
                         var vat = await WorkOutVatAsync(cartItems, finalTotal, request.CurrencyId);
                         var taxAmount = vat?.Vat.Total ?? 0m;
 
+                        // Each line keeps the product's cost price of today, in the sale's currency, so profit and loss never
+                        // changes when the cost price is updated later.
+                        var currencies = await _dbContext.Currencies.AsNoTracking().ToListAsync();
+                        var saleCurrency = currencies.FirstOrDefault(c => c.Id == request.CurrencyId);
+                        decimal? CostOf(CartItem ci)
+                        {
+                            if (ci.Product?.CostPrice is not { } cost || saleCurrency is null) return null;
+                            var productCurrency = currencies.FirstOrDefault(c => c.Id == ci.Product.CurrencyId);
+                            return productCurrency is null ? null : Math.Round(PriceRules.ConvertViaUsd(cost, productCurrency, saleCurrency), 4);
+                        }
+
                         // The subtotal is what the lines add up to, so the receipt reads items -> discount -> total.
                         // Any cash-rounding edit the cashier made to the total shows as its own adjustment line
                         // (Receipt.GetAdjustment) instead of being folded into the subtotal.
@@ -446,6 +457,7 @@ namespace Application.Services.Sales
                                     TaxRate = vat?.Vat.Lines[index].Rate ?? 0,
                                     TaxAmount = vat?.Vat.Lines[index].Vat ?? 0,
                                     VatTreatment = vat?.Vat.Lines[index].Treatment,
+                                    UnitCost = CostOf(ci),
                                     Notes = null
                                 };
                             }).ToList(),

@@ -95,6 +95,26 @@ public sealed class ReportsController : ApiControllerBase
     public async Task<IActionResult> VatCsv([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
         => Range(from, to, planLimited: false) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
 
+    /// <summary>Profit and loss of the local days <c>from</c> to <c>to</c> in the main currency: sales less VAT, less cost of goods, less expenses.
+    /// Every plan, any period (the owner's choice), like the VAT return.</summary>
+    [HttpGet("profit-loss")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [ProducesResponseType<ProfitLossDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "getProfitLoss")]
+    public async Task<ActionResult<ProfitLossDto>> ProfitLoss([FromServices] IProfitLossApiService profitLoss, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
+        => Range(from, to, planLimited: false) is { } bad ? bad : await profitLoss.ReportAsync(from, to);
+
+    /// <summary>The profit and loss statement as a CSV.</summary>
+    [HttpGet("profit-loss.csv")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [Produces("text/csv", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "downloadProfitLossCsv")]
+    public async Task<IActionResult> ProfitLossCsv([FromServices] IProfitLossApiService profitLoss, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
+        => Range(from, to, planLimited: false) is { } bad ? bad : File(await profitLoss.CsvAsync(from, to), "text/csv", $"profit-loss_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+
     private ObjectResult? Range(DateOnly from, DateOnly to, bool planLimited = true)
     {
         if (to < from) return ValidationFailure("to", _text["Rep_RangeBackwards"].Value);

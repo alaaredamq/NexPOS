@@ -378,6 +378,7 @@ else
 builder.Services.AddScoped<Application.IServices.Purchasing.IPurchaseService, Application.Services.Purchasing.PurchaseService>();
 builder.Services.AddScoped<Application.Services.Reports.IVatReturnService, Application.Services.Reports.VatReturnService>();
 builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Application.Services.Finance.ExpenseService>();
+builder.Services.AddScoped<Application.Services.Reports.IProfitLossService, Application.Services.Reports.ProfitLossService>();
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer
