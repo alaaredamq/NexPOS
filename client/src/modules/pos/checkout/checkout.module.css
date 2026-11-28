@@ -415,3 +415,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Part paid now: the rest goes on the customer's account */
+.callout[data-tone='debt'] {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.callout[data-tone='debt'] strong {
+  color: var(--color-warning);
+}

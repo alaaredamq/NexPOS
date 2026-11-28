@@ -139,10 +139,19 @@ public sealed class PosSaleService : IPosSaleService
                 ?? throw new PosRuleException(StatusCodes.Status409Conflict, PosCodes.CustomerNotFound, "Pos_CustomerNotFound", "customerId");
         }
 
+        // A sale on account may be part paid now: that part is a real payment, by a real method, and smaller than the total.
+        var paysPartNow = request.AddToDebt && request.PaidNow is > 0;
         if (request.AddToDebt)
         {
             if (customerId is null)
                 throw new PosRuleException(StatusCodes.Status400BadRequest, PosCodes.DebtRequiresCustomer, "Pos_DebtRequiresCustomer", "customerId");
+            if (paysPartNow)
+            {
+                if (Math.Round(request.PaidNow!.Value, 2) >= Math.Round(request.TotalAmount, 2))
+                    throw new PosRuleException(StatusCodes.Status400BadRequest, PosCodes.InvalidAmount, "Pos_PaidNowCoversTotal", "paidNow");
+                if (!(await _checkout.GetPaymentMethodsAsync()).Any(m => m.Id == request.PaymentMethodId))
+                    throw new PosRuleException(StatusCodes.Status400BadRequest, PosCodes.PaymentMethodInvalid, "Pos_PaymentMethodInvalid", "paymentMethodId");
+            }
         }
         else if (!(await _checkout.GetPaymentMethodsAsync()).Any(m => m.Id == request.PaymentMethodId))
         {
@@ -205,8 +214,10 @@ public sealed class PosSaleService : IPosSaleService
                 TotalAmount = request.TotalAmount,
                 PaymentMethodId = request.PaymentMethodId,
                 AddToDebt = request.AddToDebt,
+                PaidNow = paysPartNow ? request.PaidNow : null,
+                // A reference belongs to money paid now: none for a sale wholly on account.
                 PaymentReference = onlineReference
-                    ?? (request.AddToDebt || string.IsNullOrWhiteSpace(request.PaymentReference) ? null : request.PaymentReference.Trim()),
+                    ?? ((request.AddToDebt && !paysPartNow) || string.IsNullOrWhiteSpace(request.PaymentReference) ? null : request.PaymentReference.Trim()),
                 WalletPaymentRequestId = request.WalletPaymentRequestId,
                 DiscountAmount = built.DiscountAmount,
                 DiscountPercentage = built.DiscountPercentage,
@@ -293,6 +304,7 @@ public sealed class PosSaleService : IPosSaleService
             CustomerId = customer?.Id,
             CustomerName = customer is null ? null : $"{customer.FirstName} {customer.LastName}".Trim(),
             AddedToDebt = addedToDebt,
+            DebtAmount = response.DebtAmount,
             Replayed = false,
             CashDrawerSessionId = drawerSessionId,
             ReceiptPrinted = response.ReceiptPrinted,
@@ -317,7 +329,7 @@ public sealed class PosSaleService : IPosSaleService
     /// <summary>What makes two requests "the same sale" - everything that changes money, nothing that is a retry flag.</summary>
     private static string Fingerprint(PosCheckoutRequest r)
     {
-        var json = JsonSerializer.Serialize(new { r.Cart, r.CustomerId, r.PaymentMethodId, r.AddToDebt, r.TotalAmount, r.WalletPaymentRequestId });
+        var json = JsonSerializer.Serialize(new { r.Cart, r.CustomerId, r.PaymentMethodId, r.AddToDebt, r.TotalAmount, r.WalletPaymentRequestId, r.PaidNow });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 

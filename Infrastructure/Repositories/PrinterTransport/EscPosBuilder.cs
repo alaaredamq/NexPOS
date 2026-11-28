@@ -272,7 +272,16 @@ public class EscPosBuilder : IEscPosBuilder
 
         // Payment
         Separator();
-        if (!string.IsNullOrEmpty(receipt.PaymentMethod?.Name))
+        // Settled more than one way (part paid now, the rest on the customer's account): one row per way, e.g. "Cash: 30.00" and
+        // "Customer Debt: 70.00", instead of one method and "Paid".
+        var payments = receipt.ReceiptPayments?.Where(p => !p.IsDeleted).ToList() ?? [];
+        var split = payments.Count > 1;
+        if (split)
+        {
+            foreach (var payment in payments)
+                Row($"{payment.PaymentMethod?.Name ?? "Payment"}:", Money(payment.Amount));
+        }
+        else if (!string.IsNullOrEmpty(receipt.PaymentMethod?.Name))
             Row("Payment:", receipt.PaymentMethod.Name);
         // The provider's own number (a Whish transfer) when the cashier typed one. "TXN-..." is the till's internal id, not worth printing.
         var reference = receipt.ReceiptPayments?
@@ -280,7 +289,7 @@ public class EscPosBuilder : IEscPosBuilder
             .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r) && !r.StartsWith("TXN-", StringComparison.Ordinal));
         if (reference != null)
             Row("Ref:", reference);
-        if (receipt.AmountPaid > 0)
+        if (receipt.AmountPaid > 0 && !split)
             Row("Paid:", Money(receipt.AmountPaid));
         if (receipt.ChangeAmount > 0)
             Row("Change:", Money(receipt.ChangeAmount));

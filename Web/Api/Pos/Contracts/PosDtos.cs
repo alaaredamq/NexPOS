@@ -358,11 +358,17 @@ public sealed class PosCheckoutRequest
     /// <summary>Null or 0 is a walk-in customer.</summary>
     public int? CustomerId { get; set; }
 
-    /// <summary>Ignored when <see cref="AddToDebt"/> is true (the server resolves the system "Customer Debt" method itself).</summary>
+    /// <summary>Ignored when <see cref="AddToDebt"/> is true (the server resolves the system "Customer Debt" method itself), unless part of
+    /// the sale is paid now (<see cref="PaidNow"/>): then it is how that part is paid.</summary>
     public int PaymentMethodId { get; set; }
 
     /// <summary>Put the sale on the customer's account instead of collecting payment. Needs a real customer.</summary>
     public bool AddToDebt { get; set; }
+
+    /// <summary>With <see cref="AddToDebt"/>: the part the customer pays now, by <see cref="PaymentMethodId"/>; only the rest goes on the
+    /// account. Null or 0 puts the whole sale on the account; it must be less than the total. Not with an online Whish payment.</summary>
+    [Range(0, 1_000_000_000)]
+    public decimal? PaidNow { get; set; }
 
     /// <summary>The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
     /// method has <c>asksReference</c>; optional, but it is what lets the owner match the sale in the Whish app later.</summary>
@@ -444,6 +450,10 @@ public sealed record PosSaleDto
     public string? CustomerName { get; init; }
 
     public required bool AddedToDebt { get; init; }
+
+    /// <summary>What went on the customer's account: the total for a sale on account, the rest after <see cref="Paid"/> when part was
+    /// paid now (by <see cref="PaymentMethod"/>), 0 for a paid sale.</summary>
+    public decimal DebtAmount { get; init; }
 
     /// <summary>True: this response replays an earlier checkout with the same <c>idempotencyKey</c>; nothing was sold again.</summary>
     public required bool Replayed { get; init; }

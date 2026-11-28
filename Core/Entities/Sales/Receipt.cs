@@ -112,7 +112,8 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
 
     public decimal CalculateChangeAmount()
     {
-        ChangeAmount = AmountPaid - TotalAmount;
+        // A sale part paid now (the rest on the customer's account) paid less than the total: no change, never a negative one.
+        ChangeAmount = Math.Max(0m, AmountPaid - TotalAmount);
         return ChangeAmount;
     }
 

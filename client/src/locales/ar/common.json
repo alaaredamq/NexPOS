@@ -669,6 +669,7 @@
   "Pos_NameTooShort": "أدخل حرفين على الأقل.",
   "Pos_OrderNotFound": "لم يتم العثور على عملية البيع.",
   "Pos_PaymentMethodInvalid": "اختر طريقة دفع.",
+  "Pos_PaidNowCoversTotal": "المبلغ المدفوع الآن يغطي المجموع كاملًا: أكمل البيع كمدفوع.",
   "Pos_PhoneInvalid": "أدخل رقم هاتف صالحاً (20 حرفاً كحد أقصى).",
   "Pos_PriceBelowMinimum": "السعر {{1}} للمنتج {{0}} أقل من الحد الأدنى {{2}}.",
   "Pos_PriceNotAvailable": "السعر المحدد غير متاح للمنتج {{0}}.",

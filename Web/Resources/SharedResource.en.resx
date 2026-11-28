@@ -2429,6 +2429,7 @@
   <data name="Pos_OrderNotFound" xml:space="preserve"><value>That sale was not found.</value></data>
   <data name="Pos_PhoneInvalid" xml:space="preserve"><value>Enter a valid phone number (up to 20 characters).</value></data>
   <data name="Pos_PaymentMethodInvalid" xml:space="preserve"><value>Select a payment method.</value></data>
+  <data name="Pos_PaidNowCoversTotal" xml:space="preserve"><value>The amount paid now covers the whole total: complete the sale as paid instead.</value></data>
   <data name="Pos_PriceBelowMinimum" xml:space="preserve"><value>The price {1} for {0} is below the minimum of {2}.</value></data>
   <data name="Pos_PriceNotAvailable" xml:space="preserve"><value>The selected price is not available for {0}.</value></data>
   <data name="Pos_PrintFailed" xml:space="preserve"><value>Could not print. Check that the receipt printer is connected and selected in Settings &gt; Printers.</value></data>

@@ -6201,11 +6201,18 @@ export interface components {
             customerId?: number | null;
             /**
              * Format: int32
-             * @description Ignored when Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt is true (the server resolves the system "Customer Debt" method itself).
+             * @description Ignored when Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt is true (the server resolves the system "Customer Debt" method itself), unless part of
+             *                 the sale is paid now (Web.Api.Pos.Contracts.PosCheckoutRequest.PaidNow): then it is how that part is paid.
              */
             paymentMethodId?: number;
             /** @description Put the sale on the customer's account instead of collecting payment. Needs a real customer. */
             addToDebt?: boolean;
+            /**
+             * Format: double
+             * @description With Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt: the part the customer pays now, by Web.Api.Pos.Contracts.PosCheckoutRequest.PaymentMethodId; only the rest goes on the
+             *                 account. Null or 0 puts the whole sale on the account; it must be less than the total. Not with an online Whish payment.
+             */
+            paidNow?: number | null;
             /**
              * @description The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
              *                 method has `asksReference`; optional, but it is what lets the owner match the sale in the Whish app later.
@@ -6563,6 +6570,12 @@ export interface components {
             customerId?: number | null;
             customerName?: string | null;
             addedToDebt: boolean;
+            /**
+             * Format: double
+             * @description What went on the customer's account: the total for a sale on account, the rest after Web.Api.Pos.Contracts.PosSaleDto.Paid when part was
+             *                 paid now (by Web.Api.Pos.Contracts.PosSaleDto.PaymentMethod), 0 for a paid sale.
+             */
+            debtAmount?: number;
             /** @description True: this response replays an earlier checkout with the same `idempotencyKey`; nothing was sold again. */
             replayed: boolean;
             /**

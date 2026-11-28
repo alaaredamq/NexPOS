@@ -147,8 +147,18 @@ namespace Application.Services.Sales
                     "This checkout was already submitted. Please check the order history instead of retrying.");
             }
 
+            // A sale on account may be part paid now. Read before the delegate below, which swaps request.PaymentMethodId for the
+            // debt method and may run twice (a retried transient fault would then see the debt method as the paying one).
+            var paidNow = request.AddToDebt ? Math.Round(request.PaidNow ?? 0m, 2) : 0m;
+            var paidNowMethodId = request.PaymentMethodId;
+
             try
             {
+                if (paidNow < 0)
+                {
+                    throw new InvalidOperationException("The amount paid now cannot be negative.");
+                }
+
                 // The DbContext is configured with EnableRetryOnFailure, so its execution
                 // strategy may re-run this delegate on a transient fault. A user-initiated
                 // transaction must be created *inside* the strategy (SqlServerRetryingExecution
@@ -200,7 +210,18 @@ namespace Application.Services.Sales
                             throw new InvalidOperationException("The 'Customer Debt' payment method is not configured.");
                         }
 
-                        // The client never needs to know this id - it only sends AddToDebt.
+                        // Part paid now: that part is a real payment, so it needs a real method (never the debt method itself).
+                        if (paidNow > 0)
+                        {
+                            if (paidNowMethodId == debtPaymentMethod.Id
+                                || !(await _paymentMethodService.GetAllAsync()).Any(pm => pm.Id == paidNowMethodId))
+                            {
+                                throw new InvalidOperationException("Choose how the customer pays the part paid now.");
+                            }
+                        }
+
+                        // The client never needs to know this id - it only sends AddToDebt. The sale stays "on account" as a whole
+                        // (its receipt's method); a part paid now is its own payment line on the receipt.
                         request.PaymentMethodId = debtPaymentMethod.Id;
                     }
                     else if (debtPaymentMethod != null && request.PaymentMethodId == debtPaymentMethod.Id)
@@ -319,8 +340,19 @@ namespace Application.Services.Sales
                             $"Amount paid ({request.AmountPaid.Value:F2}) is less than the total ({finalTotal:F2}).");
                     }
 
-                    // Process payment with the final total
-                    var paymentResult = await ProcessPaymentAsync(finalTotal, request.PaymentMethodId);
+                    // A part-paid sale on account: the customer pays some now, the rest goes on the account. Paying all of it is a
+                    // normal sale, and the cashier should complete it as one (it would leave a 0 line on the account).
+                    if (paidNow > 0 && paidNow >= finalTotal)
+                    {
+                        throw new InvalidOperationException(
+                            $"The amount paid now ({paidNow:F2}) covers the whole total ({finalTotal:F2}): complete the sale as paid instead.");
+                    }
+                    var debtAmount = request.AddToDebt ? finalTotal - paidNow : 0m;
+
+                    // Process the payment: the part paid now by its method, else the whole total by the sale's method.
+                    var paymentResult = paidNow > 0
+                        ? await ProcessPaymentAsync(paidNow, paidNowMethodId)
+                        : await ProcessPaymentAsync(finalTotal, request.PaymentMethodId);
                     if (!paymentResult.Success)
                     {
                         throw new InvalidOperationException($"Payment failed: {paymentResult.Message}");
@@ -367,7 +399,14 @@ namespace Application.Services.Sales
                         // the order/stock changes too instead of leaving a sale with no debt
                         // record.
                         await _customerDebtService.AddSaleTransactionAsync(
-                            effectiveCustomerId!.Value, request.UserId, order.Id, finalTotal);
+                            effectiveCustomerId!.Value, request.UserId, order.Id, debtAmount);
+
+                        // The part paid now by Whish goes into the wallet like any Whish sale (a method with no wallet writes nothing).
+                        if (paidNow > 0 && _wallets != null)
+                        {
+                            await _wallets.RecordSaleAsync(paidNowMethodId, order.Id, paidNow, request.CurrencyId,
+                                request.PaymentReference, request.UserId, paymentRequestId: null);
+                        }
                     }
                     else if (_wallets != null)
                     {
@@ -418,7 +457,8 @@ namespace Application.Services.Sales
                             TaxAmount = taxAmount,
                             DiscountAmount = discountAmount,
                             TotalAmount = finalTotal,
-                            AmountPaid = request.AmountPaid ?? finalTotal,
+                            // Part paid now: what was paid; the rest is on the customer's account (no change is due).
+                            AmountPaid = paidNow > 0 ? paidNow : request.AmountPaid ?? finalTotal,
                             PaymentMethodId = request.PaymentMethodId,
                             CurrencyId = request.CurrencyId,
                             ExchangeRate = 1.0m,
@@ -461,19 +501,41 @@ namespace Application.Services.Sales
                                     Notes = null
                                 };
                             }).ToList(),
-                            Payments = new List<ReceiptPaymentRequest>
-                            {
-                                new ReceiptPaymentRequest
+                            // One line per way the sale was settled: the whole total by one method, or - part paid now - the part paid
+                            // by its method plus the rest on the customer's account. The drawer and the reports split money by these lines.
+                            Payments = paidNow > 0
+                                ? new List<ReceiptPaymentRequest>
                                 {
-                                    PaymentMethodId = request.PaymentMethodId,
-                                    Amount = finalTotal,
-                                    // The provider's own number when the cashier typed one (a Whish transfer), else the till's own id.
-                                    ReferenceNumber = string.IsNullOrWhiteSpace(request.PaymentReference)
-                                        ? paymentResult.TransactionId
-                                        : request.PaymentReference.Trim(),
-                                    Notes = null
+                                    new ReceiptPaymentRequest
+                                    {
+                                        PaymentMethodId = paidNowMethodId,
+                                        Amount = paidNow,
+                                        ReferenceNumber = string.IsNullOrWhiteSpace(request.PaymentReference)
+                                            ? paymentResult.TransactionId
+                                            : request.PaymentReference.Trim(),
+                                        Notes = null
+                                    },
+                                    new ReceiptPaymentRequest
+                                    {
+                                        PaymentMethodId = request.PaymentMethodId,
+                                        Amount = debtAmount,
+                                        ReferenceNumber = null,
+                                        Notes = null
+                                    }
                                 }
-                            }
+                                : new List<ReceiptPaymentRequest>
+                                {
+                                    new ReceiptPaymentRequest
+                                    {
+                                        PaymentMethodId = request.PaymentMethodId,
+                                        Amount = finalTotal,
+                                        // The provider's own number when the cashier typed one (a Whish transfer), else the till's own id.
+                                        ReferenceNumber = string.IsNullOrWhiteSpace(request.PaymentReference)
+                                            ? paymentResult.TransactionId
+                                            : request.PaymentReference.Trim(),
+                                        Notes = null
+                                    }
+                                }
                         };
                     
                         receipt = await _receiptService.CreateReceiptAsync(receiptRequest);
@@ -497,9 +559,11 @@ namespace Application.Services.Sales
                         TotalAmount = finalTotal,
                         PaidAmount = paymentResult.PaidAmount,
                         ChangeAmount = paymentResult.ChangeAmount,
-                        // Resolve the name from the cached payment-methods list rather than another DB hit.
+                        // Resolve the name from the cached payment-methods list rather than another DB hit. Part paid now: the method
+                        // that part was paid with (the rest is DebtAmount).
                         PaymentMethod = (await _paymentMethodService.GetAllAsync())
-                            .FirstOrDefault(pm => pm.Id == request.PaymentMethodId)?.Name ?? "Unknown",
+                            .FirstOrDefault(pm => pm.Id == (paidNow > 0 ? paidNowMethodId : request.PaymentMethodId))?.Name ?? "Unknown",
+                        DebtAmount = debtAmount,
                         OrderDate = order.OrderDate,
                         Status = "Completed",
                         ReceiptUrl = receipt != null ? $"/en/receipts/{receipt.Id}" : $"/Orders/Receipt/{order.Id}",
@@ -552,7 +616,9 @@ namespace Application.Services.Sales
                     // order, receipt, stock, drawer - are recorded separately and share this request id).
                     _auditTrail.LogBusiness(AuditActions.SaleCompleted,
                         $"Sale completed: {orderNumber}, receipt {receipt?.ReceiptNumber ?? "none"}, total {finalTotal:F2}, " +
-                        $"{cartItems.Count} line(s), paid by {response.PaymentMethod}{(request.AddToDebt ? " (added to customer debt)" : "")}",
+                        $"{cartItems.Count} line(s), " + (paidNow > 0
+                            ? $"{paidNow:F2} paid by {response.PaymentMethod}, {debtAmount:F2} added to customer debt"
+                            : $"paid by {response.PaymentMethod}{(request.AddToDebt ? " (added to customer debt)" : "")}"),
                         "Order", entityId: order.Id, entityLabel: orderNumber,
                         details: new
                         {
@@ -567,6 +633,7 @@ namespace Application.Services.Sales
                             currencyId = request.CurrencyId,
                             customerId = effectiveCustomerId,
                             addToDebt = request.AddToDebt,
+                            debtAmount,
                             cashDrawerSessionId,
                             discountAmount = cart.DiscountAmount,
                             discountPercentage = cart.DiscountPercentage,

@@ -669,6 +669,7 @@
   "Pos_NameTooShort": "Enter at least 2 letters.",
   "Pos_OrderNotFound": "That sale was not found.",
   "Pos_PaymentMethodInvalid": "Select a payment method.",
+  "Pos_PaidNowCoversTotal": "The amount paid now covers the whole total: complete the sale as paid instead.",
   "Pos_PhoneInvalid": "Enter a valid phone number (up to 20 characters).",
   "Pos_PriceBelowMinimum": "The price {{1}} for {{0}} is below the minimum of {{2}}.",
   "Pos_PriceNotAvailable": "The selected price is not available for {{0}}.",
