@@ -37,6 +37,8 @@ const NAV_ICON_PATHS: Record<string, string> = {
   'fa-tag': 'M3 12V4h8l9 9-8 8z M7.5 8h.01',
   'fa-credit-card': 'M3 6h18v12H3z M3 10h18 M7 15h3',
   'fa-list': 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
+  // A banknote: running costs.
+  'fa-money-bill-wave': 'M3 7h18v10H3z M12 14.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5 M6.5 10v.01 M17.5 14v.01',
 }
 
 const FALLBACK = 'M12 13a1 1 0 100-2 1 1 0 000 2z'

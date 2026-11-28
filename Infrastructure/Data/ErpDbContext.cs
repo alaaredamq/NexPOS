@@ -23,6 +23,7 @@ public class ErpDbContext : DbContext
     public DbSet<SupplierDebtTransaction> SupplierDebtTransactions { get; set; }
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseItem> PurchaseItems { get; set; }
+    public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Cart> Carts { get; set; }
     public DbSet<CartItem> CartItems { get; set; }
@@ -243,6 +244,22 @@ public class ErpDbContext : DbContext
             entity.HasIndex(p => new { p.SupplierId, p.PurchaseDate });
             entity.HasIndex(p => p.PurchaseDate);
             entity.Ignore(p => p.Number);
+        });
+
+        // Running costs. Restrict: the currency and the user who entered one stay readable.
+        modelBuilder.Entity<Core.Entities.Finance.Expense>(entity =>
+        {
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Category).HasMaxLength(60);
+            entity.Property(e => e.Payee).HasMaxLength(100);
+            entity.Property(e => e.Reference).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.PayeeVatNumber).HasMaxLength(50);
+            entity.Property(e => e.CancelReason).HasMaxLength(500);
+            entity.HasIndex(e => e.ExpenseDate);
+            entity.HasIndex(e => new { e.Category, e.ExpenseDate });
+            entity.Ignore(e => e.Number);
         });
 
         modelBuilder.Entity<PurchaseItem>(entity =>

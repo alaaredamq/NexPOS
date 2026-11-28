@@ -1164,6 +1164,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of expenses, newest first. `sort`: `date` (default), `amount`, `category`, `payee`. */
+        get: operations["listExpenses"];
+        put?: never;
+        /**
+         * Records an expense and moves the money (drawer or Whish wallet) in one transaction. 400 with a `code` when a rule is broken;
+         *                 409 `drawer_not_open` / `no_whish_wallet` when the money cannot come from where it was said to.
+         */
+        post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tiles: recorded expenses per currency and per category for the same filters. */
+        get: operations["getExpensesSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the form offers: categories (the usual ones, then the shop's own), currencies, and whether a Whish wallet is set up. */
+        get: operations["getExpenseOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The filtered expenses as a CSV. */
+        get: operations["exportExpenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getExpense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels an expense entered by mistake. The cash drop or wallet row stays: correct the drawer or the wallet by hand if the money did not leave. */
+        post: operations["cancelExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory": {
         parameters: {
             query?: never;
@@ -5051,6 +5156,125 @@ export interface components {
             /** Format: int32 */
             supplierId?: number | null;
         };
+        ExpenseCancelRequest: {
+            reason?: string | null;
+        };
+        ExpenseCategoryTotalDto: {
+            category: string;
+            currencyNotation: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            total: number;
+        };
+        ExpenseCurrencyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            notation: string;
+        };
+        ExpenseCurrencyTotalDto: {
+            currencyCode: string;
+            currencyNotation: string;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            vat: number;
+        };
+        /** @description An expense as the list and the details page show it. Money is in the expense's own currency. */
+        ExpenseDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `EXP-000001`. */
+            number: string;
+            /** Format: date-time */
+            expenseDate: string;
+            category: string;
+            payee?: string | null;
+            reference?: string | null;
+            notes?: string | null;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            currencyId: number;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: double
+             * @description The VAT inside Web.Api.Expenses.Contracts.ExpenseDto.Amount (0 when none).
+             */
+            vatAmount: number;
+            payeeVatNumber?: string | null;
+            /** @description `drawer`, `whish`, `bank` or `other`. */
+            paidFrom: string;
+            /** @description `recorded` or `cancelled`. */
+            status: string;
+            createdBy?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelledBy?: string | null;
+            cancelReason?: string | null;
+        };
+        /** @description What every list endpoint returns. */
+        ExpenseDtoPagedResult: {
+            items: components["schemas"]["ExpenseDto"][];
+            /**
+             * Format: int32
+             * @description Rows matching the filter across all pages.
+             */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        /** @description What the expense form offers. */
+        ExpenseOptionsDto: {
+            /** @description The usual categories, then the shop's own, most used first. */
+            categories: string[];
+            currencies: components["schemas"]["ExpenseCurrencyOptionDto"][];
+            /** Format: int32 */
+            defaultCurrencyId: number;
+            /** @description The shop has an active Whish wallet, so "paid by Whish" can take the money out of it. */
+            hasWhishWallet: boolean;
+        };
+        /** @description Body of a new expense. */
+        ExpenseRequest: {
+            /**
+             * Format: date
+             * @description The local day it was paid (`yyyy-MM-dd`); defaults to today.
+             */
+            expenseDate?: string | null;
+            category: string;
+            payee?: string | null;
+            reference?: string | null;
+            notes?: string | null;
+            /**
+             * Format: double
+             * @description VAT included; above zero.
+             */
+            amount: number;
+            /** Format: int32 */
+            currencyId: number;
+            /**
+             * Format: double
+             * @description The VAT inside the amount, from the bill. Ignored unless the shop is VAT-registered.
+             */
+            vatAmount?: number;
+            payeeVatNumber?: string | null;
+            /** @description `drawer` (a cash drop from the user's open drawer), `whish` (a withdrawal in the Whish wallet), `bank` or `other`. */
+            paidFrom: string;
+        };
+        /** @description The tiles above the list: recorded expenses per currency and per category, for the same filters (the status filter is ignored). */
+        ExpenseSummaryDto: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            cancelledCount: number;
+            totals: components["schemas"]["ExpenseCurrencyTotalDto"][];
+            /** @description Largest first. */
+            categories: components["schemas"]["ExpenseCategoryTotalDto"][];
+        };
         /** @description A row of the top-bar bell: an alert or a notification in one shape. */
         FeedItemDto: {
             /** @description Stable across polls (`alert-12` / `notification-5`): the UI dedupes toasts on it. */
@@ -8177,6 +8401,8 @@ export interface components {
             vatDueLbp: number;
             sales: components["schemas"]["VatReportCurrencyDto"][];
             purchases: components["schemas"]["VatReportCurrencyDto"][];
+            /** @description Expenses whose bill carried VAT (input VAT too). */
+            expenses: components["schemas"]["VatReportCurrencyDto"][];
             /**
              * Format: int32
              * @description Sales with VAT saved without an LBP figure (no LBP currency then): not in Web.Api.Reports.Contracts.VatReportDto.OutputVatLbp.
@@ -8186,7 +8412,7 @@ export interface components {
             purchasesMissingLbp: number;
             /**
              * Format: int32
-             * @description Purchases with VAT from a supplier with no VAT number saved: their VAT may not be reclaimable.
+             * @description Purchases and expenses with VAT but no VAT number of the supplier or payee: their VAT may not be reclaimable.
              */
             purchasesWithoutSupplierVatNumber: number;
         };
@@ -12968,6 +13194,377 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listExpenses: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDtoPagedResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpensesSummary: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseSummaryDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpenseOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOptionsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    exportExpenses: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

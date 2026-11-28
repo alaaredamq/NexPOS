@@ -15,21 +15,29 @@ namespace Application.Services.Reports;
 /// <param name="Total">What the documents add up to, VAT included.</param>
 public sealed record VatCurrencyTotal(int CurrencyId, string Code, string Notation, int Count, decimal Standard, decimal ZeroRated, decimal Exempt, decimal Vat, decimal Total);
 
-/// <summary>One sale or purchase in a VAT return, for the accountant's list.</summary>
+public enum VatDocumentKind { Sale, Purchase, Expense }
+
+/// <summary>One sale, purchase or expense in a VAT return, for the accountant's list.</summary>
 /// <param name="VatLbp">The VAT in Lebanese pounds as saved with the document; null when the shop had no LBP currency then.</param>
 public sealed record VatDocument(
-    DateTime DateUtc, bool IsSale, string Number, string? Counterparty, string? CounterpartyVatNumber, string? Reference,
-    string CurrencyCode, decimal Standard, decimal ZeroRated, decimal Exempt, decimal Vat, decimal Total, decimal? VatLbp);
+    DateTime DateUtc, VatDocumentKind Kind, string Number, string? Counterparty, string? CounterpartyVatNumber, string? Reference,
+    string CurrencyCode, decimal Standard, decimal ZeroRated, decimal Exempt, decimal Vat, decimal Total, decimal? VatLbp)
+{
+    public bool IsSale => Kind == VatDocumentKind.Sale;
+}
 
 /// <summary>
-/// A VAT return for a period: VAT collected on sales (output) minus VAT paid on purchases (input). The LBP figures add up what each
-/// document saved at its own day's rate (the owner's choice), so a later rate never changes a past return.
+/// A VAT return for a period: VAT collected on sales (output) minus VAT paid on purchases and expenses (input). The LBP figures add up
+/// what each document saved at its own day's rate (the owner's choice), so a later rate never changes a past return.
 /// </summary>
 /// <param name="SalesMissingLbp">Sales with VAT but no LBP figure (no LBP currency at the time): left out of <see cref="OutputVatLbp"/>.</param>
-/// <param name="PurchasesWithoutSupplierVatNumber">Purchases with VAT from a supplier with no VAT number saved: the VAT may not be reclaimable.</param>
+/// <param name="InputVatLbp">VAT paid on purchases and on expenses.</param>
+/// <param name="PurchasesMissingLbp">Purchases and expenses with VAT but no LBP figure.</param>
+/// <param name="PurchasesWithoutSupplierVatNumber">Purchases and expenses with VAT but no VAT number of the supplier or payee: the VAT may not be reclaimable.</param>
 public sealed record VatReturn(
     IReadOnlyList<VatCurrencyTotal> Sales,
     IReadOnlyList<VatCurrencyTotal> Purchases,
+    IReadOnlyList<VatCurrencyTotal> Expenses,
     decimal OutputVatLbp,
     decimal InputVatLbp,
     int SalesMissingLbp,
@@ -68,16 +76,24 @@ public sealed class VatReturnService(ErpDbContext db) : IVatReturnService
             .OrderBy(p => p.PurchaseDate)
             .ToListAsync();
 
-        var documents = receipts.Select(SaleOf).Concat(purchases.Select(PurchaseOf)).OrderBy(d => d.DateUtc).ToList();
+        // Expenses count only when their bill carried VAT; cancelled ones were entered by mistake.
+        var expenses = await db.Expenses.AsNoTracking()
+            .Include(e => e.Currency)
+            .Where(e => e.VatAmount != 0 && e.Status == Core.Entities.Finance.ExpenseStatus.Recorded && e.ExpenseDate >= fromUtc && e.ExpenseDate <= toUtc)
+            .OrderBy(e => e.ExpenseDate)
+            .ToListAsync();
+
+        var documents = receipts.Select(SaleOf).Concat(purchases.Select(PurchaseOf)).Concat(expenses.Select(ExpenseOf)).OrderBy(d => d.DateUtc).ToList();
 
         return new VatReturn(
-            Totals(documents.Where(d => d.IsSale), receipts.ToDictionary(r => r.ReceiptNumber, r => r.Currency)),
-            Totals(documents.Where(d => !d.IsSale), purchases.ToDictionary(p => p.Number, p => p.Currency)),
+            Totals(documents.Where(d => d.Kind == VatDocumentKind.Sale), receipts.ToDictionary(r => r.ReceiptNumber, r => r.Currency)),
+            Totals(documents.Where(d => d.Kind == VatDocumentKind.Purchase), purchases.ToDictionary(p => p.Number, p => p.Currency)),
+            Totals(documents.Where(d => d.Kind == VatDocumentKind.Expense), expenses.ToDictionary(e => e.Number, e => e.Currency)),
             receipts.Sum(r => r.TaxAmountLbp ?? 0),
-            purchases.Sum(p => p.VatAmountLbp ?? 0),
+            purchases.Sum(p => p.VatAmountLbp ?? 0) + expenses.Sum(e => e.VatAmountLbp ?? 0),
             receipts.Count(r => r.TaxAmount != 0 && r.TaxAmountLbp is null),
-            purchases.Count(p => p.VatAmount != 0 && p.VatAmountLbp is null),
-            purchases.Count(p => p.VatAmount != 0 && string.IsNullOrWhiteSpace(p.Supplier.VatNumber)),
+            purchases.Count(p => p.VatAmount != 0 && p.VatAmountLbp is null) + expenses.Count(e => e.VatAmountLbp is null),
+            purchases.Count(p => p.VatAmount != 0 && string.IsNullOrWhiteSpace(p.Supplier.VatNumber)) + expenses.Count(e => string.IsNullOrWhiteSpace(e.PayeeVatNumber)),
             documents);
     }
 
@@ -93,7 +109,7 @@ public sealed class VatReturnService(ErpDbContext db) : IVatReturnService
         decimal Paid(VatTreatment t) => lines.Select((l, i) => l.Treatment == t ? l.Gross - shares[i] : 0).Sum();
 
         var customer = !string.IsNullOrWhiteSpace(r.CustomerName) ? r.CustomerName : r.Customer is { } c ? $"{c.FirstName} {c.LastName}".Trim() : null;
-        return new VatDocument(r.ReceiptDate, true, r.ReceiptNumber, string.IsNullOrWhiteSpace(customer) ? null : customer, null, null,
+        return new VatDocument(r.ReceiptDate, VatDocumentKind.Sale, r.ReceiptNumber, string.IsNullOrWhiteSpace(customer) ? null : customer, null, null,
             r.Currency?.Code ?? "", Paid(VatTreatment.Standard) - r.TaxAmount, Paid(VatTreatment.ZeroRated), Paid(VatTreatment.Exempt),
             r.TaxAmount, r.TotalAmount, r.TaxAmountLbp);
     }
@@ -107,10 +123,15 @@ public sealed class VatReturnService(ErpDbContext db) : IVatReturnService
         decimal Net(VatTreatment t) => lines.Select((l, i) => l.Treatment == t ? l.Gross - shares[i] : 0).Sum();
 
         var standard = Net(VatTreatment.Standard) - (p.VatMode == PurchaseVatMode.Included ? p.VatAmount : 0);
-        return new VatDocument(p.PurchaseDate, false, p.Number, p.Supplier.Name,
+        return new VatDocument(p.PurchaseDate, VatDocumentKind.Purchase, p.Number, p.Supplier.Name,
             string.IsNullOrWhiteSpace(p.Supplier.VatNumber) ? null : p.Supplier.VatNumber, p.SupplierReference,
             p.Currency?.Code ?? "", standard, Net(VatTreatment.ZeroRated), Net(VatTreatment.Exempt), p.VatAmount, p.Total, p.VatAmountLbp);
     }
+
+    /// <summary>An expense's bill: all of it standard-rated (its VAT says so), the VAT inside the amount.</summary>
+    private static VatDocument ExpenseOf(Core.Entities.Finance.Expense e)
+        => new(e.ExpenseDate, VatDocumentKind.Expense, e.Number, e.Payee ?? e.Category, e.PayeeVatNumber, e.Reference,
+            e.Currency?.Code ?? "", e.Amount - e.VatAmount, 0, 0, e.VatAmount, e.Amount, e.VatAmountLbp);
 
     private static List<VatCurrencyTotal> Totals(IEnumerable<VatDocument> documents, Dictionary<string, Currency> currencyOf)
         => documents

@@ -82,6 +82,8 @@ public static class NavCatalog
         new NavPage("Wallet", "WhishWallet", "fa-wallet", SalesGroup, P(PermissionHelper.Permissions.PaymentMethods_View)),
 
         new NavPage("Customers", "Customers", "fa-users", null, P(PermissionHelper.Permissions.Customers_View)),
+        // Running costs (rent, salaries, the generator): every plan.
+        new NavPage("Expenses", "Nav_Expenses", "fa-money-bill-wave", null, P(PermissionHelper.Permissions.Expenses_View)),
 
         // Products
         new NavPage("Products", "Products", "fa-box", ProductsGroup, P(PermissionHelper.Permissions.Products_View)),

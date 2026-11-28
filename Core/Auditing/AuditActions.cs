@@ -38,6 +38,8 @@ public static class AuditActions
     public const string StockAdjusted = "StockAdjusted";
     public const string PurchaseReceived = "PurchaseReceived";
     public const string PurchaseCancelled = "PurchaseCancelled";
+    public const string ExpenseRecorded = "ExpenseRecorded";
+    public const string ExpenseCancelled = "ExpenseCancelled";
     public const string WalletCreated = "WalletCreated";
     public const string WalletMovement = "WalletMovement";
     public const string WalletChecked = "WalletChecked";

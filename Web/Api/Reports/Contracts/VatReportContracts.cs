@@ -28,12 +28,15 @@ public sealed record VatReportDto
 
     public required IReadOnlyList<VatReportCurrencyDto> Purchases { get; init; }
 
+    /// <summary>Expenses whose bill carried VAT (input VAT too).</summary>
+    public required IReadOnlyList<VatReportCurrencyDto> Expenses { get; init; }
+
     /// <summary>Sales with VAT saved without an LBP figure (no LBP currency then): not in <see cref="OutputVatLbp"/>.</summary>
     public required int SalesMissingLbp { get; init; }
 
     public required int PurchasesMissingLbp { get; init; }
 
-    /// <summary>Purchases with VAT from a supplier with no VAT number saved: their VAT may not be reclaimable.</summary>
+    /// <summary>Purchases and expenses with VAT but no VAT number of the supplier or payee: their VAT may not be reclaimable.</summary>
     public required int PurchasesWithoutSupplierVatNumber { get; init; }
 }
 

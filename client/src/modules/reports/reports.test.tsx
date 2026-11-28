@@ -187,6 +187,7 @@ describe('VAT return', () => {
     vatDueLbp: 600_000,
     sales: [{ currencyCode: 'USD', currencyNotation: '$', count: 12, standard: 90.09, zeroRated: 0, exempt: 25, vat: 9.91, total: 125 }],
     purchases: [{ currencyCode: 'USD', currencyNotation: '$', count: 2, standard: 36, zeroRated: 0, exempt: 10, vat: 3.96, total: 49.96 }],
+    expenses: [],
     salesMissingLbp: 0,
     purchasesMissingLbp: 0,
     purchasesWithoutSupplierVatNumber: 1,

@@ -377,6 +377,7 @@ else
     builder.Services.AddHttpClient<Application.Services.Sales.Whish.IWhishClient, Application.Services.Sales.Whish.WhishHttpClient>();
 builder.Services.AddScoped<Application.IServices.Purchasing.IPurchaseService, Application.Services.Purchasing.PurchaseService>();
 builder.Services.AddScoped<Application.Services.Reports.IVatReturnService, Application.Services.Reports.VatReturnService>();
+builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Application.Services.Finance.ExpenseService>();
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer

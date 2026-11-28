@@ -126,7 +126,10 @@ public class RoleAccessService : IRoleAccessService
         // The built-in roles used to get their grants from a dictionary in code. Copy that into the database
         // exactly once; after that the Users page owns them (re-seeding would undo every edit on restart).
         if (await _db.AppSettings.AnyAsync(s => s.Name == DefaultsSeededMarker))
+        {
+            await GrantAddedLaterAsync(permissions);
             return;
+        }
 
         var defaultRoleNames = PermissionHelper.DefaultRolePermissions.Keys.ToArray();
         var roles = await _db.Roles.Where(r => defaultRoleNames.Contains(r.Name)).ToListAsync();
@@ -149,7 +152,44 @@ public class RoleAccessService : IRoleAccessService
 
         _db.AppSettings.Add(new AppSetting(DefaultsSeededMarker, "true",
             "Built-in roles have been given their default permissions; the Users page manages them from here on.", "bool"));
+        // A fresh install got everything above, the permissions added later included.
+        foreach (var (marker, _) in AddedLater)
+            _db.AppSettings.Add(new AppSetting(marker, "true", "Added-later permissions given to the built-in roles.", "bool"));
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Permissions of a feature added after an install's roles were seeded: given once to the built-in roles that have them in
+    /// <see cref="PermissionHelper.DefaultRolePermissions"/> (Admin, Manager), so the feature is usable after the update without a trip
+    /// to the Users page. A marker per batch makes it a one-time grant: taking one away afterwards sticks.
+    /// </summary>
+    private static readonly (string Marker, string[] Names)[] AddedLater =
+    [
+        ("RoleDefaultsGranted.Expenses", [PermissionHelper.Permissions.Expenses_View, PermissionHelper.Permissions.Expenses_Manage]),
+    ];
+
+    private async Task GrantAddedLaterAsync(Dictionary<string, Permission> permissions)
+    {
+        foreach (var (marker, names) in AddedLater)
+        {
+            if (await _db.AppSettings.AnyAsync(s => s.Name == marker)) continue;
+
+            var roleNames = PermissionHelper.DefaultRolePermissions.Keys.ToArray();
+            var roles = await _db.Roles.Where(r => roleNames.Contains(r.Name)).ToListAsync();
+            foreach (var role in roles)
+            {
+                foreach (var name in names.Where(n => PermissionHelper.DefaultRolePermissions[role.Name].Contains(n)))
+                {
+                    var permissionId = permissions[name].Id;
+                    if (!await _db.RolePermissions.AnyAsync(rp => rp.RoleId == role.Id && rp.PermissionId == permissionId))
+                        _db.RolePermissions.Add(new RolePermission(role.Id, permissionId));
+                }
+            }
+
+            _db.AppSettings.Add(new AppSetting(marker, "true", "Added-later permissions given to the built-in roles.", "bool"));
+            await _db.SaveChangesAsync();
+            _cache.Clear();
+        }
     }
 
     /// <summary>

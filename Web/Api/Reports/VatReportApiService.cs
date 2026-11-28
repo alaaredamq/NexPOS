@@ -42,6 +42,7 @@ public sealed class VatReportApiService(IVatReturnService vat, IStoreSettingsSer
             VatDueLbp = report.VatDueLbp,
             Sales = report.Sales.Select(ToDto).ToList(),
             Purchases = report.Purchases.Select(ToDto).ToList(),
+            Expenses = report.Expenses.Select(ToDto).ToList(),
             SalesMissingLbp = report.SalesMissingLbp,
             PurchasesMissingLbp = report.PurchasesMissingLbp,
             PurchasesWithoutSupplierVatNumber = report.PurchasesWithoutSupplierVatNumber,
@@ -60,18 +61,19 @@ public sealed class VatReportApiService(IVatReturnService vat, IStoreSettingsSer
         Row("Period", Iso(from), Iso(to));
         Row();
         Row("Output VAT (sales), LBP", Number(report.OutputVatLbp));
-        Row("Input VAT (purchases), LBP", Number(report.InputVatLbp));
+        Row("Input VAT (purchases and expenses), LBP", Number(report.InputVatLbp));
         Row("VAT due, LBP", Number(report.VatDueLbp));
         Row();
         Row("Totals", "Currency", "Documents", "Standard excl. VAT", "Zero-rated", "Exempt", "VAT", "Total incl. VAT");
         foreach (var t in report.Sales) Row("Sales", t.Code, t.Count.ToString(Inv), Number(t.Standard), Number(t.ZeroRated), Number(t.Exempt), Number(t.Vat), Number(t.Total));
         foreach (var t in report.Purchases) Row("Purchases", t.Code, t.Count.ToString(Inv), Number(t.Standard), Number(t.ZeroRated), Number(t.Exempt), Number(t.Vat), Number(t.Total));
+        foreach (var t in report.Expenses) Row("Expenses", t.Code, t.Count.ToString(Inv), Number(t.Standard), Number(t.ZeroRated), Number(t.Exempt), Number(t.Vat), Number(t.Total));
         Row();
-        Row("Date", "Type", "Number", "Customer / supplier", "Supplier VAT number", "Supplier invoice", "Currency",
+        Row("Date", "Type", "Number", "Customer / supplier / payee", "Supplier VAT number", "Supplier invoice / bill", "Currency",
             "Standard excl. VAT", "Zero-rated", "Exempt", "VAT", "Total incl. VAT", "VAT LBP");
         foreach (var d in report.Documents)
         {
-            Row(d.DateUtc.UtcToLocal().ToString("yyyy-MM-dd", Inv), d.IsSale ? "Sale" : "Purchase", d.Number, d.Counterparty ?? "",
+            Row(d.DateUtc.UtcToLocal().ToString("yyyy-MM-dd", Inv), d.Kind.ToString(), d.Number, d.Counterparty ?? "",
                 d.CounterpartyVatNumber ?? "", d.Reference ?? "", d.CurrencyCode,
                 Number(d.Standard), Number(d.ZeroRated), Number(d.Exempt), Number(d.Vat), Number(d.Total), d.VatLbp is { } l ? Number(l) : "");
         }

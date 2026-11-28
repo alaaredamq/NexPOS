@@ -126,6 +126,7 @@ function Results({ report }: { report: VatReport }) {
 
       <CurrencyTable title={t('Vat_Sales')} rows={report.sales} empty={t('Vat_NoSales')} />
       <CurrencyTable title={t('Vat_Purchases')} rows={report.purchases} empty={t('Vat_NoPurchases')} />
+      <CurrencyTable title={t('Vat_Expenses')} rows={report.expenses} empty={t('Vat_NoExpenses')} />
     </div>
   )
 }

@@ -40,10 +40,10 @@ public static class AuditAreas
     {
         [AuditArea.Sales] = new(
             [AuditActions.SaleCompleted, AuditActions.SaleFailed, AuditActions.ReceiptFailed, AuditActions.ReceiptVoided,
-             AuditActions.OrderCancelled, AuditActions.SaleCustomerChanged],
-            ["Order", "Receipt", "ReceiptItem", "ReceiptPayment", "Discount", "PaymentMethod", "Currency", "ExchangeRate", "Tax", "TaxRate"],
+             AuditActions.OrderCancelled, AuditActions.SaleCustomerChanged, AuditActions.ExpenseRecorded, AuditActions.ExpenseCancelled],
+            ["Order", "Receipt", "ReceiptItem", "ReceiptPayment", "Discount", "PaymentMethod", "Currency", "ExchangeRate", "Tax", "TaxRate", "Expense"],
             ["/api/v1/orders", "/api/v1/receipts", "/api/v1/discounts", "/api/v1/payment-methods", "/api/v1/currencies",
-             "/api/v1/exchange-rates", "/api/v1/taxes", "/app/orders", "/app/receipts", "/app/discounts",
+             "/api/v1/exchange-rates", "/api/v1/taxes", "/api/v1/expenses", "/app/orders", "/app/receipts", "/app/discounts", "/app/expenses",
              "/Orders", "/Receipts", "/Discounts", "/PaymentMethods", "/Currency", "/ExchangeRates", "/Tax"]),
 
         [AuditArea.Pos] = new(
