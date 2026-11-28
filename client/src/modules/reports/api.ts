@@ -38,3 +38,20 @@ export const reportsApi = {
   csv: (range: Range) => http.download('/reports/sales.csv', { query: { ...range } }),
   pdf: (range: Range) => http.download('/reports/sales.pdf', { query: { ...range } }),
 }
+
+export type VatReport = Schemas['VatReportDto']
+export type VatReportCurrency = Schemas['VatReportCurrencyDto']
+
+/** The VAT return of a period (every plan, any length). */
+export function useVatReport(range: Range) {
+  return useQuery({
+    queryKey: ['reports', 'vat', range] as const,
+    queryFn: ({ signal }) => http.get<VatReport>('/reports/vat', { query: { ...range }, signal }),
+    enabled: range.from !== '' && range.to !== '',
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const vatReportApi = {
+  csv: (range: Range) => http.download('/reports/vat.csv', { query: { ...range } }),
+}

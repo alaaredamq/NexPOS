@@ -45,6 +45,7 @@ public static class SpaMigration
             ["Discounts"] = "/app/discounts",
             ["ExchangeRates"] = "/app/currency/exchange-rates",
             ["PaymentMethods"] = "/app/payment-methods",
+            ["VatReport"] = "/app/reports/vat",
         };
 
     public static bool IsMigrated(string controller) => Migrated.ContainsKey(controller);

@@ -40,6 +40,9 @@ public class Purchase : BaseEntity, IEntityBase<int>
     /// <summary>The VAT the shop paid on the purchase (input VAT it can reclaim): added to <see cref="Total"/> or inside it, per <see cref="VatMode"/>.</summary>
     public decimal VatAmount { get; set; }
 
+    /// <summary><see cref="VatAmount"/> in Lebanese pounds at the rate of the day the purchase was entered; null when the shop had no LBP currency.</summary>
+    public decimal? VatAmountLbp { get; set; }
+
     /// <summary>What the purchase costs the shop: subtotal minus discount, plus VAT when the invoice adds it on top.</summary>
     public decimal Total { get; set; }
 

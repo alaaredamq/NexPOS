@@ -1748,6 +1748,9 @@ namespace Infrastructure.Migrations
                     b.Property<decimal>("VatAmount")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("VatAmountLbp")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("VatMode")
                         .HasColumnType("INTEGER");
 

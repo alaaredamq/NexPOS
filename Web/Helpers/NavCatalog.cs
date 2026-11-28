@@ -97,6 +97,8 @@ public static class NavCatalog
 
         // Reports: every report of the shop lives here (sales now; VAT and profit & loss as they land).
         new NavPage("Reports", "SalesReport", "fa-chart-bar", ReportsGroup, P(PermissionHelper.Permissions.Reports_View)),
+        // The VAT return: every plan, any period (VAT is owed whatever the plan).
+        new NavPage("VatReport", "Nav_VatReport", "fa-percentage", ReportsGroup, P(PermissionHelper.Permissions.Reports_View)),
         // The closed drawer sessions and their Z reports (a cashier sees only their own).
         new NavPage("CashDrawerHistory", "Nav_ZReports", "fa-clipboard-list", ReportsGroup, P(PermissionHelper.Permissions.Sales_View, PermissionHelper.Permissions.Sales_Manage)),
 

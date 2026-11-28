@@ -110,11 +110,7 @@ namespace Application.Services.Sales
                 .ToList();
             var vat = VatMath.Included(lines, lines.Sum(l => l.Gross) - paidTotal, settings.VatRatePercent);
 
-            var currencies = await _dbContext.Currencies.AsNoTracking().ToListAsync();
-            var sale = currencies.FirstOrDefault(c => c.Id == currencyId);
-            var lbp = currencies.FirstOrDefault(c => c.Code == "LBP" && c.IsActive);
-            decimal? inLbp = sale is null || lbp is null ? null : Math.Round(PriceRules.ConvertViaUsd(vat.Total, sale, lbp), 0, MidpointRounding.AwayFromZero);
-            return (vat, inLbp);
+            return (vat, await Application.Services.Vat.VatLbp.ConvertAsync(_dbContext, vat.Total, currencyId));
         }
 
         /// <summary>

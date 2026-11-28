@@ -69,6 +69,9 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
         var admin = await Admin();
 
         Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/sales?from=2026-10-01&to=2026-10-07"))).StatusCode);
+        // The VAT return is not a "longer report": VAT is owed whatever the plan, so Basic gets a whole quarter.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/vat?from=2026-07-01&to=2026-09-30"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/vat.csv?from=2026-07-01&to=2026-09-30"))).StatusCode);
         foreach (var url in new[] { "/api/v1/reports/sales?from=2026-10-01&to=2026-10-08", "/api/v1/reports/sales.csv?from=2026-10-01&to=2026-10-31" })
         {
             var response = await admin.SendAsync(Json(HttpMethod.Get, url));

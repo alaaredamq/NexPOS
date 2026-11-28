@@ -3124,6 +3124,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VAT return of the local days `from` to `to`: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
+         *                 Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.
+         */
+        get: operations["getVatReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The VAT return as a CSV for the accountant: the totals, then every sale and purchase of the period with its split. */
+        get: operations["downloadVatReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -8090,6 +8127,68 @@ export interface components {
             /** Format: int32 */
             roleId: number;
             isActive: boolean;
+        };
+        /** @description Sales or purchases of one currency. */
+        VatReportCurrencyDto: {
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts or purchases counted.
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description Standard-rated, before VAT.
+             */
+            standard: number;
+            /** Format: double */
+            zeroRated: number;
+            /** Format: double */
+            exempt: number;
+            /** Format: double */
+            vat: number;
+            /**
+             * Format: double
+             * @description VAT included.
+             */
+            total: number;
+        };
+        /**
+         * @description The VAT return of a period: VAT collected on sales minus VAT paid on purchases. Amounts are per currency as the documents were made;
+         *     the LBP figures add up what each document saved at its own day's rate.
+         */
+        VatReportDto: {
+            /** @description `yyyy-MM-dd`, local days, both inclusive. */
+            from: string;
+            to: string;
+            /** @description Whether the shop is VAT-registered now (an unregistered shop's report is empty unless it was registered before). */
+            registered: boolean;
+            /** @description The shop's VAT number now. */
+            vatNumber?: string | null;
+            /** Format: double */
+            outputVatLbp: number;
+            /** Format: double */
+            inputVatLbp: number;
+            /**
+             * Format: double
+             * @description Output minus input: to pay for the period, or (negative) to carry forward.
+             */
+            vatDueLbp: number;
+            sales: components["schemas"]["VatReportCurrencyDto"][];
+            purchases: components["schemas"]["VatReportCurrencyDto"][];
+            /**
+             * Format: int32
+             * @description Sales with VAT saved without an LBP figure (no LBP currency then): not in Web.Api.Reports.Contracts.VatReportDto.OutputVatLbp.
+             */
+            salesMissingLbp: number;
+            /** Format: int32 */
+            purchasesMissingLbp: number;
+            /**
+             * Format: int32
+             * @description Purchases with VAT from a supplier with no VAT number saved: their VAT may not be reclaimable.
+             */
+            purchasesWithoutSupplierVatNumber: number;
         };
         WalletBalanceDto: {
             /** Format: int32 */
@@ -18560,6 +18659,110 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getVatReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadVatReportCsv: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };

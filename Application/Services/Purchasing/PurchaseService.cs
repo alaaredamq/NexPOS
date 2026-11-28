@@ -118,6 +118,7 @@ public class PurchaseService : IPurchaseService
             DiscountAmount = discount,
             VatMode = vatMode,
             VatAmount = vatAmount,
+            VatAmountLbp = vatMode == PurchaseVatMode.None ? null : await Application.Services.Vat.VatLbp.ConvertAsync(_db, vatAmount, supplier.CurrencyId),
             Total = total,
             AmountPaid = request.AmountPaid,
             Status = PurchaseStatus.Received,

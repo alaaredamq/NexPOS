@@ -49,8 +49,8 @@ public static class VatMath
         return new VatBreakdown(results, Math.Round(total, 2, MidpointRounding.AwayFromZero));
     }
 
-    /// <summary>A discount split over the lines by what they sell for, cent-rounded, the last line taking what rounding leaves.</summary>
-    private static decimal[] ShareDiscount(IReadOnlyList<VatLineInput> lines, decimal discount)
+    /// <summary>A discount split over the lines by what they sell for, cent-rounded, the last line taking what rounding leaves (a negative one is a surcharge).</summary>
+    public static decimal[] ShareDiscount(IReadOnlyList<VatLineInput> lines, decimal discount)
     {
         var gross = lines.Sum(l => l.Gross);
         discount = gross <= 0 ? 0 : Math.Min(discount, gross);

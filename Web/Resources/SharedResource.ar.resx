@@ -2531,4 +2531,5 @@
   <data name="Plan_ReportsWeek" xml:space="preserve"><value>تعرض الخطة الأساسية تقارير لمدة 7 أيام كحد أقصى. اختر فترة أقصر، أو قم بالترقية إلى Pro لأي فترة.</value></data>
   <data name="Plan_LongerPeriods" xml:space="preserve"><value>آخر 7 أيام. الشهر والربع والسنة وكل الفترات: متوفرة في Pro.</value></data>
   <data name="Set_VatNumberRequired" xml:space="preserve"><value>أدخل الرقم الضريبي للمتجر: يجب أن يظهر على الإيصالات الخاضعة للضريبة.</value></data>
+  <data name="Nav_VatReport" xml:space="preserve"><value>التصريح الضريبي</value></data>
 </root>

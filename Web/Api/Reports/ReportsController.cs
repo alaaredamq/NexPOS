@@ -75,12 +75,32 @@ public sealed class ReportsController : ApiControllerBase
         return File(pdf, "application/pdf", name);
     }
 
-    private ObjectResult? Range(DateOnly from, DateOnly to)
+    /// <summary>The VAT return of the local days <c>from</c> to <c>to</c>: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
+    /// Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.</summary>
+    [HttpGet("vat")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [ProducesResponseType<VatReportDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "getVatReport")]
+    public async Task<ActionResult<VatReportDto>> Vat([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
+        => Range(from, to, planLimited: false) is { } bad ? bad : await vat.ReportAsync(from, to);
+
+    /// <summary>The VAT return as a CSV for the accountant: the totals, then every sale and purchase of the period with its split.</summary>
+    [HttpGet("vat.csv")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [Produces("text/csv", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "downloadVatReportCsv")]
+    public async Task<IActionResult> VatCsv([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
+        => Range(from, to, planLimited: false) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+
+    private ObjectResult? Range(DateOnly from, DateOnly to, bool planLimited = true)
     {
         if (to < from) return ValidationFailure("to", _text["Rep_RangeBackwards"].Value);
         if (to.DayNumber - from.DayNumber >= MaxRangeDays) return ValidationFailure("to", _text["Rep_RangeTooLong", MaxRangeDays].Value);
         // Basic covers a week: any 7 days, in the past or this week.
-        if (to.DayNumber - from.DayNumber >= PlanRules.BasicReportDays && !_license.GetState().Includes(ProFeature.Reports))
+        if (planLimited && to.DayNumber - from.DayNumber >= PlanRules.BasicReportDays && !_license.GetState().Includes(ProFeature.Reports))
             return PlanUpgradeRequired(ProFeature.Reports);
         return null;
     }

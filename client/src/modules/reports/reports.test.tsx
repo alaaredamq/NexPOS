@@ -175,3 +175,55 @@ describe('reports on the Basic plan', () => {
     expect(api.calls.some((c) => c.url.includes('/reports/sales?'))).toBe(false)
   })
 })
+
+describe('VAT return', () => {
+  const vat = {
+    from: '2026-10-01',
+    to: '2026-10-31',
+    registered: true,
+    vatNumber: '123456-601',
+    outputVatLbp: 1_000_000,
+    inputVatLbp: 400_000,
+    vatDueLbp: 600_000,
+    sales: [{ currencyCode: 'USD', currencyNotation: '$', count: 12, standard: 90.09, zeroRated: 0, exempt: 25, vat: 9.91, total: 125 }],
+    purchases: [{ currencyCode: 'USD', currencyNotation: '$', count: 2, standard: 36, zeroRated: 0, exempt: 10, vat: 3.96, total: 49.96 }],
+    salesMissingLbp: 0,
+    purchasesMissingLbp: 0,
+    purchasesWithoutSupplierVatNumber: 1,
+  }
+
+  it('asks for the period in the URL and shows output, input and due VAT in LBP with the per-currency split', async () => {
+    open('/reports/vat?from=2026-10-01&to=2026-10-31')
+    api.routes['GET /api/v1/reports/vat'] = () => json(vat)
+
+    expect(await screen.findByText('600,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('1,000,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('400,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('VAT to pay')).toBeInTheDocument()
+    expect(screen.getByText(/VAT No\. 123456-601/)).toBeInTheDocument()
+    expect(screen.getByText(/may not be reclaimable/)).toBeInTheDocument()
+    expect(screen.getAllByText(/9\.91/).length).toBeGreaterThan(0)
+    expect(api.calls.some((c) => c.url.includes('/reports/vat?') && c.url.includes('from=2026-10-01') && c.url.includes('to=2026-10-31'))).toBe(true)
+  })
+
+  it('calls a negative balance a credit and tells an unregistered shop where to turn VAT on', async () => {
+    open('/reports/vat?from=2026-10-01&to=2026-10-31')
+    api.routes['GET /api/v1/reports/vat'] = () => json({ ...vat, registered: false, vatDueLbp: -50_000, purchasesWithoutSupplierVatNumber: 0 })
+
+    expect(await screen.findByText('VAT credit to carry forward')).toBeInTheDocument()
+    expect(screen.getByText('50,000 LBP')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Store settings' })).toHaveAttribute('href', '/settings/store')
+  })
+})
+
+describe('VAT return periods', () => {
+  it('builds calendar months and quarters, across a year boundary too', async () => {
+    const { monthRange, quarterRange } = await import('./range')
+    const nov = new Date(2026, 10, 28)
+    expect(monthRange(0, nov)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(monthRange(-1, nov)).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    expect(quarterRange(0, nov)).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+    expect(quarterRange(-1, nov)).toEqual({ from: '2026-07-01', to: '2026-09-30' })
+    expect(quarterRange(-1, new Date(2027, 1, 3))).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+  })
+})
