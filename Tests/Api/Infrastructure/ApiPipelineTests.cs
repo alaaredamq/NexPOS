@@ -380,13 +380,21 @@ public sealed class ApiPipelineTests
         Assert.Contains("Users.View", permissions);
         Assert.Equal(permissions.OrderBy(p => p, StringComparer.Ordinal), permissions);
 
-        var items = session.GetProperty("nav").EnumerateArray().SelectMany(s => s.GetProperty("items").EnumerateArray()).ToList();
+        var items = NavPages(session);
         var page = items.Single(i => i.GetProperty("key").GetString() == "POS");  // the last page to be migrated (P4)
         Assert.Equal("/app/pos", page.GetProperty("spaPath").GetString());
         Assert.Equal("/en/POS", page.GetProperty("legacyPath").GetString());
         Assert.Equal("/app/pos", page.GetProperty("href").GetString());   // migrated: the sidebar links to the SPA; the Razor page stays reachable at legacyPath
         Assert.True(page.GetProperty("migrated").GetBoolean());
         Assert.Equal("/app/cash-drawer", items.Single(i => i.GetProperty("key").GetString() == "CashDrawer").GetProperty("spaPath").GetString());
+
+        // The menu is a tree: POS at the top, Taxes under Settings, then Money.
+        var nav = session.GetProperty("nav").EnumerateArray().ToList();
+        Assert.Equal("POS", nav[0].GetProperty("key").GetString());
+        var settings = nav.Single(n => n.GetProperty("key").GetString() == "Settings" && n.GetProperty("children").GetArrayLength() > 0);
+        var money = settings.GetProperty("children").EnumerateArray().Single(n => n.GetProperty("key").GetString() == "Money");
+        Assert.Contains(money.GetProperty("children").EnumerateArray(), n => n.GetProperty("item").GetProperty("key").GetString() == "Tax");
+        Assert.Contains(nav, n => n.GetProperty("key").GetString() == "Reports" && n.GetProperty("children").GetArrayLength() > 0);
 
         Assert.False(session.GetProperty("license").GetProperty("allowsSales").GetBoolean()); // no licence file in the test host
         // The banner text is composed on the server (LicenseMessageHelper) so the Razor and React banners cannot drift apart.
@@ -407,8 +415,7 @@ public sealed class ApiPipelineTests
 
         var session = await Body(await cashier.GetAsync("/api/v1/session"));
 
-        var keys = session.GetProperty("nav").EnumerateArray()
-            .SelectMany(s => s.GetProperty("items").EnumerateArray()).Select(i => i.GetProperty("key").GetString()).ToList();
+        var keys = NavPages(session).Select(i => i.GetProperty("key").GetString()).ToList();
         Assert.Contains("POS", keys);
         Assert.Contains("Products", keys);
         Assert.DoesNotContain("Users", keys);
@@ -426,10 +433,25 @@ public sealed class ApiPipelineTests
 
         Assert.Equal("ar", session.GetProperty("language").GetString());
         Assert.Equal("rtl", session.GetProperty("direction").GetString());
-        var users = session.GetProperty("nav").EnumerateArray()
-            .SelectMany(s => s.GetProperty("items").EnumerateArray()).Single(i => i.GetProperty("key").GetString() == "Users");
+        var users = NavPages(session).Single(i => i.GetProperty("key").GetString() == "Users");
         Assert.Equal("/ar/Users", users.GetProperty("legacyPath").GetString());
         Assert.NotEqual(users.GetProperty("labelKey").GetString(), users.GetProperty("label").GetString());
+    }
+
+    /// <summary>Every page of the session's menu tree (the <c>item</c> of each page entry, at any depth), in menu order.</summary>
+    private static List<JsonElement> NavPages(JsonElement session)
+    {
+        var pages = new List<JsonElement>();
+        void Walk(JsonElement nodes)
+        {
+            foreach (var node in nodes.EnumerateArray())
+            {
+                if (node.TryGetProperty("item", out var item) && item.ValueKind == JsonValueKind.Object) pages.Add(item);
+                else Walk(node.GetProperty("children"));
+            }
+        }
+        Walk(session.GetProperty("nav"));
+        return pages;
     }
 
     [Fact]

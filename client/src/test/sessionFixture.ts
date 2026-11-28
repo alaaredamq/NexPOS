@@ -1,4 +1,4 @@
-import type { NavItem, NavSection, Session } from '@/api/types'
+import type { NavItem, NavNode, Session } from '@/api/types'
 
 export function navItem(key: string, overrides: Partial<NavItem> = {}): NavItem {
   const kebab = key.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
@@ -18,8 +18,20 @@ export function navItem(key: string, overrides: Partial<NavItem> = {}): NavItem 
   }
 }
 
-export function section(key: string, items: NavItem[]): NavSection {
-  return { key, labelKey: key, label: key, items }
+/** A page entry of the menu tree. */
+export function pageNode(item: NavItem): NavNode {
+  return { key: item.key, labelKey: item.labelKey, label: item.label, icon: item.icon, item, children: [] }
+}
+
+/** A menu group holding pages and / or sub-groups (`section('Settings', [users, section('Money', [taxes])])`). */
+export function section(key: string, entries: (NavItem | NavNode)[]): NavNode {
+  return {
+    key,
+    labelKey: key,
+    label: key,
+    icon: 'fa-cog',
+    children: entries.map((entry) => ('children' in entry ? entry : pageNode(entry))),
+  }
 }
 
 /** A cashier-sized session: POS, Orders (migrated) and Notifications. Override pieces per test. */

@@ -74,18 +74,28 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
         };
     }
 
-    private List<NavSectionDto> BuildNav(ClaimsPrincipal principal, string language)
+    /// <summary>
+    /// The menu tree from the pages this user may open: each page goes under its groups (made on first use), so a group
+    /// shows where its first visible page is and a group with no visible page never appears.
+    /// </summary>
+    private List<NavNodeDto> BuildNav(ClaimsPrincipal principal, string language)
     {
-        var visible = NavCatalog.VisibleTo(principal);
         var plan = _license.GetState().Plan;
-        var sections = new List<NavSectionDto>();
+        var root = new NavBranch(null);
 
-        foreach (var section in NavCatalog.Sections)
+        foreach (var page in NavCatalog.VisibleTo(principal))
         {
-            var items = visible.Where(p => p.Section == section).Select(page =>
+            var branch = root;
+            foreach (var group in NavCatalog.TrailOf(page)) branch = branch.Group(group);
+
+            branch.Entries.Add(new NavNodeDto
             {
-                var migrated = SpaMigration.IsMigrated(page.Controller);
-                return new NavItemDto
+                Key = page.Controller,
+                LabelKey = page.LabelKey,
+                Label = _localizer[page.LabelKey].Value,
+                Icon = page.Icon,
+                Children = Array.Empty<NavNodeDto>(),
+                Item = new NavItemDto
                 {
                     Key = page.Controller,
                     LabelKey = page.LabelKey,
@@ -95,20 +105,45 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
                     AlsoActiveOn = page.AlsoActiveOn ?? Array.Empty<string>(),
                     SpaPath = SpaMigration.PlannedPath(page.Controller),
                     LegacyPath = SpaMigration.LegacyPath(page.Controller, language),
-                    Migrated = migrated,
+                    Migrated = SpaMigration.IsMigrated(page.Controller),
                     Href = SpaMigration.HrefFor(page.Controller, language),
                     Feature = page.Feature?.ToString(),
                     Locked = page.IsLockedOn(plan),
-                };
-            }).ToList();
-
-            if (items.Count == 0) continue; // a section the user has nothing in is not shown, as in the Razor rail
-
-            var labelKey = NavCatalog.SectionLabelKey(section);
-            sections.Add(new NavSectionDto { Key = section.ToString(), LabelKey = labelKey, Label = _localizer[labelKey].Value, Items = items });
+                },
+            });
         }
 
-        return sections;
+        return root.ToNodes(_localizer);
+    }
+
+    /// <summary>A group being filled while the menu tree is built; its entries are pages (finished) and sub-groups (still filling).</summary>
+    private sealed class NavBranch(NavGroup? group)
+    {
+        public readonly List<object> Entries = new();
+
+        public NavBranch Group(NavGroup child)
+        {
+            var existing = Entries.OfType<NavBranch>().FirstOrDefault(b => b._group?.Key == child.Key);
+            if (existing is not null) return existing;
+            var created = new NavBranch(child);
+            Entries.Add(created);
+            return created;
+        }
+
+        private readonly NavGroup? _group = group;
+
+        public List<NavNodeDto> ToNodes(IStringLocalizer localizer) => Entries.Select(entry => entry switch
+        {
+            NavBranch b => new NavNodeDto
+            {
+                Key = b._group!.Key,
+                LabelKey = b._group.LabelKey,
+                Label = localizer[b._group.LabelKey].Value,
+                Icon = b._group.Icon,
+                Children = b.ToNodes(localizer),
+            },
+            _ => (NavNodeDto)entry,
+        }).ToList();
     }
 
     private LicenseSummaryDto BuildLicense()

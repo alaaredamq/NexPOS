@@ -697,18 +697,20 @@
   <data name="CashDrawer" xml:space="preserve">
     <value>درج النقد</value>
   </data>
-  <data name="NavSectionSales" xml:space="preserve">
-    <value>المبيعات</value>
-  </data>
-  <data name="NavSectionCatalog" xml:space="preserve">
-    <value>الكتالوج والعملاء</value>
-  </data>
-  <data name="NavSectionInsights" xml:space="preserve">
-    <value>التحليلات</value>
-  </data>
-  <data name="NavSectionAdmin" xml:space="preserve">
-    <value>الإدارة</value>
-  </data>
+  <data name="NavGroup_Sales" xml:space="preserve"><value>المبيعات</value></data>
+  <data name="NavGroup_Products" xml:space="preserve"><value>المنتجات</value></data>
+  <data name="NavGroup_Stock" xml:space="preserve"><value>المخزون والمشتريات</value></data>
+  <data name="NavGroup_Reports" xml:space="preserve"><value>التقارير</value></data>
+  <data name="NavGroup_Settings" xml:space="preserve"><value>الإعدادات</value></data>
+  <data name="NavGroup_Money" xml:space="preserve"><value>المال</value></data>
+  <data name="Nav_ZReports" xml:space="preserve"><value>تقارير Z</value></data>
+  <data name="Nav_StoreSettings" xml:space="preserve"><value>إعدادات المتجر</value></data>
+  <data name="Nav_Currencies" xml:space="preserve"><value>العملات</value></data>
+  <data name="Nav_ExchangeRates" xml:space="preserve"><value>أسعار الصرف</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>الضرائب</value></data>
+  <data name="Nav_Discounts" xml:space="preserve"><value>الخصومات</value></data>
+  <data name="Nav_PaymentMethods" xml:space="preserve"><value>طرق الدفع</value></data>
+  <data name="Nav_CodeLists" xml:space="preserve"><value>قوائم الرموز</value></data>
   <data name="Open" xml:space="preserve">
     <value>فتح</value>
   </data>

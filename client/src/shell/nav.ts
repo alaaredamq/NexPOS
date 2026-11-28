@@ -1,4 +1,4 @@
-import type { NavItem, NavSection, Session } from '@/api/types'
+import type { NavItem, NavNode, Session } from '@/api/types'
 
 /** The router `basename` (vite `base`); `session.nav[].spaPath` is an absolute URL path including it. */
 export const SPA_BASE = '/app'
@@ -10,21 +10,36 @@ export function toRouterPath(spaPath: string): string {
 }
 
 export interface FlatNavItem extends NavItem {
+  /** The top-level group the page sits under (`Sales`, `Settings`); empty for a top-level page. */
   sectionKey: string
+  /** The page's groups as one label, outermost first (`Settings › Money`); empty for a top-level page. */
   sectionLabel: string
+  /** The keys of the groups the page sits in, outermost first. */
+  groupKeys: string[]
   /** `spaPath` as a router path. */
   routerPath: string
 }
 
-export function flattenNav(sections: readonly NavSection[]): FlatNavItem[] {
-  return sections.flatMap((section) =>
-    section.items.map((item) => ({
-      ...item,
-      sectionKey: section.key,
-      sectionLabel: section.label,
-      routerPath: toRouterPath(item.spaPath),
-    })),
-  )
+/** Every page of the menu tree, in menu order, each with the groups above it. */
+export function flattenNav(nodes: readonly NavNode[]): FlatNavItem[] {
+  const out: FlatNavItem[] = []
+  const walk = (list: readonly NavNode[], trail: NavNode[]) => {
+    for (const node of list) {
+      if (node.item) {
+        out.push({
+          ...node.item,
+          sectionKey: trail[0]?.key ?? '',
+          sectionLabel: trail.map((group) => group.label).join(' › '),
+          groupKeys: trail.map((group) => group.key),
+          routerPath: toRouterPath(node.item.spaPath),
+        })
+      } else {
+        walk(node.children, [...trail, node])
+      }
+    }
+  }
+  walk(nodes, [])
+  return out
 }
 
 /** Same segment-boundary rule as the old rail: `/pos` must not light up `/pos-display`. */

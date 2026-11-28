@@ -117,7 +117,8 @@ describe('product history page', () => {
     const router = mount('/products/7/history?page=2', ['Products.View', 'Orders.View'])
     await screen.findByText('Sold in total')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sales' }))
+    // Within the page: the rail has a "Sales" group button too.
+    fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Sales' }))
 
     await waitFor(() => expect(router.state.location.search).toBe('?kind=sales'))
     await waitFor(() => expect(calls.some((url) => url.includes('/history?') && url.includes('kind=sales') && url.includes('page=1'))).toBe(true))

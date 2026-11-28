@@ -697,18 +697,20 @@
   <data name="CashDrawer" xml:space="preserve">
     <value>Cash Drawer</value>
   </data>
-  <data name="NavSectionSales" xml:space="preserve">
-    <value>Sales</value>
-  </data>
-  <data name="NavSectionCatalog" xml:space="preserve">
-    <value>Catalog &amp; People</value>
-  </data>
-  <data name="NavSectionInsights" xml:space="preserve">
-    <value>Insights</value>
-  </data>
-  <data name="NavSectionAdmin" xml:space="preserve">
-    <value>Administration</value>
-  </data>
+  <data name="NavGroup_Sales" xml:space="preserve"><value>Sales</value></data>
+  <data name="NavGroup_Products" xml:space="preserve"><value>Products</value></data>
+  <data name="NavGroup_Stock" xml:space="preserve"><value>Stock &amp; purchasing</value></data>
+  <data name="NavGroup_Reports" xml:space="preserve"><value>Reports</value></data>
+  <data name="NavGroup_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="NavGroup_Money" xml:space="preserve"><value>Money</value></data>
+  <data name="Nav_ZReports" xml:space="preserve"><value>Z reports</value></data>
+  <data name="Nav_StoreSettings" xml:space="preserve"><value>Store settings</value></data>
+  <data name="Nav_Currencies" xml:space="preserve"><value>Currencies</value></data>
+  <data name="Nav_ExchangeRates" xml:space="preserve"><value>Exchange rates</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>Taxes</value></data>
+  <data name="Nav_Discounts" xml:space="preserve"><value>Discounts</value></data>
+  <data name="Nav_PaymentMethods" xml:space="preserve"><value>Payment methods</value></data>
+  <data name="Nav_CodeLists" xml:space="preserve"><value>Code lists</value></data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>

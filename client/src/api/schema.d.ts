@@ -2397,6 +2397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/whish/requests/{id}/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The payment link as a QR code (SVG) for the customer to scan with their phone. Drawn on the till, so it works without any outside
+         *     service. 404 while the request has no link (Whish refused it). Not cached: each request has its own link.
+         */
+        get: operations["getWhishPaymentRequestQr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/whish/requests/{id}/cancel": {
         parameters: {
             query?: never;
@@ -5315,14 +5335,22 @@ export interface components {
             /** @description The shop's plan does not include this page: show it with a lock; the route shows the upgrade screen. */
             locked: boolean;
         };
-        NavSectionDto: {
-            /** @description `Sales`, `Catalog`, `Insights` or `Admin`. */
+        /**
+         * @description One entry of the menu tree: a page (Web.Api.Session.Contracts.NavNodeDto.Item set, no children) or a group of entries (Web.Api.Session.Contracts.NavNodeDto.Item null).
+         *     Groups nest up to three levels (Settings, then Money, then Taxes); a group the user has nothing in is left out.
+         */
+        NavNodeDto: {
+            /** @description The page's key (Web.Api.Session.Contracts.NavItemDto.Key) or the group's (`Sales`, `Reports`, `Money`). */
             key: string;
             /** @description Key in the shared resources / the SPA's `common` namespace. */
             labelKey: string;
             /** @description Already localized for this response. */
             label: string;
-            items: components["schemas"]["NavItemDto"][];
+            /** @description Font Awesome class of the Razor rail (`fa-box`); the SPA maps it to its own icon set. */
+            icon: string;
+            item?: components["schemas"]["NavItemDto"];
+            /** @description A group's entries, in menu order; empty for a page. */
+            children: components["schemas"]["NavNodeDto"][];
         };
         /** @description What the bell polls: the newest items and the unread total. */
         NotificationFeedDto: {
@@ -7355,8 +7383,8 @@ export interface components {
              *     The full catalogue is generated into `client/src/api/permissions.ts`.
              */
             permissions: string[];
-            /** @description The rail / Ctrl+K palette, already filtered to what the user may open, grouped by section, in rail order. */
-            nav: components["schemas"]["NavSectionDto"][];
+            /** @description The rail / Ctrl+K palette as a tree (pages and groups), already filtered to what the user may open, in menu order. */
+            nav: components["schemas"]["NavNodeDto"][];
             license: components["schemas"]["LicenseSummaryDto"];
             branding: components["schemas"]["BrandingDto"];
             /** @description The language this response was localized in: `en` or `ar`. */
@@ -16310,6 +16338,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getWhishPaymentRequestQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };

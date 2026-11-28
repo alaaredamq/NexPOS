@@ -16,8 +16,8 @@ public sealed record SessionDto
     /// </summary>
     public required IReadOnlyList<string> Permissions { get; init; }
 
-    /// <summary>The rail / Ctrl+K palette, already filtered to what the user may open, grouped by section, in rail order.</summary>
-    public required IReadOnlyList<NavSectionDto> Nav { get; init; }
+    /// <summary>The rail / Ctrl+K palette as a tree (pages and groups), already filtered to what the user may open, in menu order.</summary>
+    public required IReadOnlyList<NavNodeDto> Nav { get; init; }
 
     public required LicenseSummaryDto License { get; init; }
 
@@ -60,9 +60,13 @@ public sealed record SessionRoleDto
     public required string Name { get; init; }
 }
 
-public sealed record NavSectionDto
+/// <summary>
+/// One entry of the menu tree: a page (<see cref="Item"/> set, no children) or a group of entries (<see cref="Item"/> null).
+/// Groups nest up to three levels (Settings, then Money, then Taxes); a group the user has nothing in is left out.
+/// </summary>
+public sealed record NavNodeDto
 {
-    /// <summary><c>Sales</c>, <c>Catalog</c>, <c>Insights</c> or <c>Admin</c>.</summary>
+    /// <summary>The page's key (<see cref="NavItemDto.Key"/>) or the group's (<c>Sales</c>, <c>Reports</c>, <c>Money</c>).</summary>
     public required string Key { get; init; }
 
     /// <summary>Key in the shared resources / the SPA's <c>common</c> namespace.</summary>
@@ -71,7 +75,14 @@ public sealed record NavSectionDto
     /// <summary>Already localized for this response.</summary>
     public required string Label { get; init; }
 
-    public required IReadOnlyList<NavItemDto> Items { get; init; }
+    /// <summary>Font Awesome class of the Razor rail (<c>fa-box</c>); the SPA maps it to its own icon set.</summary>
+    public required string Icon { get; init; }
+
+    /// <summary>The page, for a page entry; null for a group.</summary>
+    public NavItemDto? Item { get; init; }
+
+    /// <summary>A group's entries, in menu order; empty for a page.</summary>
+    public required IReadOnlyList<NavNodeDto> Children { get; init; }
 }
 
 public sealed record NavItemDto

@@ -46,6 +46,15 @@ describe('nav helpers', () => {
     expect(findCurrent(items, '/pos/checkout')?.key).toBe('POS')
     expect(findCurrent(items, '/other')).toBeUndefined()
   })
+  it('flattens the menu tree in order, each page with the groups above it', () => {
+    const items = flattenNav([
+      section('Top', [navItem('Orders')]).children[0]!,
+      section('Settings', [navItem('Users'), section('Money', [navItem('Tax')]), navItem('Backup')]),
+    ])
+    expect(items.map((i) => i.key)).toEqual(['Orders', 'Users', 'Tax', 'Backup'])
+    expect(items[0]).toMatchObject({ sectionKey: '', sectionLabel: '', groupKeys: [] })
+    expect(items[2]).toMatchObject({ sectionKey: 'Settings', sectionLabel: 'Settings › Money', groupKeys: ['Settings', 'Money'], routerPath: '/tax' })
+  })
   it('lands on the POS when the role has it, else the first page, else nowhere', () => {
     expect(landingPath(makeSession())).toBe('/pos')
     expect(landingPath(makeSession({ nav: [section('Sales', [navItem('Orders')])] }))).toBe('/orders')

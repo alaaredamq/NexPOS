@@ -33,11 +33,17 @@ const NAV_ICON_PATHS: Record<string, string> = {
     'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
   'fa-key': 'M15 8a4 4 0 11-3.9 4.9L3 21v-3h3v-3h3l2.1-2.1A4 4 0 0115 8z M16 9.5h.01',
   'fa-clipboard-list': 'M9 4h6v3H9z M7 5.5H5v15h14v-15h-2 M9 11h6 M9 15h6',
+  'fa-exchange-alt': 'M4 8h14 M14 4l4 4-4 4 M20 16H6 M10 12l-4 4 4 4',
+  'fa-tag': 'M3 12V4h8l9 9-8 8z M7.5 8h.01',
+  'fa-credit-card': 'M3 6h18v12H3z M3 10h18 M7 15h3',
+  'fa-list': 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
 }
 
 const FALLBACK = 'M12 13a1 1 0 100-2 1 1 0 000 2z'
 
 export const MENU_ICON = 'M3 6h18 M3 12h18 M3 18h18'
+/** A group row's disclosure arrow: points along the reading direction closed, down open (NavRail.module.css turns it). */
+export const CHEVRON_ICON = 'M9 6l6 6-6 6'
 export const BELL_ICON = NAV_ICON_PATHS['fa-bell']!
 export const SEARCH_ICON = ICON_PATHS.search
 

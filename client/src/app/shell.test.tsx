@@ -124,6 +124,32 @@ describe('shell', () => {
     expect(within(rail).getByRole('link', { name: /Orders/ })).toHaveAttribute('aria-current', 'page')
   })
 
+  it('nests the rail three levels deep, opens the current page groups and folds a group on click', async () => {
+    localStorage.removeItem('coduo.nav.open')
+    const tax = navItem('Tax', { label: 'Taxes', migrated: true, href: '/app/tax' })
+    const users = navItem('Users', { label: 'Users', migrated: true, href: '/app/users' })
+    signedIn(makeSession({ nav: [section('Sales', [navItem('Orders')]), section('Settings', [users, section('Money', [tax])])] }))
+    mount('/tax', [{ path: 'tax', element: <p>taxes page</p> }])
+
+    expect(await screen.findByText('taxes page')).toBeInTheDocument()
+    const rail = screen.getByRole('navigation', { name: 'Navigation' })
+    // The groups above the current page open by themselves; a group without it stays closed.
+    expect(within(rail).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(rail).getByRole('button', { name: 'Money' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(rail).getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(rail).queryByRole('link', { name: /Orders/ })).not.toBeInTheDocument()
+    expect(within(rail).getByRole('link', { name: /Taxes/ })).toHaveAttribute('aria-current', 'page')
+    // The top bar names the page's place in the menu.
+    expect(screen.getByText('Settings › Money')).toBeInTheDocument()
+
+    fireEvent.click(within(rail).getByRole('button', { name: 'Settings' }))
+    expect(within(rail).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(rail).queryByRole('link', { name: /Taxes/ })).not.toBeInTheDocument()
+
+    fireEvent.click(within(rail).getByRole('button', { name: 'Sales' }))
+    expect(within(rail).getByRole('link', { name: /Orders/ })).toBeInTheDocument()
+  })
+
   it('shows the user, the drawer chip and the unread count', async () => {
     signedIn()
     mount('/orders', [{ path: 'orders', element: <p>orders page</p> }])

@@ -214,8 +214,16 @@ public sealed class ApiConventionTests
         => Assert.All(SpaMigration.Migrated.Values, p => Assert.StartsWith("/app/", p));
 
     [Fact]
-    public void Every_nav_page_is_in_a_section_the_session_knows()
-        => Assert.All(NavCatalog.All, page => Assert.Contains(page.Section, NavCatalog.Sections));
+    public void Every_nav_page_is_in_a_group_the_catalog_knows()
+        => Assert.All(NavCatalog.All.Where(p => p.Group is not null), page => Assert.NotNull(NavCatalog.FindGroup(page.Group)));
+
+    [Fact]
+    public void The_menu_is_at_most_three_levels_deep()
+        => Assert.All(NavCatalog.All, page => Assert.InRange(NavCatalog.TrailOf(page).Count, 0, 2));
+
+    [Fact]
+    public void Every_group_parent_is_a_group_the_catalog_knows()
+        => Assert.All(NavCatalog.Groups.Where(g => g.Parent is not null), g => Assert.NotNull(NavCatalog.FindGroup(g.Parent)));
 
     // ---- generated permissions.ts ----------------------------------------------------------------------------------
 

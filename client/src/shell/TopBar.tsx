@@ -32,7 +32,7 @@ export function TopBar() {
       )}
 
       <div className={styles.titleBlock}>
-        {current && <div className={styles.eyebrow}>{current.sectionLabel}</div>}
+        {current?.sectionLabel && <div className={styles.eyebrow}>{current.sectionLabel}</div>}
         <h1 className={styles.title}>{current?.label ?? branding.appName}</h1>
       </div>
 
