@@ -132,6 +132,7 @@ public sealed class SupplierApiService : ISupplierApiService
             IsActive = request.IsActive,
             CurrencyId = request.CurrencyId,
             DiscountRate = request.DiscountRate,
+            VatNumber = Clean(request.VatNumber),
         };
 
         var created = await _suppliers.CreateAsync(supplier);
@@ -149,6 +150,7 @@ public sealed class SupplierApiService : ISupplierApiService
             IsActive = request.IsActive,
             CurrencyId = request.CurrencyId,
             DiscountRate = request.DiscountRate,
+            VatNumber = Clean(request.VatNumber),
         });
 
         return ToDto(await FindAsync(id) ?? throw new InvalidOperationException("Supplier vanished after update."), await LookupsAsync());
@@ -246,6 +248,7 @@ public sealed class SupplierApiService : ISupplierApiService
             City = s.City,
             Country = s.Country,
             PostalCode = s.PostalCode,
+            VatNumber = s.VatNumber,
             DiscountRate = s.DiscountRate,
             IsActive = s.IsActive,
             CurrencyId = s.CurrencyId,

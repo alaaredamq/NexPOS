@@ -144,6 +144,10 @@ export default function SupplierDetailsPage() {
                 <dd>{place ? <bdi>{place}</bdi> : <span className={styles.muted}>{t('NoAddressProvided')}</span>}</dd>
               </div>
               <div>
+                <dt>{t('VatNumber')}</dt>
+                <dd>{supplier.vatNumber ? <bdi>{supplier.vatNumber}</bdi> : notProvided}</dd>
+              </div>
+              <div>
                 <dt>{t('DiscountRate')}</dt>
                 <dd>{formatPercent(supplier.discountRate, 2)}</dd>
               </div>

@@ -73,6 +73,27 @@ public sealed class VatMathTests
     }
 
     [Fact]
+    public void Vat_added_on_top_is_the_rate_times_each_lines_net_after_its_discount_share()
+    {
+        // A supplier invoice: 30.00 standard + 10.00 exempt, 4.00 off, then 11% VAT on the standard line's 27.00.
+        var vat = VatMath.Added([new VatLineInput(30m, VatTreatment.Standard), new VatLineInput(10m, VatTreatment.Exempt)], 4m, 11m);
+
+        Assert.Equal(27m, vat.Lines[0].Paid);
+        Assert.Equal(2.97m, vat.Lines[0].Vat);
+        Assert.Equal(0m, vat.Lines[1].Vat);
+        Assert.Equal(2.97m, vat.Total);
+    }
+
+    [Fact]
+    public void Vat_added_on_top_is_rounded_once_for_the_whole_invoice()
+    {
+        // Three 0.05 lines: 0.0055 each, 0.01 per line, but 0.0165 = 0.02 for the invoice.
+        var vat = VatMath.Added(Enumerable.Repeat(new VatLineInput(0.05m, VatTreatment.Standard), 3).ToList(), 0m, 11m);
+
+        Assert.Equal(0.02m, vat.Total);
+    }
+
+    [Fact]
     public void A_product_setting_wins_over_its_category()
     {
         Assert.Equal(VatTreatment.Exempt, VatMath.Resolve(VatTreatment.Exempt, VatTreatment.Standard));

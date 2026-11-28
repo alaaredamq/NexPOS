@@ -129,6 +129,7 @@ describe('create and edit', () => {
         city: null,
         country: null,
         postalCode: null,
+        vatNumber: null,
         currencyId: 1,
         discountRate: 0,
         isActive: true,

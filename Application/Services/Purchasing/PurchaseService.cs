@@ -89,7 +89,8 @@ public class PurchaseService : IPurchaseService
 
         var subtotal = items.Sum(i => i.LineTotal);
         var discount = Math.Round(subtotal * request.DiscountPercent / 100m, MoneyDecimals);
-        var total = subtotal - discount;
+        var (vatMode, vatAmount) = await ApplyVatAsync(request.VatMode, items, products, discount);
+        var total = subtotal - discount + (vatMode == PurchaseVatMode.Added ? vatAmount : 0m);
         if (request.AmountPaid > total)
             throw new PurchaseRuleException(PurchaseRuleException.PaidTooMuch, "The amount paid is more than the purchase total.");
 
@@ -115,6 +116,8 @@ public class PurchaseService : IPurchaseService
             Subtotal = subtotal,
             DiscountPercent = request.DiscountPercent,
             DiscountAmount = discount,
+            VatMode = vatMode,
+            VatAmount = vatAmount,
             Total = total,
             AmountPaid = request.AmountPaid,
             Status = PurchaseStatus.Received,
@@ -142,7 +145,9 @@ public class PurchaseService : IPurchaseService
                 if (item.UpdatedCostPrice)
                 {
                     var product = products[item.ProductId];
-                    var cost = Math.Round(await _conversion.ConvertAmountAsync(item.UnitCost, purchase.CurrencyId, product.CurrencyId, supplier.Id), 4);
+                    // A VAT-registered shop gets the VAT back, so the cost price is the cost before VAT.
+                    var unitCost = purchase.VatMode == PurchaseVatMode.Included && item.TaxRate > 0 ? item.UnitCost / (1 + item.TaxRate) : item.UnitCost;
+                    var cost = Math.Round(await _conversion.ConvertAmountAsync(unitCost, purchase.CurrencyId, product.CurrencyId, supplier.Id), 4);
                     await _db.Products.Where(p => p.Id == product.Id)
                         .ExecuteUpdateAsync(s => s.SetProperty(p => p.CostPrice, (decimal?)cost).SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
                     costChanges.Add((before with { StockQuantity = before.StockQuantity + item.Quantity }, item.ProductId));
@@ -213,6 +218,39 @@ public class PurchaseService : IPurchaseService
             purchase.Number, supplier.Id, userId, items.Count, total);
 
         return (await GetAsync(purchase.Id))!;
+    }
+
+    /// <summary>
+    /// The input VAT of a purchase, for a VAT-registered shop (otherwise none, whatever was asked): each line by its product's VAT
+    /// (or its category's), after its share of the discount, at the shop's rate. Fills the items' VAT and returns the mode kept
+    /// and the purchase's VAT.
+    /// </summary>
+    private async Task<(PurchaseVatMode Mode, decimal Vat)> ApplyVatAsync(
+        PurchaseVatMode requested, List<PurchaseItem> items, Dictionary<int, Product> products, decimal discount)
+    {
+        if (requested == PurchaseVatMode.None) return (PurchaseVatMode.None, 0m);
+        var settings = await _db.StoreSettings.AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync();
+        if (settings is not { VatRegistered: true }) return (PurchaseVatMode.None, 0m);
+
+        var categoryIds = products.Values.Select(p => p.CategoryId).Distinct().ToList();
+        var categories = await _db.ProductCategories.AsNoTracking()
+            .Where(c => categoryIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => c.VatTreatment);
+
+        var lines = items.Select(i => new Core.Vat.VatLineInput(i.LineTotal,
+            Core.Vat.VatMath.Resolve(products[i.ProductId].VatTreatment, categories.GetValueOrDefault(products[i.ProductId].CategoryId, VatTreatment.Standard))))
+            .ToList();
+        var vat = requested == PurchaseVatMode.Added
+            ? Core.Vat.VatMath.Added(lines, discount, settings.VatRatePercent)
+            : Core.Vat.VatMath.Included(lines, discount, settings.VatRatePercent);
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            items[i].VatTreatment = vat.Lines[i].Treatment;
+            items[i].TaxRate = vat.Lines[i].Rate;
+            items[i].VatAmount = vat.Lines[i].Vat;
+        }
+        return (requested, vat.Total);
     }
 
     // ---- cancel -----------------------------------------------------------------------------------------------

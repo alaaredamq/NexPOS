@@ -26,6 +26,9 @@ public sealed record ProductListItemDto
     /// <summary>Null when the category row is gone; the UI shows its own "No category" text.</summary>
     public string? CategoryName { get; init; }
 
+    /// <summary>The VAT the product sells and is bought with: its own, else its category's (`Standard`, `ZeroRated`, `Exempt`).</summary>
+    public required string EffectiveVatTreatment { get; init; }
+
     public required int SupplierId { get; init; }
 
     public string? SupplierName { get; init; }

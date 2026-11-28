@@ -359,6 +359,7 @@ public sealed class ProductCatalogService : IProductCatalogService
         Barcode = p.Barcode ?? "",
         CategoryId = p.CategoryId,
         CategoryName = p.Category?.Name,
+        EffectiveVatTreatment = Core.Vat.VatNames.Name(Core.Vat.VatMath.Resolve(p.VatTreatment, p.Category?.VatTreatment ?? Core.Enum.VatTreatment.Standard)),
         SupplierId = p.SupplierId,
         SupplierName = p.Supplier?.Name,
         CurrencyId = p.CurrencyId,

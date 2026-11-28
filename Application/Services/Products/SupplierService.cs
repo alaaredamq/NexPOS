@@ -39,6 +39,7 @@ public class SupplierService : ISupplierService
         existing.City = supplier.City;
         existing.Country = supplier.Country;
         existing.PostalCode = supplier.PostalCode;
+        existing.VatNumber = supplier.VatNumber;
         existing.IsActive = supplier.IsActive;
         existing.CurrencyId = supplier.CurrencyId;
         existing.DiscountRate = supplier.DiscountRate;

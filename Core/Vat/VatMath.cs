@@ -28,6 +28,45 @@ public static class VatMath
         => treatment == VatTreatment.Standard ? standardPercent / 100m : 0m;
 
     /// <summary>
+    /// VAT added on top of prices that exclude it (a supplier's invoice): the discount is shared across the lines as in
+    /// <see cref="Included"/>, each line's VAT is its rate times what is left of it, and the total is rounded once.
+    /// <see cref="VatLineResult.Paid"/> is the line's net after its discount share, before VAT.
+    /// </summary>
+    public static VatBreakdown Added(IReadOnlyList<VatLineInput> lines, decimal discount, decimal standardPercent)
+    {
+        var shares = ShareDiscount(lines, discount);
+        var results = new List<VatLineResult>(lines.Count);
+        var total = 0m;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var net = lines[i].Gross - shares[i];
+            var rate = RateOf(lines[i].Treatment, standardPercent);
+            var vat = net * rate;
+            total += vat;
+            results.Add(new VatLineResult(lines[i].Treatment, rate, net, Math.Round(vat, 2, MidpointRounding.AwayFromZero)));
+        }
+
+        return new VatBreakdown(results, Math.Round(total, 2, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>A discount split over the lines by what they sell for, cent-rounded, the last line taking what rounding leaves.</summary>
+    private static decimal[] ShareDiscount(IReadOnlyList<VatLineInput> lines, decimal discount)
+    {
+        var gross = lines.Sum(l => l.Gross);
+        discount = gross <= 0 ? 0 : Math.Min(discount, gross);
+        var shares = new decimal[lines.Count];
+        var shared = 0m;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            shares[i] = i == lines.Count - 1
+                ? discount - shared
+                : gross == 0 ? 0 : Math.Round(discount * lines[i].Gross / gross, 2, MidpointRounding.AwayFromZero);
+            shared += shares[i];
+        }
+        return shares;
+    }
+
+    /// <summary>
     /// The VAT inside a sale. <paramref name="discount"/> is the lines' total minus what the customer paid: a discount, a total
     /// the cashier lowered, or - negative - a total raised for cash rounding. It is shared across the lines in proportion to
     /// what they sell for, cent-rounded, the last line taking what rounding leaves so the shares add up exactly; each line's
@@ -35,21 +74,13 @@ public static class VatMath
     /// </summary>
     public static VatBreakdown Included(IReadOnlyList<VatLineInput> lines, decimal discount, decimal standardPercent)
     {
-        var gross = lines.Sum(l => l.Gross);
-        discount = gross <= 0 ? 0 : Math.Min(discount, gross);
-
+        var shares = ShareDiscount(lines, discount);
         var results = new List<VatLineResult>(lines.Count);
-        var shared = 0m;
         var total = 0m;
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var share = i == lines.Count - 1
-                ? discount - shared
-                : gross == 0 ? 0 : Math.Round(discount * line.Gross / gross, 2, MidpointRounding.AwayFromZero);
-            shared += share;
-
-            var paid = line.Gross - share;
+            var paid = line.Gross - shares[i];
             var rate = RateOf(line.Treatment, standardPercent);
             var vat = rate == 0 ? 0 : paid * rate / (1 + rate);
             total += vat;

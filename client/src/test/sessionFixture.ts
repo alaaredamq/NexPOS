@@ -62,6 +62,7 @@ export function makeSession(overrides: Partial<Session> = {}): Session {
     direction: 'ltr',
     drawer: { isOpen: true, openingCash: 100, cashInDrawer: 165, sessionId: 1 },
     unreadNotifications: 3,
+    vat: { registered: false, ratePercent: 11 },
     ...overrides,
   }
 }

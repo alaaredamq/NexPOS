@@ -122,6 +122,8 @@
   "UpdateSupplierButton": "Update Supplier",
   "UpdateSupplierInformation": "Update supplier information",
   "UseFullCompanyOrSupplierName": "Use full company or supplier name",
+  "VatNumber": "VAT number",
+  "VatNumberHint": "Printed on their invoices. Purchases from a supplier with a VAT number start with VAT added on top.",
   "ViewDetails": "View Details",
   "YesDelete": "Yes, delete it!",
   "YouOwe": "You owe",

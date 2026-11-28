@@ -10,6 +10,7 @@ public sealed record PurchaseLineInput(int ProductId, decimal Quantity, decimal 
 /// <param name="PurchaseDay">The local day the goods arrived (time of day is ignored).</param>
 /// <param name="DiscountPercent">Taken off the lines' subtotal, 0 to 100.</param>
 /// <param name="AmountPaid">Paid to the supplier now, in the supplier's currency. The rest goes on the supplier's account.</param>
+/// <param name="VatMode">How the supplier's invoice shows VAT. Ignored (no VAT) unless the shop is VAT-registered.</param>
 /// <param name="PayFromDrawer">The payment came out of the cash in the paying user's open drawer: it is taken off the drawer's expected cash (as a cash drop, converted to the shop's main currency).</param>
 public sealed record NewPurchase(
     int SupplierId,
@@ -19,7 +20,8 @@ public sealed record NewPurchase(
     decimal DiscountPercent,
     decimal AmountPaid,
     IReadOnlyList<PurchaseLineInput> Lines,
-    bool PayFromDrawer = false);
+    bool PayFromDrawer = false,
+    PurchaseVatMode VatMode = PurchaseVatMode.None);
 
 /// <summary>Filter shared by the list, the tiles and the CSV. Dates are UTC bounds (see <c>AppTime.LocalDayRangeToUtc</c>).</summary>
 public sealed record PurchaseFilter(

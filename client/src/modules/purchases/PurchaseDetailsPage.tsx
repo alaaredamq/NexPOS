@@ -14,6 +14,7 @@ import { StatusBadge } from '@/ui/StatusBadge'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import { CancelPurchaseDialog } from './CancelPurchaseDialog'
 import { usePurchase, type PurchaseItem } from './api'
+import sales from '../_shared/sales.module.css'
 import styles from './purchases.module.css'
 
 /** `/app/purchases/:id` - the purchase note as it was saved: lines, totals, who entered it, and the receipt to print or download. */
@@ -52,6 +53,11 @@ export default function PurchaseDetailsPage() {
           <strong>
             <bdi>{i.productName}</bdi>
           </strong>
+          {i.vatMark && (
+            <span className={sales.vatMark} title={i.vatMark === 'E' ? t('VatMarkE') : t('VatMarkZ')}>
+              {i.vatMark}
+            </span>
+          )}
           {i.barcode && (
             <span className={styles.muted}>
               <bdi>{i.barcode}</bdi>
@@ -125,6 +131,12 @@ export default function PurchaseDetailsPage() {
                 <dt>{t('SupplierReference')}</dt>
                 <dd>{p.supplierReference ? <bdi>{p.supplierReference}</bdi> : <span className={styles.muted}>-</span>}</dd>
               </div>
+              {p.vatNumber && (
+                <div>
+                  <dt>{t('SupplierVatNumber')}</dt>
+                  <dd dir="ltr">{p.vatNumber}</dd>
+                </div>
+              )}
               <div>
                 <dt>{t('EnteredBy')}</dt>
                 <dd>{p.createdBy ? <bdi>{p.createdBy}</bdi> : <span className={styles.muted}>-</span>}</dd>
@@ -160,10 +172,22 @@ export default function PurchaseDetailsPage() {
                   <dd className="tabular-nums">-{money(p.discountAmount)}</dd>
                 </div>
               )}
+              {p.vatMode === 'Added' && (
+                <div className={styles.summaryRow}>
+                  <dt>{t('Vat')}</dt>
+                  <dd className="tabular-nums">{money(p.vatAmount)}</dd>
+                </div>
+              )}
               <div className={styles.summaryRow}>
                 <dt>{t('Total')}</dt>
                 <dd className={`${styles.grand} tabular-nums`}>{money(p.total)}</dd>
               </div>
+              {p.vatMode === 'Included' && (
+                <div className={styles.summaryRow}>
+                  <dt>{t('VatIncluded')}</dt>
+                  <dd className="tabular-nums">{money(p.vatAmount)}</dd>
+                </div>
+              )}
               <div className={styles.summaryRow}>
                 <dt>{p.paidFromDrawer ? t('PaidFromDrawer') : t('Paid')}</dt>
                 <dd className="tabular-nums">{money(p.amountPaid)}</dd>

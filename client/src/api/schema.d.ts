@@ -6569,6 +6569,8 @@ export interface components {
             categoryId: number;
             /** @description Null when the category row is gone; the UI shows its own "No category" text. */
             categoryName?: string | null;
+            /** @description The VAT the product sells and is bought with: its own, else its category's (`Standard`, `ZeroRated`, `Exempt`). */
+            effectiveVatTreatment: string;
             /** Format: int32 */
             supplierId: number;
             supplierName?: string | null;
@@ -6757,6 +6759,15 @@ export interface components {
             discountPercent: number;
             /** Format: double */
             discountAmount: number;
+            /** @description How the supplier's invoice showed VAT: `None`, `Added` (on top, part of the total) or `Included` (inside the costs). */
+            vatMode: string;
+            /**
+             * Format: double
+             * @description The VAT the shop paid on the purchase (input VAT).
+             */
+            vatAmount: number;
+            /** @description The supplier's VAT number, when it has one. */
+            vatNumber?: string | null;
             /** Format: double */
             total: number;
             /** Format: double */
@@ -6793,6 +6804,13 @@ export interface components {
             lineTotal: number;
             /** @description This line also set the product's cost price. */
             updatedCostPrice: boolean;
+            /**
+             * Format: double
+             * @description The line's VAT (0 on a purchase without VAT).
+             */
+            vatAmount: number;
+            /** @description `Z` zero-rated or `E` exempt; null for a standard-rated line or a purchase without VAT. */
+            vatMark?: string | null;
         };
         /** @description One product line of a new purchase. */
         PurchaseLineRequest: {
@@ -6884,6 +6902,8 @@ export interface components {
             amountPaid?: number;
             /** @description Take the paid amount out of the cash drawer (a cash drop). 409 `drawer_not_open` when the signed-in user has no open drawer. */
             payFromDrawer?: boolean;
+            /** @description How the supplier's invoice shows VAT: `None` (default), `Added` on top of the costs, or `Included` in them. Ignored unless the shop is VAT-registered. */
+            vatMode?: string | null;
             lines: components["schemas"]["PurchaseLineRequest"][];
         };
         /** @description The tiles above the list; follows the list's supplier, date and search filters but always counts both statuses. */
@@ -7431,6 +7451,7 @@ export interface components {
              * @description Unread notifications, for the bell badge. 0 when it could not be read.
              */
             unreadNotifications: number;
+            vat: components["schemas"]["SessionVatDto"];
         };
         SessionRoleDto: {
             /** Format: int32 */
@@ -7447,6 +7468,14 @@ export interface components {
             initials: string;
             /** @description The PIN was set by an admin; the UI sends the user to change it before anything else. */
             mustChangePin: boolean;
+        };
+        SessionVatDto: {
+            registered: boolean;
+            /**
+             * Format: double
+             * @description The standard rate in percent (11).
+             */
+            ratePercent: number;
         };
         /** @description What the (unauthenticated) sign-in screen may know: who can be picked, and who signed in last on this PC. */
         SignInOptionsDto: {
@@ -7704,6 +7733,8 @@ export interface components {
             city?: string | null;
             country?: string | null;
             postalCode?: string | null;
+            /** @description The supplier's VAT registration number. */
+            vatNumber?: string | null;
             /**
              * Format: double
              * @description Percent, 0 to 100.
@@ -7761,6 +7792,8 @@ export interface components {
             city?: string | null;
             country?: string | null;
             postalCode?: string | null;
+            /** @description The supplier's VAT registration number (optional). */
+            vatNumber?: string | null;
             /** Format: double */
             discountRate?: number;
             /** Format: int32 */

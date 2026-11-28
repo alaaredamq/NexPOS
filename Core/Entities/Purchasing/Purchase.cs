@@ -33,6 +33,14 @@ public class Purchase : BaseEntity, IEntityBase<int>
     public decimal Subtotal { get; set; }
     public decimal DiscountPercent { get; set; }
     public decimal DiscountAmount { get; set; }
+
+    /// <summary>How the supplier's invoice shows VAT; <see cref="PurchaseVatMode.None"/> on purchases from before VAT.</summary>
+    public PurchaseVatMode VatMode { get; set; }
+
+    /// <summary>The VAT the shop paid on the purchase (input VAT it can reclaim): added to <see cref="Total"/> or inside it, per <see cref="VatMode"/>.</summary>
+    public decimal VatAmount { get; set; }
+
+    /// <summary>What the purchase costs the shop: subtotal minus discount, plus VAT when the invoice adds it on top.</summary>
     public decimal Total { get; set; }
 
     /// <summary>Paid to the supplier at the time of the purchase. <c>Total - AmountPaid</c> went on the supplier's account.</summary>

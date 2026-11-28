@@ -28,10 +28,12 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
     private readonly INotificationService _notifications;
     private readonly IStringLocalizer<SharedResource> _localizer;
     private readonly ILogger<SessionBootstrapService> _logger;
+    private readonly Application.IServices.Settings.IStoreSettingsService _store;
 
     public SessionBootstrapService(
         IUserService users, ILicenseService license, IBrandingService branding, ICashDrawerService drawer,
-        INotificationService notifications, IStringLocalizer<SharedResource> localizer, ILogger<SessionBootstrapService> logger)
+        INotificationService notifications, IStringLocalizer<SharedResource> localizer, ILogger<SessionBootstrapService> logger,
+        Application.IServices.Settings.IStoreSettingsService store)
     {
         _users = users;
         _license = license;
@@ -40,6 +42,7 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
         _notifications = notifications;
         _localizer = localizer;
         _logger = logger;
+        _store = store;
     }
 
     public async Task<SessionDto> BuildAsync(ClaimsPrincipal principal, string language, bool? mustChangePin = null)
@@ -71,6 +74,7 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
             Direction = language == "ar" ? "rtl" : "ltr",
             Drawer = await BuildDrawerAsync(principal, userId),
             UnreadNotifications = await UnreadAsync(),
+            Vat = await VatAsync(),
         };
     }
 
@@ -216,6 +220,21 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
         {
             _logger.LogWarning(ex, "Session: could not count unread notifications");
             return 0;
+        }
+    }
+
+    /// <summary>The shop's VAT status, for screens that show VAT only to a registered shop; "not registered" when it cannot be read.</summary>
+    private async Task<SessionVatDto> VatAsync()
+    {
+        try
+        {
+            var s = await _store.GetStoreSettingsAsync();
+            return new SessionVatDto { Registered = s.VatRegistered, RatePercent = s.VatRatePercent };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Session: could not read the VAT settings");
+            return new SessionVatDto { Registered = false, RatePercent = 0 };
         }
     }
 

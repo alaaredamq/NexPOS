@@ -34,6 +34,17 @@ public sealed record SessionDto
 
     /// <summary>Unread notifications, for the bell badge. 0 when it could not be read.</summary>
     public required int UnreadNotifications { get; init; }
+
+    /// <summary>Whether the shop is VAT-registered, and its rate: screens show VAT only to a registered shop.</summary>
+    public required SessionVatDto Vat { get; init; }
+}
+
+public sealed record SessionVatDto
+{
+    public required bool Registered { get; init; }
+
+    /// <summary>The standard rate in percent (11).</summary>
+    public required decimal RatePercent { get; init; }
 }
 
 public sealed record SessionUserDto
