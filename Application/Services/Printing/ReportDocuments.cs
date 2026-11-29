@@ -221,12 +221,14 @@ public static class ReportDocuments
         string date,
         IReadOnlyList<(string Label, string Value)> customer,
         IReadOnlyList<(string Name, string Quantity)> items,
-        string? notes)
+        string? notes,
+        string title = "DELIVERY NOTE",
+        string filePrefix = "Delivery")
     {
         var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
         lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
         lines.Add(PrintLine.Separator());
-        lines.Add(PrintLine.Header("DELIVERY NOTE"));
+        lines.Add(PrintLine.Header(title));
         lines.Add(PrintLine.Row("No:", number, bold: true));
         lines.Add(PrintLine.Row("Date:", date));
         lines.AddRange(customer.Where(c => !string.IsNullOrWhiteSpace(c.Value)).Select(c => PrintLine.Row($"{c.Label}:", c.Value)));
@@ -252,7 +254,7 @@ public static class ReportDocuments
         lines.Add(PrintLine.Plain("Signature:    ______________________"));
         lines.Add(PrintLine.Spacer());
         lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
-        return new PrintDocument($"Delivery-{number}", lines);
+        return new PrintDocument($"{filePrefix}-{number}", lines);
     }
 
     /// <summary>

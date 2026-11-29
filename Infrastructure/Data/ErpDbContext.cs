@@ -41,6 +41,8 @@ public class ErpDbContext : DbContext
     public DbSet<ProductHistory> ProductHistories { get; set; }
     public DbSet<ProductBatch> ProductBatches { get; set; }
     public DbSet<ProductBatchAllocation> ProductBatchAllocations { get; set; }
+    public DbSet<Donation> Donations { get; set; }
+    public DbSet<DonationItem> DonationItems { get; set; }
         public DbSet<Supplier> Suppliers { get; set; }
         public DbSet<SystemSettings> SystemSettings { get; set; }
         public DbSet<StoreSettings> StoreSettings { get; set; }
@@ -526,6 +528,24 @@ public class ErpDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Goods given away: stock out, no sale, no money.
+        modelBuilder.Entity<Donation>(entity =>
+        {
+            entity.ToTable("Donations");
+            entity.Property(d => d.TotalCost).HasPrecision(18, 2);
+            entity.HasIndex(d => d.DonationDate);
+            entity.Ignore(d => d.Number);
+            entity.HasMany(d => d.Items).WithOne(i => i.Donation).HasForeignKey(i => i.DonationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DonationItem>(entity =>
+        {
+            entity.ToTable("DonationItems");
+            entity.Property(i => i.Quantity).HasPrecision(18, 3);
+            entity.Property(i => i.UnitCost).HasPrecision(18, 4);
+            entity.HasIndex(i => i.ProductId);
         });
 
         modelBuilder.Entity<ProductBatchAllocation>(entity =>

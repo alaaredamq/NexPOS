@@ -31,6 +31,10 @@ public enum ProductHistoryType
     Deleted = 10,
     /// <summary>Units arrived from a supplier purchase (<see cref="ProductHistory.PurchaseId"/> says which).</summary>
     Received = 11,
+    /// <summary>Units given away in a donation (no sale, no money).</summary>
+    Donated = 12,
+    /// <summary>A donation was cancelled and its units came back.</summary>
+    DonationReturned = 13,
 }
 
 /// <summary>

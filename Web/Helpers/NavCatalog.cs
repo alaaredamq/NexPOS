@@ -96,6 +96,8 @@ public static class NavCatalog
 
         // Stock & purchasing
         new NavPage("Inventory", "Inventory", "fa-warehouse", StockGroup, P(PermissionHelper.Permissions.Inventory_View), Feature: ProFeature.Inventory),
+        // Donations: goods given away (stock out, no sale, no money). Every plan, like stock counts.
+        new NavPage("Donations", "Nav_Donations", "fa-tags", StockGroup, P(PermissionHelper.Permissions.Products_View)),
         // Expiry dates: every plan, like stock counts (a product's stock split by the day it expires, and the alerts).
         new NavPage("ExpiryDates", "Nav_ExpiryDates", "fa-calendar-times", StockGroup, P(PermissionHelper.Permissions.Products_View)),
         new NavPage("Suppliers", "Suppliers", "fa-truck", StockGroup, P(PermissionHelper.Permissions.Suppliers_View), Feature: ProFeature.Suppliers),

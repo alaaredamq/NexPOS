@@ -85,6 +85,8 @@
   "history.event.minimumStockCleared": "Low-stock level removed (was {{from}})",
   "history.event.minimumStockSet": "Low-stock level set to {{to}}",
   "history.event.received": "{{quantity}} received from a supplier purchase",
+  "history.event.donated": "{{quantity}} given away ({{reason}})",
+  "history.event.donationReturned": "{{quantity}} back from a cancelled donation",
   "history.event.saleReturned": "{{quantity}} put back in stock: sale {{order}} was cancelled",
   "history.event.sellingPriceChanged": "Selling price changed from {{from}} to {{to}}",
   "history.event.sold": "{{quantity}} sold in sale {{order}}",
