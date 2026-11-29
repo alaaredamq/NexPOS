@@ -166,6 +166,7 @@ public class RoleAccessService : IRoleAccessService
     private static readonly (string Marker, string[] Names)[] AddedLater =
     [
         ("RoleDefaultsGranted.Expenses", [PermissionHelper.Permissions.Expenses_View, PermissionHelper.Permissions.Expenses_Manage]),
+        ("RoleDefaultsGranted.Employees", [PermissionHelper.Permissions.Employees_View, PermissionHelper.Permissions.Employees_Manage]),
     ];
 
     private async Task GrantAddedLaterAsync(Dictionary<string, Permission> permissions)

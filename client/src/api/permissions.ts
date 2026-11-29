@@ -30,6 +30,8 @@ export const Permissions = {
   Dashboard_View: 'Dashboard.View',
   Discounts_Manage: 'Discounts.Manage',
   Discounts_View: 'Discounts.View',
+  Employees_Manage: 'Employees.Manage',
+  Employees_View: 'Employees.View',
   Expenses_Manage: 'Expenses.Manage',
   Expenses_View: 'Expenses.View',
   Inventory_Adjust: 'Inventory.Adjust',

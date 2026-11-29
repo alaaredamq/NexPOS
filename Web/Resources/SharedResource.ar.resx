@@ -2544,5 +2544,6 @@
   <data name="Nav_Expenses" xml:space="preserve"><value>المصاريف</value></data>
   <data name="Nav_ProfitLoss" xml:space="preserve"><value>الأرباح والخسائر</value></data>
   <data name="Nav_ProductReport" xml:space="preserve"><value>تقرير صنف</value></data>
+  <data name="Nav_Employees" xml:space="preserve"><value>الموظفون</value></data>
   <data name="Nav_ExpiryDates" xml:space="preserve"><value>تواريخ الصلاحية</value></data>
 </root>

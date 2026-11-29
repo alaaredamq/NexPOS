@@ -24,6 +24,8 @@ public class ErpDbContext : DbContext
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseItem> PurchaseItems { get; set; }
     public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
+    public DbSet<Core.Entities.Finance.Employee> Employees { get; set; }
+    public DbSet<Core.Entities.Finance.EmployeePayment> EmployeePayments { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Cart> Carts { get; set; }
     public DbSet<CartItem> CartItems { get; set; }
@@ -263,6 +265,24 @@ public class ErpDbContext : DbContext
             entity.HasIndex(e => e.ExpenseDate);
             entity.HasIndex(e => new { e.Category, e.ExpenseDate });
             entity.Ignore(e => e.Number);
+        });
+
+        // Staff and their pay (salary, advance, bonus paid as an expense; deductions move no money).
+        modelBuilder.Entity<Core.Entities.Finance.Employee>(entity =>
+        {
+            entity.ToTable("Employees");
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.MonthlySalary).HasPrecision(18, 2);
+            entity.Ignore(e => e.FullName);
+        });
+
+        modelBuilder.Entity<Core.Entities.Finance.EmployeePayment>(entity =>
+        {
+            entity.ToTable("EmployeePayments");
+            entity.HasOne(p => p.Employee).WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(p => p.Amount).HasPrecision(18, 2);
+            entity.HasIndex(p => new { p.EmployeeId, p.Month });
+            entity.HasIndex(p => p.Month);
         });
 
         modelBuilder.Entity<PurchaseItem>(entity =>

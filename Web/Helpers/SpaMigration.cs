@@ -50,6 +50,7 @@ public static class SpaMigration
             ["ProfitLoss"] = "/app/reports/profit-loss",
             ["ProductReport"] = "/app/reports/product",
             ["ExpiryDates"] = "/app/expiry",
+            ["Employees"] = "/app/employees",
         };
 
     public static bool IsMigrated(string controller) => Migrated.ContainsKey(controller);

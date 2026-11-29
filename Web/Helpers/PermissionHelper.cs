@@ -57,6 +57,10 @@ public static class PermissionHelper
         public const string Expenses_View = "Expenses.View";
         public const string Expenses_Manage = "Expenses.Manage";
 
+        // Employees (staff, their salaries, advances, bonuses and deductions; money paid out is an expense)
+        public const string Employees_View = "Employees.View";
+        public const string Employees_Manage = "Employees.Manage";
+
         // Sales Management
         public const string Sales_View = "Sales.View";
         public const string Sales_Create = "Sales.Create";
@@ -225,6 +229,8 @@ public static class PermissionHelper
             Permissions.Purchases_Cancel,
             Permissions.Expenses_View,
             Permissions.Expenses_Manage,
+            Permissions.Employees_View,
+            Permissions.Employees_Manage,
             Permissions.Sales_Manage,
             Permissions.Orders_Manage,
             Permissions.Inventory_Edit,
@@ -305,6 +311,8 @@ public static class PermissionHelper
             Permissions.Purchases_Cancel,
             Permissions.Expenses_View,
             Permissions.Expenses_Manage,
+            Permissions.Employees_View,
+            Permissions.Employees_Manage,
             Permissions.Sales_Manage,
             Permissions.Orders_Manage,
             Permissions.Inventory_View,
