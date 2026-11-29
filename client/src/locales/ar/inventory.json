@@ -137,5 +137,7 @@
   "ValuePercentage": "النسبة المئوية",
   "ViewDetails": "عرض التفاصيل",
   "ViewHistory": "عرض السجل",
-  "ZeroQuantity": "كمية صفر"
+  "ZeroQuantity": "كمية صفر",
+  "ExpiryDateOptional": "تاريخ الانتهاء (اختياري)",
+  "ExpiryDateHint": "تظهر الوحدات المضافة في قائمة الصلاحية بتاريخها وتنبيهها الخاص."
 }

@@ -33,6 +33,8 @@ interface Line {
   quantity: number | null
   unitCost: number | null
   updateCost: boolean
+  /** The day these units expire (`yyyy-mm-dd`), empty when they do not: they become an expiry batch of the product. */
+  expiryDate: string
   /** Currency of the product's own cost price: when it differs from the supplier's the cost is not pre-filled. */
   productCurrencyId: number
   /** The product's VAT (its own or its category's), for the VAT preview. */
@@ -137,6 +139,7 @@ export default function PurchaseFormPage() {
           quantity: 1,
           unitCost: sameCurrency && product.purchasePrice > 0 ? product.purchasePrice : null,
           updateCost: true,
+          expiryDate: '',
           productCurrencyId: product.currencyId,
           vatTreatment: product.effectiveVatTreatment,
         },
@@ -172,7 +175,7 @@ export default function PurchaseFormPage() {
         amountPaid: paidNow,
         payFromDrawer: fromDrawer,
         vatMode,
-        lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0, updateCostPrice: l.updateCost })),
+        lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0, updateCostPrice: l.updateCost, expiryDate: l.expiryDate || null })),
       })
       toast.success(t('Saved', { number: created.number }))
       if (andPrint) await printing.print(`/purchases/${created.id}/print`, `/purchases/${created.id}/pdf`, `${created.number}.pdf`)
@@ -269,6 +272,16 @@ export default function PurchaseFormPage() {
                         <label className={styles.checkLabel}>
                           <input type="checkbox" checked={l.updateCost} onChange={(e) => patch(l.productId, { updateCost: e.target.checked })} />
                           {converts ? t('UpdateCostConverted') : t('UpdateCost')}
+                        </label>
+                        <label className={styles.checkLabel}>
+                          {t('ExpiryDateOptional')}
+                          <input
+                            type="date"
+                            className={styles.dateInput}
+                            value={l.expiryDate}
+                            onChange={(e) => patch(l.productId, { expiryDate: e.target.value })}
+                            aria-label={`${t('ExpiryDateOptional')}: ${l.name}`}
+                          />
                         </label>
                       </div>
                       <div role="cell">

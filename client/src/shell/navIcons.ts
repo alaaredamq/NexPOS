@@ -35,6 +35,7 @@ const NAV_ICON_PATHS: Record<string, string> = {
   'fa-clipboard-list': 'M9 4h6v3H9z M7 5.5H5v15h14v-15h-2 M9 11h6 M9 15h6',
   'fa-exchange-alt': 'M4 8h14 M14 4l4 4-4 4 M20 16H6 M10 12l-4 4 4 4',
   'fa-tag': 'M3 12V4h8l9 9-8 8z M7.5 8h.01',
+  'fa-calendar-times': 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M10 13l4 4 M14 13l-4 4',
   'fa-credit-card': 'M3 6h18v12H3z M3 10h18 M7 15h3',
   'fa-list': 'M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01',
   // A banknote: running costs.

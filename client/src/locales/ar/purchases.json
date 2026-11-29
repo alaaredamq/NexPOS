@@ -102,5 +102,7 @@
   "VatNoSupplierNumber": "لا يوجد رقم ضريبي محفوظ لهذا المورد. أضفه في صفحة المورد لاسترداد هذه الضريبة.",
   "VatOnInvoice": "الضريبة على الفاتورة",
   "ViewAllPurchases": "عرض الكل",
-  "Yes": "نعم"
+  "Yes": "نعم",
+  "ExpiryDateOptional": "تاريخ الانتهاء (اختياري)",
+  "ExpiresOn": "تنتهي في {{date}}"
 }

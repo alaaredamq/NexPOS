@@ -5,7 +5,8 @@ using Core.Enum;
 namespace Application.IServices.Purchasing;
 
 /// <param name="UpdateCostPrice">Also make this unit cost the product's cost price (converted to the product's currency).</param>
-public sealed record PurchaseLineInput(int ProductId, decimal Quantity, decimal UnitCost, bool UpdateCostPrice);
+/// <param name="ExpiryDate">The day these units expire, when they do: they become an expiry batch of the product.</param>
+public sealed record PurchaseLineInput(int ProductId, decimal Quantity, decimal UnitCost, bool UpdateCostPrice, DateOnly? ExpiryDate = null);
 
 /// <param name="PurchaseDay">The local day the goods arrived (time of day is ignored).</param>
 /// <param name="DiscountPercent">Taken off the lines' subtotal, 0 to 100.</param>

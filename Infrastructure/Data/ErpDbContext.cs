@@ -37,6 +37,8 @@ public class ErpDbContext : DbContext
     public DbSet<OnlineMenuEntry> OnlineMenuEntries { get; set; }
     public DbSet<ProductPrice> ProductPrices { get; set; }
     public DbSet<ProductHistory> ProductHistories { get; set; }
+    public DbSet<ProductBatch> ProductBatches { get; set; }
+    public DbSet<ProductBatchAllocation> ProductBatchAllocations { get; set; }
         public DbSet<Supplier> Suppliers { get; set; }
         public DbSet<SystemSettings> SystemSettings { get; set; }
         public DbSet<StoreSettings> StoreSettings { get; set; }
@@ -489,6 +491,33 @@ public class ErpDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => new { e.ProductId, e.SortOrder });
+        });
+
+        // Expiry batches: units of a product that expire on the same day; the allocations say which batches a sale took from.
+        modelBuilder.Entity<ProductBatch>(entity =>
+        {
+            entity.ToTable("ProductBatches");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Quantity).HasPrecision(18, 3);
+            entity.Property(e => e.InitialQuantity).HasPrecision(18, 3);
+            entity.HasIndex(e => new { e.ProductId, e.ExpiryDate });
+            entity.HasIndex(e => e.ExpiryDate);
+            entity.HasOne(e => e.Product)
+                .WithMany()
+                .HasForeignKey(e => e.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProductBatchAllocation>(entity =>
+        {
+            entity.ToTable("ProductBatchAllocations");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Quantity).HasPrecision(18, 3);
+            entity.HasIndex(e => new { e.OrderId, e.ProductId });
+            entity.HasOne(e => e.Batch)
+                .WithMany()
+                .HasForeignKey(e => e.BatchId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProductHistory>(entity =>

@@ -119,7 +119,7 @@ public sealed class PurchaseApiService : IPurchaseApiService
                 request.Notes,
                 request.DiscountPercent,
                 request.AmountPaid,
-                request.Lines.Select(l => new PurchaseLineInput(l.ProductId, l.Quantity, l.UnitCost, l.UpdateCostPrice)).ToList(),
+                request.Lines.Select(l => new PurchaseLineInput(l.ProductId, l.Quantity, l.UnitCost, l.UpdateCostPrice, l.ExpiryDate)).ToList(),
                 request.PayFromDrawer,
                 request.VatMode switch { "Added" => PurchaseVatMode.Added, "Included" => PurchaseVatMode.Included, _ => PurchaseVatMode.None }),
             userId);
@@ -288,6 +288,7 @@ public sealed class PurchaseApiService : IPurchaseApiService
                 LineTotal = i.LineTotal,
                 UpdatedCostPrice = i.UpdatedCostPrice,
                 VatAmount = i.VatAmount,
+                ExpiryDate = i.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null,
                 VatMark = Core.Vat.ReceiptVat.Mark(i.VatTreatment),
             }).ToList(),
         };
@@ -327,7 +328,8 @@ public sealed class PurchaseApiService : IPurchaseApiService
             p.SupplierReference,
             people.GetValueOrDefault(p.UserId),
             p.Items.OrderBy(i => i.Id).Select(i => new PurchaseReceiptLine(
-                Core.Vat.ReceiptVat.Mark(i.VatTreatment) is { } mark ? $"{i.ProductName} ({mark})" : i.ProductName,
+                (Core.Vat.ReceiptVat.Mark(i.VatTreatment) is { } mark ? $"{i.ProductName} ({mark})" : i.ProductName)
+                    + (i.ExpiryDate is { } expiry ? $" - exp {expiry.ToString("yyyy-MM-dd", inv)}" : ""),
                 i.Quantity.ToString("0.####", inv) + (string.IsNullOrWhiteSpace(i.Unit) || i.Unit == "piece" ? "" : " " + i.Unit),
                 FormatCurrency(i.UnitCost, notation),
                 FormatCurrency(i.LineTotal, notation))).ToList(),

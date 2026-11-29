@@ -230,7 +230,7 @@ describe('new purchase', () => {
       amountPaid: 40.5,
       payFromDrawer: true, // the user's drawer is open, so paid cash comes out of it unless they untick it
       vatMode: 'None', // the shop is not VAT-registered
-      lines: [{ productId: 9, quantity: 5, unitCost: 9, updateCostPrice: true }],
+      lines: [{ productId: 9, quantity: 5, unitCost: 9, updateCostPrice: true, expiryDate: null }],
     }))
     await waitFor(() => expect(api.calls.some((c) => c.url.endsWith('/purchases/7'))).toBe(true))
   })

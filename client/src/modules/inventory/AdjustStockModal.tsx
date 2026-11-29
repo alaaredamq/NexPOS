@@ -7,6 +7,7 @@ import { Button } from '@/ui/Button'
 import { ChipGroup } from '@/ui/ChipGroup'
 import { FormError } from '@/ui/form/FormError'
 import { NumberField } from '@/ui/form/NumberField'
+import { DateField } from '@/ui/form/DateField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { formatQty } from '@/ui/format'
@@ -19,6 +20,8 @@ import styles from './inventory.module.css'
 interface FormValues {
   quantity: number | null
   reason: string
+  /** With "add": the day the added units expire (`yyyy-mm-dd`), empty when they do not. */
+  expiryDate: string
 }
 
 interface Props {
@@ -41,11 +44,12 @@ export function AdjustStockModal({ product, onClose }: Props) {
       z.object({
         quantity: z.number({ message: t('QuantityRequired', { ns: 'inventory' }) }).gt(0, t('QuantityRequired', { ns: 'inventory' })),
         reason: z.string().max(500, t('ReasonTooLong', { ns: 'inventory' })),
+        expiryDate: z.string(),
       }),
     [t],
   )
 
-  const form = useForm<FormValues>({ resolver: zodResolver<FormValues>(schema), defaultValues: { quantity: null, reason: '' } })
+  const form = useForm<FormValues>({ resolver: zodResolver<FormValues>(schema), defaultValues: { quantity: null, reason: '', expiryDate: '' } })
   const quantity = useWatch({ control: form.control, name: 'quantity' }) ?? 0
   const next = round(type === 'add' ? product.currentStock + quantity : product.currentStock - quantity)
   const tooMuch = type === 'remove' && next < 0
@@ -56,7 +60,7 @@ export function AdjustStockModal({ product, onClose }: Props) {
     try {
       const result = await adjust.mutateAsync({
         productId: product.id,
-        input: { type, quantity: values.quantity ?? 0, reason: values.reason.trim() || null },
+        input: { type, quantity: values.quantity ?? 0, reason: values.reason.trim() || null, expiryDate: type === 'add' && values.expiryDate ? values.expiryDate : null },
       })
       toast.success(t('StockAdjusted', { ns: 'inventory', stock: formatQty(result.newStock) }))
       onClose()
@@ -103,6 +107,10 @@ export function AdjustStockModal({ product, onClose }: Props) {
               ]}
             />
             <NumberField<FormValues> control={form.control} name="quantity" label={t('Quantity', { ns: 'inventory' })} required autoFocus selectOnFocus unit={product.unit ?? undefined} />
+            {/* Units that expire become a batch of their own on the expiry list (units removed leave the earliest date first). */}
+            {type === 'add' && (
+              <DateField<FormValues> control={form.control} name="expiryDate" label={t('ExpiryDateOptional', { ns: 'inventory' })} hint={t('ExpiryDateHint', { ns: 'inventory' })} />
+            )}
             <TextField<FormValues> control={form.control} name="reason" label={t('ReasonForAdjustment', { ns: 'inventory' })} multiline rows={3} maxLength={500} placeholder={t('EnterReasonPlaceholder', { ns: 'inventory' })} />
             <div className={styles.preview} data-invalid={tooMuch} role="status">
               <span>{tooMuch ? t('NotEnoughStock', { ns: 'inventory', stock: formatQty(product.currentStock) }) : t('NewStock', { ns: 'inventory' })}</span>

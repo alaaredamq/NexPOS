@@ -34,4 +34,7 @@ public class PurchaseItem : BaseEntity, IEntityBase<int>
 
     /// <summary>The line's share of <see cref="Purchase.VatAmount"/>, rounded to cents.</summary>
     public decimal VatAmount { get; set; }
+
+    /// <summary>The day these units expire, when the supplier's goods have one (they then make an expiry batch of the product).</summary>
+    public DateTime? ExpiryDate { get; set; }
 }

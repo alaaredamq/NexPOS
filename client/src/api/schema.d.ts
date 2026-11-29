@@ -1320,6 +1320,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batches with units left, earliest date first. `withinDays`: only those expiring by today + that many days (expired
+         *                 ones included); `q`: product name or exact barcode.
+         */
+        get: operations["getExpiryOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same list as a CSV. */
+        get: operations["exportExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product's stock by expiry date: its batches and the units with no date. */
+        get: operations["getProductExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/products/{id}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gives an expiry date to units already in stock that have none (stock does not change). 400 `not_enough_undated` when
+         *                 fewer units are undated.
+         */
+        post: operations["addProductExpiryBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrects how many units are left in a batch (0 empties it); the difference becomes undated stock. Stock does not change. */
+        put: operations["setExpiryBatchQuantity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** How many days before a date the shop is alerted (0-365). The alerts are re-checked at once. */
+        put: operations["setExpirySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory": {
         parameters: {
             query?: never;
@@ -5556,6 +5664,62 @@ export interface components {
             /** @description Largest first. */
             categories: components["schemas"]["ExpenseCategoryTotalDto"][];
         };
+        ExpiryBatchDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            barcode?: string | null;
+            unit?: string | null;
+            /** @description `yyyy-MM-dd`. */
+            expiryDate: string;
+            /**
+             * Format: double
+             * @description Units left with this date.
+             */
+            quantity: number;
+            /** Format: double */
+            initialQuantity: number;
+            /** Format: int32 */
+            purchaseId?: number | null;
+            note?: string | null;
+            /**
+             * Format: int32
+             * @description Days until the date; negative once expired.
+             */
+            daysLeft: number;
+            /** @description `expired`, `soon` (within the alert period) or `ok`. */
+            status: string;
+        };
+        ExpiryBatchQuantityRequest: {
+            /** Format: double */
+            quantity: number;
+        };
+        ExpiryBatchRequest: {
+            /** Format: date */
+            expiryDate: string;
+            /** Format: double */
+            quantity: number;
+            note?: string | null;
+        };
+        ExpiryOverviewDto: {
+            /**
+             * Format: int32
+             * @description How many days ahead the shop is alerted.
+             */
+            alertDays: number;
+            /** Format: int32 */
+            expiredBatches: number;
+            /** Format: int32 */
+            soonBatches: number;
+            /** @description Earliest date first. */
+            batches: components["schemas"]["ExpiryBatchDto"][];
+        };
+        ExpirySettingsDto: {
+            /** Format: int32 */
+            alertDays: number;
+        };
         /** @description A row of the top-bar bell: an alert or a notification in one shape. */
         FeedItemDto: {
             /** @description Stable across polls (`alert-12` / `notification-5`): the UI dedupes toasts on it. */
@@ -7009,6 +7173,20 @@ export interface components {
             updatedAt?: string | null;
             stockLevel: string;
         };
+        ProductExpiryDto: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: double */
+            stock: number;
+            /**
+             * Format: double
+             * @description Units in stock with no expiry date.
+             */
+            undated: number;
+            /** Format: int32 */
+            alertDays: number;
+            batches: components["schemas"]["ExpiryBatchDto"][];
+        };
         /** @description A product's history: the product, lifetime totals and one page of lines, newest first. */
         ProductHistoryDto: {
             /** Format: int32 */
@@ -7592,6 +7770,11 @@ export interface components {
              * @description The line's VAT (0 on a purchase without VAT).
              */
             vatAmount: number;
+            /**
+             * Format: date
+             * @description The day these units expire, when the line had one.
+             */
+            expiryDate?: string | null;
             /** @description `Z` zero-rated or `E` exempt; null for a standard-rated line or a purchase without VAT. */
             vatMark?: string | null;
         };
@@ -7611,6 +7794,11 @@ export interface components {
             unitCost: number;
             /** @description Also make this the product's cost price (default: yes). */
             updateCostPrice?: boolean;
+            /**
+             * Format: date
+             * @description The day these units expire (`yyyy-MM-dd`), when they do: they become an expiry batch of the product.
+             */
+            expiryDate?: string | null;
         };
         /** @description One row of the purchases list. */
         PurchaseListItemDto: {
@@ -8421,6 +8609,12 @@ export interface components {
             quantity: number;
             /** @description Why; kept in the audit trail. */
             reason?: string | null;
+            /**
+             * Format: date
+             * @description With `add`: the day the added units expire (`yyyy-MM-dd`), when they do. They become an expiry batch. Ignored for
+             *                 `remove` (units removed leave the batch that expires first).
+             */
+            expiryDate?: string | null;
         };
         /** @description What an adjustment did. */
         StockAdjustmentResultDto: {
@@ -14366,6 +14560,313 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpiryOverview: {
+        parameters: {
+            query?: {
+                withinDays?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryOverviewDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    exportExpiry: {
+        parameters: {
+            query?: {
+                withinDays?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProductExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductExpiryDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    addProductExpiryBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpiryBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductExpiryDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setExpiryBatchQuantity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpiryBatchQuantityRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setExpirySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpirySettingsDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

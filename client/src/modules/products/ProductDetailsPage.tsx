@@ -12,6 +12,7 @@ import { confirm } from '@/ui/confirm'
 import { formatDate, formatMoney, formatPercent, formatQty } from '@/ui/format'
 import { toast } from '@/ui/toast'
 import { flattenNav } from '@/shell/nav'
+import { ProductExpiryCard } from '../expiry/ProductExpiryCard'
 import { productReportHref } from '../reports/productReportHref'
 import { useDeleteProduct, useProduct, type ProductDetail } from './api'
 import { describeUnit, UNITS } from './form'
@@ -181,6 +182,8 @@ function Details({ product: p }: { product: ProductDetail }) {
               {p.updatedAt && <Item label={t('details.lastUpdated')}>{formatDate(p.updatedAt)}</Item>}
             </dl>
           </section>
+
+          <ProductExpiryCard productId={p.id} cardClassName={styles.card} titleClassName={styles.cardTitle} />
 
           <section className={styles.card} aria-label={t('QuickActions', { ns: 'common' })}>
             <h2 className={styles.cardTitle}>{t('QuickActions', { ns: 'common' })}</h2>

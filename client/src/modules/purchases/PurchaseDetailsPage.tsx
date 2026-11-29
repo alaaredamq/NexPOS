@@ -63,6 +63,7 @@ export default function PurchaseDetailsPage() {
               <bdi>{i.barcode}</bdi>
             </span>
           )}
+          {i.expiryDate && <span className={styles.muted}>{t('ExpiresOn', { date: formatDate(i.expiryDate) })}</span>}
         </div>
       ),
     },

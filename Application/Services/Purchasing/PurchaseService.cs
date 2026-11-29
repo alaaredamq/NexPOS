@@ -1,6 +1,7 @@
 using Application.IServices.Base;
 using Application.IServices.Products;
 using Application.IServices.Purchasing;
+using Application.Services.Products;
 using Core.Auditing;
 using Core.Entities.Products;
 using Core.Entities.Purchasing;
@@ -26,6 +27,7 @@ public class PurchaseService : IPurchaseService
     private readonly ICacheService _cache;
     private readonly IAuditTrail _audit;
     private readonly ILogger<PurchaseService> _logger;
+    private readonly IExpiryBatchService? _batches;
 
     public PurchaseService(
         ErpDbContext db,
@@ -34,8 +36,10 @@ public class PurchaseService : IPurchaseService
         ICurrencyConversionService conversion,
         ICacheService cache,
         IAuditTrail audit,
-        ILogger<PurchaseService> logger)
+        ILogger<PurchaseService> logger,
+        IExpiryBatchService? batches = null)
     {
+        _batches = batches;
         _db = db;
         _products = products;
         _history = history;
@@ -84,6 +88,7 @@ public class PurchaseService : IPurchaseService
                 UnitCost = line.UnitCost,
                 LineTotal = Math.Round(line.Quantity * line.UnitCost, MoneyDecimals),
                 UpdatedCostPrice = line.UpdateCostPrice,
+                ExpiryDate = line.ExpiryDate?.ToDateTime(TimeOnly.MinValue),
             };
         }).ToList();
 
@@ -190,6 +195,12 @@ public class PurchaseService : IPurchaseService
         {
             await _history.RecordMovementAsync(item.ProductId, ProductHistoryType.Received, item.Quantity, purchaseId: purchase.Id,
                 reason: purchase.SupplierReference);
+            // Units with an expiry date become a batch of their own (cancelling the purchase takes them back from it).
+            if (item.ExpiryDate is { } expiry && _batches is not null)
+            {
+                try { await _batches.AddAsync(item.ProductId, DateOnly.FromDateTime(expiry), item.Quantity, purchase.Id); }
+                catch (Exception ex) { _logger.LogWarning(ex, "Could not record the expiry batch of {Product} in {Purchase}", item.ProductName, purchase.Number); }
+            }
         }
         foreach (var (before, productId) in costChanges)
         {

@@ -94,6 +94,8 @@ public static class NavCatalog
 
         // Stock & purchasing
         new NavPage("Inventory", "Inventory", "fa-warehouse", StockGroup, P(PermissionHelper.Permissions.Inventory_View), Feature: ProFeature.Inventory),
+        // Expiry dates: every plan, like stock counts (a product's stock split by the day it expires, and the alerts).
+        new NavPage("ExpiryDates", "Nav_ExpiryDates", "fa-calendar-times", StockGroup, P(PermissionHelper.Permissions.Products_View)),
         new NavPage("Suppliers", "Suppliers", "fa-truck", StockGroup, P(PermissionHelper.Permissions.Suppliers_View), Feature: ProFeature.Suppliers),
         new NavPage("Purchases", "Purchases", "fa-file-invoice", StockGroup, P(PermissionHelper.Permissions.Purchases_View), Feature: ProFeature.Purchases),
 

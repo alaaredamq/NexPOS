@@ -81,7 +81,8 @@ public sealed class ProductReportApiTests
             stock.GetProperty("opening").GetDecimal() + stock.GetProperty("received").GetDecimal() + stock.GetProperty("returned").GetDecimal()
             + stock.GetProperty("adjustedIn").GetDecimal() - stock.GetProperty("sold").GetDecimal() - stock.GetProperty("adjustedOut").GetDecimal());
 
-        var line = after.GetProperty("saleLines")[0]; // newest first
+        // Found by its receipt number: the demo data seeds sales later today, which sort as newer when the tests run after midnight.
+        var line = after.GetProperty("saleLines").EnumerateArray().Single(l => l.GetProperty("receiptNumber").GetString() == receiptNumber);
         Assert.Equal(receiptNumber, line.GetProperty("receiptNumber").GetString());
         Assert.Equal(4m, line.GetProperty("quantity").GetDecimal());
         Assert.Equal(total, line.GetProperty("total").GetDecimal());

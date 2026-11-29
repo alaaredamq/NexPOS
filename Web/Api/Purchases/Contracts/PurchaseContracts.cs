@@ -72,6 +72,9 @@ public sealed record PurchaseItemDto
     /// <summary>The line's VAT (0 on a purchase without VAT).</summary>
     public required decimal VatAmount { get; init; }
 
+    /// <summary>The day these units expire, when the line had one.</summary>
+    public DateOnly? ExpiryDate { get; init; }
+
     /// <summary>`Z` zero-rated or `E` exempt; null for a standard-rated line or a purchase without VAT.</summary>
     public string? VatMark { get; init; }
 }
@@ -157,6 +160,9 @@ public sealed record PurchaseLineRequest
 
     /// <summary>Also make this the product's cost price (default: yes).</summary>
     public bool UpdateCostPrice { get; init; } = true;
+
+    /// <summary>The day these units expire (<c>yyyy-MM-dd</c>), when they do: they become an expiry batch of the product.</summary>
+    public DateOnly? ExpiryDate { get; init; }
 }
 
 /// <summary>Body of a new purchase ("goods received").</summary>

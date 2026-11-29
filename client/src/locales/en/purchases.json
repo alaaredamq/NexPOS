@@ -102,5 +102,7 @@
   "VatNoSupplierNumber": "This supplier has no VAT number saved. Add it on the supplier to claim this VAT back.",
   "VatOnInvoice": "VAT on the invoice",
   "ViewAllPurchases": "View all",
-  "Yes": "Yes"
+  "Yes": "Yes",
+  "ExpiryDateOptional": "Expiry date (optional)",
+  "ExpiresOn": "Expires {{date}}"
 }

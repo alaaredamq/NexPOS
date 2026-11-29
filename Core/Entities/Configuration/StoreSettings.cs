@@ -118,6 +118,9 @@ public class StoreSettings : BaseEntity, IEntityBase<int>
     /// <summary>The standard VAT rate in percent (11 in Lebanon). Selling prices include it.</summary>
     public decimal VatRatePercent { get; set; } = 11m;
 
+    /// <summary>How many days before an expiry date the shop is alerted about the units that expire then (each batch alerts on its own).</summary>
+    public int ExpiryAlertDays { get; set; } = 30;
+
     /// <summary>
     /// Whether to print barcode on receipts
     /// </summary>
