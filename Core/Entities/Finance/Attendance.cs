@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Core.Auditing;
 using Core.Entities.Base;
 
 namespace Core.Entities.Finance;
@@ -84,6 +85,39 @@ public class AttendanceRecord : BaseEntity, IEntityBase<int>
 
     /// <summary>Who recorded it last.</summary>
     public int UserId { get; set; }
+}
+
+/// <summary>
+/// A document kept with an attendance day: a medical report for a sick day, a paper justifying an absence or a leave. The bytes live in the
+/// business database (their own table) so a backup carries them; removed with the day. Adding and removing go to the audit trail through
+/// the service; the row itself is left out of it.
+/// </summary>
+[AuditIgnoreEntity]
+public class AttendanceAttachment : BaseEntity, IEntityBase<int>
+{
+    public int AttendanceRecordId { get; set; }
+
+    public AttendanceRecord AttendanceRecord { get; set; } = null!;
+
+    [StringLength(255)]
+    public string FileName { get; set; } = null!;
+
+    /// <summary>What the bytes really are (checked from their first bytes).</summary>
+    [StringLength(100)]
+    public string ContentType { get; set; } = null!;
+
+    public long SizeBytes { get; set; }
+
+    public byte[] Content { get; set; } = [];
+
+    [StringLength(200)]
+    public string? Note { get; set; }
+
+    public int UserId { get; set; }
+
+    /// <summary>Who added it, copied so the line outlives the user.</summary>
+    [StringLength(100)]
+    public string? AddedBy { get; set; }
 }
 
 public static class ShiftTimes

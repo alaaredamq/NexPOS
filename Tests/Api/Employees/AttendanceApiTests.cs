@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using Tests.Api.Catalog;
 using Tests.Api.Infrastructure;
@@ -198,5 +199,63 @@ public sealed class AttendanceApiTests : CatalogApiTestBase
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/employees/attendance")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.GetAsync("/api/v1/employees/shifts")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await cashier.SendAsync(Json(HttpMethod.Post, $"/api/v1/employees/{id}/clock-in"))).StatusCode);
+    }
+
+    private static readonly byte[] Pdf = "%PDF-1.4\n%medical report\n"u8.ToArray();
+
+    private static Task<HttpResponseMessage> Upload(HttpClient client, int employeeId, string day, byte[] bytes, string fileName, string? note = null)
+    {
+        var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        form.Add(file, "file", fileName);
+        if (note is not null) form.Add(new StringContent(note), "note");
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/employees/{employeeId}/attendance/{day}/attachments") { Content = form };
+        request.Headers.Add("X-NexPOS-Client", "web");
+        return client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task A_medical_report_is_kept_with_a_sick_day_read_back_and_goes_with_the_day()
+    {
+        var admin = await Admin();
+        var id = await EmployeeAsync(admin);
+        const string day = "2026-08-12";
+
+        // Nothing recorded that day yet: there is no day to keep a file with.
+        Assert.Equal(HttpStatusCode.NotFound, (await Upload(admin, id, day, Pdf, "report.pdf")).StatusCode);
+
+        await RecordAsync(admin, id, day, new { status = "sick", notes = "Flu" });
+        var added = await Upload(admin, id, day, Pdf, @"C:\scans\report.pdf", "Dr. Haddad");
+        Assert.True(added.StatusCode == HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
+        var file = await Body(added);
+        Assert.Equal("report.pdf", file.GetProperty("fileName").GetString());
+        Assert.Equal("application/pdf", file.GetProperty("contentType").GetString());
+        Assert.Equal("Dr. Haddad", file.GetProperty("note").GetString());
+
+        var bytes = await (await admin.GetAsync(file.GetProperty("url").GetString())).Content.ReadAsByteArrayAsync();
+        Assert.Equal(Pdf, bytes);
+
+        // The day shows it has a document; changing the day keeps the document.
+        var row = await RecordAsync(admin, id, day, new { status = "sick", notes = "Flu, 3 days" });
+        Assert.Equal(1, row.GetProperty("attachmentCount").GetInt32());
+        Assert.Single((await Body(await admin.GetAsync($"/api/v1/employees/{id}/attendance/{day}/attachments"))).EnumerateArray());
+
+        // Only pictures and PDFs, recognised by their bytes.
+        await AssertProblem(await Upload(admin, id, day, "MZ not a pdf"u8.ToArray(), "report.pdf"), HttpStatusCode.BadRequest, "file_type_not_allowed");
+        await AssertProblem(await Upload(admin, id, day, [], "empty.pdf"), HttpStatusCode.BadRequest, "file_empty");
+
+        // Someone who may only look sees the file but cannot add one.
+        var cashier = await Cashier();
+        Assert.Equal(HttpStatusCode.Forbidden, (await Upload(cashier, id, day, Pdf, "x.pdf")).StatusCode);
+
+        // Removing a file, then clearing the day takes its files with it.
+        var second = await Body(await Upload(admin, id, day, Pdf, "second.pdf"));
+        var removed = await admin.SendAsync(Json(HttpMethod.Delete, second.GetProperty("url").GetString()!));
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.SendAsync(Json(HttpMethod.Delete, $"/api/v1/employees/{id}/attendance/{day}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(file.GetProperty("url").GetString())).StatusCode);
+        await RecordAsync(admin, id, day, new { status = "sick" });
+        Assert.Empty((await Body(await admin.GetAsync($"/api/v1/employees/{id}/attendance/{day}/attachments"))).EnumerateArray());
     }
 }

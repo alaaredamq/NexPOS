@@ -21,11 +21,13 @@ import {
   useClearAttendance,
   useClock,
   useEmployeeAttendance,
+  useAddAttendanceAttachment,
   useRecordAttendance,
   type AttendanceMonthRow,
   type AttendanceRow,
   type AttendanceStatus,
 } from './api'
+import { AttendanceFiles } from './AttendanceFiles'
 import { EmployeesTabs } from './EmployeesTabs'
 import { formatDuration } from './time'
 import styles from './employees.module.css'
@@ -237,7 +239,12 @@ function StatusCell({ row }: { row: AttendanceRow }) {
   if (row.atWork) return <StatusBadge tone="success" filled label={t('AtWork')} />
   if (!row.status) return <span className={styles.muted}>{row.shift ? t('NotRecorded') : '—'}</span>
   const status = row.status as AttendanceStatus
-  return <StatusBadge tone={STATUS_TONE[status]} label={t(`Status_${status}`)} />
+  return (
+    <span className={styles.actions}>
+      <StatusBadge tone={STATUS_TONE[status]} label={t(`Status_${status}`)} />
+      {row.attachmentCount > 0 && <StatusBadge tone="neutral" label={t('FilesCount', { count: row.attachmentCount })} />}
+    </span>
+  )
 }
 
 /** Writes what an employee did on a day: present (times in and out), absent, on leave or sick; or clears it. */
@@ -245,13 +252,16 @@ function RecordDialog({ row, onClose }: { row: AttendanceRow; onClose: () => voi
   const { t } = useTranslation('employees')
   const record = useRecordAttendance()
   const clear = useClearAttendance()
+  const upload = useAddAttendanceAttachment()
+  const [pending, setPending] = useState<File[]>([])
+  const [recorded, setRecorded] = useState(row.status != null)
   const [status, setStatus] = useState<AttendanceStatus>((row.status as AttendanceStatus | null) ?? 'present')
   const [clockIn, setClockIn] = useState(row.clockIn ?? row.shift?.start ?? '')
   const [clockOut, setClockOut] = useState(row.clockOut ?? '')
   const [notes, setNotes] = useState(row.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const ids = { in: useId(), out: useId(), notes: useId() }
-  const busy = record.isPending || clear.isPending
+  const busy = record.isPending || clear.isPending || upload.isPending
 
   const submit = async () => {
     setError(null)
@@ -267,11 +277,24 @@ function RecordDialog({ row, onClose }: { row: AttendanceRow; onClose: () => voi
           notes: notes.trim() || null,
         },
       })
-      toast.success(t('PaySaved'))
-      onClose()
+      setRecorded(true)
     } catch (e) {
-      setError(isApiError(e) ? e.message : t('SaveFailed'))
+      return setError(isApiError(e) ? e.message : t('SaveFailed'))
     }
+    // The day is saved: now its documents. A file that is refused stays in the list with the reason, the others are kept.
+    const left: File[] = []
+    for (const file of pending) {
+      try {
+        await upload.mutateAsync({ employeeId: row.employeeId, day: row.day, file })
+      } catch (e) {
+        left.push(file)
+        setError(t('FileFailed', { name: file.name, reason: isApiError(e) ? e.message : t('SaveFailed') }))
+      }
+    }
+    setPending(left)
+    if (left.length > 0) return
+    toast.success(t('PaySaved'))
+    onClose()
   }
 
   const remove = async () => {
@@ -323,6 +346,7 @@ function RecordDialog({ row, onClose }: { row: AttendanceRow; onClose: () => voi
             {t('Notes')}
             <input id={ids.notes} className={styles.input} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <AttendanceFiles employeeId={row.employeeId} day={row.day} recorded={recorded} canManage pending={pending} onPendingChange={setPending} />
         </div>
       </ModalBody>
       <ModalFooter>
@@ -334,7 +358,7 @@ function RecordDialog({ row, onClose }: { row: AttendanceRow; onClose: () => voi
         <Button variant="ghost" onClick={onClose} disabled={busy}>
           {t('Cancel')}
         </Button>
-        <Button variant="primary" onClick={() => void submit()} loading={record.isPending}>
+        <Button variant="primary" onClick={() => void submit()} loading={record.isPending || upload.isPending}>
           {t('Save')}
         </Button>
       </ModalFooter>

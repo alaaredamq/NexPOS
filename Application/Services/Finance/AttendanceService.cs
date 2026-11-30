@@ -1,4 +1,5 @@
 using System.Globalization;
+using Application.Services.Files;
 using Core.Auditing;
 using Core.Entities.Finance;
 using Core.Entities.Logging;
@@ -26,11 +27,15 @@ public sealed record RotaEntry(int EmployeeId, DateOnly Day, int ShiftId, string
 public sealed record AttendanceDayRow(
     int EmployeeId, string Name, string? Position, DateOnly Day,
     RotaEntry? Shift, AttendanceStatus? Status, string? ClockIn, string? ClockOut, bool ClockOutNextDay, string? Notes,
-    int? LateMinutes, int? WorkedMinutes)
+    int? LateMinutes, int? WorkedMinutes, int AttachmentCount = 0)
 {
     /// <summary>Clocked in and not out yet.</summary>
     public bool AtWork => Status == AttendanceStatus.Present && ClockIn is not null && ClockOut is null;
 }
+
+/// <summary>A document kept with an attendance day, without its bytes.</summary>
+public sealed record AttendanceAttachmentInfo(
+    int Id, int EmployeeId, DateOnly Day, string FileName, string ContentType, long SizeBytes, string? Note, string? AddedBy, DateTime CreatedAtUtc);
 
 /// <summary>One employee's month: days on the rota, what they did on them, lateness and hours worked.</summary>
 /// <param name="MissingDays">Days on the rota, before today, with nothing recorded.</param>
@@ -77,6 +82,19 @@ public interface IAttendanceService
 
     /// <summary>Every active employee (and anyone on the rota or recorded) for the month <c>yyyy-MM</c>.</summary>
     Task<IReadOnlyList<AttendanceMonthRow>> MonthAsync(string month);
+
+    /// <summary>The documents kept with the employee's day, oldest first; null when nothing is recorded that day.</summary>
+    Task<IReadOnlyList<AttendanceAttachmentInfo>?> AttachmentsAsync(int employeeId, DateOnly day);
+
+    /// <summary>Keeps a document (picture or PDF, up to 5 MB) with the employee's recorded day. Throws <see cref="EmployeeRuleException"/>
+    /// (<c>file_empty</c>, <c>file_too_big</c>, <c>file_type_not_allowed</c>, <c>too_many_files</c>); null when nothing is recorded that day.</summary>
+    Task<AttendanceAttachmentInfo?> AddAttachmentAsync(int employeeId, DateOnly day, string fileName, Stream content, string? note, int userId, string? username);
+
+    /// <summary>The document and its bytes; null when the day has no such file.</summary>
+    Task<(AttendanceAttachmentInfo Info, byte[] Content)?> AttachmentAsync(int employeeId, DateOnly day, int attachmentId);
+
+    /// <summary>Removes the document for good; false when the day has no such file.</summary>
+    Task<bool> RemoveAttachmentAsync(int employeeId, DateOnly day, int attachmentId, int userId);
 }
 
 /// <summary>
@@ -87,6 +105,7 @@ public interface IAttendanceService
 public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAttendanceService
 {
     public const int MaxRotaDays = 62;
+    public const int MaxFilesPerDay = 10;
 
     // ---------------------------------------------------------------- shifts
 
@@ -211,12 +230,13 @@ public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAtt
         var at = At(day);
         var shifts = await db.ShiftAssignments.AsNoTracking().Include(a => a.Shift).Where(a => a.Day == at).ToListAsync();
         var records = await db.AttendanceRecords.AsNoTracking().Where(r => r.Day == at).ToListAsync();
+        var files = await FileCountsAsync(records.Select(r => r.Id));
         var ids = shifts.Select(s => s.EmployeeId).Concat(records.Select(r => r.EmployeeId)).ToHashSet();
         var employees = await db.Employees.AsNoTracking().Where(e => e.IsActive || ids.Contains(e.Id))
             .OrderBy(e => e.FirstName).ThenBy(e => e.LastName).ToListAsync();
 
         return employees.Select(e => Row(e, day,
-            shifts.FirstOrDefault(s => s.EmployeeId == e.Id), records.FirstOrDefault(r => r.EmployeeId == e.Id))).ToList();
+            shifts.FirstOrDefault(s => s.EmployeeId == e.Id), records.FirstOrDefault(r => r.EmployeeId == e.Id), files)).ToList();
     }
 
     public async Task<IReadOnlyList<AttendanceDayRow>?> EmployeeMonthAsync(int employeeId, string month)
@@ -229,10 +249,11 @@ public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAtt
             .Where(a => a.EmployeeId == employeeId && a.Day >= start && a.Day <= end).ToListAsync();
         var records = await db.AttendanceRecords.AsNoTracking()
             .Where(r => r.EmployeeId == employeeId && r.Day >= start && r.Day <= end).ToListAsync();
+        var files = await FileCountsAsync(records.Select(r => r.Id));
 
         return shifts.Select(s => s.Day.Date).Concat(records.Select(r => r.Day.Date)).Distinct().Order()
             .Select(d => Row(employee, DateOnly.FromDateTime(d),
-                shifts.FirstOrDefault(s => s.Day.Date == d), records.FirstOrDefault(r => r.Day.Date == d)))
+                shifts.FirstOrDefault(s => s.Day.Date == d), records.FirstOrDefault(r => r.Day.Date == d), files))
             .ToList();
     }
 
@@ -369,6 +390,86 @@ public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAtt
         }).ToList();
     }
 
+    // ---------------------------------------------------------------- documents (medical report, justification)
+
+    public async Task<IReadOnlyList<AttendanceAttachmentInfo>?> AttachmentsAsync(int employeeId, DateOnly day)
+    {
+        if (await RecordIdAsync(employeeId, day) is not { } recordId) return null;
+        return (await db.AttendanceAttachments.AsNoTracking().Where(a => a.AttendanceRecordId == recordId)
+                .OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+                .Select(a => new { a.Id, a.FileName, a.ContentType, a.SizeBytes, a.Note, a.AddedBy, a.CreatedAt }).ToListAsync())
+            .Select(a => new AttendanceAttachmentInfo(a.Id, employeeId, day, a.FileName, a.ContentType, a.SizeBytes, a.Note, a.AddedBy, a.CreatedAt))
+            .ToList();
+    }
+
+    public async Task<AttendanceAttachmentInfo?> AddAttachmentAsync(
+        int employeeId, DateOnly day, string fileName, Stream content, string? note, int userId, string? username)
+    {
+        if (await RecordIdAsync(employeeId, day) is not { } recordId) return null;
+        if (await db.AttendanceAttachments.CountAsync(a => a.AttendanceRecordId == recordId) >= MaxFilesPerDay)
+            throw new EmployeeRuleException("too_many_files", $"A day keeps at most {MaxFilesPerDay} files.");
+
+        using var buffer = new MemoryStream();
+        await content.CopyToAsync(buffer);
+        if (buffer.Length == 0) throw new EmployeeRuleException("file_empty", "The file is empty.");
+        if (buffer.Length > KeptFiles.MaxBytes)
+            throw new EmployeeRuleException("file_too_big", "The file is bigger than 5 MB. Take the photo at a lower resolution or scan to PDF.");
+        var bytes = buffer.ToArray();
+        var type = KeptFiles.Sniff(bytes)
+            ?? throw new EmployeeRuleException("file_type_not_allowed", "Only pictures (JPEG, PNG, WebP) and PDF files can be kept.");
+
+        var attachment = new AttendanceAttachment
+        {
+            AttendanceRecordId = recordId,
+            FileName = KeptFiles.CleanName(fileName, type, "document"),
+            ContentType = type,
+            SizeBytes = bytes.Length,
+            Content = bytes,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()[..Math.Min(note.Trim().Length, 200)],
+            UserId = userId,
+            AddedBy = username,
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.AttendanceAttachments.Add(attachment);
+        await db.SaveChangesAsync();
+
+        var name = await db.Employees.AsNoTracking().Where(e => e.Id == employeeId).Select(e => e.FirstName + " " + e.LastName).FirstAsync();
+        audit.LogBusiness(AuditActions.Create, $"File '{attachment.FileName}' kept with the attendance of {name.Trim()} on {day:yyyy-MM-dd}",
+            "AttendanceAttachment", entityId: attachment.Id, entityLabel: name.Trim(),
+            details: new { employeeId, day = day.ToString("yyyy-MM-dd"), attachment.FileName, type, sizeBytes = bytes.Length });
+        return new AttendanceAttachmentInfo(attachment.Id, employeeId, day, attachment.FileName, type, bytes.Length, attachment.Note, username,
+            attachment.CreatedAt);
+    }
+
+    public async Task<(AttendanceAttachmentInfo Info, byte[] Content)?> AttachmentAsync(int employeeId, DateOnly day, int attachmentId)
+    {
+        if (await RecordIdAsync(employeeId, day) is not { } recordId) return null;
+        var a = await db.AttendanceAttachments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == attachmentId && x.AttendanceRecordId == recordId);
+        return a is null
+            ? null
+            : (new AttendanceAttachmentInfo(a.Id, employeeId, day, a.FileName, a.ContentType, a.SizeBytes, a.Note, a.AddedBy, a.CreatedAt), a.Content);
+    }
+
+    public async Task<bool> RemoveAttachmentAsync(int employeeId, DateOnly day, int attachmentId, int userId)
+    {
+        if (await RecordIdAsync(employeeId, day) is not { } recordId) return false;
+        var info = await db.AttendanceAttachments.AsNoTracking().Where(x => x.Id == attachmentId && x.AttendanceRecordId == recordId)
+            .Select(x => new { x.FileName, x.SizeBytes }).FirstOrDefaultAsync();
+        if (info is null) return false;
+        await db.AttendanceAttachments.Where(x => x.Id == attachmentId).ExecuteDeleteAsync();
+        audit.LogBusiness(AuditActions.Delete, $"File '{info.FileName}' removed from the attendance of employee {employeeId} on {day:yyyy-MM-dd}",
+            "AttendanceAttachment", entityId: attachmentId,
+            details: new { employeeId, day = day.ToString("yyyy-MM-dd"), info.FileName, info.SizeBytes, removedBy = userId });
+        return true;
+    }
+
+    private async Task<int?> RecordIdAsync(int employeeId, DateOnly day)
+    {
+        var at = At(day);
+        return await db.AttendanceRecords.AsNoTracking().Where(r => r.EmployeeId == employeeId && r.Day == at)
+            .Select(r => (int?)r.Id).FirstOrDefaultAsync();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /// <summary>A clocked-in, not clocked-out day of the employee: today's, or yesterday's (a night shift still running).</summary>
@@ -387,10 +488,20 @@ public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAtt
         if (employee is null) return null;
         var shift = await db.ShiftAssignments.AsNoTracking().Include(a => a.Shift).FirstOrDefaultAsync(a => a.EmployeeId == employeeId && a.Day == at);
         var record = await db.AttendanceRecords.AsNoTracking().FirstOrDefaultAsync(r => r.EmployeeId == employeeId && r.Day == at);
-        return Row(employee, day, shift, record);
+        return Row(employee, day, shift, record, record is null ? null : await FileCountsAsync([record.Id]));
     }
 
-    private static AttendanceDayRow Row(Employee e, DateOnly day, ShiftAssignment? shift, AttendanceRecord? record)
+    /// <summary>How many documents each of the records keeps.</summary>
+    private async Task<Dictionary<int, int>> FileCountsAsync(IEnumerable<int> recordIds)
+    {
+        var ids = recordIds.ToList();
+        if (ids.Count == 0) return [];
+        return (await db.AttendanceAttachments.AsNoTracking().Where(a => ids.Contains(a.AttendanceRecordId))
+                .Select(a => a.AttendanceRecordId).ToListAsync())
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private static AttendanceDayRow Row(Employee e, DateOnly day, ShiftAssignment? shift, AttendanceRecord? record, Dictionary<int, int>? files = null)
     {
         var dayStart = day.ToDateTime(TimeOnly.MinValue);
         var localIn = record?.ClockIn?.UtcToLocal();
@@ -404,7 +515,8 @@ public sealed class AttendanceService(ErpDbContext db, IAuditTrail audit) : IAtt
             localOut is { } next && next.Date > dayStart,
             record?.Notes,
             record is null ? null : Late(record, shift),
-            record is null ? null : Worked(record));
+            record is null ? null : Worked(record),
+            record is null ? 0 : files?.GetValueOrDefault(record.Id) ?? 0);
     }
 
     /// <summary>Minutes after the shift's start that they clocked in (0 on time); null without a shift or a clock-in.</summary>

@@ -226,3 +226,24 @@
   font-size: 12px;
   color: var(--color-muted);
 }
+
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.filesTitle {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.preview {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 70vh;
+  margin-inline: auto;
+  object-fit: contain;
+}

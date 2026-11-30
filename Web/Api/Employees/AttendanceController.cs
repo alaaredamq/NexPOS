@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Security.Claims;
 using Application.Services.Finance;
 using Core.Entities.Finance;
 using Microsoft.AspNetCore.Mvc;
@@ -116,6 +117,37 @@ public sealed record AttendanceRowDto
 
     /// <summary>Clocked in and not out yet.</summary>
     public required bool AtWork { get; init; }
+
+    /// <summary>Documents kept with the day (medical report, justification).</summary>
+    public required int AttachmentCount { get; init; }
+}
+
+public sealed record AttendanceAttachmentDto
+{
+    public required int Id { get; init; }
+
+    public required string FileName { get; init; }
+
+    /// <summary><c>image/jpeg</c>, <c>image/png</c>, <c>image/webp</c> or <c>application/pdf</c>.</summary>
+    public required string ContentType { get; init; }
+
+    public required long SizeBytes { get; init; }
+
+    public string? Note { get; init; }
+
+    public string? AddedBy { get; init; }
+
+    public required DateTime CreatedAt { get; init; }
+
+    /// <summary>Where the file itself is served (inline).</summary>
+    public required string Url { get; init; }
+}
+
+public sealed class AttendanceAttachmentForm
+{
+    public IFormFile? File { get; set; }
+
+    public string? Note { get; set; }
 }
 
 public sealed record AttendanceDayDto
@@ -351,7 +383,77 @@ public sealed class AttendanceController : ApiControllerBase
     public async Task<IActionResult> Clear(int id, DateOnly day)
         => await _attendance.ClearAsync(id, day, CurrentUserId) ? NoContent() : NotFound();
 
+    // ---------------------------------------------------------------- documents
+
+    /// <summary>The documents kept with the employee's day (a medical report, a justification), oldest first. 404 when nothing is recorded.</summary>
+    [HttpGet("{id:int}/attendance/{day}/attachments")]
+    [RequirePermission(PermissionHelper.Permissions.Employees_View)]
+    [ProducesResponseType<IReadOnlyList<AttendanceAttachmentDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "listAttendanceAttachments")]
+    public async Task<ActionResult<IReadOnlyList<AttendanceAttachmentDto>>> Attachments(int id, DateOnly day)
+        => await _attendance.AttachmentsAsync(id, day) is { } files ? files.Select(ToDto).ToList() : NotFound();
+
+    /// <summary>Keeps a document with the employee's recorded day (multipart: <c>file</c>, optional <c>note</c>): a picture or PDF up to 5 MB.</summary>
+    [HttpPost("{id:int}/attendance/{day}/attachments")]
+    [RequirePermission(PermissionHelper.Permissions.Employees_Manage)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(KeptFilesLimit)]
+    [ProducesResponseType<AttendanceAttachmentDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "addAttendanceAttachment")]
+    public async Task<ActionResult<AttendanceAttachmentDto>> AddAttachment(int id, DateOnly day, [FromForm] AttendanceAttachmentForm form)
+    {
+        if (form.File is not { } file) return ValidationFailure("file", "Choose a file to keep with the day.");
+        if (file.Length > Application.Services.Files.KeptFiles.MaxBytes)
+            return Failure(StatusCodes.Status400BadRequest, "file_too_big", "The file is bigger than 5 MB. Take the photo at a lower resolution or scan to PDF.");
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var saved = await _attendance.AddAttachmentAsync(id, day, file.FileName, stream, form.Note, CurrentUserId, User.FindFirstValue(ClaimTypes.Name));
+            return saved is null ? NotFound() : StatusCode(StatusCodes.Status201Created, ToDto(saved));
+        }
+        catch (EmployeeRuleException ex)
+        {
+            return Failure(StatusCodes.Status400BadRequest, ex.Code, ex.Message);
+        }
+    }
+
+    /// <summary>The document itself, inline (a picture or PDF opens in the browser; the download keeps its name).</summary>
+    [HttpGet("{id:int}/attendance/{day}/attachments/{attachmentId:int}")]
+    [RequirePermission(PermissionHelper.Permissions.Employees_View)]
+    [Produces("application/octet-stream", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/octet-stream")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "getAttendanceAttachment")]
+    public async Task<IActionResult> Attachment(int id, DateOnly day, int attachmentId)
+    {
+        if (await _attendance.AttachmentAsync(id, day, attachmentId) is not { } file) return NotFound();
+        Response.Headers.ContentDisposition = new System.Net.Mime.ContentDisposition { Inline = true, FileName = file.Info.FileName }.ToString();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(file.Content, file.Info.ContentType);
+    }
+
+    /// <summary>Removes the document for good.</summary>
+    [HttpDelete("{id:int}/attendance/{day}/attachments/{attachmentId:int}")]
+    [RequirePermission(PermissionHelper.Permissions.Employees_Manage)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "removeAttendanceAttachment")]
+    public async Task<IActionResult> RemoveAttachment(int id, DateOnly day, int attachmentId)
+        => await _attendance.RemoveAttachmentAsync(id, day, attachmentId, CurrentUserId) ? NoContent() : NotFound();
+
     // ---------------------------------------------------------------- helpers
+
+    private const long KeptFilesLimit = Application.Services.Files.KeptFiles.MaxBytes + 64 * 1024;
+
+    private static AttendanceAttachmentDto ToDto(AttendanceAttachmentInfo a) => new()
+    {
+        Id = a.Id, FileName = a.FileName, ContentType = a.ContentType, SizeBytes = a.SizeBytes, Note = a.Note, AddedBy = a.AddedBy,
+        CreatedAt = DateTime.SpecifyKind(a.CreatedAtUtc, DateTimeKind.Utc),
+        Url = $"/api/v1/employees/{a.EmployeeId}/attendance/{Text(a.Day)}/attachments/{a.Id}",
+    };
 
     private async Task<ActionResult<T>> Run<T>(Func<Task<ActionResult<T>>> action)
     {
@@ -387,6 +489,6 @@ public sealed class AttendanceController : ApiControllerBase
         Shift = r.Shift is null ? null : ToDto(r.Shift),
         Status = r.Status?.ToString().ToLowerInvariant(),
         ClockIn = r.ClockIn, ClockOut = r.ClockOut, ClockOutNextDay = r.ClockOutNextDay, Notes = r.Notes,
-        LateMinutes = r.LateMinutes, WorkedMinutes = r.WorkedMinutes, AtWork = r.AtWork,
+        LateMinutes = r.LateMinutes, WorkedMinutes = r.WorkedMinutes, AtWork = r.AtWork, AttachmentCount = r.AttachmentCount,
     };
 }

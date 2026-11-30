@@ -1,3 +1,4 @@
+using Application.Services.Files;
 using Core.Auditing;
 using Core.Entities.Logging;
 using Core.Entities.Sales;
@@ -37,7 +38,7 @@ public interface IReceiptAttachmentService
 /// </summary>
 public sealed class ReceiptAttachmentService(ErpDbContext db, IAuditTrail audit) : IReceiptAttachmentService
 {
-    public const long MaxBytes = 5 * 1024 * 1024;
+    public const long MaxBytes = KeptFiles.MaxBytes;
     public const int MaxPerReceipt = 20;
 
     public async Task<IReadOnlyList<ReceiptAttachmentInfo>?> ListAsync(int receiptId)
@@ -64,10 +65,10 @@ public sealed class ReceiptAttachmentService(ErpDbContext db, IAuditTrail audit)
             throw new ReceiptAttachmentException("file_too_big", "The file is bigger than 5 MB. Take the photo at a lower resolution or scan to PDF.");
 
         var bytes = buffer.ToArray();
-        var type = Sniff(bytes)
+        var type = KeptFiles.Sniff(bytes)
             ?? throw new ReceiptAttachmentException("file_type_not_allowed", "Only pictures (JPEG, PNG, WebP) and PDF files can be kept with a receipt.");
 
-        var name = CleanName(fileName, type);
+        var name = KeptFiles.CleanName(fileName, type, "receipt-file");
         var attachment = new ReceiptAttachment
         {
             ReceiptId = receiptId,
@@ -116,34 +117,4 @@ public sealed class ReceiptAttachmentService(ErpDbContext db, IAuditTrail audit)
 
     private static ReceiptAttachmentInfo ToInfo(ReceiptAttachment a)
         => new(a.Id, a.ReceiptId, a.FileName, a.ContentType, a.SizeBytes, a.Note, a.AddedBy, a.CreatedAt);
-
-    /// <summary>The real type of the bytes, or null when it is not one that may be kept.</summary>
-    internal static string? Sniff(byte[] b)
-    {
-        bool Starts(params byte[] sig) => b.Length >= sig.Length && sig.Select((x, i) => b[i] == x).All(x => x);
-        if (Starts(0xFF, 0xD8, 0xFF)) return "image/jpeg";
-        if (Starts(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) return "image/png";
-        if (Starts(0x25, 0x50, 0x44, 0x46, 0x2D)) return "application/pdf"; // %PDF-
-        if (b.Length >= 12 && Starts(0x52, 0x49, 0x46, 0x46) && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50) return "image/webp";
-        return null;
-    }
-
-    /// <summary>The file's own name without any folder, and with the extension that matches what it really is.</summary>
-    private static string CleanName(string fileName, string type)
-    {
-        var name = Path.GetFileName((fileName ?? "").Replace('\\', '/').Split('/').Last()).Trim();
-        var extension = type switch
-        {
-            "image/jpeg" => ".jpg",
-            "image/png" => ".png",
-            "image/webp" => ".webp",
-            _ => ".pdf",
-        };
-        var stem = Path.GetFileNameWithoutExtension(name);
-        if (string.IsNullOrWhiteSpace(stem)) stem = "receipt-file";
-        if (stem.Length > 200) stem = stem[..200];
-        var current = Path.GetExtension(name).ToLowerInvariant();
-        var keep = current == extension || (extension == ".jpg" && current == ".jpeg");
-        return keep ? stem + current : stem + extension;
-    }
 }

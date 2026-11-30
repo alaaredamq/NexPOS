@@ -16,7 +16,7 @@ const todayText = () => {
 const shiftToday = () => ({ employeeId: 3, day: todayText(), shiftId: 5, shiftName: 'Morning', start: '08:00', end: '16:00' })
 const boardRow = (over: Record<string, unknown> = {}) => ({
   employeeId: 3, name: 'Rami Khoury', position: 'Cashier', day: todayText(), shift: shiftToday(), status: null, clockIn: null, clockOut: null,
-  clockOutNextDay: false, notes: null, lateMinutes: null, workedMinutes: null, atWork: false, ...over,
+  clockOutNextDay: false, notes: null, lateMinutes: null, workedMinutes: null, atWork: false, attachmentCount: 0, ...over,
 })
 
 let api: FakeApi
@@ -58,6 +58,11 @@ function openAt(path: string, ...permissions: string[]) {
     })
   api.routes['POST /api/v1/employees/3/clock-in'] = () => json(boardRow({ status: 'present', clockIn: '08:05', lateMinutes: 5, atWork: true }))
   api.routes['PUT /api/v1/employees/3/attendance/' + todayText()] = () => json(boardRow({ status: 'absent' }))
+  api.routes['POST /api/v1/employees/3/attendance/' + todayText() + '/attachments'] = () =>
+    json({ id: 21, fileName: 'report.pdf', contentType: 'application/pdf', sizeBytes: 2048, note: null, addedBy: 'layla', createdAt: '2026-11-30T09:00:00Z', url: '' }, 201)
+  api.routes['GET /api/v1/employees/3/attendance/' + todayText() + '/attachments'] = () =>
+    json([{ id: 20, fileName: 'sick-note.pdf', contentType: 'application/pdf', sizeBytes: 4096, note: null, addedBy: 'layla', createdAt: '2026-11-30T09:00:00Z', url: '' }])
+  api.routes['DELETE /api/v1/employees/3/attendance/' + todayText() + '/attachments/20'] = () => new Response(null, { status: 204 })
   return mountModule(path, routes)
 }
 
@@ -146,6 +151,41 @@ describe('attendance', () => {
     await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT' && c.url === `/api/v1/employees/3/attendance/${todayText()}`)).toBe(true))
     const body = api.calls.find((c) => c.method === 'PUT')!.body as Record<string, unknown>
     expect(body).toMatchObject({ status: 'absent', clockIn: null, clockOut: null })
+  })
+
+  it('keeps a medical report with a sick day, sent once the day is saved', async () => {
+    openAt('/employees/attendance', Permissions.Employees_View, Permissions.Employees_Manage)
+
+    expect((await screen.findAllByText('Rami Khoury')).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Sick' }))
+    const report = new File(['%PDF-1.4'], 'report.pdf', { type: 'application/pdf' })
+    fireEvent.change(within(dialog).getByLabelText('Attach file'), { target: { files: [report] } })
+    expect(within(dialog).getByText('report.pdf')).toBeInTheDocument()
+    expect(within(dialog).getByText(/added when you save/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    const url = `/api/v1/employees/3/attendance/${todayText()}/attachments`
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && c.url === url)).toBe(true))
+    const put = api.calls.findIndex((c) => c.method === 'PUT')
+    const post = api.calls.findIndex((c) => c.method === 'POST' && c.url === url)
+    expect(put).toBeGreaterThanOrEqual(0)
+    expect(post).toBeGreaterThan(put) // the day first, then its file
+  })
+
+  it("lists and removes the documents of a day that has them", async () => {
+    openAt('/employees/attendance', Permissions.Employees_View, Permissions.Employees_Manage)
+    api.routes['GET /api/v1/employees/attendance'] = () => json({ day: todayText(), isToday: true, rows: [boardRow({ status: 'sick', attachmentCount: 1 })] })
+
+    expect(await screen.findByText('Files: 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('sick-note.pdf')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    const ask = await screen.findByRole('dialog', { name: 'Remove this file?' })
+    fireEvent.click(within(ask).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/attachments/20'))).toBe(true))
   })
 
   it('shows the board without clock buttons to someone who cannot manage staff', async () => {

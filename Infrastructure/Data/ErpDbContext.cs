@@ -29,6 +29,7 @@ public class ErpDbContext : DbContext
     public DbSet<Core.Entities.Finance.Shift> Shifts { get; set; }
     public DbSet<Core.Entities.Finance.ShiftAssignment> ShiftAssignments { get; set; }
     public DbSet<Core.Entities.Finance.AttendanceRecord> AttendanceRecords { get; set; }
+    public DbSet<Core.Entities.Finance.AttendanceAttachment> AttendanceAttachments { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Cart> Carts { get; set; }
     public DbSet<CartItem> CartItems { get; set; }
@@ -315,6 +316,14 @@ public class ErpDbContext : DbContext
             entity.HasOne(r => r.Employee).WithMany().HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(r => new { r.EmployeeId, r.Day }).IsUnique();
             entity.HasIndex(r => r.Day);
+        });
+
+        // Documents kept with an attendance day (medical report, justification). Own table: the day board never reads the bytes.
+        modelBuilder.Entity<Core.Entities.Finance.AttendanceAttachment>(entity =>
+        {
+            entity.ToTable("AttendanceAttachments");
+            entity.HasOne(a => a.AttendanceRecord).WithMany().HasForeignKey(a => a.AttendanceRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(a => a.AttendanceRecordId);
         });
 
         modelBuilder.Entity<PurchaseItem>(entity =>

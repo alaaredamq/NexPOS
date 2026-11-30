@@ -204,3 +204,42 @@ export function useClearAttendance() {
     onSuccess: () => client.invalidateQueries({ queryKey: root }),
   })
 }
+
+// ---------------------------------------------------------------- documents kept with an attendance day
+
+export type AttendanceAttachment = Schemas['AttendanceAttachmentDto']
+
+const filesPath = (employeeId: number, day: string) => `/employees/${employeeId}/attendance/${day}/attachments`
+
+/** The documents of an employee's recorded day (`enabled`: only once the day is recorded). */
+export function useAttendanceAttachments(employeeId: number, day: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...root, 'attendance', 'files', employeeId, day],
+    queryFn: ({ signal }) => http.get<AttendanceAttachment[]>(filesPath(employeeId, day), { signal }),
+    enabled,
+  })
+}
+
+export function useAddAttendanceAttachment() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ employeeId, day, file, note }: { employeeId: number; day: string; file: File; note?: string }) => {
+      const form = new FormData()
+      form.append('file', file)
+      if (note) form.append('note', note)
+      return http.post<AttendanceAttachment>(filesPath(employeeId, day), form)
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: root }),
+  })
+}
+
+export function useRemoveAttendanceAttachment() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ employeeId, day, id }: { employeeId: number; day: string; id: number }) => http.delete<void>(`${filesPath(employeeId, day)}/${id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: root }),
+  })
+}
+
+/** The file itself, fetched with the session. */
+export const attendanceAttachmentFile = (employeeId: number, day: string, id: number) => http.download(`${filesPath(employeeId, day)}/${id}`)

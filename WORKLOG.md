@@ -146,6 +146,10 @@ Follow-up to the Employees commit, which left attendance and shifts out.
   belongs to one employee at most), set to null if the user row is removed. Picked in the employee dialog ("App login");
   `GET api/v1/employees/user-options` lists users and who each is linked to. What the person can do still comes from the
   user's role; the link only says which employee a login is.
+- **Attendance documents** (same day, migration `AddAttendanceAttachments`): pictures/PDF up to 5 MB, 10 per recorded day
+  (a medical report for a sick day, a paper for an absence or leave), bytes in their own table so backups carry them,
+  deleted with the day. Same type check and name cleaning as receipt files, now shared in
+  `Application/Services/Files/KeptFiles.cs`. Files picked in the day dialog are sent right after the day is saved.
 - **Not built:** employees clocking themselves in at the till (now possible through the link), a grace period before "late", paid
   overtime, a separate permission for attendance without seeing salaries.
 
