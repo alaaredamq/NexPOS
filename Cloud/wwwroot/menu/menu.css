@@ -197,11 +197,15 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-compact .open::after{inset:2px -10px}
 .style-compact .item:last-of-type{border-bottom:0}
 .style-compact .pic{width:68px;height:68px;border-radius:16px}
+/* Name, description and price stack in the first column; only the add button (or "sold out") takes the end column. A long price
+   ("1,250,000 L.L.") beside the name left the name a sliver on a phone, and words like "American" ran into the price. The .price box
+   dissolves so its parts become cells of this grid; a browser without display:contents keeps it as one row under the name. */
 .style-compact .txt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
-.style-compact .item h3{grid-column:1}
+.style-compact .item h3{grid-column:1;overflow-wrap:anywhere}
 .style-compact .item p{grid-column:1;-webkit-line-clamp:1}
-.style-compact .price{grid-column:2;grid-row:1 / span 2;margin:0;gap:12px}
-.style-compact .out .price{flex-direction:column;align-items:flex-end;gap:6px}
+.style-compact .price{grid-column:1;margin:4px 0 0;display:contents}
+.style-compact .price span{grid-column:1;justify-self:start;margin-top:5px;font-size:14px}
+.style-compact .price .add,.style-compact .price em{grid-column:2;grid-row:1 / span 3}
 .style-compact .more{margin:0 -16px;padding:0 16px;background-origin:content-box}
 .style-compact #results ul{background:var(--card)}
 
@@ -213,7 +217,8 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-grid .txt{flex:1;display:flex;flex-direction:column;padding:11px 12px 12px}
 .style-grid .item h3{font-size:15px}
 .style-grid .item p{font-size:13px}
-.style-grid .price{margin-top:auto;padding-top:10px}
+/* A card is narrow: when a long price ("1,250,000 L.L.") and the add button or "sold out" do not fit on one line, the button wraps under it. */
+.style-grid .price{margin-top:auto;padding-top:10px;flex-wrap:wrap;row-gap:8px}
 .style-grid .add{width:36px;height:36px}
 .style-grid .open:focus-visible::after,.style-cards .open:focus-visible::after{outline-offset:-3px}
 .style-grid .more{grid-column:1/-1;--row:150px;
@@ -283,7 +288,7 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-rails .txt{padding-top:9px}
 .style-rails .item h3{font-size:15px}
 .style-rails .item p{display:none}
-.style-rails .price{margin-top:6px}
+.style-rails .price{margin-top:6px;flex-wrap:wrap;row-gap:8px}
 .style-rails .add{width:36px;height:36px}
 .style-rails .more{flex:none;--row:184px;height:172px;width:min(calc(var(--n,1) * var(--row)), calc(10 * var(--row)));border-radius:20px;
   background:repeating-linear-gradient(to right,var(--none) 0 172px,transparent 172px var(--row))}
