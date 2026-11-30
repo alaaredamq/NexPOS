@@ -188,6 +188,30 @@ public sealed class AdminOperations(
         return (client, link);
     }
 
+    /// <summary>
+    /// The other way round from <see cref="AddPosAsync"/>: a client that was set up as POS + Online (or POS only) but bought only the online
+    /// menu. Its branches that never contacted the cloud (the "Main branch" made with the client, its link never used) are removed; a
+    /// branch that ever connected, or a licence key on record, means they do run the POS, so it is refused. Online months and the menu stay.
+    /// </summary>
+    public async Task<Client?> MakeMenuOnlyAsync(int id)
+    {
+        var client = await db.Clients.Include(c => c.Sites).FirstOrDefaultAsync(c => c.Id == id);
+        if (client is null) return null;
+        if (client.HasOnline && !client.HasPos) return client;
+        if (client.Sites.Any(s => s.LastSeenAt is not null || s.LastSyncAt is not null))
+            throw new AdminRuleException("pos_connected", "A branch of this client has connected its Coduo POS, so it does run the POS. Remove that branch first if it really is online menu only.");
+        if (await db.Licenses.AnyAsync(l => l.ClientId == id))
+            throw new AdminRuleException("pos_licensed", "This client has a POS licence key on record, so it does run the POS.");
+
+        var unused = client.Sites.Select(s => s.Id).ToList();
+        if (unused.Count > 0) await removal.RemoveAsync(unused);
+        client.HasPos = false;
+        client.HasOnline = true;
+        Log(id, unused.Count == 0 ? "Made online menu only (no POS)." : $"Made online menu only (no POS); {unused.Count} unused branch(es) removed.");
+        await db.SaveChangesAsync();
+        return client;
+    }
+
     /// <summary>Switches the client on or off. Off blocks all its branches from the cloud; its shops keep selling.</summary>
     public async Task<Client?> SetClientActiveAsync(int id, bool active)
     {

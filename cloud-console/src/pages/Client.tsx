@@ -418,6 +418,10 @@ function Details({ c }: { c: ClientDetail }) {
           if (await confirm({ title: 'Make this client POS only?', yes: 'POS only', danger: false, text: 'For a shop that stopped using Online. Its branches and cloud data stay; the portal just stops asking about them and its Online plan.' }))
             await run(() => api.setOnline(c.id, false), 'They are POS only now.')
         }}>Make POS only (no Online)</button>}
+        {c.hasPos && <button type="button" className="btn sm secondary" disabled={busy} onClick={async () => {
+          if (await confirm({ title: 'Make this client online menu only?', yes: 'Online menu only', danger: false, text: 'For a shop that bought only the online menu, with no Coduo POS. ' + (n === 0 ? '' : `Its ${n === 1 ? 'branch' : n + ' branches'} that never connected ${n === 1 ? 'is' : 'are'} removed. `) + 'Its Online months, menu and phone logins stay. Refused if a branch has connected or a licence key is on record.' }))
+            await run(() => api.makeMenuOnly(c.id), 'They are online menu only now.')
+        }}>Make online menu only (no POS)</button>}
         <button type="button" className="btn sm danger" disabled={busy} onClick={async () => {
           if (!await confirm({ title: `Remove ${c.name}?`, yes: 'Remove client', text: (n === 0 ? '' : `This also removes its ${n} branch${n === 1 ? '' : 'es'} and deletes their cloud copy of the data for good. `) + 'The subscription and history go too; its payments stay in Finance. Nothing is deleted at the shop, and it keeps selling. This cannot be undone.' })) return
           if (await run(() => api.removeClient(c.id), `${c.name} removed.`) !== undefined) navigate('/')

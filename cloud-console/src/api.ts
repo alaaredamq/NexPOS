@@ -199,6 +199,7 @@ export const api = {
   removeClient: (id: number) => del(`/clients/${id}`),
   setOnline: (id: number, on: boolean) => post<{ link?: LinkResult | null }>(`/clients/${id}/online/${on ? 'enable' : 'disable'}`),
   addPos: (id: number) => post<{ link?: LinkResult | null }>(`/clients/${id}/pos/enable`),
+  makeMenuOnly: (id: number) => post(`/clients/${id}/pos/disable`),
   events: (id: number) => get<ClientEvent[]>(`/clients/${id}/events`, { take: 30 }),
   extend: (id: number, months: number) => post<Subscription>(`/clients/${id}/subscription/extend`, { months }),
   suspend: (id: number, on: boolean) => post<Subscription>(`/clients/${id}/subscription/${on ? 'suspend' : 'resume'}`),

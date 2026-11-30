@@ -230,4 +230,41 @@ public class MenuOnlyClientTests
         Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(12), client.Subscription!.ExpiresAt);
         Assert.Contains("Issue a key", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
     }
+
+    [Fact]
+    public async Task A_POS_client_set_up_by_mistake_becomes_menu_only_and_loses_its_unused_branch()
+    {
+        using var cloud = new CloudFactory();
+        var app = await ApiAsync(cloud);
+        var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Mistaken Bakery", type = "online", months = 6 }), HttpStatusCode.Created);
+        var id = made.GetProperty("client").GetProperty("id").GetInt32();
+        Assert.Single(await cloud.WithControlDbAsync(db => db.Sites.Where(s => s.ClientId == id).ToListAsync()));
+
+        var r = await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/pos/disable", null));
+        Assert.Equal("menu", r.GetProperty("type").GetString());
+
+        var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
+        Assert.Empty(client.Sites);
+        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt);
+        Assert.Equal("menu", (await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"))).GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task A_client_whose_branch_connected_cannot_be_made_menu_only()
+    {
+        using var cloud = new CloudFactory();
+        var app = await ApiAsync(cloud);
+        var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Real Till Shop", type = "online", months = 6 }), HttpStatusCode.Created);
+        var id = made.GetProperty("client").GetProperty("id").GetInt32();
+        await cloud.WithControlDbAsync(db => db.Sites.Where(s => s.ClientId == id)
+            .ExecuteUpdateAsync(p => p.SetProperty(s => s.LastSeenAt, cloud.Clock.GetUtcNow().UtcDateTime)));
+
+        var r = await app.PostAsync($"{Api}/clients/{id}/pos/disable", null);
+        Assert.False(r.IsSuccessStatusCode);
+        Assert.Contains("pos_connected", await r.Content.ReadAsStringAsync());
+        var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal(ClientKinds.Online, ClientKinds.Of(client));
+        Assert.Single(client.Sites);
+    }
 }
