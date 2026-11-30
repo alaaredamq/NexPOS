@@ -204,7 +204,7 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-compact .item h3{grid-column:1;overflow-wrap:anywhere}
 .style-compact .item p{grid-column:1;-webkit-line-clamp:1}
 .style-compact .price{grid-column:1;margin:4px 0 0;display:contents}
-.style-compact .price span{grid-column:1;margin-top:5px;font-size:14px}
+.style-compact .price span{grid-column:1;justify-self:start;margin-top:5px;font-size:14px}
 .style-compact .price .add,.style-compact .price em{grid-column:2;grid-row:1 / span 3}
 .style-compact .more{margin:0 -16px;padding:0 16px;background-origin:content-box}
 .style-compact #results ul{background:var(--card)}
@@ -217,7 +217,8 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-grid .txt{flex:1;display:flex;flex-direction:column;padding:11px 12px 12px}
 .style-grid .item h3{font-size:15px}
 .style-grid .item p{font-size:13px}
-.style-grid .price{margin-top:auto;padding-top:10px}
+/* A card is narrow: when a long price ("1,250,000 L.L.") and the add button or "sold out" do not fit on one line, the button wraps under it. */
+.style-grid .price{margin-top:auto;padding-top:10px;flex-wrap:wrap;row-gap:8px}
 .style-grid .add{width:36px;height:36px}
 .style-grid .open:focus-visible::after,.style-cards .open:focus-visible::after{outline-offset:-3px}
 .style-grid .more{grid-column:1/-1;--row:150px;
@@ -287,7 +288,7 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-rails .txt{padding-top:9px}
 .style-rails .item h3{font-size:15px}
 .style-rails .item p{display:none}
-.style-rails .price{margin-top:6px}
+.style-rails .price{margin-top:6px;flex-wrap:wrap;row-gap:8px}
 .style-rails .add{width:36px;height:36px}
 .style-rails .more{flex:none;--row:184px;height:172px;width:min(calc(var(--n,1) * var(--row)), calc(10 * var(--row)));border-radius:20px;
   background:repeating-linear-gradient(to right,var(--none) 0 172px,transparent 172px var(--row))}
