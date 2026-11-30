@@ -223,4 +223,38 @@ public class MenuOnlyClientTests
         Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(12), client.Subscription!.ExpiresAt);
         Assert.Contains("Issue a key", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
     }
+
+    [Fact]
+    public async Task A_POS_and_Online_client_that_only_uses_the_menu_can_be_made_menu_only()
+    {
+        using var cloud = new CloudFactory();
+        var c = await PortalAsync(cloud);
+
+        // An older client, made POS + Online before menu-only existed: its "Main branch" never connected a till.
+        var created = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
+            ("Name", "Old Menu Cafe"), ("Type", "online"), ("Months", "6"));
+        var id = await cloud.WithControlDbAsync(db => db.Clients.Where(x => x.Name == "Old Menu Cafe").Select(x => x.Id).SingleAsync());
+        Assert.Contains("Make online menu only", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
+
+        await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{id}", $"/admin/Clients/Details/{id}?handler=MenuOnly");
+        var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
+        Assert.Empty(client.Sites);
+        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt);
+        var page = await c.GetStringAsync($"/admin/Clients/Details/{id}");
+        Assert.Contains("They bought the POS", page);
+        Assert.Contains("now online menu only", page);
+
+        // A client whose branch has connected a real till is refused: that branch is removed first, on purpose.
+        var seeded = await cloud.SeedSiteAsync(subscriptionMonths: 3, clientName: "Real Till Diner");
+        var app = await ApiAsync(cloud);
+        var refused = await app.PostAsync($"{Api}/clients/{seeded.ClientId}/pos/disable", null);
+        Assert.False(refused.IsSuccessStatusCode);
+        Assert.Contains("pos_connected", await refused.Content.ReadAsStringAsync());
+        Assert.True(await cloud.WithControlDbAsync(db => db.Clients.Where(x => x.Id == seeded.ClientId).Select(x => x.HasPos).SingleAsync()));
+
+        await JsonAsync(await app.DeleteAsync($"{Api}/sites/{seeded.SiteId}"), HttpStatusCode.NoContent);
+        var done = await JsonAsync(await app.PostAsync($"{Api}/clients/{seeded.ClientId}/pos/disable", null));
+        Assert.Equal("menu", done.GetProperty("type").GetString());
+    }
 }

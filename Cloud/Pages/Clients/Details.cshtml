@@ -394,6 +394,11 @@ Password: @Model.NewLoginPassword</div>
                   data-confirm="For a shop that stopped using Online. Its branches and cloud data stay; the portal just stops asking about them and its Online plan.">
                 <button type="submit" class="btn sm secondary">Make POS only (no Online)</button>
             </form>
+            <form method="post" asp-page-handler="MenuOnly" asp-route-id="@Model.Client.Id" style="margin-top:10px"
+                  data-confirm-title="Make this client online menu only?" data-confirm-yes="Online menu only"
+                  data-confirm="For a shop that uses only the online menu, not Coduo POS. Their months and menu stay. Branches that never connected a POS are removed; a branch that did connect must be removed first.">
+                <button type="submit" class="btn sm secondary">Make online menu only (no POS)</button>
+            </form>
         }
         <form method="post" asp-page-handler="Remove" asp-route-id="@Model.Client.Id" style="margin-top:10px"
               data-confirm-title="Remove @Model.Client.Name?" data-confirm-yes="Remove client"
@@ -563,6 +568,21 @@ Password: @Model.NewLoginPassword</div>
                 return Redirect($"/admin/Sites/Details/{siteId}");
             }
             this.Flash("Now POS + Online");
+            return RedirectToPage(new { id });
+        }
+
+        /// <summary>A POS + Online client that only uses the online menu becomes online menu only.</summary>
+        public async Task<IActionResult> OnPostMenuOnlyAsync(int id)
+        {
+            try
+            {
+                if (await ops.MakeMenuOnlyAsync(id) is null) return NotFound();
+                this.Flash("Now online menu only");
+            }
+            catch (AdminRuleException refused)
+            {
+                this.Flash(refused.Message.TrimEnd('.'));
+            }
             return RedirectToPage(new { id });
         }
 
