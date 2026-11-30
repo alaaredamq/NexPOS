@@ -3786,7 +3786,7 @@ export interface paths {
          */
         get: operations["listRoles"];
         put?: never;
-        /** Creates a role holding exactly the permissions sent. */
+        /** Creates a role holding exactly the permissions sent. 403 `role_beyond_own_access` when one of them is not held by the signed-in user. */
         post: operations["createRole"];
         delete?: never;
         options?: never;
@@ -3805,11 +3805,15 @@ export interface paths {
         get: operations["getRole"];
         /**
          * Replaces the name, description and grants of a role. People who hold the role are affected on their next request.
-         *     409 `role_super_admin_locked` for SuperAdmin, which always holds everything.
+         *     409 `role_super_admin_locked` for SuperAdmin, which always holds everything. 403 `role_beyond_own_access` when the role
+         *     grants, or would grant, a permission the signed-in user does not hold.
          */
         put: operations["updateRole"];
         post?: never;
-        /** Deletes a role. 409 `role_system` for a built-in role and `role_in_use` while users still hold it. */
+        /**
+         * Deletes a role. 409 `role_system` for a built-in role and `role_in_use` while users still hold it; 403 `role_beyond_own_access`
+         *     for a role that grants more than the signed-in user holds.
+         */
         delete: operations["deleteRole"];
         options?: never;
         head?: never;
@@ -8548,6 +8552,11 @@ export interface components {
              */
             userCount: number;
             /**
+             * @description Every permission of the role is one the signed-in user holds. Only then can they give the role to a user, edit it or delete it:
+             *     people hand out only what they have themselves.
+             */
+            withinYourAccess: boolean;
+            /**
              * Format: int32
              * @description How many permissions are granted (the whole catalogue for SuperAdmin).
              */
@@ -8576,7 +8585,7 @@ export interface components {
             /** @description Trimmed; unique without regard to case. */
             name: string;
             description?: string | null;
-            /** @description Permission keys to grant. Unknown keys are dropped. */
+            /** @description Permission keys to grant. Unknown keys are dropped; a key the signed-in user does not hold answers 403 `role_beyond_own_access`. */
             permissions?: string[] | null;
         };
         /** @description The customer a sale should belong to. Shared by the order and the receipt endpoints: they are the same sale. */
@@ -9431,6 +9440,8 @@ export interface components {
             /** Format: int32 */
             roleId: number;
             roleName: string;
+            /** @description The user's role grants nothing the signed-in user does not hold, so the signed-in user may edit, disable, reset the PIN of or delete them. */
+            withinYourAccess: boolean;
             /** @description A disabled user cannot sign in, and a signed-in one is turned away on their next request. */
             isActive: boolean;
             /** @description The PIN was set by an admin and the user has not replaced it yet. */

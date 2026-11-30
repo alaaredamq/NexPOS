@@ -20,6 +20,12 @@ public sealed record RoleDto
     /// <summary>Users holding the role; above zero it cannot be deleted.</summary>
     public required int UserCount { get; init; }
 
+    /// <summary>
+    /// Every permission of the role is one the signed-in user holds. Only then can they give the role to a user, edit it or delete it:
+    /// people hand out only what they have themselves.
+    /// </summary>
+    public required bool WithinYourAccess { get; init; }
+
     /// <summary>How many permissions are granted (the whole catalogue for SuperAdmin).</summary>
     public required int PermissionCount { get; init; }
 
@@ -47,6 +53,6 @@ public sealed record RoleRequest
     [StringLength(500)]
     public string? Description { get; init; }
 
-    /// <summary>Permission keys to grant. Unknown keys are dropped.</summary>
+    /// <summary>Permission keys to grant. Unknown keys are dropped; a key the signed-in user does not hold answers 403 <c>role_beyond_own_access</c>.</summary>
     public IReadOnlyList<string>? Permissions { get; init; }
 }

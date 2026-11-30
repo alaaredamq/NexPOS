@@ -37,7 +37,9 @@
   "NoUsersMatch": "لا يوجد مستخدمون مطابقون لبحثك",
   "OwnAccessWarning": "هذا هو دورك. بدون صلاحية Users.Manage لن تتمكن من تعديل الأدوار بعد الآن.",
   "PasswordsDoNotMatch": "كلمتا المرور غير متطابقتين",
+  "PermissionNotHeld": "أنت لا تملك هذه الصلاحية، لذلك لا يمكنك منحها.",
   "Permissions": "الصلاحيات",
+  "PermissionsNotHeldNote": "الصلاحيات الباهتة هي صلاحيات لا تملكها، لذلك لا يمكنك منحها.",
   "PermissionsSelected": "{{count}} / {{total}} محدد",
   "PinFourDigits": "الرقم السري لتسجيل الدخول (4 أرقام)",
   "PinHint": "يجب على المستخدم تغييره عند أول تسجيل دخول.",
@@ -46,6 +48,7 @@
   "ResetPin": "إعادة تعيين الرقم السري",
   "ResetPinHint": "سيُطلب من المستخدم اختيار رقمه السري عند تسجيل الدخول التالي.",
   "Role": "الدور",
+  "RoleBeyondAccessNote": "لهذا الدور صلاحيات لا تملكها، لذلك يمكنك عرضه دون تعديله.",
   "RoleCreated": "تم إنشاء الدور.",
   "RoleCreatedSuccessfully": "تم إنشاء الدور بنجاح",
   "RoleDeleted": "تم حذف الدور.",
@@ -54,6 +57,7 @@
   "RoleRequired": "اختر دوراً.",
   "RoleUpdated": "تم تحديث الدور.",
   "Roles": "الأدوار",
+  "RolesBeyondAccessHidden": "تظهر فقط الأدوار التي تملك جميع صلاحياتها.",
   "SaveRole": "حفظ الدور",
   "SearchRoles": "ابحث عن دور",
   "SearchUsers": "ابحث عن مستخدم",
@@ -75,6 +79,7 @@
   "UserUpdated": "تم تحديث المستخدم.",
   "UsernameRequired": "أدخل اسم المستخدم.",
   "Users": "المستخدمون",
+  "UsersBeyondAccessNote": "المستخدمون الذين لا تظهر بجانبهم أزرار الإجراءات لديهم دور بصلاحيات لا تملكها، لذلك لا يمكنك تعديلهم.",
   "ViewRole": "عرض الدور",
   "VsLastMonth": "مقارنة بالشهر الماضي"
 }

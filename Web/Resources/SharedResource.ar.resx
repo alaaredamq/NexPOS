@@ -2486,6 +2486,9 @@
   <data name="Role_NotFound" xml:space="preserve"><value>لم يتم العثور على هذا الدور.</value></data>
   <data name="Role_SuperAdminLocked" xml:space="preserve"><value>دور SuperAdmin يملك كل الصلاحيات دائماً ولا يمكن تعديله.</value></data>
   <data name="Role_SystemRole" xml:space="preserve"><value>لا يمكن حذف الأدوار المدمجة.</value></data>
+  <data name="Role_BeyondOwnAccess" xml:space="preserve"><value>يمكنك منح الصلاحيات التي تملكها فقط، ولا يمكنك تعديل أو حذف دور يملك صلاحيات أكثر منك.</value></data>
+  <data name="Usr_RoleBeyondOwnAccess" xml:space="preserve"><value>يمكنك منح دور فقط إذا كنت تملك جميع صلاحياته.</value></data>
+  <data name="Usr_BeyondOwnAccess" xml:space="preserve"><value>يملك دور هذا المستخدم صلاحيات لا تملكها، لذلك لا يمكنك تعديله أو تعطيله أو حذفه أو إعادة تعيين رقمه السري.</value></data>
   <data name="Role_InUse" xml:space="preserve"><value>لا يزال هناك مستخدمون بهذا الدور. انقلهم إلى دور آخر أولاً.</value></data>
   <data name="Role_NameRequired" xml:space="preserve"><value>يجب إدخال اسم للدور.</value></data>
   <data name="Role_NameTooLong" xml:space="preserve"><value>يجب ألا يزيد اسم الدور على 100 حرف.</value></data>

@@ -19,6 +19,7 @@ const user = (id: number, username: string, overrides = {}) => ({
   roleId: 4,
   roleName: 'Cashier',
   isActive: true,
+  withinYourAccess: true,
   mustChangePin: false,
   lastLoginAt: null,
   createdAt: '2026-01-05T10:00:00Z',
@@ -32,6 +33,7 @@ const role = (id: number, name: string, overrides = {}) => ({
   isSystemRole: false,
   isSuperAdmin: false,
   userCount: 1,
+  withinYourAccess: true,
   permissionCount: 1,
   createdAt: '2026-01-05T10:00:00Z',
   ...overrides,
@@ -60,7 +62,7 @@ function open(path: string, ...permissions: string[]) {
   api = fakeApi({ ...session, user: { ...session.user, id: 1 } })
   api.routes['GET /api/v1/users'] = () => json(page([user(1, 'layla', { roleName: 'Admin', roleId: 2 }), user(2, 'sara', { mustChangePin: true }), user(3, 'omar', { isActive: false })]))
   api.routes['GET /api/v1/users/summary'] = () => json({ totalUsers: 3, totalRoles: 4, activeUsers: 2, adminUsers: 1 })
-  api.routes['GET /api/v1/roles'] = () => json(page([role(2, 'Admin'), role(4, 'Cashier'), role(1, 'SuperAdmin', { isSystemRole: true, isSuperAdmin: true, permissionCount: ALL_PERMISSIONS.length })]))
+  api.routes['GET /api/v1/roles'] = () => json(page([role(2, 'Admin'), role(4, 'Cashier'), role(1, 'SuperAdmin', { isSystemRole: true, isSuperAdmin: true, withinYourAccess: false, permissionCount: ALL_PERMISSIONS.length })]))
   return mountModule(path, routes)
 }
 
@@ -82,6 +84,17 @@ describe('users list', () => {
     expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(3)
     expect(screen.getAllByRole('button', { name: 'Delete' })).toHaveLength(2)
     expect(screen.getAllByRole('button', { name: /^(Disable|Enable)$/ })).toHaveLength(2)
+  })
+
+  it('a user whose role holds permissions you lack gets no buttons, and a note says why', async () => {
+    open('/users', ...ADMIN)
+    api.routes['GET /api/v1/users'] = () => json(page([user(1, 'layla'), user(2, 'sara'), user(5, 'boss', { roleName: 'Owner', withinYourAccess: false })]))
+    await screen.findByText('boss Tester')
+
+    const row = screen.getByText('boss Tester').closest('tr')!
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2)
+    expect(screen.getByText(/have a role with permissions you don't hold/)).toBeInTheDocument()
   })
 
   it('a user who may only view sees no buttons to change anything', async () => {
@@ -171,6 +184,19 @@ describe('create and edit a user', () => {
     expect(screen.getByRole('dialog', { name: 'Edit User' })).toBeInTheDocument()
   })
 
+  it('the role picker offers only roles within your own permissions', async () => {
+    open('/users', ...ADMIN)
+    await screen.findByText('sara Tester')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add User' })[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Add User' })
+    fireEvent.click(within(dialog).getByRole('combobox'))
+
+    expect(await screen.findByRole('option', { name: 'Cashier' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'SuperAdmin' })).not.toBeInTheDocument()
+    expect(within(dialog).getByText('Only roles whose permissions you all hold yourself are listed.')).toBeInTheDocument()
+  })
+
   it('reset PIN only accepts four digits and posts them', async () => {
     open('/users', ...ADMIN)
     api.routes['POST /api/v1/users/2/reset-pin'] = () => new Response(null, { status: 204 })
@@ -206,7 +232,7 @@ describe('roles and the permission matrix', () => {
   })
 
   it('a group box ticks all of its permissions, and Save sends the complete tick state', async () => {
-    open('/users/roles', ...ADMIN)
+    open('/users/roles', ...ADMIN, Permissions.Orders_View, ...ALL_PERMISSIONS.filter((p) => p.startsWith('Products.')))
     api.routes['GET /api/v1/roles/4'] = () => json(cashierDetails)
     api.routes['PUT /api/v1/roles/4'] = () => json(cashierDetails)
     await screen.findByText('SuperAdmin')
@@ -241,6 +267,37 @@ describe('roles and the permission matrix', () => {
     expect(await within(dialog).findByText(/always holds every permission/)).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: 'Save Role' })).not.toBeInTheDocument()
     expect(within(dialog).getByRole('checkbox', { name: 'Products' })).toBeDisabled()
+  })
+
+  it('permissions you do not hold cannot be ticked, and the group box only ticks the ones you hold', async () => {
+    open('/users/roles', ...ADMIN, Permissions.Products_View)
+    await screen.findByText('SuperAdmin')
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add Role' })[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Add Role' })
+    expect(within(dialog).getByText(/Greyed-out permissions/)).toBeInTheDocument()
+
+    const products = within(dialog).getByRole('checkbox', { name: 'Products' }).closest('fieldset')!
+    fireEvent.click(within(products).getByRole('checkbox', { name: 'Products' }))
+    expect(within(dialog).getByText(`1 / ${ALL_PERMISSIONS.length} selected`)).toBeInTheDocument()
+    expect(within(products).getByRole('checkbox', { name: 'View' })).toBeChecked()
+    expect(within(products).getByRole('checkbox', { name: 'Delete' })).toBeDisabled()
+  })
+
+  it('a role holding permissions you lack opens read-only and cannot be deleted', async () => {
+    open('/users/roles', ...ADMIN)
+    api.routes['GET /api/v1/roles'] = () => json(page([role(4, 'Cashier'), role(7, 'Owner', { withinYourAccess: false })]))
+    api.routes['GET /api/v1/roles/7'] = () => json({ role: role(7, 'Owner', { withinYourAccess: false }), permissions: [Permissions.Orders_View] })
+    await screen.findByText('Owner role')
+
+    const row = screen.getByText('Owner role').closest('tr')!
+    expect(within(row).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    fireEvent.click(within(row).getByRole('button', { name: 'View Role' }))
+    const dialog = await screen.findByRole('dialog', { name: 'View Role' })
+
+    expect(await within(dialog).findByText(/you can view it but not change it/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Save Role' })).not.toBeInTheDocument()
+    expect(within(dialog).getByLabelText(/Role Name/)).toBeDisabled()
   })
 
   it('shows the server name error under the name field', async () => {
