@@ -26,6 +26,10 @@ public class ErpDbContext : DbContext
     public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
     public DbSet<Core.Entities.Finance.Employee> Employees { get; set; }
     public DbSet<Core.Entities.Finance.EmployeePayment> EmployeePayments { get; set; }
+    public DbSet<Core.Entities.Finance.Shift> Shifts { get; set; }
+    public DbSet<Core.Entities.Finance.ShiftAssignment> ShiftAssignments { get; set; }
+    public DbSet<Core.Entities.Finance.AttendanceRecord> AttendanceRecords { get; set; }
+    public DbSet<Core.Entities.Finance.AttendanceAttachment> AttendanceAttachments { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Cart> Carts { get; set; }
     public DbSet<CartItem> CartItems { get; set; }
@@ -276,6 +280,9 @@ public class ErpDbContext : DbContext
             entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.MonthlySalary).HasPrecision(18, 2);
             entity.Ignore(e => e.FullName);
+            // Optional app login; a user is linked to one employee at most (several NULLs are allowed).
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => e.UserId).IsUnique();
         });
 
         modelBuilder.Entity<Core.Entities.Finance.EmployeePayment>(entity =>
@@ -285,6 +292,38 @@ public class ErpDbContext : DbContext
             entity.Property(p => p.Amount).HasPrecision(18, 2);
             entity.HasIndex(p => new { p.EmployeeId, p.Month });
             entity.HasIndex(p => p.Month);
+        });
+
+        // Shifts, the rota (who works which shift on which day) and attendance (one row per employee per day).
+        modelBuilder.Entity<Core.Entities.Finance.Shift>(entity =>
+        {
+            entity.ToTable("Shifts");
+            entity.Ignore(s => s.LengthMinutes);
+        });
+
+        modelBuilder.Entity<Core.Entities.Finance.ShiftAssignment>(entity =>
+        {
+            entity.ToTable("ShiftAssignments");
+            entity.HasOne(a => a.Employee).WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(a => a.Shift).WithMany().HasForeignKey(a => a.ShiftId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(a => new { a.EmployeeId, a.Day }).IsUnique();
+            entity.HasIndex(a => a.Day);
+        });
+
+        modelBuilder.Entity<Core.Entities.Finance.AttendanceRecord>(entity =>
+        {
+            entity.ToTable("AttendanceRecords");
+            entity.HasOne(r => r.Employee).WithMany().HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(r => new { r.EmployeeId, r.Day }).IsUnique();
+            entity.HasIndex(r => r.Day);
+        });
+
+        // Documents kept with an attendance day (medical report, justification). Own table: the day board never reads the bytes.
+        modelBuilder.Entity<Core.Entities.Finance.AttendanceAttachment>(entity =>
+        {
+            entity.ToTable("AttendanceAttachments");
+            entity.HasOne(a => a.AttendanceRecord).WithMany().HasForeignKey(a => a.AttendanceRecordId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(a => a.AttendanceRecordId);
         });
 
         modelBuilder.Entity<PurchaseItem>(entity =>

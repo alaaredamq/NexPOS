@@ -115,4 +115,36 @@ public sealed class EmployeesApiTests : CatalogApiTestBase
         Assert.DoesNotContain((await Body(await admin.GetAsync("/api/v1/employees"))).EnumerateArray(), e => e.GetProperty("id").GetInt32() == id);
         Assert.Contains((await Body(await admin.GetAsync("/api/v1/employees?includeInactive=true"))).EnumerateArray(), e => e.GetProperty("id").GetInt32() == id);
     }
+
+    [Fact]
+    public async Task An_employee_can_be_linked_to_one_app_login_or_none()
+    {
+        var admin = await Admin();
+        var currencyId = await CurrencyAsync(admin);
+        var first = await EmployeeAsync(admin, 500m);
+        var second = await EmployeeAsync(admin, 500m);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await Cashier()).GetAsync("/api/v1/employees/user-options")).StatusCode);
+        var options = await Body(await admin.GetAsync("/api/v1/employees/user-options"));
+        var sara = options.EnumerateArray().Single(u => u.GetProperty("username").GetString() == ApiFactory.CashierUser).GetProperty("id").GetInt32();
+
+        object Request(int? userId) => new { firstName = "Rami", lastName = "Linked", monthlySalary = 500m, currencyId, userId };
+        var linked = await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/employees/{first}", Request(sara)));
+        Assert.Equal(HttpStatusCode.OK, linked.StatusCode);
+        var dto = await Body(linked);
+        Assert.Equal(sara, dto.GetProperty("userId").GetInt32());
+        Assert.Equal(ApiFactory.CashierUser, dto.GetProperty("username").GetString());
+        Assert.Equal("Cashier", dto.GetProperty("userRole").GetString());
+
+        var option = (await Body(await admin.GetAsync("/api/v1/employees/user-options"))).EnumerateArray().Single(u => u.GetProperty("id").GetInt32() == sara);
+        Assert.Equal(first, option.GetProperty("employeeId").GetInt32());
+
+        // One login, one employee.
+        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/employees/{second}", Request(sara))), HttpStatusCode.BadRequest, "user_taken");
+        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/employees/{second}", Request(999999))), HttpStatusCode.BadRequest, "unknown_user");
+
+        // Null unlinks.
+        var unlinked = await Body(await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/employees/{first}", Request(null))));
+        Assert.Equal(JsonValueKind.Null, unlinked.GetProperty("userId").ValueKind);
+    }
 }

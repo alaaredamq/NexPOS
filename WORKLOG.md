@@ -124,6 +124,35 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-11-30 — Employees: attendance, shifts and the rota
+
+Follow-up to the Employees commit, which left attendance and shifts out.
+
+- **Shifts** (`Shifts`): name, start, end as minutes after midnight; an end before the start runs past midnight. A shift no
+  longer used is kept for the days it is already on.
+- **Rota** (`ShiftAssignments`): one shift per employee per day; no row is a day off. The shift's times are copied onto the
+  day, so editing a shift later does not rewrite past days. "Copy last week" fills only days with nothing set.
+- **Attendance** (`AttendanceRecords`): one row per employee per day, present (clock in / out, UTC), absent, leave or sick.
+  Clock in / out for today; a manual entry for any past day (a "left" time at or before "came in" is the next day). Clock-out
+  also closes yesterday's open day, for night shifts. Lateness = clock-in after the start of that day's rota shift (no grace
+  period); hours = clock-in to clock-out. Month summary per employee: on rota, present, absent, leave/sick, not recorded,
+  late, hours worked vs scheduled.
+- **Payroll** shows absent days per employee, and the deduction dialog repeats them. No money is taken off automatically.
+- API under `api/v1/employees` (`AttendanceController`), same `Employees.View` / `Employees.Manage` permissions; client
+  pages `/app/employees/attendance` and `/app/employees/shifts` with tabs. Migration `AddShiftsAndAttendance`.
+- Tests: `Tests/Api/Employees/AttendanceApiTests.cs` (4) and client `employees.test.tsx` (+6). Full suite on Linux: 30
+  failures, the same 30 as before this change (SkiaSharp native library missing, plus 3 others that also fail unchanged).
+- **Employee ↔ user link** (same day, migration `LinkEmployeeToUser`): `Employees.UserId`, optional, unique (a login
+  belongs to one employee at most), set to null if the user row is removed. Picked in the employee dialog ("App login");
+  `GET api/v1/employees/user-options` lists users and who each is linked to. What the person can do still comes from the
+  user's role; the link only says which employee a login is.
+- **Attendance documents** (same day, migration `AddAttendanceAttachments`): pictures/PDF up to 5 MB, 10 per recorded day
+  (a medical report for a sick day, a paper for an absence or leave), bytes in their own table so backups carry them,
+  deleted with the day. Same type check and name cleaning as receipt files, now shared in
+  `Application/Services/Files/KeptFiles.cs`. Files picked in the day dialog are sent right after the day is saved.
+- **Not built:** employees clocking themselves in at the till (now possible through the link), a grace period before "late", paid
+  overtime, a separate permission for attendance without seeing salaries.
+
 ### 2026-11-06 — O3: store-server design, upgrade safety net, portal redesign (branch `online/platform`)
 
 Why: the owner wants stores with several PCs, nothing lost or broken for clients, and a portal that no longer looks like
