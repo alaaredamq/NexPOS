@@ -42,6 +42,32 @@ export function flattenNav(nodes: readonly NavNode[]): FlatNavItem[] {
   return out
 }
 
+/** The keys of every group in this list and below it. */
+function groupKeysUnder(nodes: readonly NavNode[]): string[] {
+  return nodes.flatMap((node) => (node.item ? [] : [node.key, ...groupKeysUnder(node.children)]))
+}
+
+/**
+ * The open groups after opening `key`, accordion style: the groups beside it (same parent) close, and so do the groups
+ * inside them, so reopening a sibling later starts folded. Groups elsewhere in the tree are left as they are.
+ */
+export function openGroup(nodes: readonly NavNode[], open: ReadonlySet<string>, key: string): Set<string> {
+  const siblingsOf = (list: readonly NavNode[]): readonly NavNode[] | null => {
+    if (list.some((node) => !node.item && node.key === key)) return list
+    for (const node of list) {
+      if (node.item) continue
+      const found = siblingsOf(node.children)
+      if (found) return found
+    }
+    return null
+  }
+  const next = new Set(open)
+  const siblings = siblingsOf(nodes) ?? []
+  for (const k of groupKeysUnder(siblings.filter((node) => node.key !== key))) next.delete(k)
+  next.add(key)
+  return next
+}
+
 /** Same segment-boundary rule as the old rail: `/pos` must not light up `/pos-display`. */
 export function isActivePath(pathname: string, routerPath: string): boolean {
   return pathname === routerPath || pathname.startsWith(`${routerPath}/`)

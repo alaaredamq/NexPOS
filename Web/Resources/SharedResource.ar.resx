@@ -707,7 +707,7 @@
   <data name="Nav_StoreSettings" xml:space="preserve"><value>إعدادات المتجر</value></data>
   <data name="Nav_Currencies" xml:space="preserve"><value>العملات</value></data>
   <data name="Nav_ExchangeRates" xml:space="preserve"><value>أسعار الصرف</value></data>
-  <data name="Nav_Taxes" xml:space="preserve"><value>الضرائب</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>ضريبة القيمة المضافة</value></data>
   <data name="Nav_Discounts" xml:space="preserve"><value>الخصومات</value></data>
   <data name="Nav_PaymentMethods" xml:space="preserve"><value>طرق الدفع</value></data>
   <data name="Nav_CodeLists" xml:space="preserve"><value>قوائم الرموز</value></data>

@@ -707,7 +707,7 @@
   <data name="Nav_StoreSettings" xml:space="preserve"><value>Store settings</value></data>
   <data name="Nav_Currencies" xml:space="preserve"><value>Currencies</value></data>
   <data name="Nav_ExchangeRates" xml:space="preserve"><value>Exchange rates</value></data>
-  <data name="Nav_Taxes" xml:space="preserve"><value>Taxes</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>VAT</value></data>
   <data name="Nav_Discounts" xml:space="preserve"><value>Discounts</value></data>
   <data name="Nav_PaymentMethods" xml:space="preserve"><value>Payment methods</value></data>
   <data name="Nav_CodeLists" xml:space="preserve"><value>Code lists</value></data>

@@ -6,7 +6,7 @@ import type { NavNode } from '@/api/types'
 import { useSession } from '@/core/auth/useSession'
 import { NavIcon } from './NavIcon'
 import { CHEVRON_ICON, LOCK_ICON, MENU_ICON, navIconPath } from './navIcons'
-import { findCurrent, flattenNav, toRouterPath } from './nav'
+import { findCurrent, flattenNav, openGroup, toRouterPath } from './nav'
 import { useShellStore } from './shellStore'
 import { DRAWER_QUERY, useMediaQuery } from './useMediaQuery'
 import styles from './NavRail.module.css'
@@ -63,14 +63,14 @@ export function NavRail() {
   const [open, setOpen] = useState<Set<string>>(() => new Set(readOpen()))
   const [flyoutState, setFlyout] = useState<{ node: NavNode; top: number; start: number; path: string } | null>(null)
 
-  // Landing on a page opens the groups it sits in, so the highlighted row is never hidden in a closed group. Adjusted
+  // Landing on a page opens the groups it sits in (closing their siblings), so the highlighted row is never hidden. Adjusted
   // while rendering (React's "state from a previous render" pattern) rather than in an effect, so there is no extra pass.
   const trail = current?.groupKeys.join('/') ?? ''
   const [seenTrail, setSeenTrail] = useState('')
   if (trail !== seenTrail) {
     setSeenTrail(trail)
     const keys = trail ? trail.split('/') : []
-    if (keys.some((k) => !open.has(k))) setOpen(new Set([...open, ...keys]))
+    if (keys.some((k) => !open.has(k))) setOpen(keys.reduce((acc, k) => openGroup(nav, acc, k), open))
   }
 
   // The fly-out belongs to the collapsed rail at one page: navigating or opening the rail drops it.
@@ -78,9 +78,14 @@ export function NavRail() {
 
   const toggleGroup = (key: string) =>
     setOpen((prev) => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
+      let next: Set<string>
+      if (prev.has(key)) {
+        next = new Set(prev)
+        next.delete(key)
+      } else {
+        // Accordion: opening a group closes the open groups beside it.
+        next = openGroup(nav, prev, key)
+      }
       writeOpen(next)
       return next
     })

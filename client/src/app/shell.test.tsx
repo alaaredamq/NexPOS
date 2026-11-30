@@ -148,6 +148,12 @@ describe('shell', () => {
 
     fireEvent.click(within(rail).getByRole('button', { name: 'Sales' }))
     expect(within(rail).getByRole('link', { name: /Orders/ })).toBeInTheDocument()
+
+    // Accordion: opening a group closes the one open beside it.
+    fireEvent.click(within(rail).getByRole('button', { name: 'Settings' }))
+    expect(within(rail).getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(rail).getByRole('button', { name: 'Sales' })).toHaveAttribute('aria-expanded', 'false')
+    expect(within(rail).queryByRole('link', { name: /Orders/ })).not.toBeInTheDocument()
   })
 
   it('shows the user, the drawer chip and the unread count', async () => {
