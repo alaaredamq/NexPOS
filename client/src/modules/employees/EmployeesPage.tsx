@@ -30,6 +30,7 @@ import {
   type PaymentType,
   type PayrollRow,
 } from './api'
+import { EmployeesTabs } from './EmployeesTabs'
 import styles from './employees.module.css'
 
 const today = () => toDateInputValue(new Date())
@@ -57,6 +58,13 @@ export default function EmployeesPage() {
     { key: 'advances', header: t('Advances'), align: 'end', hideBelow: 800, cell: (r) => money(r, r.advances) },
     { key: 'paid', header: t('Paid'), align: 'end', cell: (r) => money(r, r.paid) },
     {
+      key: 'absent',
+      header: t('AbsentDays'),
+      align: 'end',
+      hideBelow: 900,
+      cell: (r) => (r.absentDays > 0 ? <span className={styles.owed}>{r.absentDays}</span> : <span className={styles.muted}>0</span>),
+    },
+    {
       key: 'left',
       header: t('Left'),
       align: 'end',
@@ -81,6 +89,7 @@ export default function EmployeesPage() {
   return (
     <div className={styles.page}>
       <PageHeader title={t('Title')} primaryActionLabel={canManage ? t('AddEmployee') : undefined} onPrimaryAction={canManage ? () => setEditing('new') : undefined} />
+      <EmployeesTabs />
       <p className={styles.intro}>{t('Intro')}</p>
 
       <section className={styles.card} aria-labelledby="payroll-title">
@@ -297,7 +306,10 @@ function PayDialog({ row, month, onClose }: { row: PayrollRow; month: string; on
             <NumericInput value={amount} onChange={setAmount} decimals={2} min={0} prefix={row.currencyNotation || undefined} aria-label={t('Amount')} />
           </span>
           {type === 'deduction' ? (
-            <p className={styles.muted}>{t('DeductionHint')}</p>
+            <>
+              <p className={styles.muted}>{t('DeductionHint')}</p>
+              {row.absentDays > 0 && <p className={styles.muted}>{t('AbsentThisMonth', { count: row.absentDays })}</p>}
+            </>
           ) : (
             <span className={styles.field}>
               {t('PaidFrom')}

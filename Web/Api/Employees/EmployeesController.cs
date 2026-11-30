@@ -142,6 +142,9 @@ public sealed record PayrollRowDto
 
     /// <summary>Due - paid: still to pay (negative: paid ahead).</summary>
     public required decimal Left { get; init; }
+
+    /// <summary>Days marked absent in the month (attendance); no money is taken off by itself.</summary>
+    public required int AbsentDays { get; init; }
 }
 
 public sealed record PayrollDto
@@ -287,7 +290,7 @@ public sealed class EmployeesController : ApiControllerBase
                 {
                     EmployeeId = r.EmployeeId, Name = r.Name, Position = r.Position, IsActive = r.IsActive, CurrencyNotation = r.CurrencyNotation,
                     Salary = r.Salary, Bonuses = r.Bonuses, Deductions = r.Deductions, Due = r.Due, SalaryPaid = r.SalaryPaid, Advances = r.Advances,
-                    Paid = r.Paid, Left = r.Left,
+                    Paid = r.Paid, Left = r.Left, AbsentDays = r.AbsentDays,
                 }).ToList(),
             };
         }

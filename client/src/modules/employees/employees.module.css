@@ -123,3 +123,100 @@
   background: var(--color-danger-bg);
   border-radius: var(--radius-control);
 }
+
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: var(--space-4);
+  font-weight: 700;
+  color: var(--color-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-block-end: 3px solid transparent;
+  margin-block-end: -1px;
+}
+
+.tab:hover {
+  color: var(--color-ink);
+}
+
+.tab[aria-current='page'] {
+  color: var(--color-primary);
+  border-block-end-color: var(--color-primary);
+}
+
+.late {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+
+.nextDay {
+  margin-inline-start: 2px;
+  font-size: 11px;
+  vertical-align: super;
+  color: var(--color-muted);
+}
+
+.rotaWrap {
+  overflow-x: auto;
+  min-inline-size: 0;
+}
+
+.rota {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.rota th,
+.rota td {
+  padding: var(--space-2);
+  border-block-end: 1px solid var(--color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.rota thead th {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.rota th[data-today] {
+  color: var(--color-primary);
+}
+
+.rota select {
+  min-block-size: 36px;
+  min-inline-size: 110px;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.rota select[data-off] {
+  color: var(--color-muted);
+}
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.arrow {
+  font-size: 22px;
+  line-height: 1;
+}

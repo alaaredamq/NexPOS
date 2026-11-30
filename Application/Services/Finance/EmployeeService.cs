@@ -21,7 +21,7 @@ public sealed record EmployeePaymentInput(EmployeePaymentType Type, string Month
 /// <summary>One employee's month: what they earn (salary + bonuses - deductions), what they got (salary paid + advances), what is left.</summary>
 public sealed record PayrollRow(
     int EmployeeId, string Name, string? Position, bool IsActive, int CurrencyId, string CurrencyNotation,
-    decimal Salary, decimal Bonuses, decimal Deductions, decimal SalaryPaid, decimal Advances)
+    decimal Salary, decimal Bonuses, decimal Deductions, decimal SalaryPaid, decimal Advances, int AbsentDays = 0)
 {
     public decimal Due => Salary + Bonuses - Deductions;
     public decimal Paid => SalaryPaid + Advances;
@@ -202,6 +202,14 @@ public sealed class EmployeeService(ErpDbContext db, IExpenseService expenses, I
             .Where(e => e.IsActive || ids.Contains(e.Id))
             .OrderBy(e => e.FirstName).ThenBy(e => e.LastName).ToListAsync();
 
+        // Days marked absent that month (attendance), shown so a deduction can be made for them.
+        var (first, last) = AttendanceService.MonthRange(month);
+        var (from, to) = (first.ToDateTime(TimeOnly.MinValue), last.ToDateTime(TimeOnly.MinValue));
+        var absent = (await db.AttendanceRecords.AsNoTracking()
+                .Where(r => r.Day >= from && r.Day <= to && r.Status == AttendanceStatus.Absent)
+                .Select(r => r.EmployeeId).ToListAsync())
+            .GroupBy(id => id).ToDictionary(g => g.Key, g => g.Count());
+
         decimal Sum(int id, EmployeePaymentType type) => lines.Where(l => l.EmployeeId == id && l.Type == type).Sum(l => l.Amount);
         return employees.Select(e => new PayrollRow(
             e.Id, e.FullName, e.Position, e.IsActive, e.CurrencyId, e.Currency?.Notation ?? "",
@@ -209,7 +217,8 @@ public sealed class EmployeeService(ErpDbContext db, IExpenseService expenses, I
             Sum(e.Id, EmployeePaymentType.Bonus),
             Sum(e.Id, EmployeePaymentType.Deduction),
             Sum(e.Id, EmployeePaymentType.Salary),
-            Sum(e.Id, EmployeePaymentType.Advance))).ToList();
+            Sum(e.Id, EmployeePaymentType.Advance),
+            absent.GetValueOrDefault(e.Id))).ToList();
     }
 
     private async Task ApplyAsync(Employee employee, EmployeeInput input)
