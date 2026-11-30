@@ -21,7 +21,7 @@ const order = (overrides: Partial<OnlineOrder> = {}): OnlineOrder => ({
   id: 7, number: 104, status: 'new', branch: null, orderType: 'Dine in', name: 'Maya', phone: null, place: 'Table 2', note: 'No garlic',
   createdAtUtc: '2026-11-17T18:00:00Z', total: '$18',
   lines: [
-    { name: 'Shawarma', quantity: 3, unitPrice: 6, currency: '$', posProductId: 42, total: '$18' },
+    { name: 'Shawarma', quantity: 3, unitPrice: 6, currency: '$', posProductId: 42, total: '$18', note: 'No pickles' },
     { name: 'House lemonade', quantity: 1, unitPrice: 3, currency: '$', posProductId: null, total: '$3' },
   ],
   ...overrides,
@@ -79,6 +79,7 @@ describe('online orders at the till', () => {
     setup([order()])
     fireEvent.click(await screen.findByRole('button', { name: /online orders/i }))
     expect(await screen.findByText('Maya')).toBeTruthy()
+    expect(screen.getByText('No pickles')).toBeTruthy() // how the guest wants the item, under it
 
     fireEvent.click(screen.getByRole('button', { name: 'Load into sale' }))
 
@@ -88,6 +89,7 @@ describe('online orders at the till', () => {
     expect(line.quantity).toBe(3)
     expect(useCartStore.getState().notes).toContain('Online order #104')
     expect(useCartStore.getState().notes).toContain('Table 2')
+    expect(useCartStore.getState().notes).toContain('3× Shawarma: No pickles')
     const moved = api.calls.find((c) => c.method === 'PUT' && c.url === '/api/v1/online-orders/7/status')
     expect(moved?.body).toEqual({ status: 'accepted' })
     expect(useCartStore.getState().customerId).toBeNull() // no phone: nothing asked, a walk-in

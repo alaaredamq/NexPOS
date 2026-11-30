@@ -10,6 +10,8 @@ export interface OnlineOrderLine {
   currency: string
   posProductId: number | null
   total: string
+  /** How the guest wants this item ("no lettuce, no tomato"); null when they asked for nothing. */
+  note?: string | null
 }
 
 /** An order a guest sent from the shop's online menu to this till. */

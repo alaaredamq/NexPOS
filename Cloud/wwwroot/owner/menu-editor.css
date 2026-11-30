@@ -331,6 +331,7 @@ fieldset.styles legend{padding:0}
 .olines li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
 .olines .q{font-weight:600;color:var(--accent-ink)}
 .olines .pr{color:var(--muted);font-variant-numeric:tabular-nums}
+.olines .lnote{display:block;font-style:italic;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .onote{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:13.5px}
 .of{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .of .ot{font-size:16px;font-variant-numeric:tabular-nums}

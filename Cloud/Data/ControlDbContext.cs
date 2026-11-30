@@ -216,6 +216,7 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Currency).HasMaxLength(10);
             e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.Note).HasMaxLength(200);
             e.HasOne(x => x.Order).WithMany(x => x.Lines).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
 

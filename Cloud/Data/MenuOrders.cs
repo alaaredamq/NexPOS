@@ -59,7 +59,7 @@ public class MenuOrder
     public List<MenuOrderLine> Lines { get; set; } = [];
 }
 
-/// <summary>One item of an order, with its name and price as they were when it was ordered.</summary>
+/// <summary>One item of an order, with its name and price as they were when it was ordered. The same item can be on two lines with different notes.</summary>
 public class MenuOrderLine
 {
     public int Id { get; set; }
@@ -72,4 +72,6 @@ public class MenuOrderLine
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public string Currency { get; set; } = "";
+    /// <summary>How the guest wants this item ("no lettuce, no tomato"), as they typed it; null when they asked for nothing special.</summary>
+    public string? Note { get; set; }
 }

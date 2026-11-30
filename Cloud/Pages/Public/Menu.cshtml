@@ -237,6 +237,7 @@ else
       <h2 id="item-name" dir="auto"></h2>
       <p class="d-price"><span id="item-price" dir="ltr"></span><em id="item-out" hidden>@Model.T("Sold out", "نفد")</em></p>
       <p class="d-desc" id="item-desc" dir="auto"></p>
+      <label class="fld d-note" id="item-note-f"><span>@Model.T("Special requests (optional)", "طلبات خاصة (اختياري)")</span><textarea id="item-note" maxlength="200" rows="2" dir="auto" placeholder="@Model.T("e.g. no lettuce, no tomato", "مثلاً: بدون خس، بدون بندورة")"></textarea></label>
     </div>
   </div>
   <div class="d-act" id="item-act">
@@ -329,6 +330,11 @@ else
 </dialog>
 @* While an order sent from this phone is still open, a small bar follows it. *@
 <button type="button" class="tracker" id="tracker" hidden><i aria-hidden="true"></i><span id="tracker-t"></span></button>
+}
+@if (Model.OrderWhatsApp is not null)
+{
+@* After the order went out on WhatsApp it is cleared here; this bar brings it back if the guest did not send it after all. *@
+<div class="undo" id="undo" role="status" hidden><span>@Model.T("Sent to WhatsApp. Your order was cleared.", "أُرسل إلى واتساب. تم مسح طلبك.")</span><button type="button" id="undo-b">@Model.T("Undo", "تراجع")</button></div>
 }
 <p class="sr" id="say" aria-live="polite"></p>
 }
