@@ -1,6 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using Application.IServices.Licensing;
-using Common.Licensing;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using Swashbuckle.AspNetCore.Annotations;
@@ -25,13 +23,11 @@ public sealed class ReportsController : ApiControllerBase
 
     private readonly IReportsApiService _reports;
     private readonly IStringLocalizer<SharedResource> _text;
-    private readonly ILicenseService _license;
 
-    public ReportsController(IReportsApiService reports, IStringLocalizer<SharedResource> text, ILicenseService license)
+    public ReportsController(IReportsApiService reports, IStringLocalizer<SharedResource> text)
     {
         _reports = reports;
         _text = text;
-        _license = license;
     }
 
     /// <summary>Sales and orders of today, this month and this year, and the month's average order.</summary>
@@ -42,7 +38,7 @@ public sealed class ReportsController : ApiControllerBase
     public async Task<ReportsSummaryDto> Summary() => await _reports.SummaryAsync();
 
     /// <summary>The sales report for the local days <c>from</c> to <c>to</c> (both inclusive, <c>yyyy-MM-dd</c>). 400 when <c>to</c> is before <c>from</c> or the range is over 3660 days.
-    /// 403 <c>plan_upgrade_required</c> (feature <c>Reports</c>) on the Basic plan for a range over 7 days; the CSV and PDF follow the same rules.</summary>
+    /// Every plan has any range; the CSV and PDF follow the same rules.</summary>
     [HttpGet("sales")]
     [RequirePermission(PermissionHelper.Permissions.Reports_View)]
     [ProducesResponseType<SalesReportDto>(StatusCodes.Status200OK)]
@@ -76,14 +72,14 @@ public sealed class ReportsController : ApiControllerBase
     }
 
     /// <summary>The VAT return of the local days <c>from</c> to <c>to</c>: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
-    /// Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.</summary>
+    /// Every plan, any period up to 3660 days, like every report.</summary>
     [HttpGet("vat")]
     [RequirePermission(PermissionHelper.Permissions.Reports_View)]
     [ProducesResponseType<VatReportDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "getVatReport")]
     public async Task<ActionResult<VatReportDto>> Vat([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
-        => Range(from, to, planLimited: false) is { } bad ? bad : await vat.ReportAsync(from, to);
+        => Range(from, to) is { } bad ? bad : await vat.ReportAsync(from, to);
 
     /// <summary>The VAT return as a CSV for the accountant: the totals, then every sale and purchase of the period with its split.</summary>
     [HttpGet("vat.csv")]
@@ -93,17 +89,17 @@ public sealed class ReportsController : ApiControllerBase
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "downloadVatReportCsv")]
     public async Task<IActionResult> VatCsv([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
-        => Range(from, to, planLimited: false) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+        => Range(from, to) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
 
     /// <summary>Profit and loss of the local days <c>from</c> to <c>to</c> in the main currency: sales less VAT, less cost of goods, less expenses.
-    /// Every plan, any period (the owner's choice), like the VAT return.</summary>
+    /// Every plan, any period, like every report.</summary>
     [HttpGet("profit-loss")]
     [RequirePermission(PermissionHelper.Permissions.Reports_View)]
     [ProducesResponseType<ProfitLossDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "getProfitLoss")]
     public async Task<ActionResult<ProfitLossDto>> ProfitLoss([FromServices] IProfitLossApiService profitLoss, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
-        => Range(from, to, planLimited: false) is { } bad ? bad : await profitLoss.ReportAsync(from, to);
+        => Range(from, to) is { } bad ? bad : await profitLoss.ReportAsync(from, to);
 
     /// <summary>The profit and loss statement as a CSV.</summary>
     [HttpGet("profit-loss.csv")]
@@ -113,11 +109,10 @@ public sealed class ReportsController : ApiControllerBase
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "downloadProfitLossCsv")]
     public async Task<IActionResult> ProfitLossCsv([FromServices] IProfitLossApiService profitLoss, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
-        => Range(from, to, planLimited: false) is { } bad ? bad : File(await profitLoss.CsvAsync(from, to), "text/csv", $"profit-loss_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+        => Range(from, to) is { } bad ? bad : File(await profitLoss.CsvAsync(from, to), "text/csv", $"profit-loss_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
 
     /// <summary>One product over the local days <c>from</c> to <c>to</c>: quantity sold, sales, cost and profit (net of VAT, main currency), the
-    /// stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report
-    /// (403 <c>plan_upgrade_required</c> on Basic for more than 7 days).</summary>
+    /// stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report.</summary>
     [HttpGet("product")]
     [RequirePermission(PermissionHelper.Permissions.Reports_View)]
     [ProducesResponseType<ProductReportDto>(StatusCodes.Status200OK)]
@@ -146,13 +141,10 @@ public sealed class ReportsController : ApiControllerBase
         return await product.CsvAsync(productId, from, to) is { } file ? File(file.Csv, "text/csv", file.FileName) : NotFound();
     }
 
-    private ObjectResult? Range(DateOnly from, DateOnly to, bool planLimited = true)
+    private ObjectResult? Range(DateOnly from, DateOnly to)
     {
         if (to < from) return ValidationFailure("to", _text["Rep_RangeBackwards"].Value);
         if (to.DayNumber - from.DayNumber >= MaxRangeDays) return ValidationFailure("to", _text["Rep_RangeTooLong", MaxRangeDays].Value);
-        // Basic covers a week: any 7 days, in the past or this week.
-        if (planLimited && to.DayNumber - from.DayNumber >= PlanRules.BasicReportDays && !_license.GetState().Includes(ProFeature.Reports))
-            return PlanUpgradeRequired(ProFeature.Reports);
         return null;
     }
 }

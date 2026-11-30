@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/http'
-import { BASIC_REPORT_DAYS, useIsPro } from '@/core/license/license'
 import { Button } from '@/ui/Button'
 import { DataTable, type Column } from '@/ui/DataTable'
 import { DateRange, type DateRangeValue } from '@/ui/DateRange'
@@ -31,8 +30,6 @@ function lastDays(days: number): Range {
 /** Lines carry no id of their own (one receipt can hold the product twice): number them for the table. */
 type Row<T> = T & { row: number }
 const numbered = <T,>(lines: readonly T[]): Row<T>[] => lines.map((line, row) => ({ ...line, row }))
-
-const daysIn = (r: Range) => Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1
 
 /** `3 Oct` for the chart's axis. */
 function shortDay(date: string): string {
@@ -66,10 +63,8 @@ function useParams(defaultDays: number) {
  */
 export default function ProductReportPage() {
   const { t } = useTranslation(['reports', 'common'])
-  const pro = useIsPro()
-  const { productId, range, set } = useParams(pro ? 30 : BASIC_REPORT_DAYS)
-  const tooLong = !pro && daysIn(range) > BASIC_REPORT_DAYS
-  const report = useProductReport(productId, range, !tooLong)
+  const { productId, range, set } = useParams(30)
+  const report = useProductReport(productId, range)
   const [picked, setPicked] = useState<SelectOption<number> | null>(null)
   const [exporting, setExporting] = useState(false)
 
@@ -104,7 +99,7 @@ export default function ProductReportPage() {
   return (
     <div className={styles.page}>
       <PageHeader title={t('Prod_Title')}>
-        <Button loading={exporting} disabled={exporting || !report.data || tooLong} onClick={() => void download()}>
+        <Button loading={exporting} disabled={exporting || !report.data} onClick={() => void download()}>
           {t('ExportCsv')}
         </Button>
       </PageHeader>
@@ -124,14 +119,12 @@ export default function ProductReportPage() {
               placeholder={t('Prod_Choose')}
             />
           </div>
-          <DateRange value={range} onChange={(next: DateRangeValue) => set({ productId, range: next })} yearPreset={pro} weekOnly={!pro} />
+          <DateRange value={range} onChange={(next: DateRangeValue) => set({ productId, range: next })} yearPreset />
         </div>
       </section>
 
       {!productId ? (
         <p className={styles.empty}>{t('Prod_PickFirst')}</p>
-      ) : tooLong ? (
-        <p className={styles.planNote} role="status">{t('Plan_ReportsWeek', { ns: 'common' })}</p>
       ) : report.isPending ? (
         <Skeleton height={320} />
       ) : report.isError && !report.data ? (
