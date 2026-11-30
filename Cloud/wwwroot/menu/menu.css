@@ -197,11 +197,15 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-compact .open::after{inset:2px -10px}
 .style-compact .item:last-of-type{border-bottom:0}
 .style-compact .pic{width:68px;height:68px;border-radius:16px}
+/* Name, description and price stack in the first column; only the add button (or "sold out") takes the end column. A long price
+   ("1,250,000 L.L.") beside the name left the name a sliver on a phone, and words like "American" ran into the price. The .price box
+   dissolves so its parts become cells of this grid; a browser without display:contents keeps it as one row under the name. */
 .style-compact .txt{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:center}
-.style-compact .item h3{grid-column:1}
+.style-compact .item h3{grid-column:1;overflow-wrap:anywhere}
 .style-compact .item p{grid-column:1;-webkit-line-clamp:1}
-.style-compact .price{grid-column:2;grid-row:1 / span 2;margin:0;gap:12px}
-.style-compact .out .price{flex-direction:column;align-items:flex-end;gap:6px}
+.style-compact .price{grid-column:1;margin:4px 0 0;display:contents}
+.style-compact .price span{grid-column:1;margin-top:5px;font-size:14px}
+.style-compact .price .add,.style-compact .price em{grid-column:2;grid-row:1 / span 3}
 .style-compact .more{margin:0 -16px;padding:0 16px;background-origin:content-box}
 .style-compact #results ul{background:var(--card)}
 
