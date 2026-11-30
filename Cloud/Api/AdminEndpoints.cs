@@ -42,6 +42,7 @@ public static partial class AdminEndpoints
         g.MapPost("/clients/{id:int}/online/enable", (int id, HttpContext http, AdminOperations ops) => SetOnline(id, true, http, ops));
         g.MapPost("/clients/{id:int}/online/disable", (int id, HttpContext http, AdminOperations ops) => SetOnline(id, false, http, ops));
         g.MapPost("/clients/{id:int}/pos/enable", AddPos);
+        g.MapPost("/clients/{id:int}/pos/disable", MenuOnly);
         g.MapGet("/clients/{id:int}/events", Events);
 
         g.MapPost("/clients/{id:int}/subscription/extend", Extend);
@@ -322,6 +323,10 @@ public static partial class AdminEndpoints
     /// <summary>An online-menu-only client bought the POS: it becomes POS + Online, with a branch and its link (returned once).</summary>
     private static Task<IResult> AddPos(int id, HttpContext http, AdminOperations ops)
         => Try(async () => LinkResult(await ops.AddPosAsync(id, ops.BaseUrl(http.Request))));
+
+    /// <summary>A POS + Online client that only uses the online menu becomes online menu only (unconnected branches are removed).</summary>
+    private static Task<IResult> MenuOnly(int id, AdminOperations ops)
+        => Try(async () => LinkResult(await ops.MakeMenuOnlyAsync(id) is { } c ? (c, (IssuedLink?)null) : null));
 
     private static IResult LinkResult((Client Client, IssuedLink? Link)? result)
     {

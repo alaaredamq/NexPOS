@@ -173,6 +173,33 @@ public sealed class AdminOperations(
         return (client, link);
     }
 
+    /// <summary>
+    /// The reverse of <see cref="AddPosAsync"/>: a POS + Online client that only uses the online menu (made before menu-only clients
+    /// existed, or one that stopped using the POS) becomes online menu only, keeping its Online months and its menu. Branches that never
+    /// connected a till hold no data and go; a branch that did connect is refused, since that is a real POS the admin removes first.
+    /// </summary>
+    public async Task<Client?> MakeMenuOnlyAsync(int id)
+    {
+        var client = await db.Clients.Include(c => c.Sites).ThenInclude(s => s.Tokens).FirstOrDefaultAsync(c => c.Id == id);
+        if (client is null) return null;
+        if (!client.HasPos) return client;
+        if (!client.HasOnline)
+            throw new AdminRuleException("pos_only", "This client has no Online, so no online menu. Turn Online on first.");
+        var used = client.Sites.FirstOrDefault(s => s.Tokens.Count > 0 || s.LastSeenAt != null || s.LastSyncAt != null);
+        if (used is not null)
+            throw new AdminRuleException("pos_connected",
+                $"Branch '{used.Name}' has connected a POS. If they really stopped using it, remove that branch first.");
+
+        var unused = client.Sites.Select(s => s.Id).ToList();
+        await removal.RemoveAsync(unused);
+        client.HasPos = false;
+        Log(id, unused.Count == 0
+            ? "POS removed: now online menu only."
+            : $"POS removed: now online menu only ({unused.Count} unconnected branch{(unused.Count == 1 ? "" : "es")} removed).");
+        await db.SaveChangesAsync();
+        return client;
+    }
+
     /// <summary>Switches the client on or off. Off blocks all its branches from the cloud; its shops keep selling.</summary>
     public async Task<Client?> SetClientActiveAsync(int id, bool active)
     {
