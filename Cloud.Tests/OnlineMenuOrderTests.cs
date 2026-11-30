@@ -106,7 +106,7 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task Each_dish_carries_how_the_guest_wants_it_and_the_same_dish_asked_two_ways_stays_on_two_lines()
+    public async Task Each_dish_carries_how_the_guest_wants_it_and_every_one_with_a_note_stays_a_line_of_its_own()
     {
         var (_, owner) = await ShopAsync("ord-notes");
         var (slug, hummus, kafta) = await MenuAsync(owner, "Notes Shop", MenuOrderModes.Request);
@@ -121,16 +121,19 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
                 new { id = kafta, n = 2 },
                 new { id = kafta, n = 1, note = "" },                       // a blank note is no note: joins the plain line
                 new { id = hummus, n = 1, note = new string('x', 300) },   // cut to the longest a note can be
+                new { id = kafta, n = 1, note = "No lettuce, no tomato" },  // the same note again: still a line of its own
             },
         }));
         var guestLines = order.GetProperty("lines").EnumerateArray().ToList();
-        Assert.Equal(3, guestLines.Count);
+        Assert.Equal(4, guestLines.Count);
         Assert.Equal("No lettuce, no tomato", guestLines[0].GetProperty("note").GetString());
         Assert.Equal(1, guestLines[0].GetProperty("quantity").GetInt32());
         Assert.True(!guestLines[1].TryGetProperty("note", out var plain) || plain.ValueKind == JsonValueKind.Null);
         Assert.Equal(3, guestLines[1].GetProperty("quantity").GetInt32());
         Assert.Equal(MenuEndpoints.MaxLineNote, guestLines[2].GetProperty("note").GetString()!.Length);
-        Assert.Equal("$53.50", order.GetProperty("total").GetString()); // 4 x 12 + 5.50
+        Assert.Equal("No lettuce, no tomato", guestLines[3].GetProperty("note").GetString());
+        Assert.Equal(1, guestLines[3].GetProperty("quantity").GetInt32());
+        Assert.Equal("$65.50", order.GetProperty("total").GetString()); // 5 x 12 + 5.50
 
         var seen = (await Ok(owner.GetAsync("/menu/v1/orders"))).GetProperty("orders").EnumerateArray().Single();
         var staffLines = seen.GetProperty("lines").EnumerateArray().ToList();

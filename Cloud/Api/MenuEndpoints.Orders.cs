@@ -59,8 +59,16 @@ public static partial class MenuEndpoints
         if (name is null) return Error(StatusCodes.Status400BadRequest, "name_required", "Write your name, so the staff know whose order it is.");
         var phone = MenuRules.Clean(body.Phone, 30);
         if (phone is not null && !MenuContact.IsPhone(phone)) return Error(StatusCodes.Status400BadRequest, "bad_phone", "That phone number does not look right.");
-        var wanted = (body.Lines ?? []).Where(l => l.N > 0).GroupBy(l => (l.Id, Note: MenuRules.Clean(l.Note, MaxLineNote)))
-            .Select(x => (x.Key.Id, x.Key.Note, N: Math.Min(MaxQuantity, x.Sum(l => l.N)))).ToList();
+        // A dish without a note is one line however often it comes; each one with a note stays a line of its own, as the guest made it.
+        var wanted = new List<(int Id, string? Note, int N)>();
+        foreach (var l in body.Lines ?? [])
+        {
+            if (l.N <= 0) continue;
+            var note = MenuRules.Clean(l.Note, MaxLineNote);
+            var plain = note is null ? wanted.FindIndex(w => w.Id == l.Id && w.Note is null) : -1;
+            if (plain >= 0) wanted[plain] = (l.Id, null, Math.Min(MaxQuantity, wanted[plain].N + l.N));
+            else wanted.Add((l.Id, note, Math.Min(MaxQuantity, l.N)));
+        }
         if (wanted.Count == 0) return Error(StatusCodes.Status400BadRequest, "empty", "The order is empty.");
         if (wanted.Count > MaxOrderLines) return Error(StatusCodes.Status400BadRequest, "too_many", $"An order can hold up to {MaxOrderLines} different items.");
 

@@ -165,7 +165,17 @@
     } catch (e) { }
     return { lines: [], at: Date.now() };
   })();
+  // The order the guest last sent on WhatsApp, cleared from the page but kept a while in case they did not send it after all.
+  var UNDO_KEY = 'coduo-wa:' + KEY, UNDO_TTL = 15 * 60 * 1000, undoBar = document.getElementById('undo'), undone = null;
+  try { undone = JSON.parse(localStorage.getItem(UNDO_KEY)); } catch (e) { }
+  if (!undone || !Array.isArray(undone.lines) || !(undone.at > Date.now() - UNDO_TTL)) undone = null;
+  function keepUndo() {
+    try { undone ? localStorage.setItem(UNDO_KEY, JSON.stringify(undone)) : localStorage.removeItem(UNDO_KEY); } catch (e) { }
+    if (undoBar) undoBar.hidden = !undone;
+  }
   function save() {
+    // A new order started: the one sent on WhatsApp is gone for good.
+    if (order.lines.length && undone) { undone = null; keepUndo(); }
     order.at = Date.now();
     try { order.lines.length ? localStorage.setItem(KEY, JSON.stringify(order)) : localStorage.removeItem(KEY); } catch (e) { }
   }
@@ -303,8 +313,9 @@
   function openDish(li) {
     var d = dishOf(li);
     linesOf(d.id).forEach(function (l) { l.name = d.name; l.cents = d.cents; l.cur = d.cur; });
-    // From the menu: the plain line of this dish, if there is one. A line with a note is changed from the order.
-    editDish(d, lineOf(d.id, ''));
+    // From the menu it always adds: without a note it joins the dish's plain line, with one it is a line of its own.
+    // A line already in the order is changed from the order.
+    editDish(d, null);
   }
   // A line of the order, opened from the ticket to change how many or what the guest asked for.
   function openLine(l) {
@@ -348,8 +359,8 @@
     var note = cleanNote(noteBox.value), at = editing ? order.lines.indexOf(editing) : -1;
     if (at >= 0) order.lines.splice(at, 1);
     if (qty) {
-      // The same dish asked for the same way joins its line; otherwise it is a line of its own, where the old one was.
-      var same = lineOf(dish.id, note);
+      // Without a note the dish joins its plain line; each one with a note is a line of its own (where the old one was, when changed).
+      var same = note ? null : lineOf(dish.id, '');
       if (same) { same.n = Math.min(99, same.n + qty); same.name = dish.name; same.cents = dish.cents; same.cur = dish.cur; }
       else order.lines.splice(at >= 0 ? at : order.lines.length, 0, newLine(dish, qty, note));
     }
@@ -423,7 +434,9 @@
     if (step) {
       var i = +step.closest('.ln').dataset.i, l = order.lines[i];
       if (l) {
-        setQty(l, l.n + +step.dataset.d, noteOf(l));
+        var n = Math.max(0, Math.min(99, l.n + +step.dataset.d));
+        if (n) l.n = n; else order.lines.splice(i, 1);
+        save(); paint();
         // Keep focus on the line's stepper after it is redrawn, or where the line was.
         var again = orderSheet.querySelector('.ln[data-i="' + (order.lines[i] === l ? i : -1) + '"] [data-d="' + step.dataset.d + '"]');
         (again || orderSheet.querySelector('.ln [data-d]') || orderSheet.querySelector('[data-close]')).focus({ preventScroll: true });
@@ -453,7 +466,15 @@
       order.lines.map(function (l) { return l.n + ' × ' + l.name + ' — ' + money(l.cents * l.n, l.cur) + (noteOf(l) ? '\n    ↳ ' + noteOf(l).replace(/\n/g, ' · ') : ''); }).join('\n') +
       '\n\n' + (W.total || '') + ': ' + total(order.lines) + '\n' + link;
     // A shop with WhatsApp gets the order there, already written; the guest only presses send.
-    if (body.dataset.wa) { window.open('https://wa.me/' + body.dataset.wa + '?text=' + encodeURIComponent(text), '_blank', 'noopener'); return; }
+    // That is the order sent to the shop, so it is cleared here; the bar that follows can bring it back if they did not send it.
+    if (body.dataset.wa) {
+      window.open('https://wa.me/' + body.dataset.wa + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      var lines = order.lines;
+      order.lines = []; save(); paint();
+      undone = { lines: lines, at: Date.now() }; keepUndo();
+      close(orderSheet);
+      return;
+    }
     var label = btn.querySelector('span'), was = label.textContent;
     function copied() { label.textContent = W.copied; setTimeout(function () { label.textContent = was; }, 2000); }
     if (navigator.share) { navigator.share({ title: shop, text: text }).catch(function () { }); return; }
@@ -564,6 +585,15 @@
     follow();
   }
 
+  if (undoBar) {
+    keepUndo();
+    document.getElementById('undo-b').addEventListener('click', function () {
+      if (!undone) return;
+      order.lines = undone.lines.concat(order.lines);
+      undone = null; keepUndo(); save(); paint();
+      bag.focus({ preventScroll: true });
+    });
+  }
   paint();
 
   /* ---- highlight the chip of the section on screen ---- */

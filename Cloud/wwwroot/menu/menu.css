@@ -487,6 +487,15 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
   display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font-weight:600;font-size:14.5px;
   box-shadow:0 10px 26px -12px rgb(17 19 18 / .45),inset 0 0 0 1px var(--line)}
 html.ordering .tracker{bottom:calc(82px + env(safe-area-inset-bottom))}
+/* After sharing on WhatsApp: the order is cleared, with a way back for a while. */
+.undo{position:fixed;z-index:19;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 24px);margin:0 auto;min-height:48px;
+  display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:14.5px;font-weight:500;
+  box-shadow:0 10px 26px -12px rgb(17 19 18 / .55)}
+.undo[hidden]{display:none}
+.undo button{font:inherit;font-weight:700;color:inherit;background:rgb(255 255 255 / .14);border:0;border-radius:999px;padding:9px 16px;cursor:pointer}
+.undo button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html.ordering .undo{display:none}
+.tracker:not([hidden]) ~ .undo{bottom:calc(64px + env(safe-area-inset-bottom))}
 .tracker i{width:10px;height:10px;border-radius:50%;background:var(--faint);flex:none}
 .tracker.s-new i,.tracker.s-accepted i{background:var(--accent);animation:pulse 1.6s ease-in-out infinite}
 .tracker.s-ready i,.tracker.s-done i{background:var(--open)}
