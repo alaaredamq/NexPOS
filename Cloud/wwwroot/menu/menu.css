@@ -418,6 +418,11 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .ln .q{display:none;font:600 20px/1 var(--mono);color:var(--accent)}
 .ln b{display:block;font-weight:600;overflow-wrap:anywhere}
 .ln small{display:block;margin-top:3px;font:500 13px/1.2 var(--mono);color:var(--faint)}
+.ln .nt{display:block;margin-top:4px;font-size:13.5px;font-style:italic;line-height:1.35;color:var(--soft);white-space:pre-line;overflow-wrap:anywhere}
+.ln .nt-edit{all:unset;cursor:pointer;display:block;text-align:start;border-radius:6px}
+.ln .nt-edit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.d-note{margin-top:18px;max-width:60ch}
+.dish.out .d-note{display:none}
 .ln .sum{font:500 15px/1 var(--mono);font-variant-numeric:tabular-nums;min-width:56px;text-align:end;white-space:nowrap}
 .step.sm{height:42px;border-radius:13px;padding:0 2px}
 .step.sm button{width:38px;height:38px;border-radius:10px}
@@ -442,6 +447,7 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .staff .ln{grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:16px 0}
 .staff .ln .q{display:block}
 .staff .ln b{font-size:21px;line-height:1.25}
+.staff .ln .nt{font-size:17px;color:var(--ink)}
 .staff .ln .sum{font-size:17px}
 .staff .t-total b{font-size:30px}
 @media (max-width:699px){.ticket.staff{max-height:100dvh;height:100dvh;border-radius:0}}

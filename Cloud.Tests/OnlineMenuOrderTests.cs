@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Cloud.Api;
 using Cloud.Data;
 using Cloud.Services;
 using Cloud.Tests.Support;
@@ -102,6 +103,39 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
         // The next order gets the next number.
         var second = await Ok(guest.PostAsJsonAsync($"/m/{slug}/orders", new { name = "Nour", lines = new[] { new { id = kafta, n = 1 } } }));
         Assert.Equal(102, second.GetProperty("number").GetInt32());
+    }
+
+    [Fact]
+    public async Task Each_dish_carries_how_the_guest_wants_it_and_the_same_dish_asked_two_ways_stays_on_two_lines()
+    {
+        var (_, owner) = await ShopAsync("ord-notes");
+        var (slug, hummus, kafta) = await MenuAsync(owner, "Notes Shop", MenuOrderModes.Request);
+        var guest = _cloud.CreateClient();
+
+        var order = await Ok(guest.PostAsJsonAsync($"/m/{slug}/orders", new
+        {
+            name = "Rami",
+            lines = new object[]
+            {
+                new { id = kafta, n = 1, note = "  No lettuce, no tomato  " },
+                new { id = kafta, n = 2 },
+                new { id = kafta, n = 1, note = "" },                       // a blank note is no note: joins the plain line
+                new { id = hummus, n = 1, note = new string('x', 300) },   // cut to the longest a note can be
+            },
+        }));
+        var guestLines = order.GetProperty("lines").EnumerateArray().ToList();
+        Assert.Equal(3, guestLines.Count);
+        Assert.Equal("No lettuce, no tomato", guestLines[0].GetProperty("note").GetString());
+        Assert.Equal(1, guestLines[0].GetProperty("quantity").GetInt32());
+        Assert.True(!guestLines[1].TryGetProperty("note", out var plain) || plain.ValueKind == JsonValueKind.Null);
+        Assert.Equal(3, guestLines[1].GetProperty("quantity").GetInt32());
+        Assert.Equal(MenuEndpoints.MaxLineNote, guestLines[2].GetProperty("note").GetString()!.Length);
+        Assert.Equal("$53.50", order.GetProperty("total").GetString()); // 4 x 12 + 5.50
+
+        var seen = (await Ok(owner.GetAsync("/menu/v1/orders"))).GetProperty("orders").EnumerateArray().Single();
+        var staffLines = seen.GetProperty("lines").EnumerateArray().ToList();
+        Assert.Equal("Kafta", staffLines[0].GetProperty("name").GetString());
+        Assert.Equal("No lettuce, no tomato", staffLines[0].GetProperty("note").GetString());
     }
 
     [Fact]

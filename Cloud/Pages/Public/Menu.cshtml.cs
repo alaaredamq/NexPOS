@@ -146,6 +146,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
         ["update"] = T("Update order", "حدّث الطلب"),
         ["remove"] = T("Remove from order", "احذف من الطلب"),
         ["added"] = T("Added to your order", "أُضيف إلى طلبك"),
+        ["editNote"] = T("Change", "تعديل"),
         ["view"] = T("View order", "عرض الطلب"),
         ["total"] = T("Total", "المجموع"),
         ["copied"] = T("Copied", "تم النسخ"),

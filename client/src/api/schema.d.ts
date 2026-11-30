@@ -9361,6 +9361,7 @@ export interface components {
             /** Format: int32 */
             posProductId?: number | null;
             total?: string;
+            note?: string | null;
         };
         /** @description The package: how many PCs the licence covers and which tills use them. The store server itself is always the first seat. */
         TillSeatsDto: {

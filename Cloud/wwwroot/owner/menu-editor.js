@@ -711,7 +711,7 @@
       (o.route === 'pos' ? '<span class="pill mute">' + t('ordTill') + '</span>' : '') + '<span class="sp"></span><span class="small muted">' + esc(ago(o.createdAtUtc)) + '</span></div>' +
       '<p class="who"><b dir="auto">' + esc(o.name) + '</b>' + (o.place ? ' · <span dir="auto">' + esc(o.place) + '</span>' : '') +
       [o.branch, o.orderType].filter(Boolean).map(function (x) { return ' · <span dir="auto">' + esc(x) + '</span>'; }).join('') + '</p>' +
-      '<ul class="olines">' + o.lines.map(function (l) { return '<li><span class="q" dir="ltr">' + l.quantity + '×</span><span dir="auto">' + esc(l.name) + '</span><span class="pr" dir="ltr">' + esc(l.total) + '</span></li>'; }).join('') + '</ul>' +
+      '<ul class="olines">' + o.lines.map(function (l) { return '<li><span class="q" dir="ltr">' + l.quantity + '×</span><span dir="auto">' + esc(l.name) + (l.note ? '<em class="lnote" dir="auto">' + esc(l.note) + '</em>' : '') + '</span><span class="pr" dir="ltr">' + esc(l.total) + '</span></li>'; }).join('') + '</ul>' +
       (o.note ? '<p class="onote" dir="auto">' + esc(o.note) + '</p>' : '') +
       '<div class="of"><b class="ot" dir="ltr">' + esc(o.total) + '</b><span class="sp"></span>' +
       (o.phone ? '<a class="btn sm" href="tel:' + esc(o.phone.replace(/[^0-9+]/g, '')) + '">' + t('oCall') + '</a>' : '') +
