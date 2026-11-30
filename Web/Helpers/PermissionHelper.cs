@@ -238,6 +238,7 @@ public static class PermissionHelper
             Permissions.Inventory_Reports,
             Permissions.Inventory_Manage,
             Permissions.Reports_Manage,
+            Permissions.Settings_View, // Manager had it and Admin did not; an Admin must hold all of Manager to give that role out
             Permissions.Settings_Manage,
             Permissions.Dashboard_Manage,
             Permissions.POS_Manage,

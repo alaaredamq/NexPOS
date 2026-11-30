@@ -604,4 +604,100 @@ public sealed class UsersApiTests : CatalogApiTestBase
         Assert.Equal(2, changed.Count()); // the admin's initial PIN and the user's own change; the PIN itself is never recorded
         Assert.DoesNotContain(changed, row => (row.AdditionalInfoJson ?? "").Contains("3434"));
     }
+
+    // ---- people hand out only what they hold ---------------------------------------------------------------------
+
+    /// <summary>A manager-like user: can run users and roles, and holds one other permission (viewing products).</summary>
+    private async Task<(HttpClient Lead, int NarrowRoleId, int WideRoleId)> LeadWithRolesAsync(HttpClient admin)
+    {
+        var p = PermissionHelper.Permissions.Products_View;
+        var leadRole = await CreateRoleAsync(admin, Unique("Lead"),
+            PermissionHelper.Permissions.Users_View, PermissionHelper.Permissions.Users_Create, PermissionHelper.Permissions.Users_Edit,
+            PermissionHelper.Permissions.Users_Delete, PermissionHelper.Permissions.Users_Manage, p);
+        var narrow = await CreateRoleAsync(admin, Unique("Narrow"), p);
+        var wide = await CreateRoleAsync(admin, Unique("Wide"), p, PermissionHelper.Permissions.Products_Edit);
+        var (_, leadName) = await CreateUserAsync(admin, leadRole);
+        return (await SignedInAs(leadName, "4321"), narrow, wide);
+    }
+
+    private static bool Within(JsonElement element) => element.GetProperty("withinYourAccess").GetBoolean();
+
+    [Fact]
+    public async Task A_role_can_only_grant_permissions_its_creator_holds()
+    {
+        var admin = await Admin();
+        var (lead, _, _) = await LeadWithRolesAsync(admin);
+
+        var ok = await lead.SendAsync(Json(HttpMethod.Post, "/api/v1/roles", new { name = Unique("Mine"), permissions = new[] { PermissionHelper.Permissions.Products_View } }));
+        Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
+        Assert.True(Within((await Body(ok)).GetProperty("role")));
+
+        await AssertProblem(
+            await lead.SendAsync(Json(HttpMethod.Post, "/api/v1/roles", new { name = Unique("More"), permissions = new[] { PermissionHelper.Permissions.Products_View, PermissionHelper.Permissions.Products_Edit } })),
+            HttpStatusCode.Forbidden, "role_beyond_own_access");
+    }
+
+    [Fact]
+    public async Task A_role_beyond_your_access_can_be_neither_edited_nor_deleted_nor_widened()
+    {
+        var admin = await Admin();
+        var (lead, narrow, wide) = await LeadWithRolesAsync(admin);
+
+        var roles = (await Body(await lead.GetAsync("/api/v1/roles?pageSize=200"))).GetProperty("items").EnumerateArray().ToList();
+        Assert.True(Within(roles.Single(r => r.GetProperty("id").GetInt32() == narrow)));
+        Assert.False(Within(roles.Single(r => r.GetProperty("id").GetInt32() == wide)));
+        Assert.False(Within(roles.Single(r => r.GetProperty("name").GetString() == PermissionHelper.Roles.SuperAdmin)));
+
+        // Taking a permission away from a bigger role is still reshaping it: refused, and nothing changed.
+        await AssertProblem(await lead.SendAsync(Put($"/api/v1/roles/{wide}", new { name = "Renamed", permissions = new[] { PermissionHelper.Permissions.Products_View } })), HttpStatusCode.Forbidden, "role_beyond_own_access");
+        await AssertProblem(await lead.SendAsync(Json(HttpMethod.Delete, $"/api/v1/roles/{wide}")), HttpStatusCode.Forbidden, "role_beyond_own_access");
+        var after = await Body(await admin.GetAsync($"/api/v1/roles/{wide}"));
+        Assert.Contains(PermissionHelper.Permissions.Products_Edit, after.GetProperty("permissions").EnumerateArray().Select(x => x.GetString()));
+
+        // A role within reach can be edited, but not given more than the editor holds.
+        await AssertProblem(await lead.SendAsync(Put($"/api/v1/roles/{narrow}", new { name = Unique("Narrow"), permissions = new[] { PermissionHelper.Permissions.Products_Edit } })), HttpStatusCode.Forbidden, "role_beyond_own_access");
+        Assert.Equal(HttpStatusCode.OK, (await lead.SendAsync(Put($"/api/v1/roles/{narrow}", new { name = Unique("Narrow"), permissions = Array.Empty<string>() }))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await lead.SendAsync(Json(HttpMethod.Delete, $"/api/v1/roles/{narrow}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_user_can_only_be_given_a_role_within_your_access()
+    {
+        var admin = await Admin();
+        var (lead, narrow, wide) = await LeadWithRolesAsync(admin);
+
+        var username = Unique("new");
+        var refused = await lead.SendAsync(Json(HttpMethod.Post, "/api/v1/users", new { username, email = $"{username}@example.com", roleId = wide, isActive = true, pin = "1234" }));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.True((await Body(refused)).GetProperty("errors").TryGetProperty("roleId", out _));
+
+        var created = await CreateUserAsync(lead, narrow);
+        var row = await Body(await lead.GetAsync($"/api/v1/users/{created.Id}"));
+        Assert.True(Within(row));
+
+        // Nor can an existing user be moved up to it.
+        var moved = await lead.SendAsync(Put($"/api/v1/users/{created.Id}", new { email = $"{created.Username}@example.com", roleId = wide, isActive = true }));
+        Assert.Equal(HttpStatusCode.BadRequest, moved.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_user_whose_role_is_beyond_your_access_is_out_of_your_reach()
+    {
+        var admin = await Admin();
+        var (lead, narrow, wide) = await LeadWithRolesAsync(admin);
+        var (id, username) = await CreateUserAsync(admin, wide);
+
+        Assert.False(Within(await Body(await lead.GetAsync($"/api/v1/users/{id}"))));
+        await AssertProblem(await lead.SendAsync(Put($"/api/v1/users/{id}", new { email = $"{username}@example.com", roleId = narrow, isActive = true })), HttpStatusCode.Forbidden, "user_beyond_own_access");
+        await AssertProblem(await lead.SendAsync(Put($"/api/v1/users/{id}/active", new { isActive = false })), HttpStatusCode.Forbidden, "user_beyond_own_access");
+        await AssertProblem(await lead.SendAsync(Json(HttpMethod.Post, $"/api/v1/users/{id}/reset-pin", new { newPin = "9999" })), HttpStatusCode.Forbidden, "user_beyond_own_access");
+        await AssertProblem(await lead.SendAsync(Json(HttpMethod.Delete, $"/api/v1/users/{id}")), HttpStatusCode.Forbidden, "user_beyond_own_access");
+
+        // Untouched: still on the wide role, active, and their PIN still theirs.
+        var row = await Body(await admin.GetAsync($"/api/v1/users/{id}"));
+        Assert.Equal(wide, row.GetProperty("roleId").GetInt32());
+        Assert.True(row.GetProperty("isActive").GetBoolean());
+        Assert.True(Within(row)); // the admin holds every permission of that role
+        await SignedInAs(username, "4321");
+    }
 }

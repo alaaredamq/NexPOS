@@ -55,6 +55,8 @@ interface Initial {
   description: string
   permissions: readonly string[]
   locked: boolean
+  /** Locked because it is SuperAdmin (else: because it holds permissions you don't). */
+  superAdmin: boolean
 }
 
 /**
@@ -66,7 +68,9 @@ export function RoleEditorModal({ roleId, onClose }: Props) {
   const existing = useRole(roleId ?? null)
   const editing = roleId !== undefined
   const details = existing.data
-  const locked = details?.role.isSuperAdmin === true
+  const superAdmin = details?.role.isSuperAdmin === true
+  // A role holding permissions you don't is not yours to reshape: shown read-only (the server refuses changes too).
+  const locked = superAdmin || details?.role.withinYourAccess === false
   const title = !editing ? t('AddRole', { ns: 'users' }) : locked ? t('ViewRole', { ns: 'users' }) : t('EditRole', { ns: 'users' })
 
   return (
@@ -84,7 +88,7 @@ export function RoleEditorModal({ roleId, onClose }: Props) {
         <RoleForm
           roleId={roleId}
           onClose={onClose}
-          initial={{ name: details?.role.name ?? '', description: details?.role.description ?? '', permissions: details?.permissions ?? [], locked }}
+          initial={{ name: details?.role.name ?? '', description: details?.role.description ?? '', permissions: details?.permissions ?? [], locked, superAdmin }}
         />
       )}
     </Modal>
@@ -104,6 +108,9 @@ function RoleForm({ roleId, initial, onClose }: { roleId?: number; initial: Init
   const [nameError, setNameError] = useState<string | null>(null)
   const [formErrors, setFormErrors] = useState<string[]>([])
   const total = ALL_PERMISSIONS.length
+  // You can only give out what you hold yourself: the rest is shown but cannot be ticked.
+  const held = useMemo(() => new Set<string>(session.permissions), [session.permissions])
+  const someNotHeld = !locked && ALL_PERMISSIONS.some((p) => !held.has(p))
   const losesOwnAccess = useMemo(
     () => editing && roleId === session.role.id && !selected.has(Permissions.Users_Manage),
     [editing, roleId, session.role.id, selected],
@@ -185,11 +192,16 @@ function RoleForm({ roleId, initial, onClose }: { roleId?: number; initial: Init
             {GROUPS.map((group) => (
               <fieldset key={group.name} className={styles.group}>
                 <legend className={styles.srOnly}>{group.name}</legend>
-                <GroupToggle group={group} selected={selected} disabled={locked} onToggle={(on) => setMany(group.items.map((i) => i.key), on)} />
+                <GroupToggle
+                  group={group}
+                  selected={selected}
+                  disabled={locked || !group.items.some((i) => held.has(i.key))}
+                  onToggle={(on) => setMany(group.items.filter((i) => held.has(i.key)).map((i) => i.key), on)}
+                />
                 <div className={styles.actions}>
                   {group.items.map((item) => (
-                    <label key={item.key} className={styles.check}>
-                      <input type="checkbox" checked={selected.has(item.key)} disabled={locked} onChange={(e) => setMany([item.key], e.target.checked)} />
+                    <label key={item.key} className={styles.check} title={!locked && !held.has(item.key) ? t('PermissionNotHeld', { ns: 'users' }) : undefined}>
+                      <input type="checkbox" checked={selected.has(item.key)} disabled={locked || !held.has(item.key)} onChange={(e) => setMany([item.key], e.target.checked)} />
                       <bdi>{item.action}</bdi>
                     </label>
                   ))}
@@ -198,7 +210,8 @@ function RoleForm({ roleId, initial, onClose }: { roleId?: number; initial: Init
             ))}
           </div>
 
-          {locked && <p className={styles.note}>{t('SuperAdminNote', { ns: 'users' })}</p>}
+          {locked && <p className={styles.note}>{initial.superAdmin ? t('SuperAdminNote', { ns: 'users' }) : t('RoleBeyondAccessNote', { ns: 'users' })}</p>}
+          {someNotHeld && <p className={styles.note}>{t('PermissionsNotHeldNote', { ns: 'users' })}</p>}
           {losesOwnAccess && <p className={styles.warn}>{t('OwnAccessWarning', { ns: 'users' })}</p>}
         </div>
       </ModalBody>

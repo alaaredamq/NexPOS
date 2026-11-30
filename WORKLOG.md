@@ -966,3 +966,24 @@ dishes from Excel. Only the provider (admin console) gets this; owners do not.
   confirm, result in the editor; desktop, phone, light mode.
 - Not done: the old Razor `/admin` portal has none of this (the console is the one going forward); no export of an existing menu to
   Excel yet (re-importing the same file is safe: it changes nothing).
+
+## 2026-11-30 — Users page: people hand out only the permissions they hold
+
+**Why:** a manager adding a user could give them any role, including one with more access than the manager has (and anyone with
+`Users.Manage` could build such a role). Permissions stay per role (no per-user grants); the rule is now "only what you hold yourself".
+
+- **Roles:** a role can be created or edited only with permissions the signed-in user holds, and a role that already grants more than
+  they hold can be neither edited nor deleted by them (403 `role_beyond_own_access`). SuperAdmin holds everything, so is unaffected.
+- **Users:** a new or edited user can only be given a role within your access (400 on `roleId`), and a user whose role grants more than
+  you hold cannot be edited, enabled/disabled, given a new PIN or deleted by you (403 `user_beyond_own_access`) - no taking over a
+  bigger account by resetting its PIN.
+- Shared checks in `RoleAccessService` (`HeldByAsync`, `CanHandOutRoleAsync`, `CanManageUserAsync`, optional `actorId` on role
+  create/update/delete; null = startup/tests, unrestricted). Used by the JSON API and by the old Razor `UsersController`, so that page is
+  no way around it. `RoleDto` and `UserDto` carry `withinYourAccess`.
+- **React:** the user form lists only roles within your access (with a note when some are hidden); out-of-reach users have no action
+  buttons (note under the table); the role editor greys out permissions you don't hold (the group box ticks only yours) and opens a role
+  beyond your access read-only, with no delete.
+- **Found and fixed:** the built-in Admin role never had `Settings.View`, which Manager has, so under this rule an Admin could not give
+  out the Manager role. Added to Admin's defaults, plus a one-time grant on existing installs (`RoleDefaultsGranted.AdminSettingsView`).
+- Tests: 4 API tests in `Tests/Api/Users/UsersApiTests.cs`, 4 client tests in `users.test.tsx`. Whole .NET suite: the only failures are
+  the 30 PDF/printing/cloud tests that fail identically without this change on a Linux container (no Windows drawing, no network).

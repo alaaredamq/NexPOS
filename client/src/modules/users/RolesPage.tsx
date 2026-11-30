@@ -96,8 +96,9 @@ export default function RolesPage() {
             canManage
               ? (r) => (
                   <>
-                    <IconButton icon="edit" label={r.isSuperAdmin ? t('ViewRole', { ns: 'users' }) : t('Edit', { ns: 'common' })} onClick={() => setEditing(r)} />
-                    {!r.isSystemRole && <IconButton icon="trash" tone="danger" label={t('Delete', { ns: 'common' })} onClick={() => void askDelete(r)} />}
+                    {/* A role holding permissions you don't is shown read-only, and cannot be deleted by you. */}
+                    <IconButton icon="edit" label={r.isSuperAdmin || !r.withinYourAccess ? t('ViewRole', { ns: 'users' }) : t('Edit', { ns: 'common' })} onClick={() => setEditing(r)} />
+                    {!r.isSystemRole && r.withinYourAccess && <IconButton icon="trash" tone="danger" label={t('Delete', { ns: 'common' })} onClick={() => void askDelete(r)} />}
                   </>
                 )
               : undefined
