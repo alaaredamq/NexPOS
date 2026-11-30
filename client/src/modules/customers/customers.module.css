@@ -373,3 +373,11 @@
 .effect[data-direction='minus'] {
   color: var(--color-danger);
 }
+
+/* The debt card's actions: the statement link and the add-entry button. */
+.headActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

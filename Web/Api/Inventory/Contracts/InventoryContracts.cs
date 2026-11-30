@@ -101,6 +101,10 @@ public sealed record StockAdjustmentRequest
     /// <summary>Why; kept in the audit trail.</summary>
     [StringLength(500)]
     public string? Reason { get; init; }
+
+    /// <summary>With <c>add</c>: the day the added units expire (<c>yyyy-MM-dd</c>), when they do. They become an expiry batch. Ignored for
+    /// <c>remove</c> (units removed leave the batch that expires first).</summary>
+    public DateOnly? ExpiryDate { get; init; }
 }
 
 /// <summary>What an adjustment did.</summary>

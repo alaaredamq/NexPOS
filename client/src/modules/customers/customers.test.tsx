@@ -313,6 +313,7 @@ describe('details', () => {
     expect(screen.getByText('Delivered')).toBeInTheDocument()
     expect(screen.getByText('Cancelled')).toBeInTheDocument()
     expect(screen.getByText('Hamra street, Beirut, Lebanon - 1100')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Statement of account' })).toHaveAttribute('href', '/customers/1/statement')
   })
 
   it('says "I owe the customer" for a negative balance and "balanced" for zero', async () => {
@@ -388,5 +389,57 @@ describe('orderHref', () => {
     expect(orderHref('/app/orders', 7)).toBe('/app/orders/7')
     expect(orderHref('/en/Orders', 7)).toBe('/en/Orders/Details/7')
     expect(orderHref('/ar/Orders', 7)).toBe('/ar/Orders/Details/7')
+  })
+})
+
+describe('statement of account', () => {
+  const statement = {
+    partyId: 1,
+    name: 'Mona Haddad',
+    phone: '70123456',
+    address: 'Hamra street',
+    currencyNotation: '$',
+    from: null,
+    to: '2026-11-29',
+    openingBalance: 0,
+    entries: [
+      { id: 2, date: '2026-11-01T09:00:00Z', kind: 'Sale', reference: 'RCP-20261101-0007', note: null, orderId: 41, amount: 55.5, balance: 55.5 },
+      { id: 3, date: '2026-11-02T09:00:00Z', kind: 'ManualAdjustment', reference: null, note: 'Cash', orderId: null, amount: -10, balance: 45.5 },
+    ],
+    increases: 55.5,
+    decreases: 10,
+    closingBalance: 45.5,
+    balanceNow: 45.5,
+  }
+
+  const openStatement = () => {
+    open('/customers/1/statement', Permissions.Customers_View)
+    api.routes['GET /api/v1/customers/1/statement'] = () => json(statement)
+    api.routes['POST /api/v1/customers/1/statement/print'] = () => json({ printed: true, message: 'Sent to the receipt printer' })
+  }
+  const statementCalls = () => api.calls.filter((c) => c.url.startsWith('/api/v1/customers/1/statement'))
+
+  it('shows the movements with the running balance, the totals, and starts on the whole history', async () => {
+    openStatement()
+
+    expect(await screen.findByRole('heading', { name: 'Statement of account: Mona Haddad' })).toBeInTheDocument()
+    expect(screen.getByText('RCP-20261101-0007')).toBeInTheDocument()
+    expect(screen.getByText('Sale')).toBeInTheDocument()
+    expect(screen.getByText('Payment received')).toBeInTheDocument()
+    expect(screen.getByText('Customer owes')).toBeInTheDocument()
+    expect(screen.getByText('From the first entry')).toBeInTheDocument()
+    expect(screen.getAllByText(/45\.50/).length).toBeGreaterThan(0)
+    expect(statementCalls()[0]!.url).toMatch(/^\/api\/v1\/customers\/1\/statement\?to=\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('asks for the chosen period and prints that same period', async () => {
+    openStatement()
+    await screen.findByRole('heading', { name: 'Statement of account: Mona Haddad' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'This month' }))
+    await waitFor(() => expect(statementCalls().at(-1)!.url).toMatch(/from=\d{4}-\d{2}-01&to=/))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Print' }))
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && /\/statement\/print\?from=\d{4}-\d{2}-01&to=/.test(c.url))).toBe(true))
   })
 })

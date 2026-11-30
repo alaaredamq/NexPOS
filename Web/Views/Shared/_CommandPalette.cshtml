@@ -20,7 +20,7 @@
                    data-keywords="@entry.Controller">
                     <i class="fas @entry.Icon cmdk-icon" aria-hidden="true"></i>
                     <span class="cmdk-label">@SharedLocalizer[entry.LabelKey]</span>
-                    <span class="cmdk-group">@SharedLocalizer[NavCatalog.SectionLabelKey(entry.Section)]</span>
+                    <span class="cmdk-group">@string.Join(" › ", NavCatalog.TrailOf(entry).Select(g => SharedLocalizer[g.LabelKey].Value))</span>
                 </a>
             }
         </div>

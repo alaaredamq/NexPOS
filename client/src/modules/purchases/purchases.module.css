@@ -324,3 +324,15 @@
 .cancelBanner span {
   color: var(--color-ink);
 }
+
+/* A line's optional expiry date (the units become an expiry batch). */
+.dateInput {
+  min-block-size: 32px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+}

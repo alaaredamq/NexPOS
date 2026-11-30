@@ -216,6 +216,7 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Name).HasMaxLength(200);
             e.Property(x => x.Currency).HasMaxLength(10);
             e.Property(x => x.UnitPrice).HasPrecision(18, 2);
+            e.Property(x => x.Note).HasMaxLength(200);
             e.HasOne(x => x.Order).WithMany(x => x.Lines).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -244,7 +245,7 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.Payer).HasMaxLength(200);
             e.Property(x => x.Method).HasMaxLength(40);
-            e.Property(x => x.Purpose).HasMaxLength(60);
+            e.Property(x => x.Purpose).HasMaxLength(Cloud.Services.FinanceRules.MaxPurposeLength); // several purposes joined: "POS licence + Online subscription"
             e.Property(x => x.Reference).HasMaxLength(100);
             e.Property(x => x.Note).HasMaxLength(500);
             e.Property(x => x.CreatedBy).HasMaxLength(100);

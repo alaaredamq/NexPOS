@@ -141,10 +141,38 @@ export async function downloadPurchasesCsv(params: PurchaseListParams): Promise<
   saveDownload(await http.download('/purchases/export', { query: filterQuery(params) }), 'purchases.csv')
 }
 
-/** What a purchase adds up to, from the lines: the same arithmetic the server does, to preview before saving. */
-export function purchaseTotals(lines: { quantity: number; unitCost: number }[], discountPercent: number) {
+/** How the supplier's invoice shows VAT (only a VAT-registered shop records any). */
+export type PurchaseVatMode = 'None' | 'Added' | 'Included'
+
+/**
+ * What a purchase adds up to, from the lines: the same arithmetic the server does (PurchaseService + VatMath), to preview
+ * before saving. The discount is shared over the lines by value, each standard-rated line's VAT is worked out on what is left
+ * of it, and the VAT total is rounded once. `Added` VAT is part of the total owed; `Included` VAT is inside it.
+ */
+export function purchaseTotals(
+  lines: { quantity: number; unitCost: number; vatTreatment?: string | null }[],
+  discountPercent: number,
+  vat: { mode: PurchaseVatMode; ratePercent: number } = { mode: 'None', ratePercent: 0 },
+) {
   const round = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
-  const subtotal = round(lines.reduce((sum, l) => sum + round(l.quantity * l.unitCost), 0))
+  const gross = lines.map((l) => round(l.quantity * l.unitCost))
+  const subtotal = round(gross.reduce((sum, g) => sum + g, 0))
   const discount = round((subtotal * discountPercent) / 100)
-  return { subtotal, discount, total: round(subtotal - discount) }
+
+  let vatAmount = 0
+  if (vat.mode !== 'None' && subtotal > 0) {
+    const rate = vat.ratePercent / 100
+    let shared = 0
+    let raw = 0
+    gross.forEach((g, i) => {
+      const share = i === gross.length - 1 ? round(Math.min(discount, subtotal) - shared) : round((discount * g) / subtotal)
+      shared = round(shared + share)
+      const net = g - share
+      const lineRate = (lines[i]!.vatTreatment ?? 'Standard') === 'Standard' ? rate : 0
+      raw += vat.mode === 'Added' ? net * lineRate : (net * lineRate) / (1 + lineRate)
+    })
+    vatAmount = round(raw)
+  }
+
+  return { subtotal, discount, vat: vatAmount, total: round(subtotal - discount + (vat.mode === 'Added' ? vatAmount : 0)) }
 }

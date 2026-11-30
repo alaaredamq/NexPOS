@@ -418,6 +418,11 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .ln .q{display:none;font:600 20px/1 var(--mono);color:var(--accent)}
 .ln b{display:block;font-weight:600;overflow-wrap:anywhere}
 .ln small{display:block;margin-top:3px;font:500 13px/1.2 var(--mono);color:var(--faint)}
+.ln .nt{display:block;margin-top:4px;font-size:13.5px;font-style:italic;line-height:1.35;color:var(--soft);white-space:pre-line;overflow-wrap:anywhere}
+.ln .nt-edit{all:unset;cursor:pointer;display:block;text-align:start;border-radius:6px}
+.ln .nt-edit:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.d-note{margin-top:18px;max-width:60ch}
+.dish.out .d-note{display:none}
 .ln .sum{font:500 15px/1 var(--mono);font-variant-numeric:tabular-nums;min-width:56px;text-align:end;white-space:nowrap}
 .step.sm{height:42px;border-radius:13px;padding:0 2px}
 .step.sm button{width:38px;height:38px;border-radius:10px}
@@ -442,6 +447,7 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .staff .ln{grid-template-columns:auto minmax(0,1fr) auto;gap:14px;padding:16px 0}
 .staff .ln .q{display:block}
 .staff .ln b{font-size:21px;line-height:1.25}
+.staff .ln .nt{font-size:17px;color:var(--ink)}
 .staff .ln .sum{font-size:17px}
 .staff .t-total b{font-size:30px}
 @media (max-width:699px){.ticket.staff{max-height:100dvh;height:100dvh;border-radius:0}}
@@ -481,6 +487,15 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
   display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font-weight:600;font-size:14.5px;
   box-shadow:0 10px 26px -12px rgb(17 19 18 / .45),inset 0 0 0 1px var(--line)}
 html.ordering .tracker{bottom:calc(82px + env(safe-area-inset-bottom))}
+/* After sharing on WhatsApp: the order is cleared, with a way back for a while. */
+.undo{position:fixed;z-index:19;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 24px);margin:0 auto;min-height:48px;
+  display:flex;align-items:center;gap:14px;padding:6px 6px 6px 18px;border-radius:999px;background:var(--ink);color:var(--paper);font-size:14.5px;font-weight:500;
+  box-shadow:0 10px 26px -12px rgb(17 19 18 / .55)}
+.undo[hidden]{display:none}
+.undo button{font:inherit;font-weight:700;color:inherit;background:rgb(255 255 255 / .14);border:0;border-radius:999px;padding:9px 16px;cursor:pointer}
+.undo button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+html.ordering .undo{display:none}
+.tracker:not([hidden]) ~ .undo{bottom:calc(64px + env(safe-area-inset-bottom))}
 .tracker i{width:10px;height:10px;border-radius:50%;background:var(--faint);flex:none}
 .tracker.s-new i,.tracker.s-accepted i{background:var(--accent);animation:pulse 1.6s ease-in-out infinite}
 .tracker.s-ready i,.tracker.s-done i{background:var(--open)}

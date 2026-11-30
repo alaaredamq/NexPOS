@@ -292,6 +292,7 @@ builder.Services.AddScoped<Application.IServices.Products.ISupplierService, Appl
 builder.Services.AddScoped<Core.IRepositories.Products.ISupplierDebtTransactionRepository, Infrastructure.Repositories.Products.SupplierDebtTransactionRepository>();
 builder.Services.AddScoped<Application.IServices.Products.ISupplierDebtService, Application.Services.Products.SupplierDebtService>();
 builder.Services.AddScoped<Core.IRepositories.Products.IProductHistoryRepository, Infrastructure.Repositories.Products.ProductHistoryRepository>();
+builder.Services.AddScoped<Application.Services.Products.IExpiryBatchService, Application.Services.Products.ExpiryBatchService>();
 builder.Services.AddScoped<Application.IServices.Products.IProductHistoryService, Application.Services.Products.ProductHistoryService>();
 builder.Services.AddScoped<Application.IServices.Products.IProductService, Application.Services.Products.ProductService>();
 builder.Services.AddScoped<Application.IServices.Products.IProductImportExportService, Application.Services.Products.ProductImportExportService>();
@@ -376,6 +377,14 @@ if (builder.Configuration.GetValue<bool>("Whish:Fake") || Environment.GetEnviron
 else
     builder.Services.AddHttpClient<Application.Services.Sales.Whish.IWhishClient, Application.Services.Sales.Whish.WhishHttpClient>();
 builder.Services.AddScoped<Application.IServices.Purchasing.IPurchaseService, Application.Services.Purchasing.PurchaseService>();
+builder.Services.AddScoped<Application.Services.Reports.IVatReturnService, Application.Services.Reports.VatReturnService>();
+builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Application.Services.Finance.ExpenseService>();
+builder.Services.AddScoped<Application.Services.Reports.IProfitLossService, Application.Services.Reports.ProfitLossService>();
+builder.Services.AddScoped<Application.Services.Finance.IEmployeeService, Application.Services.Finance.EmployeeService>();
+builder.Services.AddScoped<Application.Services.Products.IDonationService, Application.Services.Products.DonationService>();
+builder.Services.AddScoped<Application.Services.Statements.IAccountStatementService, Application.Services.Statements.AccountStatementService>();
+builder.Services.AddScoped<Application.Services.Reports.IProductReportService, Application.Services.Reports.ProductReportService>();
+builder.Services.AddScoped<Application.Services.Sales.IReceiptAttachmentService, Application.Services.Sales.ReceiptAttachmentService>();
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer
@@ -404,6 +413,10 @@ builder.Services.AddScoped<Core.IRepositories.Notifications.INotificationReposit
 builder.Services.AddScoped<Core.IRepositories.Notifications.IAlertRepository, Infrastructure.Repositories.Notifications.AlertRepository>();
 builder.Services.AddScoped<Application.IServices.Notifications.INotificationService, Application.Services.Notifications.NotificationService>();
 builder.Services.AddScoped<Application.IServices.Notifications.IStockAlertService, Application.Services.Notifications.StockAlertService>();
+// Expiry alerts: one per batch inside the alert period, checked hourly. NEXPOS_EXPIRY_ALERTS=0 turns the hourly run off (the API tests call the check themselves).
+builder.Services.AddScoped<Application.Services.Notifications.IExpiryAlertService, Application.Services.Notifications.ExpiryAlertService>();
+if (Environment.GetEnvironmentVariable("NEXPOS_EXPIRY_ALERTS") != "0")
+    builder.Services.AddHostedService<Application.Services.Notifications.ExpiryAlertHostedService>();
 
 // Backup
 builder.Services.AddHostedService<Application.Services.Backup.BackupSchedulingService>();

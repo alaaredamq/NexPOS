@@ -12,6 +12,8 @@ import { confirm } from '@/ui/confirm'
 import { formatDate, formatMoney, formatPercent, formatQty } from '@/ui/format'
 import { toast } from '@/ui/toast'
 import { flattenNav } from '@/shell/nav'
+import { ProductExpiryCard } from '../expiry/ProductExpiryCard'
+import { productReportHref } from '../reports/productReportHref'
 import { useDeleteProduct, useProduct, type ProductDetail } from './api'
 import { describeUnit, UNITS } from './form'
 import { useStickerLabel } from './labels/StickerLabelDialog'
@@ -41,6 +43,7 @@ function Details({ product: p }: { product: ProductDetail }) {
   const label = useStickerLabel()
   const money = (amount: number) => formatMoney(amount, p.currencyNotation)
   const canEdit = useCan(Permissions.Products_Edit)
+  const canSeeReports = useCan(Permissions.Reports_View)
   const inventory = flattenNav(session.nav).find((item) => item.key === 'Inventory')
 
   const onDelete = async () => {
@@ -77,6 +80,7 @@ function Details({ product: p }: { product: ProductDetail }) {
         onPrimaryAction={canEdit ? () => navigate(`/products/${p.id}/edit`) : undefined}
       >
         <Button onClick={() => navigate(`/products/${p.id}/history`)}>{t('history.button')}</Button>
+        {canSeeReports && <Button onClick={() => navigate(productReportHref(p.id))}>{t('Nav_ProductReport', { ns: 'common' })}</Button>}
         {p.barcode && (
           <Button onClick={() => void label.open({ name: p.name, code: p.barcode, price: formatStickerPrice(p.sellingPrice, p.currencyNotation) })}>
             {t('details.printLabel')}
@@ -178,6 +182,8 @@ function Details({ product: p }: { product: ProductDetail }) {
               {p.updatedAt && <Item label={t('details.lastUpdated')}>{formatDate(p.updatedAt)}</Item>}
             </dl>
           </section>
+
+          <ProductExpiryCard productId={p.id} cardClassName={styles.card} titleClassName={styles.cardTitle} />
 
           <section className={styles.card} aria-label={t('QuickActions', { ns: 'common' })}>
             <h2 className={styles.cardTitle}>{t('QuickActions', { ns: 'common' })}</h2>

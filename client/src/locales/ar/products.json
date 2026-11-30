@@ -85,6 +85,8 @@
   "history.event.minimumStockCleared": "تم حذف حد المخزون المنخفض (كان {{from}})",
   "history.event.minimumStockSet": "تم تحديد حد المخزون المنخفض بـ {{to}}",
   "history.event.received": "تم استلام {{quantity}} من عملية شراء من مورد",
+  "history.event.donated": "تم التبرع بـ {{quantity}} ({{reason}})",
+  "history.event.donationReturned": "عاد {{quantity}} من تبرع ملغى",
   "history.event.saleReturned": "أُعيد {{quantity}} إلى المخزون: أُلغي البيع {{order}}",
   "history.event.sellingPriceChanged": "تغيّر سعر البيع من {{from}} إلى {{to}}",
   "history.event.sold": "تم بيع {{quantity}} في البيع {{order}}",

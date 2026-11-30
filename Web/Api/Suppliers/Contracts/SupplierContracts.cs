@@ -36,6 +36,9 @@ public sealed record SupplierDto
 
     public string? PostalCode { get; init; }
 
+    /// <summary>The supplier's VAT registration number.</summary>
+    public string? VatNumber { get; init; }
+
     /// <summary>Percent, 0 to 100.</summary>
     public required double DiscountRate { get; init; }
 
@@ -115,6 +118,10 @@ public sealed record SupplierRequest
 
     [StringLength(20)]
     public string? PostalCode { get; init; }
+
+    /// <summary>The supplier's VAT registration number (optional).</summary>
+    [StringLength(50)]
+    public string? VatNumber { get; init; }
 
     [Range(0, 100)]
     public double DiscountRate { get; init; }

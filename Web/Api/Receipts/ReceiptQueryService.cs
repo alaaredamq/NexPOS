@@ -49,6 +49,12 @@ public interface IReceiptQueryService
     Task<ReceiptPrintResultDto> PrintAsync(int id);
 
     Task<(byte[] Pdf, string FileName)> GetPdfAsync(int id);
+
+    /// <summary>The sale's delivery note (items and quantities, no prices) on the receipt printer.</summary>
+    Task<ReceiptPrintResultDto> PrintDeliveryNoteAsync(int id);
+
+    /// <summary>The sale's delivery note as an A4 PDF.</summary>
+    Task<(byte[] Pdf, string FileName)> GetDeliveryNotePdfAsync(int id);
 }
 
 public sealed class ReceiptQueryService : IReceiptQueryService
@@ -62,10 +68,12 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     private readonly IThermalPrinterService _printer;
     private readonly IAuditTrail _audit;
     private readonly IStringLocalizer<SharedResource> _text;
+    private readonly Application.IServices.Settings.IStoreSettingsService _store;
 
     public ReceiptQueryService(
         IReceiptRepository receiptRepo, IReceiptService receipts, ISaleReversalService reversal, ISaleCustomerService saleCustomer,
-        IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text)
+        IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text,
+        Application.IServices.Settings.IStoreSettingsService store)
     {
         _receiptRepo = receiptRepo;
         _receipts = receipts;
@@ -74,6 +82,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         _printer = printer;
         _audit = audit;
         _text = text;
+        _store = store;
     }
 
     public async Task<PagedResult<ReceiptListItemDto>> ListAsync(PagedQuery query, ReceiptListQuery filter)
@@ -158,6 +167,8 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     {
         var r = await FindAsync(id);
         var discount = r.GetDiscount();
+        var vat = Core.Vat.ReceiptVat.Of(r);
+        var vatNumber = vat is null ? null : (await _store.GetStoreSettingsAsync()).TaxId;
 
         string? Name(Core.Entities.Users.User? user)
         {
@@ -185,6 +196,16 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             DiscountAmount = r.DiscountAmount,
             DiscountPercentage = discount.Percentage,
             TaxAmount = r.TaxAmount,
+            Vat = vat is null ? null : new ReceiptVatDto
+            {
+                RatePercent = vat.RatePercent,
+                Vat = vat.Vat,
+                TotalExcludingVat = vat.TotalExcludingVat,
+                VatLbp = vat.VatLbp,
+                VatNumber = string.IsNullOrWhiteSpace(vatNumber) ? null : vatNumber,
+                HasZeroRated = vat.HasZeroRated,
+                HasExempt = vat.HasExempt,
+            },
             Adjustment = r.GetAdjustment(),
             TotalAmount = r.TotalAmount,
             AmountPaid = r.AmountPaid,
@@ -208,6 +229,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
                     UnitPrice = i.UnitPrice,
                     DiscountAmount = i.DiscountAmount,
                     TaxAmount = i.TaxAmount,
+                    VatMark = r.TaxIncluded ? Core.Vat.ReceiptVat.Mark(i.VatTreatment) : null,
                     LineTotal = i.LineTotal,
                 })
                 .ToList(),
@@ -289,6 +311,67 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             entityLabel: document.Title,
             details: new { document.Title, document.FileName, paper = nameof(PdfPaper.Receipt), bytes = pdf.Length });
         return (pdf, $"{document.FileName}.pdf");
+    }
+
+    public async Task<ReceiptPrintResultDto> PrintDeliveryNoteAsync(int id)
+    {
+        var document = await DeliveryNoteAsync(await FindAsync(id));
+        var printed = await _printer.PrintDocumentAsync(document, jobName: document.Title);
+        _audit.LogBusiness(
+            printed ? AuditActions.Print : AuditActions.PrintFailed,
+            printed ? $"Sent '{document.Title}' to the receipt printer" : $"Could not print '{document.Title}' - receipt printer unavailable",
+            "PrintJob",
+            printed ? AuditOutcome.Success : AuditOutcome.Failure,
+            printed ? AuditLogSeverity.Info : AuditLogSeverity.Warning,
+            entityLabel: document.Title,
+            details: new { document.Title, document.FileName, receiptId = id });
+
+        return new ReceiptPrintResultDto
+        {
+            Printed = printed,
+            Message = _text[printed ? "Pos_PrintOk" : "Pos_PrintFailed"].Value,
+            PdfUrl = $"/api/v1/receipts/{id}/delivery-note/pdf",
+        };
+    }
+
+    public async Task<(byte[] Pdf, string FileName)> GetDeliveryNotePdfAsync(int id)
+    {
+        var document = await DeliveryNoteAsync(await FindAsync(id));
+        var pdf = _printer.GeneratePdf(document, PdfPaper.A4);
+        _audit.LogBusiness(AuditActions.PdfGenerated, $"PDF generated: '{document.Title}'", "PrintJob",
+            entityLabel: document.Title,
+            details: new { document.Title, document.FileName, paper = nameof(PdfPaper.A4), bytes = pdf.Length, receiptId = id });
+        return (pdf, $"{document.FileName}.pdf");
+    }
+
+    /// <summary>The delivery note of a sale: who it goes to, and every line with its quantity - no prices.</summary>
+    private async Task<PrintDocument> DeliveryNoteAsync(Receipt r)
+    {
+        var store = await _store.GetStoreSettingsEntityAsync();
+        var inv = CultureInfo.InvariantCulture;
+        var customer = r.Customer;
+        var name = !string.IsNullOrWhiteSpace(r.CustomerName)
+            ? r.CustomerName
+            : customer is null ? null : $"{customer.FirstName} {customer.LastName}".Trim();
+        var phone = !string.IsNullOrWhiteSpace(r.CustomerPhone) ? r.CustomerPhone : customer?.PhoneNumber;
+        var address = customer is null
+            ? null
+            : string.Join(", ", new[] { customer.Address, customer.City }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        static string Quantity(decimal quantity, string? unit)
+        {
+            var number = quantity.ToString("0.###", CultureInfo.InvariantCulture);
+            return string.IsNullOrWhiteSpace(unit) || unit.Equals("piece", StringComparison.OrdinalIgnoreCase) ? number : $"{number} {unit}";
+        }
+
+        return Application.Services.Printing.ReportDocuments.DeliveryNote(
+            store.StoreName,
+            [store.AddressLine1, store.AddressLine2, store.Phone],
+            r.ReceiptNumber ?? r.Id.ToString(inv),
+            r.ReceiptDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", inv),
+            [("Customer", name ?? ""), ("Phone", phone ?? ""), ("Address", address ?? "")],
+            (r.ReceiptItems ?? []).Where(i => !i.IsDeleted).Select(i => (i.ProductName, Quantity(i.Quantity, i.Unit))).ToList(),
+            r.Notes);
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------

@@ -697,18 +697,20 @@
   <data name="CashDrawer" xml:space="preserve">
     <value>درج النقد</value>
   </data>
-  <data name="NavSectionSales" xml:space="preserve">
-    <value>المبيعات</value>
-  </data>
-  <data name="NavSectionCatalog" xml:space="preserve">
-    <value>الكتالوج والعملاء</value>
-  </data>
-  <data name="NavSectionInsights" xml:space="preserve">
-    <value>التحليلات</value>
-  </data>
-  <data name="NavSectionAdmin" xml:space="preserve">
-    <value>الإدارة</value>
-  </data>
+  <data name="NavGroup_Sales" xml:space="preserve"><value>المبيعات</value></data>
+  <data name="NavGroup_Products" xml:space="preserve"><value>المنتجات</value></data>
+  <data name="NavGroup_Stock" xml:space="preserve"><value>المخزون والمشتريات</value></data>
+  <data name="NavGroup_Reports" xml:space="preserve"><value>التقارير</value></data>
+  <data name="NavGroup_Settings" xml:space="preserve"><value>الإعدادات</value></data>
+  <data name="NavGroup_Money" xml:space="preserve"><value>المال</value></data>
+  <data name="Nav_ZReports" xml:space="preserve"><value>تقارير Z</value></data>
+  <data name="Nav_StoreSettings" xml:space="preserve"><value>إعدادات المتجر</value></data>
+  <data name="Nav_Currencies" xml:space="preserve"><value>العملات</value></data>
+  <data name="Nav_ExchangeRates" xml:space="preserve"><value>أسعار الصرف</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>ضريبة القيمة المضافة</value></data>
+  <data name="Nav_Discounts" xml:space="preserve"><value>الخصومات</value></data>
+  <data name="Nav_PaymentMethods" xml:space="preserve"><value>طرق الدفع</value></data>
+  <data name="Nav_CodeLists" xml:space="preserve"><value>قوائم الرموز</value></data>
   <data name="Open" xml:space="preserve">
     <value>فتح</value>
   </data>
@@ -2427,6 +2429,7 @@
   <data name="Pos_OrderNotFound" xml:space="preserve"><value>لم يتم العثور على عملية البيع.</value></data>
   <data name="Pos_PhoneInvalid" xml:space="preserve"><value>أدخل رقم هاتف صالحاً (20 حرفاً كحد أقصى).</value></data>
   <data name="Pos_PaymentMethodInvalid" xml:space="preserve"><value>اختر طريقة دفع.</value></data>
+  <data name="Pos_PaidNowCoversTotal" xml:space="preserve"><value>المبلغ المدفوع الآن يغطي المجموع كاملًا: أكمل البيع كمدفوع.</value></data>
   <data name="Pos_PriceBelowMinimum" xml:space="preserve"><value>السعر {1} للمنتج {0} أقل من الحد الأدنى {2}.</value></data>
   <data name="Pos_PriceNotAvailable" xml:space="preserve"><value>السعر المحدد غير متاح للمنتج {0}.</value></data>
   <data name="Pos_PrintFailed" xml:space="preserve"><value>تعذّرت الطباعة. تأكد من توصيل طابعة الإيصالات واختيارها في الإعدادات &gt; الطابعات.</value></data>
@@ -2528,4 +2531,20 @@
   <data name="Plan_UsersUsed" xml:space="preserve"><value>المستخدمون النشطون: {0} من {1} (الخطة الأساسية)</value></data>
   <data name="Plan_ReportsWeek" xml:space="preserve"><value>تعرض الخطة الأساسية تقارير لمدة 7 أيام كحد أقصى. اختر فترة أقصر، أو قم بالترقية إلى Pro لأي فترة.</value></data>
   <data name="Plan_LongerPeriods" xml:space="preserve"><value>آخر 7 أيام. الشهر والربع والسنة وكل الفترات: متوفرة في Pro.</value></data>
+  <data name="Set_VatNumberRequired" xml:space="preserve"><value>أدخل الرقم الضريبي للمتجر: يجب أن يظهر على الإيصالات الخاضعة للضريبة.</value></data>
+  <data name="Nav_VatReport" xml:space="preserve"><value>التصريح الضريبي</value></data>
+  <data name="Exp_bad_amount" xml:space="preserve"><value>يجب أن يكون المبلغ أكبر من صفر.</value></data>
+  <data name="Exp_bad_vat" xml:space="preserve"><value>يجب أن تكون الضريبة جزءًا من المبلغ (أقل منه).</value></data>
+  <data name="Exp_category_required" xml:space="preserve"><value>اختر فئة أو اكتبها.</value></data>
+  <data name="Exp_future_date" xml:space="preserve"><value>لا يمكن أن يكون التاريخ في المستقبل.</value></data>
+  <data name="Exp_unknown_currency" xml:space="preserve"><value>اختر عملة الدفع.</value></data>
+  <data name="Exp_drawer_not_open" xml:space="preserve"><value>افتح درج النقد أولاً للدفع منه.</value></data>
+  <data name="Exp_no_whish_wallet" xml:space="preserve"><value>أنشئ محفظة Whish للمتجر أولاً (المبيعات، محفظة Whish).</value></data>
+  <data name="Exp_already_cancelled" xml:space="preserve"><value>هذا المصروف ملغى بالفعل.</value></data>
+  <data name="Nav_Expenses" xml:space="preserve"><value>المصاريف</value></data>
+  <data name="Nav_ProfitLoss" xml:space="preserve"><value>الأرباح والخسائر</value></data>
+  <data name="Nav_ProductReport" xml:space="preserve"><value>تقرير صنف</value></data>
+  <data name="Nav_Donations" xml:space="preserve"><value>التبرعات</value></data>
+  <data name="Nav_Employees" xml:space="preserve"><value>الموظفون</value></data>
+  <data name="Nav_ExpiryDates" xml:space="preserve"><value>تواريخ الصلاحية</value></data>
 </root>

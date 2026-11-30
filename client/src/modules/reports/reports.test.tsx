@@ -175,3 +175,165 @@ describe('reports on the Basic plan', () => {
     expect(api.calls.some((c) => c.url.includes('/reports/sales?'))).toBe(false)
   })
 })
+
+describe('VAT return', () => {
+  const vat = {
+    from: '2026-10-01',
+    to: '2026-10-31',
+    registered: true,
+    vatNumber: '123456-601',
+    outputVatLbp: 1_000_000,
+    inputVatLbp: 400_000,
+    vatDueLbp: 600_000,
+    sales: [{ currencyCode: 'USD', currencyNotation: '$', count: 12, standard: 90.09, zeroRated: 0, exempt: 25, vat: 9.91, total: 125 }],
+    purchases: [{ currencyCode: 'USD', currencyNotation: '$', count: 2, standard: 36, zeroRated: 0, exempt: 10, vat: 3.96, total: 49.96 }],
+    expenses: [],
+    salesMissingLbp: 0,
+    purchasesMissingLbp: 0,
+    purchasesWithoutSupplierVatNumber: 1,
+  }
+
+  it('asks for the period in the URL and shows output, input and due VAT in LBP with the per-currency split', async () => {
+    open('/reports/vat?from=2026-10-01&to=2026-10-31')
+    api.routes['GET /api/v1/reports/vat'] = () => json(vat)
+
+    expect(await screen.findByText('600,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('1,000,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('400,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('VAT to pay')).toBeInTheDocument()
+    expect(screen.getByText(/VAT No\. 123456-601/)).toBeInTheDocument()
+    expect(screen.getByText(/may not be reclaimable/)).toBeInTheDocument()
+    expect(screen.getAllByText(/9\.91/).length).toBeGreaterThan(0)
+    expect(api.calls.some((c) => c.url.includes('/reports/vat?') && c.url.includes('from=2026-10-01') && c.url.includes('to=2026-10-31'))).toBe(true)
+  })
+
+  it('calls a negative balance a credit and tells an unregistered shop where to turn VAT on', async () => {
+    open('/reports/vat?from=2026-10-01&to=2026-10-31')
+    api.routes['GET /api/v1/reports/vat'] = () => json({ ...vat, registered: false, vatDueLbp: -50_000, purchasesWithoutSupplierVatNumber: 0 })
+
+    expect(await screen.findByText('VAT credit to carry forward')).toBeInTheDocument()
+    expect(screen.getByText('50,000 LBP')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open Store settings' })).toHaveAttribute('href', '/settings/store')
+  })
+})
+
+describe('VAT return periods', () => {
+  it('builds calendar months and quarters, across a year boundary too', async () => {
+    const { monthRange, quarterRange } = await import('./range')
+    const nov = new Date(2026, 10, 28)
+    expect(monthRange(0, nov)).toEqual({ from: '2026-11-01', to: '2026-11-30' })
+    expect(monthRange(-1, nov)).toEqual({ from: '2026-10-01', to: '2026-10-31' })
+    expect(quarterRange(0, nov)).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+    expect(quarterRange(-1, nov)).toEqual({ from: '2026-07-01', to: '2026-09-30' })
+    expect(quarterRange(-1, new Date(2027, 1, 3))).toEqual({ from: '2026-10-01', to: '2026-12-31' })
+  })
+})
+
+describe('profit and loss', () => {
+  const pl = {
+    from: '2026-10-01',
+    to: '2026-11-30',
+    currencyCode: 'USD',
+    currencyNotation: '$',
+    salesCount: 40,
+    salesInclVat: 1110,
+    vat: 110,
+    netSales: 1000,
+    discounts: 25,
+    costOfGoods: 600,
+    grossProfit: 400,
+    grossMarginPercent: 40,
+    expenses: 650,
+    netProfit: -250,
+    expensesByCategory: [
+      { category: 'Rent', amount: 500 },
+      { category: 'Electricity & generator', amount: 150 },
+    ],
+    months: [
+      { month: '2026-10', netSales: 400, costOfGoods: 240, expenses: 300, netProfit: -140 },
+      { month: '2026-11', netSales: 600, costOfGoods: 360, expenses: 350, netProfit: -110 },
+    ],
+    estimatedCostLines: 3,
+    missingCostLines: 2,
+  }
+
+  it('reads as a statement, calls a negative result a loss, and warns about guessed and missing costs', async () => {
+    open('/reports/profit-loss?from=2026-10-01&to=2026-11-30')
+    api.routes['GET /api/v1/reports/profit-loss'] = () => json(pl)
+
+    const statement = await screen.findByRole('region', { name: 'Statement' })
+    expect(within(statement).getByText('Net sales')).toBeInTheDocument()
+    expect(within(statement).getByText('Cost of goods sold')).toBeInTheDocument()
+    expect(within(statement).getByText('Rent')).toBeInTheDocument()
+    expect(within(statement).getByText('Net loss')).toBeInTheDocument()
+    expect(within(statement).getAllByText(/250\.00/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/^40(.0)?% margin$/)).toBeInTheDocument()
+    expect(screen.getByText(/3 sale line\(s\) are from before costs were saved/)).toBeInTheDocument()
+    expect(screen.getByText(/2 sale line\(s\) are products with no cost price/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/reports/profit-loss?') && c.url.includes('from=2026-10-01'))).toBe(true)
+  })
+})
+
+describe('product report', () => {
+  const productReport = {
+    from: '2026-10-03',
+    to: '2026-10-05',
+    productId: 1,
+    name: 'Cola',
+    barcode: '111',
+    unit: null,
+    category: 'Drinks',
+    stockNow: 30,
+    currencyCode: 'USD',
+    currencyNotation: '$',
+    receipts: 2,
+    quantitySold: 8,
+    salesInclVat: 96,
+    vat: 0,
+    netSales: 96,
+    costOfGoods: 40,
+    profit: 56,
+    marginPercent: 58.3,
+    averagePrice: 12,
+    estimatedCostLines: 0,
+    missingCostLines: 1,
+    stock: { opening: 30, received: 10, sold: 8, returned: 0, adjustedIn: 0, adjustedOut: 2, closing: 30 },
+    days: [{ date: '2026-10-03', quantity: 8, netSales: 96 }],
+    saleLineCount: 2,
+    saleLines: [
+      { receiptId: 7, receiptNumber: 'RCP-20261003-0007', date: '2026-10-03T10:00:00Z', customer: 'Mona Haddad', quantity: 5, unitPrice: 12, total: 60, currencyNotation: '$' },
+      { receiptId: 6, receiptNumber: 'RCP-20261003-0006', date: '2026-10-03T09:00:00Z', customer: null, quantity: 3, unitPrice: 12, total: 36, currencyNotation: '$' },
+    ],
+    purchaseLines: [{ purchaseId: 4, number: 'PUR-000004', date: '2026-10-03T08:00:00Z', supplier: 'Coca-Cola Co', quantity: 10, unitCost: 5, total: 50, currencyNotation: '$' }],
+  }
+
+  it('waits for a product, then shows its sales, profit, stock movement and lines', async () => {
+    open('/reports/product?from=2026-10-03&to=2026-10-05')
+    api.routes['GET /api/v1/reports/product'] = () => json(productReport)
+
+    expect(await screen.findByText('Choose a product to see its report.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/reports/product?'))).toBe(false)
+  })
+
+  it('reads the product from the link and shows the report', async () => {
+    open('/reports/product?productId=1&from=2026-10-03&to=2026-10-05')
+    api.routes['GET /api/v1/reports/product'] = () => json(productReport)
+
+    expect(await screen.findByRole('link', { name: 'Cola' })).toHaveAttribute('href', '/products/1')
+    expect(api.calls.find((c) => c.url.startsWith('/api/v1/reports/product?'))!.url).toContain('productId=1')
+    expect(screen.getByText('Stock movement')).toBeInTheDocument()
+    expect(screen.getByText('Received from suppliers')).toBeInTheDocument()
+    expect(screen.getAllByText(/56\.00/).length).toBeGreaterThan(0) // profit
+    expect(screen.getByText(/have no cost price/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'RCP-20261003-0007' })).toHaveAttribute('href', '/receipts/7')
+    expect(screen.getByText('Walk-in')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'PUR-000004' })).toHaveAttribute('href', '/purchases/4')
+  })
+
+  it('is opened from the top products of the sales report for the same period', async () => {
+    open()
+
+    expect(await screen.findByRole('link', { name: 'Cola' })).toHaveAttribute('href', '/reports/product?productId=1&from=2026-10-03&to=2026-10-05')
+  })
+})

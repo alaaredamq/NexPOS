@@ -54,7 +54,7 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
         Assert.Equal("Basic", session.GetProperty("license").GetProperty("plan").GetString());
         Assert.Equal(3, session.GetProperty("license").GetProperty("maxActiveUsers").GetInt32());
 
-        var nav = session.GetProperty("nav").EnumerateArray().SelectMany(s => s.GetProperty("items").EnumerateArray()).ToList();
+        var nav = Tests.Api.Infrastructure.NavTree.Pages(session);
         JsonElement Item(string key) => nav.Single(i => i.GetProperty("key").GetString() == key);
         Assert.True(Item("Inventory").GetProperty("locked").GetBoolean());
         Assert.True(Item("AuditLogs").GetProperty("locked").GetBoolean());
@@ -69,6 +69,13 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
         var admin = await Admin();
 
         Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/sales?from=2026-10-01&to=2026-10-07"))).StatusCode);
+        // Profit and loss covers any period in every plan.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/profit-loss?from=2026-07-01&to=2026-09-30"))).StatusCode);
+        // Expenses are in every plan.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/expenses"))).StatusCode);
+        // The VAT return is not a "longer report": VAT is owed whatever the plan, so Basic gets a whole quarter.
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/vat?from=2026-07-01&to=2026-09-30"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/reports/vat.csv?from=2026-07-01&to=2026-09-30"))).StatusCode);
         foreach (var url in new[] { "/api/v1/reports/sales?from=2026-10-01&to=2026-10-08", "/api/v1/reports/sales.csv?from=2026-10-01&to=2026-10-31" })
         {
             var response = await admin.SendAsync(Json(HttpMethod.Get, url));

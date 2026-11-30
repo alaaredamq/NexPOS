@@ -51,6 +51,7 @@
 .lines li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); }
 .lines li[data-missing] { color: var(--color-danger); }
 .qty { font-weight: 700; }
+.lineNote { display: block; font-style: italic; color: var(--color-muted); font-size: 0.92em; overflow-wrap: anywhere; }
 .lineTotal { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .note { margin: var(--space-2) 0 0; padding: 6px 10px; border-radius: var(--radius-control); background: var(--color-surface-2, #eef1f5); }
 .foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }

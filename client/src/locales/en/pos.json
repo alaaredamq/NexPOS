@@ -167,6 +167,13 @@
   "openLicense": "Open licence",
   "original": "Original",
   "paidWith": "Paid with {{method}}",
+  "paidNowBy": "Paid now ({{method}})",
+  "paidNowRange": "Enter what is paid now: more than 0 and less than the total.",
+  "paidPartAddedToAccount": "Paid {{paid}} with {{method}}, {{rest}} added to {{name}}'s account",
+  "payPartNow": "Pay part now",
+  "payPartNowHint": "The rest goes on {{name}}'s account.",
+  "payPartRestToDebt": "Pay {{paid}}, {{rest}} to debt",
+  "restOnAccount": "On {{name}}'s account",
   "paymentMethod": "Payment Method",
   "paymentMethodRequired": "Payment Method *",
   "paymentTitle": "Payment",
@@ -307,5 +314,11 @@
   "onlineWalkInHint": "Not saved anywhere. Fine for a one-off table order.",
   "onlineFirstName": "First name",
   "onlineLastName": "Last name",
-  "onlineNameNeeded": "A new customer needs a first and a last name (2 letters or more)."
+  "onlineNameNeeded": "A new customer needs a first and a last name (2 letters or more).",
+  "proformaButton": "Proforma",
+  "proformaTitle": "Proforma invoice",
+  "proformaHint": "The cart's prices on paper for the customer to take away. Nothing is sold or saved, and the cart stays as it is.",
+  "proformaValidDays": "Prices valid for (days)",
+  "proformaPrint": "Print",
+  "proformaFailed": "Could not make the proforma."
 }

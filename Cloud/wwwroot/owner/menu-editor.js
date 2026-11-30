@@ -8,6 +8,10 @@
   var params = new URLSearchParams(location.search);
   var CLIENT = params.get('client');
   var ADMIN = !!CLIENT && /^\d+$/.test(CLIENT);
+  // Opened from the React console (/console): it signs in with the admin token instead of the old portal cookie.
+  var FROM_CONSOLE = ADMIN && params.get('from') === 'console';
+  var CONSOLE_TOKEN = null;
+  try { CONSOLE_TOKEN = FROM_CONSOLE ? localStorage.getItem('coduo.console.token') : null; } catch (e) {}
   var session = null;
   try { session = JSON.parse(localStorage.getItem('coduo-owner')); } catch (e) {}
   var lang = 'en';
@@ -214,7 +218,7 @@
   function api(method, path, body, blob) {
     var url = '/menu/v1' + path + (ADMIN ? (path.indexOf('?') > -1 ? '&' : '?') + 'client=' + CLIENT : '');
     var headers = { Accept: 'application/json' };
-    if (ADMIN) headers['X-Coduo-Menu'] = '1';
+    if (ADMIN) { headers['X-Coduo-Menu'] = '1'; if (CONSOLE_TOKEN) headers.Authorization = 'Bearer ' + CONSOLE_TOKEN; }
     else if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
     var init = { method: method, headers: headers, credentials: 'same-origin' };
     if (blob) { headers['Content-Type'] = blob.type || 'application/octet-stream'; init.body = blob; }
@@ -299,7 +303,7 @@
 
   function needSignIn() {
     $('#app').innerHTML = '<div class="wrap">' + bar() + '<div class="card"><h2>' + t('title') + '</h2><p class="sub">' + t('signIn') + '</p>' +
-      '<p style="margin-top:14px"><a class="btn pri" href="' + (ADMIN ? '/admin/Account/Login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search) : '/owner/index.html') + '">' + t('signInBtn') + '</a></p></div></div>';
+      '<p style="margin-top:14px"><a class="btn pri" href="' + (FROM_CONSOLE ? '/console/login' : ADMIN ? '/admin/Account/Login?ReturnUrl=' + encodeURIComponent(location.pathname + location.search) : '/owner/index.html') + '">' + t('signInBtn') + '</a></p></div></div>';
     bindBar();
   }
 
@@ -322,7 +326,10 @@
         var g = c.getContext('2d');
         if (!keepAlpha) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
         g.drawImage(img, 0, 0, c.width, c.height);
-        img.src = '';
+        // Let go of the decoded photo. Emptying src fires an "error" event, so unhook the handlers first: otherwise that event
+        // rejects with "could not be read" while toBlob is still encoding, and whether the upload works depends on which finishes first.
+        img.onload = img.onerror = null;
+        img.removeAttribute('src');
         // iOS caps the memory all canvases may hold together and frees a canvas late; zero it so repeated uploads keep working.
         var done = function (b) { c.width = c.height = 0; b ? resolve(b) : reject(new Error(t('picBig'))); };
         var fallback = function () { c.toBlob(done, keepAlpha ? 'image/png' : 'image/jpeg', 0.86); };
@@ -356,7 +363,7 @@
   // ---- views ----
   /** The way out of the editor. A shop with no POS has nothing else on the owner website, so it gets "Sign out" rather than "back". */
   function exitHtml(cls) {
-    return ADMIN ? '<a class="' + cls + '" href="/admin/Clients/Details/' + esc(CLIENT) + '">' + ic('back', 'flip') + t('backAdmin') + '</a>'
+    return ADMIN ? '<a class="' + cls + '" href="' + (FROM_CONSOLE ? '/console/clients/' : '/admin/Clients/Details/') + esc(CLIENT) + '">' + ic('back', 'flip') + t('backAdmin') + '</a>'
       : session && session.hasTill === false ? '<button type="button" class="' + cls + '" data-signout>' + t('signOut') + '</button>'
       : '<a class="' + cls + '" href="/owner/index.html">' + ic('back', 'flip') + t('back') + '</a>';
   }
@@ -704,7 +711,7 @@
       (o.route === 'pos' ? '<span class="pill mute">' + t('ordTill') + '</span>' : '') + '<span class="sp"></span><span class="small muted">' + esc(ago(o.createdAtUtc)) + '</span></div>' +
       '<p class="who"><b dir="auto">' + esc(o.name) + '</b>' + (o.place ? ' · <span dir="auto">' + esc(o.place) + '</span>' : '') +
       [o.branch, o.orderType].filter(Boolean).map(function (x) { return ' · <span dir="auto">' + esc(x) + '</span>'; }).join('') + '</p>' +
-      '<ul class="olines">' + o.lines.map(function (l) { return '<li><span class="q" dir="ltr">' + l.quantity + '×</span><span dir="auto">' + esc(l.name) + '</span><span class="pr" dir="ltr">' + esc(l.total) + '</span></li>'; }).join('') + '</ul>' +
+      '<ul class="olines">' + o.lines.map(function (l) { return '<li><span class="q" dir="ltr">' + l.quantity + '×</span><span dir="auto">' + esc(l.name) + (l.note ? '<em class="lnote" dir="auto">' + esc(l.note) + '</em>' : '') + '</span><span class="pr" dir="ltr">' + esc(l.total) + '</span></li>'; }).join('') + '</ul>' +
       (o.note ? '<p class="onote" dir="auto">' + esc(o.note) + '</p>' : '') +
       '<div class="of"><b class="ot" dir="ltr">' + esc(o.total) + '</b><span class="sp"></span>' +
       (o.phone ? '<a class="btn sm" href="tel:' + esc(o.phone.replace(/[^0-9+]/g, '')) + '">' + t('oCall') + '</a>' : '') +

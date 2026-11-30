@@ -17,7 +17,7 @@ export function MoneyLayout({ children }: { children: ReactNode }) {
   const tabs = [
     { to: '/currency', end: true, label: t('Currencies'), show: currencies },
     { to: '/currency/exchange-rates', end: false, label: t('ExchangeRates'), show: currencies },
-    { to: '/tax', end: false, label: t('Taxes'), show: taxes },
+    { to: '/tax', end: false, label: t('Vat'), show: taxes },
     { to: '/discounts', end: false, label: t('Discounts'), show: discounts },
     { to: '/payment-methods', end: false, label: t('PaymentMethods'), show: methods },
     { to: '/code-lists', end: false, label: t('CodeLists'), show: lists },

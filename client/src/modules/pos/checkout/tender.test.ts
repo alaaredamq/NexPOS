@@ -33,6 +33,15 @@ describe('idempotency key', () => {
     expect(keyForSale(sale({ addToDebt: true, customerId: 3, paymentMethodId: 2 }))).toBe(debt)
   })
 
+  it('tells part payments apart: how much was paid now, and by which method', () => {
+    const debt = keyForSale(sale({ addToDebt: true, customerId: 3 }))
+    const part = keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 2, paymentMethodId: 1 }))
+    expect(part).not.toBe(debt)
+    expect(keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 1 }))).not.toBe(part)
+    const three = keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 1 }))
+    expect(keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 2 }))).not.toBe(three)
+  })
+
   it('is new after a sale went through, even for an identical cart', () => {
     const before = keyForSale(sale())
     forgetAttempt()

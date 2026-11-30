@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Permissions } from '@/api/permissions'
 import { isApiError } from '@/api/http'
 import { useSession } from '@/core/auth/useSession'
@@ -183,11 +183,16 @@ export default function CustomerDetailsPage() {
           <section className={styles.card} aria-labelledby="debt-title">
             <div className={styles.cardHead}>
               <h2 className={styles.cardTitle} id="debt-title">{t('Cust_DebtInformation', { ns: 'common' })}</h2>
-              {canEdit && (
-                <Button variant="primary" onClick={() => setAddingDebt(true)}>
-                  {t('Cust_AddTransaction', { ns: 'common' })}
-                </Button>
-              )}
+              <span className={styles.headActions}>
+                <Link className={styles.link} to={`/customers/${customer.id}/statement`}>
+                  {t('Stmt_Button', { ns: 'common' })}
+                </Link>
+                {canEdit && (
+                  <Button variant="primary" onClick={() => setAddingDebt(true)}>
+                    {t('Cust_AddTransaction', { ns: 'common' })}
+                  </Button>
+                )}
+              </span>
             </div>
             <div className={styles.debtPair}>
               <div>

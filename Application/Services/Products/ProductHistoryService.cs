@@ -16,17 +16,20 @@ public class ProductHistoryService : IProductHistoryService
     private readonly IProductRepository _products;
     private readonly IAuditContext _actor;
     private readonly ILogger<ProductHistoryService> _logger;
+    private readonly IExpiryBatchService? _batches;
 
     public ProductHistoryService(
         IProductHistoryRepository history,
         IProductRepository products,
         IAuditContext actor,
-        ILogger<ProductHistoryService> logger)
+        ILogger<ProductHistoryService> logger,
+        IExpiryBatchService? batches = null)
     {
         _history = history;
         _products = products;
         _actor = actor;
         _logger = logger;
+        _batches = batches;
     }
 
     public Task RecordCreatedAsync(Product product, bool fromImport = false) => SaveAsync([CreatedLine(product, fromImport)]);
@@ -157,6 +160,20 @@ public class ProductHistoryService : IProductHistoryService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not record {Count} line(s) in the history of product {ProductId}", lines.Count, lines[0].ProductId);
+        }
+
+        // Every stock movement passes here, so this is where the expiry batches follow the stock (selling takes the earliest date first).
+        if (_batches is null) return;
+        foreach (var line in lines.Where(l => l.QuantityChange is { } change && change != 0))
+        {
+            try
+            {
+                await _batches.OnMovementAsync(line.ProductId, line.Type, line.QuantityChange!.Value, line.OrderId, line.PurchaseId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not follow a stock movement in the expiry batches of product {ProductId}", line.ProductId);
+            }
         }
     }
 

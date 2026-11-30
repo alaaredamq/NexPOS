@@ -49,6 +49,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("NEXPOS_LICENSE_PATH", Path.Combine(_folder, "no-license.nxl"));
         Environment.SetEnvironmentVariable("NEXPOS_LICENSE_ENFORCE", "1");
         Environment.SetEnvironmentVariable("NEXPOS_SEED_DEMO", "1");
+        Environment.SetEnvironmentVariable("NEXPOS_EXPIRY_ALERTS", "0");
         Environment.SetEnvironmentVariable("NEXPOS_DEMO", "1");
         return base.CreateHost(builder);
     }

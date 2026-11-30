@@ -25,6 +25,7 @@ interface FormValues {
   city: string
   country: string
   postalCode: string
+  vatNumber: string
   currencyId: number | null
   discountRate: number | null
   isActive: boolean
@@ -55,6 +56,7 @@ export function SupplierFormModal({ supplier, onClose }: Props) {
         city: z.string().max(100),
         country: z.string().max(100),
         postalCode: z.string().max(20),
+        vatNumber: z.string().max(50),
         currencyId: z.number({ message: t('CurrencyRequired', { ns: 'suppliers' }) }),
         discountRate: z.number({ message: t('DiscountRange', { ns: 'suppliers' }) }).min(0, t('DiscountRange', { ns: 'suppliers' })).max(100, t('DiscountRange', { ns: 'suppliers' })),
         isActive: z.boolean(),
@@ -72,6 +74,7 @@ export function SupplierFormModal({ supplier, onClose }: Props) {
       city: supplier?.city ?? '',
       country: supplier?.country ?? '',
       postalCode: supplier?.postalCode ?? '',
+      vatNumber: supplier?.vatNumber ?? '',
       currencyId: supplier?.currencyId ?? null,
       discountRate: supplier?.discountRate ?? 0,
       isActive: supplier?.isActive ?? true,
@@ -100,6 +103,7 @@ export function SupplierFormModal({ supplier, onClose }: Props) {
           city: blank(values.city),
           country: blank(values.country),
           postalCode: blank(values.postalCode),
+          vatNumber: blank(values.vatNumber),
           currencyId: values.currencyId ?? 0,
           discountRate: values.discountRate ?? 0,
           isActive: values.isActive,
@@ -140,6 +144,7 @@ export function SupplierFormModal({ supplier, onClose }: Props) {
                 <TextField<FormValues> control={form.control} name="city" label={t('City', { ns: 'suppliers' })} maxLength={100} />
                 <TextField<FormValues> control={form.control} name="country" label={t('Country', { ns: 'suppliers' })} maxLength={100} />
                 <TextField<FormValues> control={form.control} name="postalCode" label={t('PostalCode', { ns: 'suppliers' })} maxLength={20} dir="ltr" />
+                <TextField<FormValues> control={form.control} name="vatNumber" label={t('VatNumber', { ns: 'suppliers' })} hint={t('VatNumberHint', { ns: 'suppliers' })} maxLength={50} dir="ltr" />
                 <NumberField<FormValues> control={form.control} name="discountRate" label={t('DiscountRate', { ns: 'suppliers' })} decimals={2} min={0} max={100} unit="%" selectOnFocus />
                 <div className={styles.formWide}>
                   <SelectField<FormValues, number> control={form.control} name="currencyId" label={t('Currency', { ns: 'suppliers' })} required options={currencies} placeholder={t('SelectCurrency', { ns: 'suppliers' })} />

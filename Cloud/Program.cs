@@ -55,6 +55,7 @@ builder.Services.AddSingleton<LicenseSigner>();
 builder.Services.AddScoped<LicenseBook>();
 builder.Services.AddSingleton<MenuImages>();
 builder.Services.AddScoped<MenuCatalogMerge>();
+builder.Services.AddScoped<MenuSpreadsheet>();
 
 // Keep the cookie/TempData encryption keys on the data volume, or every redeploy would sign the admin out.
 builder.Services.AddDataProtection().SetApplicationName("NexPOS.Cloud");
@@ -114,6 +115,7 @@ using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     await services.GetRequiredService<ControlDbContext>().Database.MigrateAsync();
+    await FinanceRules.RenameOldWhishAsync(services.GetRequiredService<ControlDbContext>());
     await AdminSeeder.EnsureAsync(
         services.GetRequiredService<ControlDbContext>(),
         services.GetRequiredService<IOptions<CloudOptions>>().Value,
@@ -155,6 +157,14 @@ app.MapEnrollApi();
 app.MapMenuApi();
 app.MapPublicSite();
 app.MapAdminApi();
+// The provider console: a React app (source in cloud-console/, built into wwwroot/console). Its files are public on purpose: they
+// hold no data. Everything it shows comes from the admin API above, which needs a sign-in token. Any /console/... address the app
+// owns (a client page, Finance) is answered with its index.html, never cached, so a publish reaches the browser at once.
+// "/console" and "/console/" both match (an empty catch-all), so there is no redirect to loop on.
+app.MapFallbackToFile("/console/{**path:nonfile}", "console/index.html", new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache",
+}).AllowAnonymous();
 app.MapRazorPages();
 
 app.Run();

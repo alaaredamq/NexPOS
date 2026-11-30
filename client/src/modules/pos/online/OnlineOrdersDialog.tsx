@@ -113,10 +113,12 @@ export function OnlineOrdersDialog({ onClose }: Props) {
         rememberCustomer(customer.id, customer.name)
         useCartStore.getState().setCustomerId(customer.id)
       }
-      // The order's who and where go on the sale's note, so the receipt says whose it is.
+      // The order's who and where go on the sale's note, so the receipt says whose it is; then how the guest wants each dish.
       const who = [t('onlineNote', { number: order.number }), order.name, order.place, order.note].filter(Boolean).join(' · ')
+      const asked = order.lines.filter((line) => line.note).map((line) => `${line.quantity}× ${line.name}: ${line.note}`)
+      const text = [who, ...asked].join('\n')
       const { notes, setNotes } = useCartStore.getState()
-      setNotes(notes ? `${notes}\n${who}` : who)
+      setNotes(notes ? `${notes}\n${text}` : text)
       if (order.status === 'new') await move.mutateAsync({ id: order.id, status: 'accepted' })
       toast.success(t('onlineLoaded', { number: order.number, count: added }))
       for (const name of missing) toast.warning(t('onlineNotInPos', { name }))
@@ -256,7 +258,10 @@ export function OnlineOrdersDialog({ onClose }: Props) {
                 {order.lines.map((line, n) => (
                   <li key={n} data-missing={line.posProductId === null || undefined}>
                     <span className={styles.qty} dir="ltr">{line.quantity}×</span>
-                    <span dir="auto">{line.name}</span>
+                    <span dir="auto">
+                      {line.name}
+                      {line.note && <em className={styles.lineNote} dir="auto">{line.note}</em>}
+                    </span>
                     <span className={styles.lineTotal} dir="ltr">{line.total}</span>
                   </li>
                 ))}

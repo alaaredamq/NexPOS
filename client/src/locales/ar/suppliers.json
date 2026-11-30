@@ -122,6 +122,8 @@
   "UpdateSupplierButton": "تحديث المورد",
   "UpdateSupplierInformation": "تحديث معلومات المورد",
   "UseFullCompanyOrSupplierName": "استخدم الاسم الكامل للشركة أو المورد",
+  "VatNumber": "الرقم الضريبي",
+  "VatNumberHint": "مطبوع على فواتيره. المشتريات من مورد له رقم ضريبي تبدأ بضريبة مضافة فوق الأسعار.",
   "ViewDetails": "عرض التفاصيل",
   "YesDelete": "نعم، احذفه!",
   "YouOwe": "أنت مدين بـ",

@@ -13,6 +13,24 @@ const routes: RouteObject[] = [
         loader: () => loadNamespaces('reports', 'common').then(() => null),
         lazy: async () => ({ Component: (await import('./ReportsPage')).default }),
       },
+      {
+        // Profit and loss: every plan, any period.
+        path: 'reports/profit-loss',
+        loader: () => loadNamespaces('reports', 'common').then(() => null),
+        lazy: async () => ({ Component: (await import('./ProfitLossPage')).default }),
+      },
+      {
+        // The VAT return: every plan, any period.
+        path: 'reports/vat',
+        loader: () => loadNamespaces('reports', 'common').then(() => null),
+        lazy: async () => ({ Component: (await import('./VatReportPage')).default }),
+      },
+      {
+        // One product over a period: same period rules as the sales report.
+        path: 'reports/product',
+        loader: () => loadNamespaces('reports', 'common').then(() => null),
+        lazy: async () => ({ Component: (await import('./ProductReportPage')).default }),
+      },
     ],
   },
 ]

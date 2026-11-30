@@ -31,12 +31,15 @@
             <!-- Navigation Menu -->
             <div class="rail-scroll">
             <ul class="nav flex-column">
-                @foreach (var section in NavCatalog.Sections)
+                @* The old rail stays flat: one labelled block per top-level menu group (sub-groups fold into it); the
+                   React rail is the one that nests. Top-level pages (POS, Dashboard, Customers) come first, unlabelled. *@
+                @foreach (var block in visiblePages.GroupBy(p => NavCatalog.TrailOf(p).FirstOrDefault()?.LabelKey))
                 {
-                    var entries = visiblePages.Where(p => p.Section == section).ToList();
-                    if (entries.Count == 0) { continue; }
-
-                    <li class="nav-section-label">@SharedLocalizer[NavCatalog.SectionLabelKey(section)]</li>
+                    var entries = block.ToList();
+                    if (block.Key is not null)
+                    {
+                        <li class="nav-section-label">@SharedLocalizer[block.Key]</li>
+                    }
                     foreach (var entry in entries)
                     {
                         <li class="nav-item">

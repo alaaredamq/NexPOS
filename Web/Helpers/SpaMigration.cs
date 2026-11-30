@@ -39,6 +39,19 @@ public static class SpaMigration
             ["Reports"] = "/app/reports",
             ["Settings"] = "/app/settings",
             ["Users"] = "/app/users",
+            // Sub-pages with a menu entry of their own (the third menu level), not Razor screens of their own.
+            ["CashDrawerHistory"] = "/app/cash-drawer/history",
+            ["CodeLists"] = "/app/code-lists",
+            ["Discounts"] = "/app/discounts",
+            ["ExchangeRates"] = "/app/currency/exchange-rates",
+            ["PaymentMethods"] = "/app/payment-methods",
+            ["VatReport"] = "/app/reports/vat",
+            ["Expenses"] = "/app/expenses",
+            ["ProfitLoss"] = "/app/reports/profit-loss",
+            ["ProductReport"] = "/app/reports/product",
+            ["ExpiryDates"] = "/app/expiry",
+            ["Employees"] = "/app/employees",
+            ["Donations"] = "/app/donations",
         };
 
     public static bool IsMigrated(string controller) => Migrated.ContainsKey(controller);

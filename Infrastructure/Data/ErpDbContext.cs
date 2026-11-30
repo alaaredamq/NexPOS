@@ -23,6 +23,9 @@ public class ErpDbContext : DbContext
     public DbSet<SupplierDebtTransaction> SupplierDebtTransactions { get; set; }
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseItem> PurchaseItems { get; set; }
+    public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
+    public DbSet<Core.Entities.Finance.Employee> Employees { get; set; }
+    public DbSet<Core.Entities.Finance.EmployeePayment> EmployeePayments { get; set; }
     public DbSet<Order> Orders { get; set; }
     public DbSet<Cart> Carts { get; set; }
     public DbSet<CartItem> CartItems { get; set; }
@@ -36,6 +39,10 @@ public class ErpDbContext : DbContext
     public DbSet<OnlineMenuEntry> OnlineMenuEntries { get; set; }
     public DbSet<ProductPrice> ProductPrices { get; set; }
     public DbSet<ProductHistory> ProductHistories { get; set; }
+    public DbSet<ProductBatch> ProductBatches { get; set; }
+    public DbSet<ProductBatchAllocation> ProductBatchAllocations { get; set; }
+    public DbSet<Donation> Donations { get; set; }
+    public DbSet<DonationItem> DonationItems { get; set; }
         public DbSet<Supplier> Suppliers { get; set; }
         public DbSet<SystemSettings> SystemSettings { get; set; }
         public DbSet<StoreSettings> StoreSettings { get; set; }
@@ -61,6 +68,7 @@ public class ErpDbContext : DbContext
         public DbSet<Receipt> Receipts { get; set; }
         public DbSet<ReceiptItem> ReceiptItems { get; set; }
         public DbSet<ReceiptPayment> ReceiptPayments { get; set; }
+        public DbSet<ReceiptAttachment> ReceiptAttachments { get; set; }
 
         // Wallets (Whish Money): money the shop holds outside the drawer
         public DbSet<Wallet> Wallets { get; set; }
@@ -245,6 +253,40 @@ public class ErpDbContext : DbContext
             entity.Ignore(p => p.Number);
         });
 
+        // Running costs. Restrict: the currency and the user who entered one stay readable.
+        modelBuilder.Entity<Core.Entities.Finance.Expense>(entity =>
+        {
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Category).HasMaxLength(60);
+            entity.Property(e => e.Payee).HasMaxLength(100);
+            entity.Property(e => e.Reference).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.PayeeVatNumber).HasMaxLength(50);
+            entity.Property(e => e.CancelReason).HasMaxLength(500);
+            entity.HasIndex(e => e.ExpenseDate);
+            entity.HasIndex(e => new { e.Category, e.ExpenseDate });
+            entity.Ignore(e => e.Number);
+        });
+
+        // Staff and their pay (salary, advance, bonus paid as an expense; deductions move no money).
+        modelBuilder.Entity<Core.Entities.Finance.Employee>(entity =>
+        {
+            entity.ToTable("Employees");
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.MonthlySalary).HasPrecision(18, 2);
+            entity.Ignore(e => e.FullName);
+        });
+
+        modelBuilder.Entity<Core.Entities.Finance.EmployeePayment>(entity =>
+        {
+            entity.ToTable("EmployeePayments");
+            entity.HasOne(p => p.Employee).WithMany().HasForeignKey(p => p.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(p => p.Amount).HasPrecision(18, 2);
+            entity.HasIndex(p => new { p.EmployeeId, p.Month });
+            entity.HasIndex(p => p.Month);
+        });
+
         modelBuilder.Entity<PurchaseItem>(entity =>
         {
             entity.HasOne(i => i.Product).WithMany().HasForeignKey(i => i.ProductId).OnDelete(DeleteBehavior.Restrict);
@@ -353,6 +395,18 @@ public class ErpDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Files kept with a receipt (the signed paper). Own table: listing receipts never reads the bytes.
+        modelBuilder.Entity<ReceiptAttachment>(entity =>
+        {
+            entity.ToTable("ReceiptAttachments");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ReceiptId);
+            entity.HasOne(e => e.Receipt)
+                .WithMany()
+                .HasForeignKey(e => e.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<MainScreenProduct>(entity =>
         {
             entity.ToTable("MainScreenProducts");
@@ -459,6 +513,51 @@ public class ErpDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasIndex(e => new { e.ProductId, e.SortOrder });
+        });
+
+        // Expiry batches: units of a product that expire on the same day; the allocations say which batches a sale took from.
+        modelBuilder.Entity<ProductBatch>(entity =>
+        {
+            entity.ToTable("ProductBatches");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Quantity).HasPrecision(18, 3);
+            entity.Property(e => e.InitialQuantity).HasPrecision(18, 3);
+            entity.HasIndex(e => new { e.ProductId, e.ExpiryDate });
+            entity.HasIndex(e => e.ExpiryDate);
+            entity.HasOne(e => e.Product)
+                .WithMany()
+                .HasForeignKey(e => e.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Goods given away: stock out, no sale, no money.
+        modelBuilder.Entity<Donation>(entity =>
+        {
+            entity.ToTable("Donations");
+            entity.Property(d => d.TotalCost).HasPrecision(18, 2);
+            entity.HasIndex(d => d.DonationDate);
+            entity.Ignore(d => d.Number);
+            entity.HasMany(d => d.Items).WithOne(i => i.Donation).HasForeignKey(i => i.DonationId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DonationItem>(entity =>
+        {
+            entity.ToTable("DonationItems");
+            entity.Property(i => i.Quantity).HasPrecision(18, 3);
+            entity.Property(i => i.UnitCost).HasPrecision(18, 4);
+            entity.HasIndex(i => i.ProductId);
+        });
+
+        modelBuilder.Entity<ProductBatchAllocation>(entity =>
+        {
+            entity.ToTable("ProductBatchAllocations");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Quantity).HasPrecision(18, 3);
+            entity.HasIndex(e => new { e.OrderId, e.ProductId });
+            entity.HasOne(e => e.Batch)
+                .WithMany()
+                .HasForeignKey(e => e.BatchId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProductHistory>(entity =>

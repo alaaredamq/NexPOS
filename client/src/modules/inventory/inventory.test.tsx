@@ -108,7 +108,7 @@ describe('adjust stock', () => {
     fireEvent.change(within(dialog).getByLabelText('Reason for Adjustment'), { target: { value: ' delivery ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ type: 'add', quantity: 4.5, reason: 'delivery' }))
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ type: 'add', quantity: 4.5, reason: 'delivery', expiryDate: null }))
     expect(await screen.findByText('Stock adjusted. New level: 14.5')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })

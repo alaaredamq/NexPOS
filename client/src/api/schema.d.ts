@@ -847,6 +847,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's statement of account for the period. */
+        get: operations["getCustomerStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same statement as an A4 PDF. */
+        get: operations["downloadCustomerStatementPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/statement/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the statement to the receipt printer. Answers 200 with `printed: false` when the printer is unavailable. */
+        post: operations["printCustomerStatement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers": {
         parameters: {
             query?: never;
@@ -1107,6 +1158,175 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/donations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Donations of the local days `from` to `to` (both optional), newest first. */
+        get: operations["listDonations"];
+        put?: never;
+        /** Gives the goods away: they leave stock now. */
+        post: operations["createDonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/donations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDonation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/donations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes the donation back: its goods return to stock. */
+        post: operations["cancelDonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/donations/{id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The donation paper (items and quantities, lines to sign) on the receipt printer. `printed: false` when it is not there. */
+        post: operations["printDonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/donations/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The donation paper as an A4 PDF. */
+        get: operations["getDonationPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listEmployees"];
+        put?: never;
+        post: operations["createEmployee"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getEmployee"];
+        put: operations["updateEmployee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The employee's pay lines, newest first (`month`: one month only). */
+        get: operations["listEmployeePayments"];
+        put?: never;
+        /** Pays a salary, an advance or a bonus (as a "Salaries" expense), or records a deduction. */
+        post: operations["addEmployeePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/payments/{paymentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Takes a pay line back (its expense is cancelled too). */
+        post: operations["cancelEmployeePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/payroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every employee's month (`month` = `yyyy-MM`, default this month): due, paid, left. */
+        get: operations["getPayroll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/exchange-rates": {
         parameters: {
             query?: never;
@@ -1159,6 +1379,219 @@ export interface paths {
         post?: never;
         /** Deletes a rate; prices fall back to the USD bridge. */
         delete: operations["deleteExchangeRate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of expenses, newest first. `sort`: `date` (default), `amount`, `category`, `payee`. */
+        get: operations["listExpenses"];
+        put?: never;
+        /**
+         * Records an expense and moves the money (drawer or Whish wallet) in one transaction. 400 with a `code` when a rule is broken;
+         *                 409 `drawer_not_open` / `no_whish_wallet` when the money cannot come from where it was said to.
+         */
+        post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tiles: recorded expenses per currency and per category for the same filters. */
+        get: operations["getExpensesSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the form offers: categories (the usual ones, then the shop's own), currencies, and whether a Whish wallet is set up. */
+        get: operations["getExpenseOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The filtered expenses as a CSV. */
+        get: operations["exportExpenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getExpense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels an expense entered by mistake. The cash drop or wallet row stays: correct the drawer or the wallet by hand if the money did not leave. */
+        post: operations["cancelExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Batches with units left, earliest date first. `withinDays`: only those expiring by today + that many days (expired
+         *                 ones included); `q`: product name or exact barcode.
+         */
+        get: operations["getExpiryOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same list as a CSV. */
+        get: operations["exportExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product's stock by expiry date: its batches and the units with no date. */
+        get: operations["getProductExpiry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/products/{id}/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gives an expiry date to units already in stock that have none (stock does not change). 400 `not_enough_undated` when
+         *                 fewer units are undated.
+         */
+        post: operations["addProductExpiryBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Corrects how many units are left in a batch (0 empties it); the difference becomes undated stock. Stock does not change. */
+        put: operations["setExpiryBatchQuantity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expiry/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** How many days before a date the shop is alerted (0-365). The alerts are re-checked at once. */
+        put: operations["setExpirySettings"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2281,6 +2714,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/proforma/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prints the proforma on the receipt printer. `printed: false` when the printer is unavailable. */
+        post: operations["printProforma"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/proforma/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The proforma as an A4 PDF (a POST: the cart is the body). */
+        post: operations["downloadProformaPdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/sales/checkout": {
         parameters: {
             query?: never;
@@ -2389,6 +2856,26 @@ export interface paths {
         };
         /** The request, after asking Whish for news while it is still waiting. Poll this every few seconds. */
         get: operations["getWhishPaymentRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/whish/requests/{id}/qr.svg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The payment link as a QR code (SVG) for the customer to scan with their phone. Drawn on the till, so it works without any outside
+         *     service. 404 while the request has no link (Whish refused it). Not cached: each request has its own link.
+         */
+        get: operations["getWhishPaymentRequestQr"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2898,6 +3385,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receipts/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The files kept with a receipt, oldest first. */
+        get: operations["listReceiptAttachments"];
+        put?: never;
+        /** Keeps a file with the receipt (multipart: `file`, optional `note`). */
+        post: operations["addReceiptAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipts/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The file itself, inline (a picture or PDF opens in the browser; the download keeps its name). */
+        get: operations["getReceiptAttachment"];
+        put?: never;
+        post?: never;
+        /** Removes the file for good. */
+        delete: operations["removeReceiptAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/receipts": {
         parameters: {
             query?: never;
@@ -3033,6 +3556,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receipts/{id}/delivery-note/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prints the sale's delivery note (items and quantities, no prices, lines to sign). `printed: false` when the printer is unavailable. */
+        post: operations["printDeliveryNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipts/{id}/delivery-note/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sale's delivery note as an A4 PDF. */
+        get: operations["getDeliveryNotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/summary": {
         parameters: {
             query?: never;
@@ -3096,6 +3653,118 @@ export interface paths {
         };
         /** The same report as an A4 PDF. */
         get: operations["downloadSalesReportPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The VAT return of the local days `from` to `to`: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
+         *                 Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.
+         */
+        get: operations["getVatReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The VAT return as a CSV for the accountant: the totals, then every sale and purchase of the period with its split. */
+        get: operations["downloadVatReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profit and loss of the local days `from` to `to` in the main currency: sales less VAT, less cost of goods, less expenses.
+         *                 Every plan, any period (the owner's choice), like the VAT return.
+         */
+        get: operations["getProfitLoss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/profit-loss.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The profit and loss statement as a CSV. */
+        get: operations["downloadProfitLossCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One product over the local days `from` to `to`: quantity sold, sales, cost and profit (net of VAT, main currency), the
+         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report
+         *                 (403 `plan_upgrade_required` on Basic for more than 7 days).
+         */
+        get: operations["getProductReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/product.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The product report as a CSV: summary, stock movement, sale lines, purchase lines. */
+        get: operations["downloadProductReportCsv"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3396,6 +4065,57 @@ export interface paths {
         get: operations["exportSuppliers"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A supplier's statement of account for the period. */
+        get: operations["getSupplierStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/statement/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same statement as an A4 PDF. */
+        get: operations["downloadSupplierStatementPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/statement/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the statement to the receipt printer. Answers 200 with `printed: false` when the printer is unavailable. */
+        post: operations["printSupplierStatement"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4217,6 +4937,8 @@ export interface components {
              * @description Products in the category, deleted ones not counted.
              */
             productCount: number;
+            /** @description The VAT of the category's products (`Standard`, `ZeroRated`, `Exempt`), unless a product sets its own. */
+            vatTreatment: string;
             /**
              * Format: date-time
              * @description UTC.
@@ -4258,6 +4980,8 @@ export interface components {
             name: string;
             description?: string | null;
             isActive?: boolean;
+            /** @description `Standard` (the default), `ZeroRated` or `Exempt`. */
+            vatTreatment?: string | null;
         };
         /** @description The four tiles above the categories list. */
         CategorySummaryDto: {
@@ -4831,6 +5555,62 @@ export interface components {
             stockQuantity: number;
             isLowStock: boolean;
         };
+        DonationCancelRequest: {
+            reason?: string | null;
+        };
+        DonationDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `DON-000001`. */
+            number: string;
+            /** Format: date-time */
+            date: string;
+            recipient?: string | null;
+            notes?: string | null;
+            /**
+             * Format: double
+             * @description What the goods cost, in the main currency.
+             */
+            totalCost: number;
+            /** @description `recorded` or `cancelled`. */
+            status: string;
+            cancelReason?: string | null;
+            lines: components["schemas"]["DonationLineDto"][];
+        };
+        DonationLineDto: {
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            barcode?: string | null;
+            unit?: string | null;
+            /** Format: double */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Cost per unit in the main currency at the time (null when the product had no cost price).
+             */
+            unitCost?: number | null;
+        };
+        DonationLineRequest: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: double */
+            quantity: number;
+        };
+        DonationPrintResultDto: {
+            printed: boolean;
+            message: string;
+        };
+        DonationRequest: {
+            /**
+             * Format: date
+             * @description The day the goods were given (default today).
+             */
+            day?: string | null;
+            recipient?: string | null;
+            notes?: string | null;
+            lines: components["schemas"]["DonationLineRequest"][];
+        };
         /** @description One line of the session history (the signed-in user's own sessions). Figures are what was stored at closing, so an open session has none. */
         DrawerHistoryRowDto: {
             /** Format: int32 */
@@ -4931,6 +5711,72 @@ export interface components {
             /** Format: date-time */
             openedAt?: string | null;
         };
+        EmployeeDto: {
+            /** Format: int32 */
+            id: number;
+            firstName: string;
+            lastName: string;
+            name: string;
+            phone?: string | null;
+            position?: string | null;
+            /** @description `yyyy-MM-dd`. */
+            hireDate?: string | null;
+            /** Format: double */
+            monthlySalary: number;
+            /** Format: int32 */
+            currencyId: number;
+            currencyNotation: string;
+            isActive: boolean;
+            notes?: string | null;
+        };
+        EmployeePaymentDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            employeeId: number;
+            /** @description `salary`, `advance`, `bonus` or `deduction`. */
+            type: string;
+            /** @description `yyyy-MM`. */
+            month: string;
+            /** Format: double */
+            amount: number;
+            /** Format: date-time */
+            paidAt: string;
+            /** Format: int32 */
+            expenseId?: number | null;
+            notes?: string | null;
+            isCancelled: boolean;
+        };
+        EmployeePaymentRequest: {
+            /** @description `salary`, `advance`, `bonus` or `deduction`. */
+            type: string;
+            /** @description The month it counts for, `yyyy-MM`. */
+            month: string;
+            /** Format: double */
+            amount: number;
+            /**
+             * Format: date
+             * @description The day it was paid (default today).
+             */
+            day?: string | null;
+            /** @description `drawer`, `whish`, `bank` or `other` (ignored for a deduction). */
+            paidFrom?: string;
+            notes?: string | null;
+        };
+        EmployeeRequest: {
+            firstName: string;
+            lastName?: string;
+            phone?: string | null;
+            position?: string | null;
+            /** Format: date */
+            hireDate?: string | null;
+            /** Format: double */
+            monthlySalary: number;
+            /** Format: int32 */
+            currencyId: number;
+            isActive?: boolean;
+            notes?: string | null;
+        };
         /** @description A pair-specific rate that overrides the USD bridge: `1 from = rate to`, optionally only for one supplier's products. */
         ExchangeRateDto: {
             /** Format: int32 */
@@ -4989,6 +5835,181 @@ export interface components {
             rate: number;
             /** Format: int32 */
             supplierId?: number | null;
+        };
+        ExpenseCancelRequest: {
+            reason?: string | null;
+        };
+        ExpenseCategoryTotalDto: {
+            category: string;
+            currencyNotation: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: double */
+            total: number;
+        };
+        ExpenseCurrencyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            notation: string;
+        };
+        ExpenseCurrencyTotalDto: {
+            currencyCode: string;
+            currencyNotation: string;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            vat: number;
+        };
+        /** @description An expense as the list and the details page show it. Money is in the expense's own currency. */
+        ExpenseDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `EXP-000001`. */
+            number: string;
+            /** Format: date-time */
+            expenseDate: string;
+            category: string;
+            payee?: string | null;
+            reference?: string | null;
+            notes?: string | null;
+            /** Format: double */
+            amount: number;
+            /** Format: int32 */
+            currencyId: number;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: double
+             * @description The VAT inside Web.Api.Expenses.Contracts.ExpenseDto.Amount (0 when none).
+             */
+            vatAmount: number;
+            payeeVatNumber?: string | null;
+            /** @description `drawer`, `whish`, `bank` or `other`. */
+            paidFrom: string;
+            /** @description `recorded` or `cancelled`. */
+            status: string;
+            createdBy?: string | null;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelledBy?: string | null;
+            cancelReason?: string | null;
+        };
+        /** @description What every list endpoint returns. */
+        ExpenseDtoPagedResult: {
+            items: components["schemas"]["ExpenseDto"][];
+            /**
+             * Format: int32
+             * @description Rows matching the filter across all pages.
+             */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        /** @description What the expense form offers. */
+        ExpenseOptionsDto: {
+            /** @description The usual categories, then the shop's own, most used first. */
+            categories: string[];
+            currencies: components["schemas"]["ExpenseCurrencyOptionDto"][];
+            /** Format: int32 */
+            defaultCurrencyId: number;
+            /** @description The shop has an active Whish wallet, so "paid by Whish" can take the money out of it. */
+            hasWhishWallet: boolean;
+        };
+        /** @description Body of a new expense. */
+        ExpenseRequest: {
+            /**
+             * Format: date
+             * @description The local day it was paid (`yyyy-MM-dd`); defaults to today.
+             */
+            expenseDate?: string | null;
+            category: string;
+            payee?: string | null;
+            reference?: string | null;
+            notes?: string | null;
+            /**
+             * Format: double
+             * @description VAT included; above zero.
+             */
+            amount: number;
+            /** Format: int32 */
+            currencyId: number;
+            /**
+             * Format: double
+             * @description The VAT inside the amount, from the bill. Ignored unless the shop is VAT-registered.
+             */
+            vatAmount?: number;
+            payeeVatNumber?: string | null;
+            /** @description `drawer` (a cash drop from the user's open drawer), `whish` (a withdrawal in the Whish wallet), `bank` or `other`. */
+            paidFrom: string;
+        };
+        /** @description The tiles above the list: recorded expenses per currency and per category, for the same filters (the status filter is ignored). */
+        ExpenseSummaryDto: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            cancelledCount: number;
+            totals: components["schemas"]["ExpenseCurrencyTotalDto"][];
+            /** @description Largest first. */
+            categories: components["schemas"]["ExpenseCategoryTotalDto"][];
+        };
+        ExpiryBatchDto: {
+            /** Format: int32 */
+            id: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            barcode?: string | null;
+            unit?: string | null;
+            /** @description `yyyy-MM-dd`. */
+            expiryDate: string;
+            /**
+             * Format: double
+             * @description Units left with this date.
+             */
+            quantity: number;
+            /** Format: double */
+            initialQuantity: number;
+            /** Format: int32 */
+            purchaseId?: number | null;
+            note?: string | null;
+            /**
+             * Format: int32
+             * @description Days until the date; negative once expired.
+             */
+            daysLeft: number;
+            /** @description `expired`, `soon` (within the alert period) or `ok`. */
+            status: string;
+        };
+        ExpiryBatchQuantityRequest: {
+            /** Format: double */
+            quantity: number;
+        };
+        ExpiryBatchRequest: {
+            /** Format: date */
+            expiryDate: string;
+            /** Format: double */
+            quantity: number;
+            note?: string | null;
+        };
+        ExpiryOverviewDto: {
+            /**
+             * Format: int32
+             * @description How many days ahead the shop is alerted.
+             */
+            alertDays: number;
+            /** Format: int32 */
+            expiredBatches: number;
+            /** Format: int32 */
+            soonBatches: number;
+            /** @description Earliest date first. */
+            batches: components["schemas"]["ExpiryBatchDto"][];
+        };
+        ExpirySettingsDto: {
+            /** Format: int32 */
+            alertDays: number;
         };
         /** @description A row of the top-bar bell: an alert or a notification in one shape. */
         FeedItemDto: {
@@ -5315,14 +6336,22 @@ export interface components {
             /** @description The shop's plan does not include this page: show it with a lock; the route shows the upgrade screen. */
             locked: boolean;
         };
-        NavSectionDto: {
-            /** @description `Sales`, `Catalog`, `Insights` or `Admin`. */
+        /**
+         * @description One entry of the menu tree: a page (Web.Api.Session.Contracts.NavNodeDto.Item set, no children) or a group of entries (Web.Api.Session.Contracts.NavNodeDto.Item null).
+         *     Groups nest up to three levels (Settings, then Money, then Taxes); a group the user has nothing in is left out.
+         */
+        NavNodeDto: {
+            /** @description The page's key (Web.Api.Session.Contracts.NavItemDto.Key) or the group's (`Sales`, `Reports`, `Money`). */
             key: string;
             /** @description Key in the shared resources / the SPA's `common` namespace. */
             labelKey: string;
             /** @description Already localized for this response. */
             label: string;
-            items: components["schemas"]["NavItemDto"][];
+            /** @description Font Awesome class of the Razor rail (`fa-box`); the SPA maps it to its own icon set. */
+            icon: string;
+            item?: components["schemas"]["NavItemDto"];
+            /** @description A group's entries, in menu order; empty for a page. */
+            children: components["schemas"]["NavNodeDto"][];
         };
         /** @description What the bell polls: the newest items and the unread total. */
         NotificationFeedDto: {
@@ -5827,6 +6856,43 @@ export interface components {
             /** @description Making a method the default un-defaults the previous one. */
             isDefault: boolean;
         };
+        PayrollDto: {
+            month: string;
+            rows: components["schemas"]["PayrollRowDto"][];
+        };
+        PayrollRowDto: {
+            /** Format: int32 */
+            employeeId: number;
+            name: string;
+            position?: string | null;
+            isActive: boolean;
+            currencyNotation: string;
+            /** Format: double */
+            salary: number;
+            /** Format: double */
+            bonuses: number;
+            /** Format: double */
+            deductions: number;
+            /**
+             * Format: double
+             * @description Salary + bonuses - deductions.
+             */
+            due: number;
+            /** Format: double */
+            salaryPaid: number;
+            /** Format: double */
+            advances: number;
+            /**
+             * Format: double
+             * @description Salary paid + advances.
+             */
+            paid: number;
+            /**
+             * Format: double
+             * @description Due - paid: still to pay (negative: paid ahead).
+             */
+            left: number;
+        };
         PosCartInput: {
             /**
              * Format: int32
@@ -5871,11 +6937,18 @@ export interface components {
             customerId?: number | null;
             /**
              * Format: int32
-             * @description Ignored when Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt is true (the server resolves the system "Customer Debt" method itself).
+             * @description Ignored when Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt is true (the server resolves the system "Customer Debt" method itself), unless part of
+             *                 the sale is paid now (Web.Api.Pos.Contracts.PosCheckoutRequest.PaidNow): then it is how that part is paid.
              */
             paymentMethodId?: number;
             /** @description Put the sale on the customer's account instead of collecting payment. Needs a real customer. */
             addToDebt?: boolean;
+            /**
+             * Format: double
+             * @description With Web.Api.Pos.Contracts.PosCheckoutRequest.AddToDebt: the part the customer pays now, by Web.Api.Pos.Contracts.PosCheckoutRequest.PaymentMethodId; only the rest goes on the
+             *                 account. Null or 0 puts the whole sale on the account; it must be less than the total. Not with an online Whish payment.
+             */
+            paidNow?: number | null;
             /**
              * @description The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
              *                 method has `asksReference`; optional, but it is what lets the owner match the sale in the Whish app later.
@@ -6192,6 +7265,25 @@ export interface components {
             /** @description True when the list is the shop's configured "main screen" order (display order); false when it is every active product. */
             isMainScreen: boolean;
         };
+        PosProformaPrintResultDto: {
+            printed: boolean;
+            message: string;
+        };
+        /** @description A proforma invoice of the cart: the server prices it exactly as checkout would, and nothing is saved or sold. */
+        PosProformaRequest: {
+            cart: components["schemas"]["PosCartInput"];
+            /**
+             * Format: int32
+             * @description Null or 0: no customer on the paper.
+             */
+            customerId?: number | null;
+            /**
+             * Format: int32
+             * @description How long the prices hold, in days (default 7).
+             */
+            validDays?: number;
+            notes?: string | null;
+        };
         PosQuickCustomerRequest: {
             /** @description 2-100 characters. */
             firstName: string;
@@ -6233,6 +7325,12 @@ export interface components {
             customerId?: number | null;
             customerName?: string | null;
             addedToDebt: boolean;
+            /**
+             * Format: double
+             * @description What went on the customer's account: the total for a sale on account, the rest after Web.Api.Pos.Contracts.PosSaleDto.Paid when part was
+             *                 paid now (by Web.Api.Pos.Contracts.PosSaleDto.PaymentMethod), 0 for a paid sale.
+             */
+            debtAmount?: number;
             /** @description True: this response replays an earlier checkout with the same `idempotencyKey`; nothing was sold again. */
             replayed: boolean;
             /**
@@ -6330,6 +7428,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             name: string;
+            /** @description The category's VAT, which its products follow unless they set their own. */
+            vatTreatment: string;
         };
         ProductCurrencyOption: {
             /** Format: int32 */
@@ -6383,6 +7483,8 @@ export interface components {
             /** Format: double */
             minStockLevel: number;
             unit?: string | null;
+            /** @description The product's own VAT (`Standard`, `ZeroRated`, `Exempt`); null = same as its category. */
+            vatTreatment?: string | null;
             isActive: boolean;
             isPack: boolean;
             /** Format: int32 */
@@ -6398,6 +7500,20 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string | null;
             stockLevel: string;
+        };
+        ProductExpiryDto: {
+            /** Format: int32 */
+            productId: number;
+            /** Format: double */
+            stock: number;
+            /**
+             * Format: double
+             * @description Units in stock with no expiry date.
+             */
+            undated: number;
+            /** Format: int32 */
+            alertDays: number;
+            batches: components["schemas"]["ExpiryBatchDto"][];
         };
         /** @description A product's history: the product, lifetime totals and one page of lines, newest first. */
         ProductHistoryDto: {
@@ -6533,6 +7649,8 @@ export interface components {
             categoryId: number;
             /** @description Null when the category row is gone; the UI shows its own "No category" text. */
             categoryName?: string | null;
+            /** @description The VAT the product sells and is bought with: its own, else its category's (`Standard`, `ZeroRated`, `Exempt`). */
+            effectiveVatTreatment: string;
             /** Format: int32 */
             supplierId: number;
             supplierName?: string | null;
@@ -6610,6 +7728,115 @@ export interface components {
             /** Format: double */
             price?: number;
         };
+        ProductPurchaseLineDto: {
+            /** Format: int32 */
+            purchaseId: number;
+            number: string;
+            /** Format: date-time */
+            date: string;
+            supplier: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitCost: number;
+            /** Format: double */
+            total: number;
+            currencyNotation: string;
+        };
+        /**
+         * @description One product over a period: quantity sold, sales and profit (net of VAT, in the shop's main currency at today's rates), the stock
+         *     movement, sales day by day, and the sale and purchase lines behind the figures. Sale and purchase lines keep their own currency.
+         */
+        ProductReportDto: {
+            from: string;
+            to: string;
+            /** Format: int32 */
+            productId: number;
+            name: string;
+            barcode?: string | null;
+            unit?: string | null;
+            category?: string | null;
+            /** Format: double */
+            stockNow: number;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts (not voided) with the product on them.
+             */
+            receipts: number;
+            /** Format: double */
+            quantitySold: number;
+            /**
+             * Format: double
+             * @description What customers paid for it, VAT included, after discounts (a receipt discount is spread over its lines).
+             */
+            salesInclVat: number;
+            /** Format: double */
+            vat: number;
+            /** Format: double */
+            netSales: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            profit: number;
+            /**
+             * Format: double
+             * @description Profit as a percentage of net sales; null with no sales.
+             */
+            marginPercent?: number | null;
+            /**
+             * Format: double
+             * @description Average price paid per unit, VAT included; null with nothing sold.
+             */
+            averagePrice?: number | null;
+            /**
+             * Format: int32
+             * @description Sale lines from before costs were saved with the sale: their cost is today's cost price.
+             */
+            estimatedCostLines: number;
+            /**
+             * Format: int32
+             * @description Sale lines with no cost at all: counted at no cost, so the profit is overstated.
+             */
+            missingCostLines: number;
+            stock: components["schemas"]["ProductStockMovementDto"];
+            /** @description Days with sales, oldest first. */
+            days: components["schemas"]["ProductSalesDayDto"][];
+            /**
+             * Format: int32
+             * @description All the sale lines in the period (Web.Api.Reports.Contracts.ProductReportDto.SaleLines lists the newest 500).
+             */
+            saleLineCount: number;
+            saleLines: components["schemas"]["ProductSaleLineDto"][];
+            purchaseLines: components["schemas"]["ProductPurchaseLineDto"][];
+        };
+        ProductSaleLineDto: {
+            /** Format: int32 */
+            receiptId: number;
+            receiptNumber: string;
+            /** Format: date-time */
+            date: string;
+            customer?: string | null;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            unitPrice: number;
+            /**
+             * Format: double
+             * @description The line's share of what the customer paid, in the receipt's currency.
+             */
+            total: number;
+            currencyNotation: string;
+        };
+        ProductSalesDayDto: {
+            /** @description `yyyy-MM-dd`, local. */
+            date: string;
+            /** Format: double */
+            quantity: number;
+            /** Format: double */
+            netSales: number;
+        };
         /** @description The body of create (POST) and update (PUT). Same rules as the old forms. */
         ProductSaveRequest: {
             name: string;
@@ -6635,6 +7862,8 @@ export interface components {
             minStockLevel?: number;
             isActive?: boolean;
             unit?: string | null;
+            /** @description `Standard`, `ZeroRated` or `Exempt`; null or omitted = same as the category. */
+            vatTreatment?: string | null;
             /** @description Create only - a product's pack setting cannot be changed afterwards (an update ignores the three pack fields). */
             isPack?: boolean;
             /**
@@ -6649,6 +7878,26 @@ export interface components {
             singleProductId?: number | null;
             /** @description Extra prices. A fully blank row is ignored; otherwise it needs a name and an amount between the purchase price and infinity. */
             priceTiers?: components["schemas"]["ProductPriceTierDto"][];
+        };
+        /** @description The stock over the period, worked back from today's stock through the product history. */
+        ProductStockMovementDto: {
+            /** Format: double */
+            opening: number;
+            /** Format: double */
+            received: number;
+            /** Format: double */
+            sold: number;
+            /**
+             * Format: double
+             * @description Units back from cancelled sales.
+             */
+            returned: number;
+            /** Format: double */
+            adjustedIn: number;
+            /** Format: double */
+            adjustedOut: number;
+            /** Format: double */
+            closing: number;
         };
         ProductSupplierOption: {
             /** Format: int32 */
@@ -6679,6 +7928,86 @@ export interface components {
             lastLoginAt?: string | null;
             /** @description An admin set the PIN: Web.Api.Account.Contracts.ChangePinRequest.CurrentPin is not asked for until it has been replaced. */
             mustChangePin: boolean;
+        };
+        ProfitLossCategoryDto: {
+            category: string;
+            /** Format: double */
+            amount: number;
+        };
+        /** @description Profit and loss of a period, in the shop's main currency (other currencies converted at today's rates). */
+        ProfitLossDto: {
+            /** @description `yyyy-MM-dd`, local days, both inclusive. */
+            from: string;
+            to: string;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts counted (void ones are left out).
+             */
+            salesCount: number;
+            /**
+             * Format: double
+             * @description What customers paid, after discounts, VAT included.
+             */
+            salesInclVat: number;
+            /**
+             * Format: double
+             * @description The VAT inside the sales (owed to the state).
+             */
+            vat: number;
+            /**
+             * Format: double
+             * @description Sales less their VAT.
+             */
+            netSales: number;
+            /**
+             * Format: double
+             * @description Discounts given (already taken off the sales).
+             */
+            discounts: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            grossProfit: number;
+            /**
+             * Format: double
+             * @description Gross profit as a percentage of net sales; 0 without sales.
+             */
+            grossMarginPercent: number;
+            /**
+             * Format: double
+             * @description Recorded expenses, before their VAT when the shop could claim it back.
+             */
+            expenses: number;
+            /** Format: double */
+            netProfit: number;
+            /** @description Largest first. */
+            expensesByCategory: components["schemas"]["ProfitLossCategoryDto"][];
+            /** @description One row per calendar month the period touches, oldest first. */
+            months: components["schemas"]["ProfitLossMonthDto"][];
+            /**
+             * Format: int32
+             * @description Sale lines from before costs were saved with the sale: their cost is the product's cost price today.
+             */
+            estimatedCostLines: number;
+            /**
+             * Format: int32
+             * @description Sale lines whose product has no cost price: counted at no cost.
+             */
+            missingCostLines: number;
+        };
+        ProfitLossMonthDto: {
+            /** @description `yyyy-MM`. */
+            month: string;
+            /** Format: double */
+            netSales: number;
+            /** Format: double */
+            costOfGoods: number;
+            /** Format: double */
+            expenses: number;
+            /** Format: double */
+            netProfit: number;
         };
         /** @description Body of a cancellation. */
         PurchaseCancelRequest: {
@@ -6719,6 +8048,15 @@ export interface components {
             discountPercent: number;
             /** Format: double */
             discountAmount: number;
+            /** @description How the supplier's invoice showed VAT: `None`, `Added` (on top, part of the total) or `Included` (inside the costs). */
+            vatMode: string;
+            /**
+             * Format: double
+             * @description The VAT the shop paid on the purchase (input VAT).
+             */
+            vatAmount: number;
+            /** @description The supplier's VAT number, when it has one. */
+            vatNumber?: string | null;
             /** Format: double */
             total: number;
             /** Format: double */
@@ -6755,6 +8093,18 @@ export interface components {
             lineTotal: number;
             /** @description This line also set the product's cost price. */
             updatedCostPrice: boolean;
+            /**
+             * Format: double
+             * @description The line's VAT (0 on a purchase without VAT).
+             */
+            vatAmount: number;
+            /**
+             * Format: date
+             * @description The day these units expire, when the line had one.
+             */
+            expiryDate?: string | null;
+            /** @description `Z` zero-rated or `E` exempt; null for a standard-rated line or a purchase without VAT. */
+            vatMark?: string | null;
         };
         /** @description One product line of a new purchase. */
         PurchaseLineRequest: {
@@ -6772,6 +8122,11 @@ export interface components {
             unitCost: number;
             /** @description Also make this the product's cost price (default: yes). */
             updateCostPrice?: boolean;
+            /**
+             * Format: date
+             * @description The day these units expire (`yyyy-MM-dd`), when they do: they become an expiry batch of the product.
+             */
+            expiryDate?: string | null;
         };
         /** @description One row of the purchases list. */
         PurchaseListItemDto: {
@@ -6846,6 +8201,8 @@ export interface components {
             amountPaid?: number;
             /** @description Take the paid amount out of the cash drawer (a cash drop). 409 `drawer_not_open` when the signed-in user has no open drawer. */
             payFromDrawer?: boolean;
+            /** @description How the supplier's invoice shows VAT: `None` (default), `Added` on top of the costs, or `Included` in them. Ignored unless the shop is VAT-registered. */
+            vatMode?: string | null;
             lines: components["schemas"]["PurchaseLineRequest"][];
         };
         /** @description The tiles above the list; follows the list's supplier, date and search filters but always counts both statuses. */
@@ -6893,6 +8250,21 @@ export interface components {
             displayOrderId: number;
             /** @description The barcode the product ended up with (generated or typed). */
             barcode: string;
+        };
+        ReceiptAttachmentDto: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            /** @description `image/jpeg`, `image/png`, `image/webp` or `application/pdf`. */
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            note?: string | null;
+            addedBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Where to read the file (inline, so a picture or PDF opens in the browser). */
+            url: string;
         };
         /** @description Sales of one currency in the stats period. */
         ReceiptCurrencyStatsDto: {
@@ -6951,6 +8323,7 @@ export interface components {
             discountPercentage: number;
             /** Format: double */
             taxAmount: number;
+            vat?: components["schemas"]["ReceiptVatDto"];
             /**
              * Format: double
              * @description Cash rounding the cashier added (positive) or took off (negative); 0 when none.
@@ -6992,6 +8365,8 @@ export interface components {
             discountAmount: number;
             /** Format: double */
             taxAmount: number;
+            /** @description `Z` zero-rated or `E` exempt on a VAT receipt; null for a standard-rated line or a receipt without VAT. */
+            vatMark?: string | null;
             /** Format: double */
             lineTotal: number;
         };
@@ -7068,6 +8443,27 @@ export interface components {
             currencies: components["schemas"]["ReceiptCurrencyStatsDto"][];
             /** @description Valid receipts per payment method, most used first. */
             paymentMethods: components["schemas"]["ReceiptPaymentShareDto"][];
+        };
+        /** @description The VAT lines of a VAT receipt: the VAT is inside Web.Api.Receipts.Contracts.ReceiptDetailDto.TotalAmount. */
+        ReceiptVatDto: {
+            /**
+             * Format: double
+             * @description The standard rate the sale used (11); null when no line was standard-rated.
+             */
+            ratePercent?: number | null;
+            /** Format: double */
+            vat: number;
+            /** Format: double */
+            totalExcludingVat: number;
+            /**
+             * Format: double
+             * @description The VAT in Lebanese pounds at the day's rate; null when the shop had no LBP currency.
+             */
+            vatLbp?: number | null;
+            /** @description The shop's VAT number, as the receipt prints it. */
+            vatNumber?: string | null;
+            hasZeroRated: boolean;
+            hasExempt: boolean;
         };
         /** @description Why a receipt is being voided. */
         ReceiptVoidRequest: {
@@ -7355,8 +8751,8 @@ export interface components {
              *     The full catalogue is generated into `client/src/api/permissions.ts`.
              */
             permissions: string[];
-            /** @description The rail / Ctrl+K palette, already filtered to what the user may open, grouped by section, in rail order. */
-            nav: components["schemas"]["NavSectionDto"][];
+            /** @description The rail / Ctrl+K palette as a tree (pages and groups), already filtered to what the user may open, in menu order. */
+            nav: components["schemas"]["NavNodeDto"][];
             license: components["schemas"]["LicenseSummaryDto"];
             branding: components["schemas"]["BrandingDto"];
             /** @description The language this response was localized in: `en` or `ar`. */
@@ -7369,6 +8765,7 @@ export interface components {
              * @description Unread notifications, for the bell badge. 0 when it could not be read.
              */
             unreadNotifications: number;
+            vat: components["schemas"]["SessionVatDto"];
         };
         SessionRoleDto: {
             /** Format: int32 */
@@ -7386,6 +8783,14 @@ export interface components {
             /** @description The PIN was set by an admin; the UI sends the user to change it before anything else. */
             mustChangePin: boolean;
         };
+        SessionVatDto: {
+            registered: boolean;
+            /**
+             * Format: double
+             * @description The standard rate in percent (11).
+             */
+            ratePercent: number;
+        };
         /** @description What the (unauthenticated) sign-in screen may know: who can be picked, and who signed in last on this PC. */
         SignInOptionsDto: {
             users: components["schemas"]["SignInUserDto"][];
@@ -7397,6 +8802,82 @@ export interface components {
             username: string;
             displayName: string;
             initials: string;
+        };
+        /**
+         * @description A statement of account for a period: the balance at its start, every movement with the balance after it, and the balance at its end.
+         *     Positive balances mean the customer owes the shop / the shop owes the supplier. Money is in Web.Api.Statements.Contracts.StatementDto.CurrencyNotation: the shop's
+         *     default currency for a customer, the supplier's own currency for a supplier.
+         */
+        StatementDto: {
+            /** Format: int32 */
+            partyId: number;
+            name: string;
+            phone?: string | null;
+            address?: string | null;
+            currencyNotation: string;
+            /** @description First day, `yyyy-MM-dd`; null = from the very first entry. */
+            from?: string | null;
+            /** @description Last day, `yyyy-MM-dd`, included. */
+            to: string;
+            /**
+             * Format: double
+             * @description The balance at the start of Web.Api.Statements.Contracts.StatementDto.From (with no Web.Api.Statements.Contracts.StatementDto.From: only what the ledger cannot explain, such as a
+             *                 balance entered before the ledger existed).
+             */
+            openingBalance: number;
+            /** @description Oldest first. */
+            entries: components["schemas"]["StatementEntryDto"][];
+            /**
+             * Format: double
+             * @description Sum of the movements that added to the balance (charged / bought).
+             */
+            increases: number;
+            /**
+             * Format: double
+             * @description Sum of the movements that took off the balance (paid, cancelled), as a positive number.
+             */
+            decreases: number;
+            /** Format: double */
+            closingBalance: number;
+            /**
+             * Format: double
+             * @description The account's balance today (equals Web.Api.Statements.Contracts.StatementDto.ClosingBalance when the period ends today).
+             */
+            balanceNow: number;
+        };
+        StatementEntryDto: {
+            /** Format: int32 */
+            id: number;
+            /**
+             * Format: date-time
+             * @description When it was recorded (UTC).
+             */
+            date: string;
+            /**
+             * @description Customers: `Sale`, `Payment`, `ManualAdjustment`, `SaleReversal`, `SaleTransfer`. Suppliers:
+             *                 `Purchase`, `Payment`, `ManualAdjustment`.
+             */
+            kind: string;
+            /** @description The receipt number of the sale (customer lines that belong to a sale). */
+            reference?: string | null;
+            note?: string | null;
+            /** Format: int32 */
+            orderId?: number | null;
+            /**
+             * Format: double
+             * @description Signed: positive adds to the balance, negative takes off it.
+             */
+            amount: number;
+            /**
+             * Format: double
+             * @description The balance after this line.
+             */
+            balance: number;
+        };
+        /** @description Answer of the print endpoint: the printer being unavailable is an answer, not an error. */
+        StatementPrintResultDto: {
+            printed: boolean;
+            message: string;
         };
         /**
          * @description A barcode sticker as a PDF, for a plain browser (the desktop app prints to the label printer itself).
@@ -7456,6 +8937,12 @@ export interface components {
             quantity: number;
             /** @description Why; kept in the audit trail. */
             reason?: string | null;
+            /**
+             * Format: date
+             * @description With `add`: the day the added units expire (`yyyy-MM-dd`), when they do. They become an expiry batch. Ignored for
+             *                 `remove` (units removed leave the batch that expires first).
+             */
+            expiryDate?: string | null;
         };
         /** @description What an adjustment did. */
         StockAdjustmentResultDto: {
@@ -7546,6 +9033,13 @@ export interface components {
             footerLine1: string;
             footerLine2: string;
             footerLine3: string;
+            /** @description The shop is VAT-registered: each sale records the VAT inside its prices and receipts show it with Web.Api.Settings.Contracts.StoreSettingsDto.TaxId. */
+            vatRegistered: boolean;
+            /**
+             * Format: double
+             * @description The standard VAT rate in percent (11 in Lebanon). Selling prices include it.
+             */
+            vatRatePercent: number;
         };
         /** @description Body of "save the store details". Blank optional fields are stored as empty text. */
         StoreSettingsRequest: {
@@ -7559,6 +9053,13 @@ export interface components {
             footerLine1?: string | null;
             footerLine2?: string | null;
             footerLine3?: string | null;
+            /** @description Null leaves it as it is. Turning it on needs a VAT number (Web.Api.Settings.Contracts.StoreSettingsRequest.TaxId). */
+            vatRegistered?: boolean | null;
+            /**
+             * Format: double
+             * @description Null leaves it as it is.
+             */
+            vatRatePercent?: number | null;
         };
         /** @description One currency choice of the supplier form. */
         SupplierCurrencyOptionDto: {
@@ -7628,6 +9129,8 @@ export interface components {
             city?: string | null;
             country?: string | null;
             postalCode?: string | null;
+            /** @description The supplier's VAT registration number. */
+            vatNumber?: string | null;
             /**
              * Format: double
              * @description Percent, 0 to 100.
@@ -7685,6 +9188,8 @@ export interface components {
             city?: string | null;
             country?: string | null;
             postalCode?: string | null;
+            /** @description The supplier's VAT registration number (optional). */
+            vatNumber?: string | null;
             /** Format: double */
             discountRate?: number;
             /** Format: int32 */
@@ -7856,6 +9361,7 @@ export interface components {
             /** Format: int32 */
             posProductId?: number | null;
             total?: string;
+            note?: string | null;
         };
         /** @description The package: how many PCs the licence covers and which tills use them. The store server itself is always the first seat. */
         TillSeatsDto: {
@@ -7981,6 +9487,70 @@ export interface components {
             /** Format: int32 */
             roleId: number;
             isActive: boolean;
+        };
+        /** @description Sales or purchases of one currency. */
+        VatReportCurrencyDto: {
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: int32
+             * @description Receipts or purchases counted.
+             */
+            count: number;
+            /**
+             * Format: double
+             * @description Standard-rated, before VAT.
+             */
+            standard: number;
+            /** Format: double */
+            zeroRated: number;
+            /** Format: double */
+            exempt: number;
+            /** Format: double */
+            vat: number;
+            /**
+             * Format: double
+             * @description VAT included.
+             */
+            total: number;
+        };
+        /**
+         * @description The VAT return of a period: VAT collected on sales minus VAT paid on purchases. Amounts are per currency as the documents were made;
+         *     the LBP figures add up what each document saved at its own day's rate.
+         */
+        VatReportDto: {
+            /** @description `yyyy-MM-dd`, local days, both inclusive. */
+            from: string;
+            to: string;
+            /** @description Whether the shop is VAT-registered now (an unregistered shop's report is empty unless it was registered before). */
+            registered: boolean;
+            /** @description The shop's VAT number now. */
+            vatNumber?: string | null;
+            /** Format: double */
+            outputVatLbp: number;
+            /** Format: double */
+            inputVatLbp: number;
+            /**
+             * Format: double
+             * @description Output minus input: to pay for the period, or (negative) to carry forward.
+             */
+            vatDueLbp: number;
+            sales: components["schemas"]["VatReportCurrencyDto"][];
+            purchases: components["schemas"]["VatReportCurrencyDto"][];
+            /** @description Expenses whose bill carried VAT (input VAT too). */
+            expenses: components["schemas"]["VatReportCurrencyDto"][];
+            /**
+             * Format: int32
+             * @description Sales with VAT saved without an LBP figure (no LBP currency then): not in Web.Api.Reports.Contracts.VatReportDto.OutputVatLbp.
+             */
+            salesMissingLbp: number;
+            /** Format: int32 */
+            purchasesMissingLbp: number;
+            /**
+             * Format: int32
+             * @description Purchases and expenses with VAT but no VAT number of the supplier or payee: their VAT may not be reclaimable.
+             */
+            purchasesWithoutSupplierVatNumber: number;
         };
         WalletBalanceDto: {
             /** Format: int32 */
@@ -11465,6 +13035,194 @@ export interface operations {
             };
         };
     };
+    getCustomerStatement: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadCustomerStatementPdf: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printCustomerStatement: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPrintResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     listCustomers: {
         parameters: {
             query?: {
@@ -12473,6 +14231,733 @@ export interface operations {
             };
         };
     };
+    listDonations: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createDonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DonationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getDonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelDonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DonationCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printDonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationPrintResultDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getDonationPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listEmployees: {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    updateEmployee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listEmployeePayments: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeePaymentDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    addEmployeePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmployeePaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeePaymentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelEmployeePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeePaymentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getPayroll: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayrollDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     listExchangeRates: {
         parameters: {
             query?: {
@@ -12760,6 +15245,684 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listExpenses: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDtoPagedResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpenseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpensesSummary: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseSummaryDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpenseOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseOptionsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    exportExpenses: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                category?: string;
+                /** @description `recorded` or `cancelled`; omitted = both. */
+                status?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getExpiryOverview: {
+        parameters: {
+            query?: {
+                withinDays?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpiryOverviewDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    exportExpiry: {
+        parameters: {
+            query?: {
+                withinDays?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProductExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductExpiryDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    addProductExpiryBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpiryBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductExpiryDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setExpiryBatchQuantity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpiryBatchQuantityRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setExpirySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ExpirySettingsDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpirySettingsDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15995,6 +19158,150 @@ export interface operations {
             };
         };
     };
+    printProforma: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PosProformaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosProformaPrintResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadProformaPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PosProformaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     posCheckout: {
         parameters: {
             query?: never;
@@ -16310,6 +19617,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getWhishPaymentRequestQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
@@ -17830,6 +21190,223 @@ export interface operations {
             };
         };
     };
+    listReceiptAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptAttachmentDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    addReceiptAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    File?: string;
+                    Note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptAttachmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getReceiptAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    removeReceiptAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     listReceipts: {
         parameters: {
             query?: {
@@ -18207,6 +21784,108 @@ export interface operations {
             };
         };
     };
+    printDeliveryNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptPrintResultDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getDeliveryNotePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     getReportsSummary: {
         parameters: {
             query?: never;
@@ -18398,6 +22077,339 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getVatReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadVatReportCsv: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProfitLoss: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitLossDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadProfitLossCsv: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProductReport: {
+        parameters: {
+            query: {
+                productId: number;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadProductReportCsv: {
+        parameters: {
+            query: {
+                productId: number;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
@@ -19675,6 +23687,194 @@ export interface operations {
                 };
                 content: {
                     "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getSupplierStatement: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadSupplierStatementPdf: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printSupplierStatement: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementPrintResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };

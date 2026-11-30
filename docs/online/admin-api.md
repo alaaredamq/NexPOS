@@ -1,6 +1,6 @@
 # Admin API (`/api/admin/v1`)
 
-Everything the provider portal at `/admin` can do, as JSON, for an admin app (phone or desktop).
+Everything the provider portal at `/admin` can do, as JSON, for an admin app (phone or desktop). The phone app is `admin_app/`.
 The portal pages and this API call the same code (`AdminOperations`, `FinanceBook`, `OverviewBuilder`, `FinanceDashboard`),
 so a rule changed in one place applies to both.
 
@@ -92,9 +92,9 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | GET | `/clients/{id}/logins` | | `[{ id, signIn, displayName, role, permissions, isActive, createdAtUtc, lastSignInAtUtc }]` |
-| POST | `/clients/{id}/logins` | `{ signIn, displayName?, password?, role? }` | 201 `{ login, password, whatsAppUrl }`. With no password, one is made up. The password is shown once. |
+| POST | `/clients/{id}/logins` | `{ signIn, displayName?, password?, role? }` | 201 `{ login, password, message, whatsAppUrl }`. With no password, one is made up. The password is shown once. `message` is the text to send the owner (also in `whatsAppUrl`): for an online-menu-only client it points to the owner website instead of asking for the recovery code. |
 | PUT | `/clients/{id}/logins/{loginId}` | `{ role?, isActive? }` | The login. A role change or disable signs its phones out. |
-| POST | `/clients/{id}/logins/{loginId}/reset-password` | | `{ login, password, whatsAppUrl }` (shown once) |
+| POST | `/clients/{id}/logins/{loginId}/reset-password` | | `{ login, password, message, whatsAppUrl }` (shown once) |
 | DELETE | `/clients/{id}/logins/{loginId}` | | 204 |
 
 `signIn` is an email, a phone number or a username. `role` is `owner`, `manager` or `staff`.
@@ -114,13 +114,16 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 | GET | `/finance/payments` | `?from=&to=&clientId=` | `[payment]`, newest first |
 | GET | `/clients/{id}/payments` | | That client's payments |
 | GET | `/finance/payments/{id}` | | payment |
-| POST | `/finance/payments` | `{ clientId?, payer?, amount, date?, method?, purpose?, reference?, note? }` | 201 payment |
+| POST | `/finance/payments` | `{ clientId?, payer?, amount, date?, method?, purposes?, purpose?, reference?, note? }` | 201 payment |
 | PUT | `/finance/payments/{id}` | same | payment |
 | DELETE | `/finance/payments/{id}` | | 204 |
 
 With no `clientId`, the payment is other income and `payer` says where it came from (for example "Owner capital").
-`date` defaults to today; `method` defaults to Cash and `purpose` to Online subscription.
-A payment is `{ id, clientId, payer, amount, date, method, purpose, reference, note, createdAtUtc, createdBy }`.
+`date` defaults to today; `method` defaults to Cash. A payment can be for several things: `purposes` lists them (from
+`/finance/options`: Online subscription, Online menu, POS licence, Set-up / installation, Hardware, Support, Other). They are stored
+as one text in the form's order, joined with " + " ("Online subscription + POS licence"), which is what `purpose` holds; the older
+single `purpose` still works, and with neither it is Online subscription. Nothing ticked is refused.
+A payment is `{ id, clientId, payer, amount, date, method, purpose, purposes[], reference, note, createdAtUtc, createdBy }`.
 
 ### Expenses (money out)
 
@@ -209,3 +212,26 @@ Ending licences also appear in `/overview` `attention` and in `/finance/summary`
 
 The menu editor API (`/menu/v1/...`, used by `wwwroot/owner/menu.html`) also accepts the admin token. Add `?client={id}` to
 every call to say which client's menu you are editing, as the portal does.
+
+## Online menus (filling a client's menu for them)
+
+Provider only: none of this is on the owner side. The console's Online menus page and the client page's Online menu card use it.
+
+| Call | What it does |
+|---|---|
+| `GET /menus` | Every client with Online or a menu: `clientId`, `clientName`, `isActive`, `type`, `live`, `state` (`none` / `draft` / `published`), `editorUrl` (the menu editor opened as that client), and `menu` (null before one is made): `title`, `slug`, `url`, `previewUrl` (works before publishing), `sections`, `items`, `hidden`, `noPicture`, `fromPos`, `currency`, `updatedAtUtc`. Menus first, most recently changed first. |
+| `GET /clients/{id}/menu/template` | An .xlsx made for this menu: Items sheet (Section, Name, Description, Price, one `Price: <order type>` column per order type, Hidden, Sold out) with dropdowns, a Guide sheet with an example, a hidden Lists sheet. |
+| `POST /clients/{id}/menu/import` | Body: the .xlsx as is (`Content-Type` the xlsx type, at most 10 MB, at most 5000 dishes). Checks it and saves nothing, unless `?apply=true`. |
+| `POST /clients/{id}/menu/import/rows` | Body: `{ rows: [...] }`, the `items` of a check as they were or after editing (same fields). Checks them again; `?apply=true` saves them. This is the console's "review, edit, confirm" step. |
+
+Both import calls answer the same shape: `applied`, `rows`, `added`, `updated`, `unchanged`, `skipped`, `newSections`, `issues`
+(`row`, `message`, `skipped`; at most 200, then `moreIssues`), `currency`, `sections` (on the menu now), `orderTypes` (`id`, `name`),
+and `items`, one per row in order: `row` (the file's row number), `section`, `name`, `description`, `price`, `typePrices`
+(order type id → price), `hidden`, `soldOut` (all as typed, so a review can show and fix them), `status` (`add`, `update`, `same`,
+`skip`), `message`, `fromPos`, `priceText`, `typePriceTexts`.
+
+Rules: a row whose section and name match a dish on the menu (case ignored) updates it, and its empty cells keep what it has; any other
+row adds a dish (Name and Price needed). A section not on the menu is made. A dish from the POS keeps its name, price and section (a note
+says so). A row with a problem is left out; the others go in, in one transaction. A client with no menu gets one on the first apply.
+Applying writes a line on the client's history. Errors: `bad_file` (400) when the file cannot be read, has no Name column, names an
+order type the menu does not have, or there are no rows.

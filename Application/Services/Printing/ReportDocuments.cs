@@ -209,6 +209,156 @@ public static class ReportDocuments
         return new PrintDocument($"Purchase-{number}", lines);
     }
 
+    /// <summary>
+    /// A delivery note: what goes to the customer, with quantities but no prices, and lines to sign on receipt of the goods. Everything
+    /// already formatted.
+    /// </summary>
+    /// <param name="items">Name and quantity (with its unit) of each line.</param>
+    public static PrintDocument DeliveryNote(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string number,
+        string date,
+        IReadOnlyList<(string Label, string Value)> customer,
+        IReadOnlyList<(string Name, string Quantity)> items,
+        string? notes,
+        string title = "DELIVERY NOTE",
+        string filePrefix = "Delivery")
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header(title));
+        lines.Add(PrintLine.Row("No:", number, bold: true));
+        lines.Add(PrintLine.Row("Date:", date));
+        lines.AddRange(customer.Where(c => !string.IsNullOrWhiteSpace(c.Value)).Select(c => PrintLine.Row($"{c.Label}:", c.Value)));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Row("Item", "Qty", bold: true));
+        foreach (var item in items)
+            lines.Add(PrintLine.Row(item.Name, item.Quantity));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Row("Lines:", items.Count.ToString(Inv), bold: true));
+
+        if (!string.IsNullOrWhiteSpace(notes))
+        {
+            lines.Add(PrintLine.Separator());
+            lines.Add(PrintLine.Bold("NOTES"));
+            lines.Add(PrintLine.Plain(notes));
+        }
+
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Plain("Delivered by: ______________________"));
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Plain("Received by:  ______________________"));
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Plain("Signature:    ______________________"));
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument($"{filePrefix}-{number}", lines);
+    }
+
+    /// <summary>
+    /// A proforma invoice: the prices of what the customer is about to buy, before any sale (no stock or money moves). Everything already
+    /// formatted.
+    /// </summary>
+    /// <param name="items">Name, "quantity x unit price", line total.</param>
+    /// <param name="totals">Label / value rows; the last one (the total) is bold.</param>
+    public static PrintDocument Proforma(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string number,
+        string date,
+        string validUntil,
+        IReadOnlyList<(string Label, string Value)> customer,
+        IReadOnlyList<(string Name, string QuantityTimesPrice, string Total)> items,
+        IReadOnlyList<(string Label, string Value)> totals,
+        string? vatNote,
+        string? notes)
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header("PROFORMA INVOICE"));
+        lines.Add(PrintLine.Centered("Not a receipt - no payment received"));
+        lines.Add(PrintLine.Row("No:", number, bold: true));
+        lines.Add(PrintLine.Row("Date:", date));
+        lines.Add(PrintLine.Row("Valid until:", validUntil));
+        lines.AddRange(customer.Where(c => !string.IsNullOrWhiteSpace(c.Value)).Select(c => PrintLine.Row($"{c.Label}:", c.Value)));
+        lines.Add(PrintLine.Separator());
+
+        foreach (var item in items)
+        {
+            lines.Add(PrintLine.Bold(item.Name));
+            lines.Add(PrintLine.Row($"  {item.QuantityTimesPrice}", item.Total));
+        }
+
+        lines.Add(PrintLine.Separator());
+        lines.AddRange(totals.Select((t, i) => PrintLine.Row(t.Label + ":", t.Value, bold: i == totals.Count - 1)));
+        if (!string.IsNullOrWhiteSpace(vatNote))
+            lines.Add(PrintLine.Centered(vatNote));
+
+        if (!string.IsNullOrWhiteSpace(notes))
+        {
+            lines.Add(PrintLine.Separator());
+            lines.Add(PrintLine.Bold("NOTES"));
+            lines.Add(PrintLine.Plain(notes));
+        }
+
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered("Prices may change after the date above."));
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument($"Proforma-{number}", lines);
+    }
+
+    /// <summary>
+    /// A statement of account on receipt paper (and the same lines as a PDF): opening balance, each movement as a list item (date and
+    /// what it was, then the amount and the balance after it), the period's totals and the closing balance. Everything already formatted.
+    /// </summary>
+    /// <param name="party">"Customer" or "Supplier".</param>
+    /// <param name="entries">Date, description, signed amount, balance after.</param>
+    /// <param name="totals">Label / value rows under the entries; the last one is the closing balance (bold).</param>
+    public static PrintDocument AccountStatement(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string party,
+        string name,
+        IReadOnlyList<(string Label, string Value)> details,
+        string period,
+        string opening,
+        IReadOnlyList<(string Date, string Description, string Amount, string Balance)> entries,
+        IReadOnlyList<(string Label, string Value)> totals,
+        string? balanceNote,
+        string fileName)
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header("STATEMENT OF ACCOUNT"));
+        lines.Add(PrintLine.Row($"{party}:", name, bold: true));
+        lines.AddRange(details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).Select(d => PrintLine.Row($"{d.Label}:", d.Value)));
+        lines.Add(PrintLine.Row("Period:", period));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Row("Opening balance:", opening, bold: true));
+        lines.Add(PrintLine.Separator());
+
+        if (entries.Count == 0)
+            lines.Add(PrintLine.Centered("No movements in this period"));
+        foreach (var entry in entries)
+        {
+            lines.Add(PrintLine.Bold($"{entry.Date}  {entry.Description}"));
+            lines.Add(PrintLine.Row($"  {entry.Amount}", $"Bal {entry.Balance}"));
+        }
+
+        lines.Add(PrintLine.Separator());
+        lines.AddRange(totals.Select((t, i) => PrintLine.Row(t.Label + ":", t.Value, bold: i == totals.Count - 1)));
+        if (!string.IsNullOrWhiteSpace(balanceNote))
+            lines.Add(PrintLine.Centered(balanceNote));
+
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument(fileName, lines);
+    }
+
     public static PrintDocument StockValue(IReadOnlyCollection<StockValueItem> items, string totalValue)
     {
         var lines = new List<PrintLine>

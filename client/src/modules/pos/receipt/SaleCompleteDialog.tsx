@@ -43,9 +43,16 @@ export function SaleCompleteDialog({ finished, onClose }: Props) {
             <Icon name="check" size={28} />
             <strong dir="ltr">{money(sale.total, notation)}</strong>
             <span>
-              {sale.addedToDebt
-                ? t('addedToAccount', { name: sale.customerName ?? '' })
-                : t('paidWith', { method: sale.paymentMethod })}
+              {sale.addedToDebt && (sale.debtAmount ?? 0) > 0 && (sale.debtAmount ?? 0) < sale.total
+                ? t('paidPartAddedToAccount', {
+                    paid: money(sale.paid, notation),
+                    method: sale.paymentMethod,
+                    rest: money(sale.debtAmount ?? 0, notation),
+                    name: sale.customerName ?? '',
+                  })
+                : sale.addedToDebt
+                  ? t('addedToAccount', { name: sale.customerName ?? '' })
+                  : t('paidWith', { method: sale.paymentMethod })}
             </span>
           </div>
 

@@ -312,6 +312,34 @@ describe('checkout', () => {
     expect(dialog()).toHaveTextContent("Added to Rana Haddad's account")
   })
 
+  it('takes part of the total now and puts the rest on the customer account', async () => {
+    open()
+    api.routes['POST /api/v1/pos/sales/checkout'] = () =>
+      json(saleFor(bodies().at(-1)!, { paid: 2, debtAmount: 4, paymentMethod: 'Cash' }))
+    await pay()
+
+    // Only with a customer to owe the rest.
+    expect(within(dialog()).queryByRole('switch', { name: 'Pay part now' })).toBeNull()
+    fireEvent.click(within(dialog()).getByRole('combobox', { name: 'Customer (Optional)' }))
+    fireEvent.click(await screen.findByRole('option', { name: /Rana Haddad/ }))
+    fireEvent.click(within(dialog()).getByRole('switch', { name: 'Pay part now' }))
+
+    // Paying it all is a normal sale, not a part payment.
+    const paid = within(dialog()).getByLabelText('Paid now (Cash)')
+    fireEvent.change(paid, { target: { value: '6' } })
+    expect(complete()).toBeDisabled()
+    expect(within(dialog()).queryByRole('button', { name: 'Add to Debt' })).toBeNull()
+
+    fireEvent.change(paid, { target: { value: '2' } })
+    expect(plain(dialog())).toMatch(/On Rana Haddad's account\s*\$ ?4\.00/)
+    const payPart = within(dialog()).getByRole('button', { name: /Pay \W*\$ ?2\.00\W*, \W*\$ ?4\.00\W* to debt/ })
+    fireEvent.click(payPart)
+
+    await screen.findByText('Sale Complete!')
+    expect(bodies()[0]).toMatchObject({ customerId: 3, addToDebt: true, paidNow: 2, paymentMethodId: 10, totalAmount: 6 })
+    expect(plain(dialog())).toMatch(/Paid \$ ?2\.00 with Cash, \$ ?4\.00 added to Rana Haddad's account/)
+  })
+
   it('adds a new customer without leaving the dialog and selects them', async () => {
     open()
     api.routes['POST /api/v1/pos/customers'] = () => json({ id: 9, name: 'Omar Said', email: null, balance: 0 }, 201)

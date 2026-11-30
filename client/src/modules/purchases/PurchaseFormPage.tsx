@@ -4,6 +4,7 @@ import { useHref, useNavigate, useSearchParams } from 'react-router-dom'
 import { http, isApiError } from '@/api/http'
 import { Permissions } from '@/api/permissions'
 import { useCan } from '@/core/permissions/permissions'
+import { useSession } from '@/core/auth/useSession'
 import { Button } from '@/ui/Button'
 import { Field } from '@/ui/form/Field'
 import field from '@/ui/form/field.module.css'
@@ -18,7 +19,7 @@ import { useReceiptPrinting } from '../_shared/receiptActions'
 import { useDrawerStatus } from '../cash-drawer/useDrawerStatus'
 import { productsApi, type ProductListItem } from '../products/api'
 import { useSupplier, type SupplierList } from '../suppliers/api'
-import { purchaseTotals, useCreatePurchase } from './api'
+import { purchaseTotals, useCreatePurchase, type PurchaseVatMode } from './api'
 import styles from './purchases.module.css'
 
 interface Line {
@@ -32,8 +33,12 @@ interface Line {
   quantity: number | null
   unitCost: number | null
   updateCost: boolean
+  /** The day these units expire (`yyyy-mm-dd`), empty when they do not: they become an expiry batch of the product. */
+  expiryDate: string
   /** Currency of the product's own cost price: when it differs from the supplier's the cost is not pre-filled. */
   productCurrencyId: number
+  /** The product's VAT (its own or its category's), for the VAT preview. */
+  vatTreatment: string
 }
 
 const today = () => toDateInputValue(new Date())
@@ -72,9 +77,19 @@ export default function PurchaseFormPage() {
 
   const notation = supplier?.currencyNotation ?? ''
   const discount = discountInput === undefined ? (supplier?.discountRate ?? 0) : (discountInput ?? 0)
+  // VAT exists only for a VAT-registered shop. Until the person picks, a supplier with a VAT number adds it on top (the usual invoice).
+  const { vat: shopVat } = useSession()
+  const [vatChoice, setVatChoice] = useState<PurchaseVatMode | undefined>(undefined)
+  const vatMode: PurchaseVatMode = !shopVat.registered ? 'None' : (vatChoice ?? (supplier?.vatNumber ? 'Added' : 'None'))
+  const vatModeOptions: SelectOption<PurchaseVatMode>[] = [
+    { value: 'Added', label: t('VatModeAdded') },
+    { value: 'Included', label: t('VatModeIncluded') },
+    { value: 'None', label: t('VatModeNone') },
+  ]
   const totals = purchaseTotals(
-    lines.map((l) => ({ quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0 })),
+    lines.map((l) => ({ quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0, vatTreatment: l.vatTreatment })),
     discount,
+    { mode: vatMode, ratePercent: shopVat.ratePercent },
   )
   const paidNow = paid ?? 0
   // Cash paid at the counter normally comes out of the till: ticked by default while the user's drawer is open, until they untick it.
@@ -124,7 +139,9 @@ export default function PurchaseFormPage() {
           quantity: 1,
           unitCost: sameCurrency && product.purchasePrice > 0 ? product.purchasePrice : null,
           updateCost: true,
+          expiryDate: '',
           productCurrencyId: product.currencyId,
+          vatTreatment: product.effectiveVatTreatment,
         },
       ]
     })
@@ -157,7 +174,8 @@ export default function PurchaseFormPage() {
         discountPercent: discount,
         amountPaid: paidNow,
         payFromDrawer: fromDrawer,
-        lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0, updateCostPrice: l.updateCost })),
+        vatMode,
+        lines: lines.map((l) => ({ productId: l.productId, quantity: l.quantity ?? 0, unitCost: l.unitCost ?? 0, updateCostPrice: l.updateCost, expiryDate: l.expiryDate || null })),
       })
       toast.success(t('Saved', { number: created.number }))
       if (andPrint) await printing.print(`/purchases/${created.id}/print`, `/purchases/${created.id}/pdf`, `${created.number}.pdf`)
@@ -255,6 +273,16 @@ export default function PurchaseFormPage() {
                           <input type="checkbox" checked={l.updateCost} onChange={(e) => patch(l.productId, { updateCost: e.target.checked })} />
                           {converts ? t('UpdateCostConverted') : t('UpdateCost')}
                         </label>
+                        <label className={styles.checkLabel}>
+                          {t('ExpiryDateOptional')}
+                          <input
+                            type="date"
+                            className={styles.dateInput}
+                            value={l.expiryDate}
+                            onChange={(e) => patch(l.productId, { expiryDate: e.target.value })}
+                            aria-label={`${t('ExpiryDateOptional')}: ${l.name}`}
+                          />
+                        </label>
                       </div>
                       <div role="cell">
                         <NumericInput
@@ -311,10 +339,36 @@ export default function PurchaseFormPage() {
                   <dd className="tabular-nums">-{formatMoney(totals.discount, notation)}</dd>
                 </div>
               )}
+            </dl>
+            {shopVat.registered && (
+              <Field label={t('VatOnInvoice')} hint={supplier && !supplier.vatNumber && vatMode !== 'None' ? t('VatNoSupplierNumber') : undefined}>
+                {(a11y) => (
+                  <Select<PurchaseVatMode>
+                    {...a11y}
+                    options={vatModeOptions}
+                    value={vatModeOptions.find((o) => o.value === vatMode) ?? null}
+                    onChange={(option) => option && setVatChoice(option.value)}
+                  />
+                )}
+              </Field>
+            )}
+            <dl className={styles.summary}>
+              {vatMode === 'Added' && (
+                <div className={styles.summaryRow}>
+                  <dt>{t('VatAtRate', { rate: shopVat.ratePercent })}</dt>
+                  <dd className="tabular-nums">{formatMoney(totals.vat, notation)}</dd>
+                </div>
+              )}
               <div className={styles.summaryRow}>
                 <dt>{t('Total')}</dt>
                 <dd className={`${styles.grand} tabular-nums`}>{formatMoney(totals.total, notation)}</dd>
               </div>
+              {vatMode === 'Included' && (
+                <div className={styles.summaryRow}>
+                  <dt>{t('VatIncludedAtRate', { rate: shopVat.ratePercent })}</dt>
+                  <dd className="tabular-nums">{formatMoney(totals.vat, notation)}</dd>
+                </div>
+              )}
             </dl>
             <Field label={t('PaidNow')} hint={t('PaidNowHint')}>
               {(a11y) => <NumericInput {...a11y} value={paid} onChange={setPaid} decimals={2} min={0} prefix={notation || undefined} selectOnFocus />}

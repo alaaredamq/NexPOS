@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/http'
 import { Button } from '@/ui/Button'
 import { DataTable, type Column } from '@/ui/DataTable'
@@ -16,6 +16,7 @@ import { DonutChart } from '../_shared/charts/DonutChart'
 import { TrendPanel } from '../_shared/charts/TrendPanel'
 import { saveDownload } from '../_shared/saveDownload'
 import { reportsApi, useReportsSummary, useSalesReport, type Range, type SalesReport, type SalesReportPayment, type SalesReportProduct } from './api'
+import { productReportHref } from './productReportHref'
 import styles from './reports.module.css'
 
 /** `3 Oct` - the x-axis text; the tooltip and the table carry the full date. */
@@ -101,7 +102,17 @@ function Results({ report, refreshing }: { report: SalesReport; refreshing: bool
 
   const productColumns: Column<SalesReportProduct>[] = [
     { key: 'rank', header: t('Rank'), width: 56, cell: (_p, i) => i + 1 },
-    { key: 'name', header: t('Product'), required: true, cell: (p) => <strong className={styles.name}><bdi>{p.name}</bdi></strong> },
+    {
+      key: 'name',
+      header: t('Product'),
+      required: true,
+      // Opens that product's own report for the same period.
+      cell: (p) => (
+        <Link className={styles.name} to={productReportHref(p.productId, { from: report.from, to: report.to })}>
+          <bdi>{p.name}</bdi>
+        </Link>
+      ),
+    },
     { key: 'qty', header: t('QuantitySold'), align: 'end', cell: (p) => formatQty(p.quantitySold) },
     { key: 'revenue', header: t('Revenue'), align: 'end', cell: (p) => <strong>{formatMoney(p.revenue, notation)}</strong> },
     { key: 'avg', header: t('AvgPrice'), align: 'end', hideBelow: 700, cell: (p) => formatMoney(p.averagePrice, notation) },

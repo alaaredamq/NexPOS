@@ -57,8 +57,11 @@ public class ReceiptRepository : Repository<Receipt>, IReceiptRepository
             .Include(r => r.Cashier)
             .Include(r => r.PaymentMethod)
             .Include(r => r.Currency)
-            .Where(r => r.ReceiptDate >= startDate && 
-                       r.ReceiptDate <= endDate && 
+            .Include(r => r.ReceiptPayments)
+                .ThenInclude(rp => rp.PaymentMethod)
+            .AsSplitQuery()
+            .Where(r => r.ReceiptDate >= startDate &&
+                       r.ReceiptDate <= endDate &&
                        !r.IsDeleted)
             .OrderByDescending(r => r.ReceiptDate)
             .ToListAsync();

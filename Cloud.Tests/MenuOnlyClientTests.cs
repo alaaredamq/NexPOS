@@ -126,6 +126,13 @@ public class MenuOnlyClientTests
         var none = await app.PostAsJsonAsync($"{Api}/clients", new { name = "Api Free", type = "menu", months = 0 });
         Assert.False(none.IsSuccessStatusCode);
         Assert.Contains("months_required", await none.Content.ReadAsStringAsync());
+        // Its phone login is handed over with the owner website, not the POS recovery code it does not have.
+        var menuId = made.GetProperty("client").GetProperty("id").GetInt32();
+        var login = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients/{menuId}/logins", new { signIn = "menu-owner" }), HttpStatusCode.Created);
+        Assert.Contains("/owner", login.GetProperty("message").GetString());
+        Assert.DoesNotContain("recovery code", login.GetProperty("message").GetString());
+        var reset = await JsonAsync(await app.PostAsync($"{Api}/clients/{menuId}/logins/{login.GetProperty("login").GetProperty("id").GetInt32()}/reset-password", null));
+        Assert.DoesNotContain("recovery code", reset.GetProperty("message").GetString());
         var rows = await JsonAsync(await app.GetAsync($"{Api}/clients?filter=menu"));
         Assert.Equal(["Api Menu", "Juice Corner"], rows.EnumerateArray().Select(r => r.GetProperty("name").GetString()).Order().ToArray());
     }
@@ -256,5 +263,42 @@ public class MenuOnlyClientTests
         await JsonAsync(await app.DeleteAsync($"{Api}/sites/{seeded.SiteId}"), HttpStatusCode.NoContent);
         var done = await JsonAsync(await app.PostAsync($"{Api}/clients/{seeded.ClientId}/pos/disable", null));
         Assert.Equal("menu", done.GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task A_POS_client_set_up_by_mistake_becomes_menu_only_and_loses_its_unused_branch()
+    {
+        using var cloud = new CloudFactory();
+        var app = await ApiAsync(cloud);
+        var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Mistaken Bakery", type = "online", months = 6 }), HttpStatusCode.Created);
+        var id = made.GetProperty("client").GetProperty("id").GetInt32();
+        Assert.Single(await cloud.WithControlDbAsync(db => db.Sites.Where(s => s.ClientId == id).ToListAsync()));
+
+        var r = await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/pos/disable", null));
+        Assert.Equal("menu", r.GetProperty("type").GetString());
+
+        var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
+        Assert.Empty(client.Sites);
+        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt);
+        Assert.Equal("menu", (await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"))).GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task A_client_whose_branch_connected_cannot_be_made_menu_only()
+    {
+        using var cloud = new CloudFactory();
+        var app = await ApiAsync(cloud);
+        var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Real Till Shop", type = "online", months = 6 }), HttpStatusCode.Created);
+        var id = made.GetProperty("client").GetProperty("id").GetInt32();
+        await cloud.WithControlDbAsync(db => db.Sites.Where(s => s.ClientId == id)
+            .ExecuteUpdateAsync(p => p.SetProperty(s => s.LastSeenAt, cloud.Clock.GetUtcNow().UtcDateTime)));
+
+        var r = await app.PostAsync($"{Api}/clients/{id}/pos/disable", null);
+        Assert.False(r.IsSuccessStatusCode);
+        Assert.Contains("pos_connected", await r.Content.ReadAsStringAsync());
+        var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).AsNoTracking().SingleAsync(x => x.Id == id));
+        Assert.Equal(ClientKinds.Online, ClientKinds.Of(client));
+        Assert.Single(client.Sites);
     }
 }

@@ -26,7 +26,7 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
     private static readonly ProductHistoryType[] StockKinds =
     [
         ProductHistoryType.Created, ProductHistoryType.StockAdded, ProductHistoryType.StockRemoved,
-        ProductHistoryType.StockSet, ProductHistoryType.Received,
+        ProductHistoryType.StockSet, ProductHistoryType.Received, ProductHistoryType.Donated, ProductHistoryType.DonationReturned,
     ];
 
     private static readonly ProductHistoryType[] SalesKinds = [ProductHistoryType.Sold, ProductHistoryType.SaleReturned];
@@ -110,6 +110,8 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
         ProductHistoryType.Updated => ProductHistoryKind.Updated,
         ProductHistoryType.Deleted => ProductHistoryKind.Deleted,
         ProductHistoryType.Received => ProductHistoryKind.Received,
+        ProductHistoryType.Donated => ProductHistoryKind.Donated,
+        ProductHistoryType.DonationReturned => ProductHistoryKind.DonationReturned,
         _ => ProductHistoryKind.Updated,
     };
 

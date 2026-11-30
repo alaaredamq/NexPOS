@@ -11,6 +11,12 @@ public interface ICashDrawerSessionRepository : IBaseRepository<CashDrawerSessio
     Task<Dictionary<int, string>> GetPaymentMethodNamesByOrderIdsAsync(IReadOnlyCollection<int> orderIds);
 
     /// <summary>
+    /// The payment lines of each order's receipt that was settled more than one way (part paid now, the rest on the customer's
+    /// account), by order id. A sale paid one way is left out: its receipt's method speaks for the whole total.
+    /// </summary>
+    Task<Dictionary<int, IReadOnlyList<OrderPaymentPart>>> GetSplitPaymentsByOrderIdsAsync(IReadOnlyCollection<int> orderIds);
+
+    /// <summary>
     /// Returns just the id of the user's open session (or null). Unlike
     /// <see cref="GetOpenSessionByUserIdAsync"/> this does not load the session's Orders/CashDrops,
     /// so it stays cheap even late in a busy shift - used on the checkout hot path.
@@ -22,4 +28,7 @@ public interface ICashDrawerSessionRepository : IBaseRepository<CashDrawerSessio
     Task<List<CashDrawerSession>> GetAllOpenSessionsAsync();
     Task<bool> HasOpenSessionAsync(int userId);
 }
+
+/// <summary>One payment line of a sale: the method's name and the amount settled by it.</summary>
+public sealed record OrderPaymentPart(string Method, decimal Amount);
 

@@ -141,9 +141,19 @@ public sealed class ReportsApiService : IReportsApiService
         var (fromUtc, toUtc) = AppTime.LocalDayRangeToUtc(from.ToDateTime(TimeOnly.MinValue), to.ToDateTime(TimeOnly.MinValue));
         var receipts = (await _receipts.GetReceiptsByDateRangeAsync(fromUtc, toUtc)).Where(r => !r.IsVoid).ToList();
 
-        var groups = receipts
-            .GroupBy(r => (r.PaymentMethodId, Name: r.PaymentMethod?.Name ?? string.Empty))
-            .Select(g => (g.Key.PaymentMethodId, g.Key.Name, Sales: g.Sum(r => r.TotalAmount), Count: g.Count()))
+        // A receipt settled more than one way (part paid now, the rest on the customer's account) counts each payment line under its
+        // own method, and once under each; any other receipt counts its whole total under its method.
+        var parts = receipts.SelectMany(r =>
+        {
+            var payments = (r.ReceiptPayments ?? []).Where(p => !p.IsDeleted).ToList();
+            return payments.Count > 1
+                ? payments.Select(p => (p.PaymentMethodId, Name: p.PaymentMethod?.Name ?? string.Empty, Amount: p.Amount, ReceiptId: r.Id))
+                : [(r.PaymentMethodId, Name: r.PaymentMethod?.Name ?? string.Empty, Amount: r.TotalAmount, ReceiptId: r.Id)];
+        });
+
+        var groups = parts
+            .GroupBy(p => (p.PaymentMethodId, p.Name))
+            .Select(g => (g.Key.PaymentMethodId, g.Key.Name, Sales: g.Sum(p => p.Amount), Count: g.Select(p => p.ReceiptId).Distinct().Count()))
             .OrderByDescending(g => g.Sales)
             .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

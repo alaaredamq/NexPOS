@@ -17,6 +17,9 @@ public sealed record CategoryDto
     /// <summary>Products in the category, deleted ones not counted.</summary>
     public required int ProductCount { get; init; }
 
+    /// <summary>The VAT of the category's products (<c>Standard</c>, <c>ZeroRated</c>, <c>Exempt</c>), unless a product sets its own.</summary>
+    public required string VatTreatment { get; init; }
+
     /// <summary>UTC.</summary>
     public required DateTime CreatedAt { get; init; }
 }
@@ -88,4 +91,8 @@ public sealed record CategoryRequest
     public string? Description { get; init; }
 
     public bool IsActive { get; init; } = true;
+
+    /// <summary><c>Standard</c> (the default), <c>ZeroRated</c> or <c>Exempt</c>.</summary>
+    [RegularExpression(Core.Vat.VatNames.Pattern)]
+    public string? VatTreatment { get; init; }
 }

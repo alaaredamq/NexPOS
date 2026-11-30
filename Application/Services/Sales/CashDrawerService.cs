@@ -60,24 +60,43 @@ public class CashDrawerService : ICashDrawerService
 
     /// <summary>
     /// Splits the sold orders by their receipt's payment method. A sale with no receipt (or a test double that knows none) counts as cash,
-    /// which is how every sale was counted before methods were told apart.
+    /// which is how every sale was counted before methods were told apart. A sale settled more than one way (part paid now in cash, the
+    /// rest on the customer's account) counts each of its payment lines under its own kind, so only the cash part is in the drawer.
     /// </summary>
     private async Task<PaymentSplit> SplitByPaymentAsync(IReadOnlyCollection<Order> orders)
     {
-        var methods = await _sessionRepository.GetPaymentMethodNamesByOrderIdsAsync(orders.Select(o => o.Id).Distinct().ToList())
+        var orderIds = orders.Select(o => o.Id).Distinct().ToList();
+        var methods = await _sessionRepository.GetPaymentMethodNamesByOrderIdsAsync(orderIds)
             ?? new Dictionary<int, string>();
+        var splits = await _sessionRepository.GetSplitPaymentsByOrderIdsAsync(orderIds)
+            ?? new Dictionary<int, IReadOnlyList<OrderPaymentPart>>();
         decimal cash = 0, card = 0, other = 0;
-        foreach (var order in orders)
+
+        void Add(string? method, decimal amount)
         {
-            switch (PaymentKinds.Of(methods.GetValueOrDefault(order.Id)))
+            switch (PaymentKinds.Of(method))
             {
-                case PaymentKind.Card: card += order.TotalAmount; break;
-                case PaymentKind.Other: other += order.TotalAmount; break;
-                default: cash += order.TotalAmount; break;
+                case PaymentKind.Card: card += amount; break;
+                case PaymentKind.Other: other += amount; break;
+                default: cash += amount; break;
             }
         }
 
-        return new PaymentSplit(cash, card, other, methods);
+        var methodByOrder = new Dictionary<int, string>(methods);
+        foreach (var order in orders)
+        {
+            if (splits.TryGetValue(order.Id, out var parts))
+            {
+                foreach (var part in parts) Add(part.Method, part.Amount);
+                methodByOrder[order.Id] = string.Join(" + ", parts.Select(p => p.Method));
+            }
+            else
+            {
+                Add(methods.GetValueOrDefault(order.Id), order.TotalAmount);
+            }
+        }
+
+        return new PaymentSplit(cash, card, other, methodByOrder);
     }
 
     public async Task<CashDrawerSession> OpenDrawerAsync(int userId, decimal openingCash, string? notes = null)

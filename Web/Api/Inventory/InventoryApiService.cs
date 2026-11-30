@@ -70,14 +70,17 @@ public sealed class InventoryApiService : IInventoryApiService
     private readonly IThermalPrinterService _printer;
     private readonly IAuditTrail _audit;
     private readonly IStringLocalizer<SharedResource> _text;
+    private readonly Application.Services.Products.IExpiryBatchService _batches;
 
     public InventoryApiService(
         IProductService products,
         ICurrencyService currencies,
         IThermalPrinterService printer,
         IAuditTrail audit,
-        IStringLocalizer<SharedResource> text)
+        IStringLocalizer<SharedResource> text,
+        Application.Services.Products.IExpiryBatchService batches)
     {
+        _batches = batches;
         _products = products;
         _currencies = currencies;
         _printer = printer;
@@ -137,6 +140,8 @@ public sealed class InventoryApiService : IInventoryApiService
         product.StockQuantity = next;
         await _products.UpdateAsync(productId, product,
             new ProductChangeContext(add ? ProductHistoryType.StockAdded : ProductHistoryType.StockRemoved, request.Reason));
+        if (add && request.ExpiryDate is { } expiry)
+            await _batches.AddAsync(productId, expiry, request.Quantity, note: request.Reason);
 
         _audit.LogBusiness(
             AuditActions.StockAdjusted,

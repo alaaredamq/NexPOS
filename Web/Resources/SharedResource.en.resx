@@ -697,18 +697,20 @@
   <data name="CashDrawer" xml:space="preserve">
     <value>Cash Drawer</value>
   </data>
-  <data name="NavSectionSales" xml:space="preserve">
-    <value>Sales</value>
-  </data>
-  <data name="NavSectionCatalog" xml:space="preserve">
-    <value>Catalog &amp; People</value>
-  </data>
-  <data name="NavSectionInsights" xml:space="preserve">
-    <value>Insights</value>
-  </data>
-  <data name="NavSectionAdmin" xml:space="preserve">
-    <value>Administration</value>
-  </data>
+  <data name="NavGroup_Sales" xml:space="preserve"><value>Sales</value></data>
+  <data name="NavGroup_Products" xml:space="preserve"><value>Products</value></data>
+  <data name="NavGroup_Stock" xml:space="preserve"><value>Stock &amp; purchasing</value></data>
+  <data name="NavGroup_Reports" xml:space="preserve"><value>Reports</value></data>
+  <data name="NavGroup_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="NavGroup_Money" xml:space="preserve"><value>Money</value></data>
+  <data name="Nav_ZReports" xml:space="preserve"><value>Z reports</value></data>
+  <data name="Nav_StoreSettings" xml:space="preserve"><value>Store settings</value></data>
+  <data name="Nav_Currencies" xml:space="preserve"><value>Currencies</value></data>
+  <data name="Nav_ExchangeRates" xml:space="preserve"><value>Exchange rates</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>VAT</value></data>
+  <data name="Nav_Discounts" xml:space="preserve"><value>Discounts</value></data>
+  <data name="Nav_PaymentMethods" xml:space="preserve"><value>Payment methods</value></data>
+  <data name="Nav_CodeLists" xml:space="preserve"><value>Code lists</value></data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
@@ -2427,6 +2429,7 @@
   <data name="Pos_OrderNotFound" xml:space="preserve"><value>That sale was not found.</value></data>
   <data name="Pos_PhoneInvalid" xml:space="preserve"><value>Enter a valid phone number (up to 20 characters).</value></data>
   <data name="Pos_PaymentMethodInvalid" xml:space="preserve"><value>Select a payment method.</value></data>
+  <data name="Pos_PaidNowCoversTotal" xml:space="preserve"><value>The amount paid now covers the whole total: complete the sale as paid instead.</value></data>
   <data name="Pos_PriceBelowMinimum" xml:space="preserve"><value>The price {1} for {0} is below the minimum of {2}.</value></data>
   <data name="Pos_PriceNotAvailable" xml:space="preserve"><value>The selected price is not available for {0}.</value></data>
   <data name="Pos_PrintFailed" xml:space="preserve"><value>Could not print. Check that the receipt printer is connected and selected in Settings &gt; Printers.</value></data>
@@ -2528,4 +2531,20 @@
   <data name="Plan_UsersUsed" xml:space="preserve"><value>Active users: {0} of {1} (Basic plan)</value></data>
   <data name="Plan_ReportsWeek" xml:space="preserve"><value>The Basic plan shows reports for up to 7 days. Choose a shorter range, or upgrade to Pro for any period.</value></data>
   <data name="Plan_LongerPeriods" xml:space="preserve"><value>Last 7 days. Month, quarter, year and all-time: available in Pro.</value></data>
+  <data name="Set_VatNumberRequired" xml:space="preserve"><value>Enter the shop's VAT number: VAT receipts must show it.</value></data>
+  <data name="Nav_VatReport" xml:space="preserve"><value>VAT return</value></data>
+  <data name="Exp_bad_amount" xml:space="preserve"><value>The amount must be above zero.</value></data>
+  <data name="Exp_bad_vat" xml:space="preserve"><value>The VAT must be part of the amount (less than it).</value></data>
+  <data name="Exp_category_required" xml:space="preserve"><value>Pick or type a category.</value></data>
+  <data name="Exp_future_date" xml:space="preserve"><value>The date cannot be in the future.</value></data>
+  <data name="Exp_unknown_currency" xml:space="preserve"><value>Pick the currency it was paid in.</value></data>
+  <data name="Exp_drawer_not_open" xml:space="preserve"><value>Open your cash drawer first to pay from it.</value></data>
+  <data name="Exp_no_whish_wallet" xml:space="preserve"><value>Set up the shop's Whish wallet first (Sales, Whish wallet).</value></data>
+  <data name="Exp_already_cancelled" xml:space="preserve"><value>This expense is already cancelled.</value></data>
+  <data name="Nav_Expenses" xml:space="preserve"><value>Expenses</value></data>
+  <data name="Nav_ProfitLoss" xml:space="preserve"><value>Profit &amp; loss</value></data>
+  <data name="Nav_ProductReport" xml:space="preserve"><value>Product report</value></data>
+  <data name="Nav_Donations" xml:space="preserve"><value>Donations</value></data>
+  <data name="Nav_Employees" xml:space="preserve"><value>Employees</value></data>
+  <data name="Nav_ExpiryDates" xml:space="preserve"><value>Expiry dates</value></data>
 </root>

@@ -1,6 +1,8 @@
 .rail {
   position: relative;
   width: 68px;
+  /* The icon column the rows and the tree guide lines line up on (widened with the rail below 1280px). */
+  --icon-col: 52px;
   transition: width 0.18s ease;
   background: var(--color-nav-bg);
   flex: none;
@@ -85,52 +87,101 @@
   height: 0;
 }
 
-.group + .group {
-  margin-top: 10px;
-}
+/* --- Groups (menu tree) ------------------------------------------------
+   A group row looks like a page row with a disclosure arrow; its pages open under it, indented, in
+   shorter rows with smaller icons, hanging off a guide line on the icon column's centreline. A
+   sub-group (Settings, then Money) nests one step further. Collapsed to icons, the rows stay the same
+   and a click opens the fly-out instead (further down). */
 
-/* Heights are explicit in both states rather than 0 → auto: `auto` is not interpolatable, so the
-   label popping in would jolt every row below it down while the rail was still gliding open. */
-/* The label and the rule are two states of one 23px slot: 14px of line plus 6/3 padding here, 1px
-   of rule plus 11px margins there. Because the slot is the same height either way, opening the rail
-   only cross-fades them — no row below ever shifts. Sizing them independently (or letting the label
-   go from height 0 to `auto`, which is not interpolatable) is what made the whole column jolt. */
-.groupLabel {
-  box-sizing: border-box;
-  color: var(--color-nav-faint);
-  font-size: 10.5px;
-  line-height: 14px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  padding: 0 16px;
-  white-space: nowrap;
+.chevron {
+  margin-inline-start: auto;
+  padding-inline-end: 12px;
+  display: grid;
+  place-items: center;
   opacity: 0;
-  height: 0;
-  overflow: hidden;
-  transition: opacity 0.12s ease;
+  transition:
+    opacity 0.12s ease,
+    transform 0.15s ease;
 }
 
-.rail[data-open='true'] .groupLabel {
-  opacity: 1;
-  height: 23px;
-  padding: 6px 16px 3px;
-  transition-delay: 0.06s;
+.rail[data-open='true'] .chevron {
+  opacity: 0.7;
+  transition-delay: 0.1s, 0s;
 }
 
-/* Stands in for the group label when the rail is collapsed, so sections stay separable. */
-.groupRule {
-  height: 1px;
+:global(:root[dir='rtl']) .chevron {
+  transform: scaleX(-1);
+}
+
+.row[data-open='true'] .chevron,
+:global(:root[dir='rtl']) .row[data-open='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.row[data-open='true'] {
+  color: var(--color-nav-ink);
+}
+
+/* A closed group (or any group on the collapsed rail) that holds the current page: a quiet marker on
+   its icon so the highlighted page is never lost behind a fold. */
+.holdsActive {
+  color: var(--color-nav-ink);
+}
+
+.holdsActive .icon::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 6px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.children {
+  position: relative;
+  padding-bottom: 4px;
+}
+
+/* The guide line the sub-pages hang off. */
+.children::before {
+  content: '';
+  position: absolute;
+  inset-block: 2px 8px;
+  inset-inline-start: calc(8px + var(--icon-col) / 2);
+  width: 1px;
   background: var(--color-nav-divider);
-  margin: 11px 22px;
-  opacity: 1;
-  transition: opacity 0.12s ease;
 }
 
-.rail[data-open='true'] .groupRule {
-  height: 0;
-  margin: 0 22px;
-  opacity: 0;
+.children .children::before {
+  inset-inline-start: calc(8px + var(--icon-col) / 2 + 14px);
+}
+
+.sub {
+  height: 34px;
+  margin-block: 1px;
+}
+
+.sub .label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Sub-rows keep a slim icon slot just past the guide line; one more level steps in again. */
+.sub .icon {
+  width: 28px;
+  margin-inline-start: calc(var(--icon-col) / 2 + 6px);
+}
+
+.sub[data-level='3'] .icon {
+  margin-inline-start: calc(var(--icon-col) / 2 + 20px);
+}
+
+.sub.active::before {
+  top: 7px;
+  bottom: 7px;
 }
 
 /* --- Rows -------------------------------------------------------------- */
@@ -189,6 +240,7 @@
    still while the rail grows around them. Animating this width instead makes them swing out and
    snap back, because a percentage width keeps re-resolving against the widening rail mid-transition. */
 .icon {
+  position: relative;
   width: 52px;
   flex: none;
   display: grid;
@@ -257,6 +309,7 @@
 @media (max-width: 1280px) {
   .rail {
     width: 72px;
+    --icon-col: 56px;
   }
 
   .rail[data-open='true'] {
@@ -311,4 +364,65 @@
     transform: none;
     box-shadow: var(--shadow-modal);
   }
+}
+
+/* --- Fly-out (collapsed rail) ----------------------------------------------
+   Rendered into <body>, so none of the rail's open-state rules reach it: labels and locks are shown
+   here outright. It sits beside the rail at the height of the group that opened it. */
+.flyout {
+  position: fixed;
+  z-index: 80;
+  min-width: 220px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 6px 0;
+  border-radius: 12px;
+  background: var(--color-nav-bg);
+  box-shadow: var(--shadow-modal);
+  border: 1px solid var(--color-nav-divider);
+}
+
+.flyoutTitle,
+.flyoutHeading {
+  color: var(--color-nav-faint);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 8px 16px 4px;
+  white-space: nowrap;
+}
+
+/* A sub-group (Money inside Settings) is fenced off above and below, so the group's own pages that
+   follow it do not read as part of it. */
+.flyoutSection {
+  margin-block: 4px;
+  padding-bottom: 4px;
+  border-block: 1px solid var(--color-nav-divider);
+}
+
+.flyoutSection:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.flyoutSection .row {
+  padding-inline-start: 10px;
+}
+
+.flyout .row {
+  height: 38px;
+}
+
+.flyout .icon {
+  width: 44px;
+}
+
+.flyout .label {
+  opacity: 1;
+  padding-inline-end: 16px;
+}
+
+.flyout .lock {
+  opacity: 0.6;
 }

@@ -16,12 +16,14 @@ namespace Cloud.Api;
 /// <item>the owner: <c>GET /menu/v1/orders</c>, <c>PUT /menu/v1/orders/{id}</c> to accept, mark ready, done, or turn it down;</item>
 /// <item>the till: <c>GET /api/sync/menu-orders</c> and <c>PUT /api/sync/menu-orders/{id}</c>, for the orders sent to its branch.</item>
 /// </list>
-/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which dishes and how many.
+/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which dishes, how many, and
+/// how they want each one (a note per line, such as "no lettuce").
 /// </summary>
 public static partial class MenuEndpoints
 {
     public const int MaxOrderLines = 40;
     public const int MaxQuantity = 99;
+    public const int MaxLineNote = 200;
 
     private static void MapOrders(IEndpointRouteBuilder app, RouteGroupBuilder g)
     {
@@ -39,7 +41,8 @@ public static partial class MenuEndpoints
 
     // ---- the guest ----
 
-    public sealed record OrderLineRequest(int Id, int N);
+    /// <summary>A dish, how many, and how the guest wants it ("no lettuce"). The same dish may come twice with different notes.</summary>
+    public sealed record OrderLineRequest(int Id, int N, string? Note = null);
     public sealed record SendOrderRequest(
         string? B, int? T, string? Preview, string? Name, string? Phone, string? Place, string? Note, OrderLineRequest[]? Lines);
 
@@ -56,7 +59,16 @@ public static partial class MenuEndpoints
         if (name is null) return Error(StatusCodes.Status400BadRequest, "name_required", "Write your name, so the staff know whose order it is.");
         var phone = MenuRules.Clean(body.Phone, 30);
         if (phone is not null && !MenuContact.IsPhone(phone)) return Error(StatusCodes.Status400BadRequest, "bad_phone", "That phone number does not look right.");
-        var wanted = (body.Lines ?? []).Where(l => l.N > 0).GroupBy(l => l.Id).Select(x => (Id: x.Key, N: Math.Min(MaxQuantity, x.Sum(l => l.N)))).ToList();
+        // A dish without a note is one line however often it comes; each one with a note stays a line of its own, as the guest made it.
+        var wanted = new List<(int Id, string? Note, int N)>();
+        foreach (var l in body.Lines ?? [])
+        {
+            if (l.N <= 0) continue;
+            var note = MenuRules.Clean(l.Note, MaxLineNote);
+            var plain = note is null ? wanted.FindIndex(w => w.Id == l.Id && w.Note is null) : -1;
+            if (plain >= 0) wanted[plain] = (l.Id, null, Math.Min(MaxQuantity, wanted[plain].N + l.N));
+            else wanted.Add((l.Id, note, Math.Min(MaxQuantity, l.N)));
+        }
         if (wanted.Count == 0) return Error(StatusCodes.Status400BadRequest, "empty", "The order is empty.");
         if (wanted.Count > MaxOrderLines) return Error(StatusCodes.Status400BadRequest, "too_many", $"An order can hold up to {MaxOrderLines} different items.");
 
@@ -69,10 +81,10 @@ public static partial class MenuEndpoints
         if (context.Branches.Count > 1 && context.Branch is null)
             return Error(StatusCodes.Status400BadRequest, "no_branch", "Pick your branch first.");
         var site = context.Branch?.SiteId;
-        var ids = wanted.Select(w => w.Id).ToList();
+        var ids = wanted.Select(w => w.Id).Distinct().ToList();
         var items = await MenuContext.WithPrices(MenuRules.Visible(db, menu.Id, site).AsNoTracking().Where(i => ids.Contains(i.Id)), site, context.Type).ToListAsync();
         var lines = new List<MenuOrderLine>();
-        foreach (var (id, n) in wanted)
+        foreach (var (id, note, n) in wanted)
         {
             var item = items.FirstOrDefault(i => i.Id == id);
             if (item is null) return Error(StatusCodes.Status409Conflict, "gone", "An item in your order is no longer on the menu. Remove it and send again.");
@@ -80,7 +92,7 @@ public static partial class MenuEndpoints
             var (price, currency) = MenuRules.PriceAt(item, site, context.Type, menu.Currency);
             lines.Add(new MenuOrderLine
             {
-                MenuItemId = item.Id, Name = item.Name, Quantity = n, UnitPrice = price, Currency = currency,
+                MenuItemId = item.Id, Name = item.Name, Quantity = n, UnitPrice = price, Currency = currency, Note = note,
                 PosProductId = site is null ? null : item.Branches.FirstOrDefault(r => r.SiteId == site)?.PosProductId,
             });
         }
@@ -119,7 +131,7 @@ public static partial class MenuEndpoints
     {
         number = o.Number, token = o.Token, status = o.Status, route = o.Route, orderType = o.OrderType, branch = o.BranchName,
         createdAtUtc = DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc),
-        lines = o.Lines.OrderBy(l => l.Id).Select(l => new { name = l.Name, quantity = l.Quantity, total = MenuRules.Price(l.UnitPrice * l.Quantity, l.Currency) }),
+        lines = o.Lines.OrderBy(l => l.Id).Select(l => new { name = l.Name, quantity = l.Quantity, note = l.Note, total = MenuRules.Price(l.UnitPrice * l.Quantity, l.Currency) }),
         total = OrderTotal(o),
     };
 
@@ -135,7 +147,7 @@ public static partial class MenuEndpoints
         createdAtUtc = DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc), updatedAtUtc = DateTime.SpecifyKind(o.UpdatedAt, DateTimeKind.Utc),
         lines = o.Lines.OrderBy(l => l.Id).Select(l => new
         {
-            name = l.Name, quantity = l.Quantity, unitPrice = l.UnitPrice, currency = l.Currency, posProductId = l.PosProductId,
+            name = l.Name, quantity = l.Quantity, note = l.Note, unitPrice = l.UnitPrice, currency = l.Currency, posProductId = l.PosProductId,
             total = MenuRules.Price(l.UnitPrice * l.Quantity, l.Currency),
         }),
         total = OrderTotal(o),

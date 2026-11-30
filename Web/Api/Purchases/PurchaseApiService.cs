@@ -119,8 +119,9 @@ public sealed class PurchaseApiService : IPurchaseApiService
                 request.Notes,
                 request.DiscountPercent,
                 request.AmountPaid,
-                request.Lines.Select(l => new PurchaseLineInput(l.ProductId, l.Quantity, l.UnitCost, l.UpdateCostPrice)).ToList(),
-                request.PayFromDrawer),
+                request.Lines.Select(l => new PurchaseLineInput(l.ProductId, l.Quantity, l.UnitCost, l.UpdateCostPrice, l.ExpiryDate)).ToList(),
+                request.PayFromDrawer,
+                request.VatMode switch { "Added" => PurchaseVatMode.Added, "Included" => PurchaseVatMode.Included, _ => PurchaseVatMode.None }),
             userId);
         return await ToDetailAsync(created);
     }
@@ -262,6 +263,9 @@ public sealed class PurchaseApiService : IPurchaseApiService
             Subtotal = p.Subtotal,
             DiscountPercent = p.DiscountPercent,
             DiscountAmount = p.DiscountAmount,
+            VatMode = p.VatMode.ToString(),
+            VatAmount = p.VatAmount,
+            VatNumber = string.IsNullOrWhiteSpace(p.Supplier.VatNumber) ? null : p.Supplier.VatNumber,
             Total = p.Total,
             AmountPaid = p.AmountPaid,
             AmountDue = p.Total - p.AmountPaid,
@@ -283,6 +287,9 @@ public sealed class PurchaseApiService : IPurchaseApiService
                 UnitCost = i.UnitCost,
                 LineTotal = i.LineTotal,
                 UpdatedCostPrice = i.UpdatedCostPrice,
+                VatAmount = i.VatAmount,
+                ExpiryDate = i.ExpiryDate is { } expiry ? DateOnly.FromDateTime(expiry) : null,
+                VatMark = Core.Vat.ReceiptVat.Mark(i.VatTreatment),
             }).ToList(),
         };
     }
@@ -297,7 +304,13 @@ public sealed class PurchaseApiService : IPurchaseApiService
         var totals = new List<(string Label, string Value)> { ("Subtotal", FormatCurrency(p.Subtotal, notation)) };
         if (p.DiscountAmount > 0)
             totals.Add(($"Discount {p.DiscountPercent.ToString("0.##", inv)}%", "-" + FormatCurrency(p.DiscountAmount, notation)));
+        // VAT added on top sits between the discount and the total; VAT inside the prices is shown under the total.
+        var vatLabel = p.Items.FirstOrDefault(i => i.TaxRate > 0) is { } std ? $"VAT {(std.TaxRate * 100).ToString("0.##", inv)}%" : "VAT";
+        if (p.VatMode == PurchaseVatMode.Added)
+            totals.Add((vatLabel, FormatCurrency(p.VatAmount, notation)));
         totals.Add(("TOTAL", FormatCurrency(p.Total, notation)));
+        if (p.VatMode == PurchaseVatMode.Included)
+            totals.Add(($"incl. {vatLabel}", FormatCurrency(p.VatAmount, notation)));
         if (p.AmountPaid > 0)
             totals.Add(("Paid", FormatCurrency(p.AmountPaid, notation)));
         totals.Add(("Left to pay", FormatCurrency(p.Total - p.AmountPaid, notation)));
@@ -311,11 +324,12 @@ public sealed class PurchaseApiService : IPurchaseApiService
             [store.AddressLine1, store.AddressLine2, store.Phone],
             p.Number,
             p.PurchaseDate.UtcToLocal().ToString("yyyy-MM-dd", inv),
-            p.Supplier.Name,
+            string.IsNullOrWhiteSpace(p.Supplier.VatNumber) || p.VatMode == PurchaseVatMode.None ? p.Supplier.Name : $"{p.Supplier.Name} (VAT No. {p.Supplier.VatNumber})",
             p.SupplierReference,
             people.GetValueOrDefault(p.UserId),
             p.Items.OrderBy(i => i.Id).Select(i => new PurchaseReceiptLine(
-                i.ProductName,
+                (Core.Vat.ReceiptVat.Mark(i.VatTreatment) is { } mark ? $"{i.ProductName} ({mark})" : i.ProductName)
+                    + (i.ExpiryDate is { } expiry ? $" - exp {expiry.ToString("yyyy-MM-dd", inv)}" : ""),
                 i.Quantity.ToString("0.####", inv) + (string.IsNullOrWhiteSpace(i.Unit) || i.Unit == "piece" ? "" : " " + i.Unit),
                 FormatCurrency(i.UnitCost, notation),
                 FormatCurrency(i.LineTotal, notation))).ToList(),
