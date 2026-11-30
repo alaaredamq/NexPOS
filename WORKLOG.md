@@ -142,7 +142,11 @@ Follow-up to the Employees commit, which left attendance and shifts out.
   pages `/app/employees/attendance` and `/app/employees/shifts` with tabs. Migration `AddShiftsAndAttendance`.
 - Tests: `Tests/Api/Employees/AttendanceApiTests.cs` (4) and client `employees.test.tsx` (+6). Full suite on Linux: 30
   failures, the same 30 as before this change (SkiaSharp native library missing, plus 3 others that also fail unchanged).
-- **Not built:** employees clocking themselves in at the till (employees are not users), a grace period before "late", paid
+- **Employee ↔ user link** (same day, migration `LinkEmployeeToUser`): `Employees.UserId`, optional, unique (a login
+  belongs to one employee at most), set to null if the user row is removed. Picked in the employee dialog ("App login");
+  `GET api/v1/employees/user-options` lists users and who each is linked to. What the person can do still comes from the
+  user's role; the link only says which employee a login is.
+- **Not built:** employees clocking themselves in at the till (now possible through the link), a grace period before "late", paid
   overtime, a separate permission for attendance without seeing salaries.
 
 ### 2026-11-06 — O3: store-server design, upgrade safety net, portal redesign (branch `online/platform`)

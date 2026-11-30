@@ -123,5 +123,11 @@
   "ShiftInUse": "Still used",
   "ErrShiftName": "Enter the shift's name.",
   "ErrShiftTimes": "The shift must end at another time than it starts.",
-  "ShiftSaved": "Shift saved"
+  "ShiftSaved": "Shift saved",
+  "AppLogin": "App login",
+  "NoLogin": "No login (does not use the app)",
+  "AppLoginHint": "Link the user this employee signs in with, for example a cashier who sells at the till. What they can do comes from their role in Users.",
+  "LinkedTo": "linked to {{name}}",
+  "LoginDisabled": "disabled",
+  "LoginOf": "Login: {{username}} ({{role}})"
 }

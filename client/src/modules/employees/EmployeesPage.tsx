@@ -25,6 +25,7 @@ import {
   usePayEmployee,
   usePayroll,
   useSaveEmployee,
+  useUserOptions,
   type Employee,
   type PaidFrom,
   type PaymentType,
@@ -134,6 +135,12 @@ export default function EmployeesPage() {
                 <span>
                   <strong><bdi>{e.name}</bdi></strong>
                   {e.position && <span className={styles.muted}> · {e.position}</span>}
+                  {e.username && (
+                    <span className={styles.muted}>
+                      {' · '}
+                      {t('LoginOf', { username: e.username, role: e.userRole ?? '' })}
+                    </span>
+                  )}
                   {!e.isActive && <StatusBadge tone="neutral" label={t('LeftTheShop')} />}
                 </span>
                 <span className={styles.actions}>
@@ -160,7 +167,9 @@ export default function EmployeesPage() {
 function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onClose: () => void }) {
   const { t } = useTranslation('employees')
   const currencies = useCurrencies()
+  const users = useUserOptions()
   const save = useSaveEmployee()
+  const [userId, setUserId] = useState<number | null>(employee?.userId ?? null)
   const [firstName, setFirstName] = useState(employee?.firstName ?? '')
   const [lastName, setLastName] = useState(employee?.lastName ?? '')
   const [phone, setPhone] = useState(employee?.phone ?? '')
@@ -170,7 +179,7 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
   const [currencyChoice, setCurrencyId] = useState<number | null>(employee?.currencyId ?? null)
   const [active, setActive] = useState(employee?.isActive ?? true)
   const [error, setError] = useState<string | null>(null)
-  const ids = { first: useId(), last: useId(), phone: useId(), position: useId(), hire: useId(), salary: useId(), currency: useId() }
+  const ids = { first: useId(), last: useId(), phone: useId(), position: useId(), hire: useId(), salary: useId(), currency: useId(), user: useId(), userHint: useId() }
   const currencyId = currencyChoice ?? currencies.data?.find((c) => c.isDefault)?.id ?? currencies.data?.[0]?.id ?? null
 
   const submit = async () => {
@@ -190,6 +199,7 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
           currencyId,
           isActive: active,
           notes: employee?.notes ?? null,
+          userId,
         },
       })
       toast.success(t('Saved'))
@@ -244,6 +254,24 @@ function EmployeeDialog({ employee, onClose }: { employee: Employee | null; onCl
               </select>
             </label>
           </div>
+          <label className={styles.field} htmlFor={ids.user}>
+            {t('AppLogin')}
+            <select id={ids.user} aria-describedby={ids.userHint} className={styles.input} value={userId ?? ''} onChange={(e) => setUserId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">{t('NoLogin')}</option>
+              {(users.data ?? []).map((u) => {
+                const takenBy = u.employeeId != null && u.employeeId !== employee?.id ? u.employeeName : null
+                return (
+                  <option key={u.id} value={u.id} disabled={takenBy != null}>
+                    {u.username} ({u.role}){takenBy ? ` - ${t('LinkedTo', { name: takenBy })}` : ''}
+                    {!u.isActive ? ` - ${t('LoginDisabled')}` : ''}
+                  </option>
+                )
+              })}
+            </select>
+          </label>
+          <p id={ids.userHint} className={styles.hint}>
+            {t('AppLoginHint')}
+          </p>
           <label className={styles.field} htmlFor={ids.hire}>
             {t('HireDate')}
             <input id={ids.hire} type="date" className={styles.input} value={hireDate} onChange={(e) => setHireDate(e.target.value)} />

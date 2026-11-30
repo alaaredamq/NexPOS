@@ -73,6 +73,17 @@ export function useCancelPayment() {
   })
 }
 
+export type EmployeeUserOption = Schemas['EmployeeUserOptionDto']
+
+/** The app's users and who each is linked to, to pick an employee's login (only for people who manage staff). */
+export function useUserOptions(enabled = true) {
+  return useQuery({
+    queryKey: [...root, 'user-options'],
+    queryFn: ({ signal }) => http.get<EmployeeUserOption[]>('/employees/user-options', { signal }),
+    enabled,
+  })
+}
+
 /** The currencies a salary can be paid in (the till's list: every signed-in user may read it). */
 export function useCurrencies() {
   return useQuery({

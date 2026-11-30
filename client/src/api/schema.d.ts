@@ -1459,6 +1459,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/user-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The app's users and the employee each is linked to, to pick an employee's login. */
+        get: operations["listEmployeeUserOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees/{id}/payments": {
         parameters: {
             query?: never;
@@ -6014,6 +6031,14 @@ export interface components {
             currencyNotation: string;
             isActive: boolean;
             notes?: string | null;
+            /**
+             * Format: int32
+             * @description The linked app login (null: this employee does not sign in).
+             */
+            userId?: number | null;
+            username?: string | null;
+            /** @description The role of the linked login (Cashier, Manager ...). */
+            userRole?: string | null;
         };
         EmployeePaymentDto: {
             /** Format: int32 */
@@ -6062,6 +6087,25 @@ export interface components {
             currencyId: number;
             isActive?: boolean;
             notes?: string | null;
+            /**
+             * Format: int32
+             * @description The app login to link (a user not linked to another employee); null for none.
+             */
+            userId?: number | null;
+        };
+        EmployeeUserOptionDto: {
+            /** Format: int32 */
+            id: number;
+            username: string;
+            name: string;
+            role: string;
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @description The employee this user is linked to now, if any.
+             */
+            employeeId?: number | null;
+            employeeName?: string | null;
         };
         /** @description A pair-specific rate that overrides the USD bridge: `1 from = rate to`, optionally only for one supplier's products. */
         ExchangeRateDto: {
@@ -15758,6 +15802,44 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listEmployeeUserOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeUserOptionDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

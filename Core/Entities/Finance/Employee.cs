@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Core.Entities.Base;
 using Core.Entities.Sales;
+using Core.Entities.Users;
 
 namespace Core.Entities.Finance;
 
@@ -34,6 +35,12 @@ public class Employee : BaseEntity, IEntityBase<int>
 
     [StringLength(500)]
     public string? Notes { get; set; }
+
+    /// <summary>The app login of this employee (a cashier who sells at the till), or null for staff who never sign in. One user belongs
+    /// to at most one employee.</summary>
+    public int? UserId { get; set; }
+
+    public User? User { get; set; }
 
     public string FullName => $"{FirstName} {LastName}".Trim();
 }

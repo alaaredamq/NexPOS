@@ -36,6 +36,32 @@ public sealed record EmployeeDto
     public required bool IsActive { get; init; }
 
     public string? Notes { get; init; }
+
+    /// <summary>The linked app login (null: this employee does not sign in).</summary>
+    public int? UserId { get; init; }
+
+    public string? Username { get; init; }
+
+    /// <summary>The role of the linked login (Cashier, Manager ...).</summary>
+    public string? UserRole { get; init; }
+}
+
+public sealed record EmployeeUserOptionDto
+{
+    public required int Id { get; init; }
+
+    public required string Username { get; init; }
+
+    public required string Name { get; init; }
+
+    public required string Role { get; init; }
+
+    public required bool IsActive { get; init; }
+
+    /// <summary>The employee this user is linked to now, if any.</summary>
+    public int? EmployeeId { get; init; }
+
+    public string? EmployeeName { get; init; }
 }
 
 public sealed record EmployeeRequest
@@ -63,6 +89,9 @@ public sealed record EmployeeRequest
 
     [StringLength(500)]
     public string? Notes { get; init; }
+
+    /// <summary>The app login to link (a user not linked to another employee); null for none.</summary>
+    public int? UserId { get; init; }
 }
 
 public sealed record EmployeePaymentDto
@@ -217,6 +246,17 @@ public sealed class EmployeesController : ApiControllerBase
         }
     }
 
+    /// <summary>The app's users and the employee each is linked to, to pick an employee's login.</summary>
+    [HttpGet("user-options")]
+    [RequirePermission(PermissionHelper.Permissions.Employees_Manage)]
+    [ProducesResponseType<IReadOnlyList<EmployeeUserOptionDto>>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "listEmployeeUserOptions")]
+    public async Task<IReadOnlyList<EmployeeUserOptionDto>> UserOptions()
+        => (await _employees.UserOptionsAsync()).Select(u => new EmployeeUserOptionDto
+        {
+            Id = u.Id, Username = u.Username, Name = u.Name, Role = u.Role, IsActive = u.IsActive, EmployeeId = u.EmployeeId, EmployeeName = u.EmployeeName,
+        }).ToList();
+
     /// <summary>The employee's pay lines, newest first (<c>month</c>: one month only).</summary>
     [HttpGet("{id:int}/payments")]
     [RequirePermission(PermissionHelper.Permissions.Employees_View)]
@@ -301,7 +341,7 @@ public sealed class EmployeesController : ApiControllerBase
     }
 
     private static EmployeeInput Input(EmployeeRequest r)
-        => new(r.FirstName, r.LastName, r.Phone, r.Position, r.HireDate, r.MonthlySalary, r.CurrencyId, r.IsActive, r.Notes);
+        => new(r.FirstName, r.LastName, r.Phone, r.Position, r.HireDate, r.MonthlySalary, r.CurrencyId, r.IsActive, r.Notes, r.UserId);
 
     private static EmployeeDto ToDto(Employee e) => new()
     {
@@ -317,6 +357,9 @@ public sealed class EmployeesController : ApiControllerBase
         CurrencyNotation = e.Currency?.Notation ?? "",
         IsActive = e.IsActive,
         Notes = e.Notes,
+        UserId = e.UserId,
+        Username = e.User?.Username,
+        UserRole = e.User?.Role?.Name,
     };
 
     private static EmployeePaymentDto ToDto(EmployeePayment p) => new()

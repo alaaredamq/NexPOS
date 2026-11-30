@@ -279,6 +279,9 @@ public class ErpDbContext : DbContext
             entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             entity.Property(e => e.MonthlySalary).HasPrecision(18, 2);
             entity.Ignore(e => e.FullName);
+            // Optional app login; a user is linked to one employee at most (several NULLs are allowed).
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasIndex(e => e.UserId).IsUnique();
         });
 
         modelBuilder.Entity<Core.Entities.Finance.EmployeePayment>(entity =>

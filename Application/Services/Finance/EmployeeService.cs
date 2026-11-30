@@ -11,7 +11,10 @@ namespace Application.Services.Finance;
 
 public sealed record EmployeeInput(
     string FirstName, string LastName, string? Phone, string? Position, DateOnly? HireDate, decimal MonthlySalary, int CurrencyId, bool IsActive,
-    string? Notes);
+    string? Notes, int? UserId = null);
+
+/// <summary>A user that can be linked to an employee, and the employee it is linked to now (if any).</summary>
+public sealed record EmployeeUserOption(int Id, string Username, string Name, string Role, bool IsActive, int? EmployeeId, string? EmployeeName);
 
 /// <param name="Month"><c>yyyy-MM</c>: the salary month it counts for.</param>
 /// <param name="Day">The local day it was paid (not in the future).</param>
@@ -44,6 +47,9 @@ public interface IEmployeeService
 
     Task<Employee?> UpdateAsync(int id, EmployeeInput input, int userId);
 
+    /// <summary>Every user (not deleted) with the employee each is linked to, for picking an employee's app login.</summary>
+    Task<IReadOnlyList<EmployeeUserOption>> UserOptionsAsync();
+
     /// <summary>The employee's pay lines, newest first; <paramref name="month"/> (<c>yyyy-MM</c>) keeps one month.</summary>
     Task<IReadOnlyList<EmployeePayment>?> PaymentsAsync(int employeeId, string? month);
 
@@ -67,12 +73,27 @@ public sealed class EmployeeService(ErpDbContext db, IExpenseService expenses, I
     public const string SalariesCategory = "Salaries";
 
     public async Task<IReadOnlyList<Employee>> ListAsync(bool includeInactive)
-        => await db.Employees.AsNoTracking().Include(e => e.Currency)
+        => await db.Employees.AsNoTracking().Include(e => e.Currency).Include(e => e.User).ThenInclude(u => u!.Role)
             .Where(e => includeInactive || e.IsActive)
             .OrderByDescending(e => e.IsActive).ThenBy(e => e.FirstName).ThenBy(e => e.LastName)
             .ToListAsync();
 
-    public Task<Employee?> GetAsync(int id) => db.Employees.AsNoTracking().Include(e => e.Currency).FirstOrDefaultAsync(e => e.Id == id);
+    public Task<Employee?> GetAsync(int id)
+        => db.Employees.AsNoTracking().Include(e => e.Currency).Include(e => e.User).ThenInclude(u => u!.Role).FirstOrDefaultAsync(e => e.Id == id);
+
+    public async Task<IReadOnlyList<EmployeeUserOption>> UserOptionsAsync()
+    {
+        var users = await db.Users.AsNoTracking().Include(u => u.Role).Where(u => !u.IsDeleted)
+            .OrderByDescending(u => u.IsActive).ThenBy(u => u.Username).ToListAsync();
+        var linked = await db.Employees.AsNoTracking().Where(e => e.UserId != null)
+            .Select(e => new { e.UserId, e.Id, e.FirstName, e.LastName }).ToListAsync();
+        return users.Select(u =>
+        {
+            var e = linked.FirstOrDefault(l => l.UserId == u.Id);
+            return new EmployeeUserOption(u.Id, u.Username, u.GetFullName(), u.Role?.Name ?? "", u.IsActive, e?.Id,
+                e is null ? null : $"{e.FirstName} {e.LastName}".Trim());
+        }).ToList();
+    }
 
     public async Task<Employee> CreateAsync(EmployeeInput input, int userId)
     {
@@ -239,6 +260,17 @@ public sealed class EmployeeService(ErpDbContext db, IExpenseService expenses, I
         employee.CurrencyId = input.CurrencyId;
         employee.IsActive = input.IsActive;
         employee.Notes = Clean(input.Notes, 500);
+
+        if (input.UserId is { } linkUserId && linkUserId != employee.UserId)
+        {
+            if (!await db.Users.AnyAsync(u => u.Id == linkUserId && !u.IsDeleted))
+                throw new EmployeeRuleException("unknown_user", "Pick one of the app's users.");
+            var other = await db.Employees.AsNoTracking().Where(e => e.UserId == linkUserId && e.Id != employee.Id)
+                .Select(e => new { e.FirstName, e.LastName }).FirstOrDefaultAsync();
+            if (other is not null)
+                throw new EmployeeRuleException("user_taken", $"This user is already linked to {$"{other.FirstName} {other.LastName}".Trim()}.");
+        }
+        employee.UserId = input.UserId;
     }
 
     /// <summary>A <c>yyyy-MM</c> month, or a refusal.</summary>

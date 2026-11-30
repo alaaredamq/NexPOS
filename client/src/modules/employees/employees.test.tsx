@@ -40,6 +40,12 @@ function openAt(path: string, ...permissions: string[]) {
     json([{ id: 9, employeeId: 3, type: 'advance', month: '2026-11', amount: 100, paidAt: '2026-11-10T10:00:00Z', expenseId: 40, notes: null, isCancelled: false }])
   api.routes['POST /api/v1/employees/3/payments'] = () => json({ id: 10, employeeId: 3, type: 'salary', month: '2026-11', amount: 500, paidAt: '2026-11-29T10:00:00Z', expenseId: 41, notes: null, isCancelled: false }, 201)
   api.routes['GET /api/v1/pos/currencies'] = () => json([{ id: 1, code: 'USD', name: 'US Dollar', notation: '$', rateToUsd: 1, isDefault: true }])
+  api.routes['GET /api/v1/employees/user-options'] = () =>
+    json([
+      { id: 2, username: 'sara', name: 'Sara Nasr', role: 'Cashier', isActive: true, employeeId: null, employeeName: null },
+      { id: 4, username: 'omar', name: 'Omar Fares', role: 'Cashier', isActive: true, employeeId: 8, employeeName: 'Omar Fares' },
+    ])
+  api.routes['PUT /api/v1/employees/3'] = () => json({ ...employee, userId: 2, username: 'sara', userRole: 'Cashier' })
   api.routes['GET /api/v1/employees/shifts'] = () => json([morning])
   api.routes['GET /api/v1/employees/rota'] = () => json([shiftToday()])
   api.routes['PUT /api/v1/employees/3/rota/' + todayText()] = () => json(shiftToday())
@@ -96,6 +102,23 @@ describe('employees', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deduction' }))
     expect(within(dialog).getByText('Days absent this month: 2')).toBeInTheDocument()
+  })
+})
+
+describe('app login', () => {
+  it("links an employee to a user who is not another employee's login", async () => {
+    open(Permissions.Employees_View, Permissions.Employees_Manage)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog')
+    const select = within(dialog).getByLabelText('App login') as HTMLSelectElement
+    await waitFor(() => expect(select.options).toHaveLength(3))
+    expect(within(select).getByRole('option', { name: /omar.*linked to Omar Fares/ })).toBeDisabled()
+
+    fireEvent.change(select, { target: { value: '2' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.calls.some((c) => c.method === 'PUT' && c.url === '/api/v1/employees/3')).toBe(true))
+    expect(api.calls.find((c) => c.method === 'PUT')!.body).toMatchObject({ userId: 2 })
   })
 })
 
