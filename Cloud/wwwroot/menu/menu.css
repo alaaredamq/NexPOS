@@ -2,7 +2,7 @@
    The shop picks a theme (html[data-theme]): a paper tone, one accent for what the guest can do (add, order, call), and a heading face
    with its own character (a grill's condensed capitals, a bakery's soft serif, a wine bar's high-contrast serif). Everything else is
    shared: Geist for reading, Geist Mono for prices so a column of them lines up by eye.
-   The page opens on the shop (cover photo, logo, open-now, ways to reach it), lists the dishes in the shop's listing style (a class on
+   The page opens on the shop (cover photo, logo, open-now, ways to reach it), lists the items in the shop's listing style (a class on
    <body>: style-compact, -grid, -cards, -classic, -rails; only this file changes how it is laid out), and ends on where to find it.
    The guest's order is drawn as a kitchen ticket (perforated top edge, dashed rules, mono figures): it is what they show to staff. */
 :root{
@@ -149,7 +149,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-l
 /* A name typed in the other language (Arabic on an English menu) keeps its own direction but lines up with the rest. */
 html[dir=ltr] .item h3,html[dir=ltr] .item p{text-align:left}
 html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
-/* The dish's name is the button; its ::after covers the whole item, so a tap anywhere opens it. The add button sits above it. */
+/* The item's name is the button; its ::after covers the whole item, so a tap anywhere opens it. The add button sits above it. */
 .open{all:unset;cursor:pointer}
 .open::after{content:"";position:absolute;inset:0;z-index:1;border-radius:var(--r);transition:background-color .15s}
 .open:focus-visible::after{outline:2px solid var(--accent);outline-offset:2px}
@@ -221,7 +221,7 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
   background-size:calc(50% - 6px) 300px,calc(50% - 6px) 300px;background-position:0 0,100% 0}
 @media (min-width:640px){.style-grid .sec ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
-/* ---- cards: one large picture card per dish; the price sits on the photo ---- */
+/* ---- cards: one large picture card per item; the price sits on the photo ---- */
 .style-cards .sec ul{display:grid;gap:18px}
 .style-cards .item{display:flex;flex-direction:column;background:var(--card);border-radius:24px;overflow:hidden;box-shadow:var(--shadow);--r:24px}
 .style-cards .pic{width:100%;height:auto;aspect-ratio:16/10}
@@ -233,14 +233,14 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-cards .price span{font-size:17px}
 .style-cards .add{width:44px;height:44px;border-radius:15px}
 .style-cards .more{--row:380px;background-image:linear-gradient(to bottom,var(--none) 0 240px,transparent 240px);background-size:100% 380px;background-position:0 0;border-radius:24px}
-/* Two to a row on a wide screen: a dish without a picture gets the same shape as a photo, so the cards beside each other line up. */
+/* Two to a row on a wide screen: an item without a picture gets the same shape as a photo, so the cards beside each other line up. */
 @media (min-width:640px){
   .style-cards .sec ul{grid-template-columns:repeat(2,minmax(0,1fr))}
   .style-cards .more{grid-column:1/-1}
   .style-cards .pic.blank{aspect-ratio:16/10;font-size:64px}
 }
 
-/* ---- classic: a printed menu. No dish pictures; centred headings in the theme's face, name, dotted leader, price.
+/* ---- classic: a printed menu. No item pictures; centred headings in the theme's face, name, dotted leader, price.
    A section picture becomes a round medallion above its heading. On a wide screen the menu sits on a card with a double rule. ---- */
 .style-classic .pic{display:none}
 .style-classic #menu{padding-top:8px}
@@ -369,12 +369,12 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 @keyframes pop-in{from{opacity:0;transform:translateY(18px) scale(.97)}}
 @keyframes pop-out{to{opacity:0;transform:translateY(10px) scale(.98)}}
 
-/* the dish */
+/* the item */
 .d-pic{background:var(--none)}
 .d-pic img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .d-pic .blank{display:grid;place-items:center;aspect-ratio:16/7;font:800 72px/1 var(--display);color:var(--faint)}
-.dish.out .d-pic img{filter:grayscale(1);opacity:.6}
-.dish .grab{background:rgb(255 255 255 / .85)}
+.item-sheet.out .d-pic img{filter:grayscale(1);opacity:.6}
+.item-sheet .grab{background:rgb(255 255 255 / .85)}
 .d-body{padding:20px 20px 12px}
 .d-body h2{font:700 28px/1.08 var(--display);letter-spacing:-.025em;margin:0;padding-inline-end:8px;text-wrap:balance}
 [dir=rtl] .d-body h2{letter-spacing:0;line-height:1.3}

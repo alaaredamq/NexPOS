@@ -1,7 +1,7 @@
 // Filling a shop's online menu from Excel, for the provider only. Three steps in one popup:
 //   1. download the template and choose the filled file (the cloud reads and checks it; nothing is saved),
-//   2. review: the totals, every dish by section, each one editable or removable (every change is checked again by the cloud),
-//   3. confirm, and only then are the dishes added.
+//   2. review: the totals, every item by section, each one editable or removable (every change is checked again by the cloud),
+//   3. confirm, and only then are the items added.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { api, type MenuImportItem, type MenuImportResult, type MenuImportRow } from './api'
@@ -65,16 +65,16 @@ export function MenuImport({ clientId, clientName, editorUrl, onClose }: Props) 
   const add = async () => {
     if (!review) return
     const n = review.added + review.updated
-    const parts = [plural(review.added, 'new dish', 'new dishes')]
+    const parts = [plural(review.added, 'new item', 'new items')]
     if (review.updated) parts.push(`${review.updated} updated`)
     if (review.newSections.length) parts.push(plural(review.newSections.length, 'new section'))
     const ok = await confirm({
-      title: `Add to ${clientName}'s menu?`, yes: `Add ${plural(n, 'dish', 'dishes')}`, danger: false,
+      title: `Add to ${clientName}'s menu?`, yes: `Add ${plural(n, 'item', 'items')}`, danger: false,
       text: parts.join(', ') + '.' + (review.skipped ? ` ${plural(review.skipped, 'row')} with a problem ${review.skipped === 1 ? 'is' : 'are'} left out.` : '')
         + ' They show on the menu at once if it is published.',
     })
     if (!ok) return
-    const r = await run(() => api.importMenuRows(clientId, rows, true), (x) => `${plural(x.added, 'dish', 'dishes')} added, ${x.updated} updated.`)
+    const r = await run(() => api.importMenuRows(clientId, rows, true), (x) => `${plural(x.added, 'item', 'items')} added, ${x.updated} updated.`)
     if (r) { setDone(r); setPhase('done') }
   }
 
@@ -87,7 +87,7 @@ export function MenuImport({ clientId, clientName, editorUrl, onClose }: Props) 
         onKeyDown={(e) => { if (e.key !== 'Escape') return; if (editing !== null) { e.stopPropagation(); setEditing(null) } else close() }}>
         <div className="mi-head">
           <div>
-            <h3 id="mi-title">{phase === 'review' ? 'Review before adding' : phase === 'done' ? 'Dishes added' : 'Import dishes from Excel'}</h3>
+            <h3 id="mi-title">{phase === 'review' ? 'Review before adding' : phase === 'done' ? 'Items added' : 'Import items from Excel'}</h3>
             <p className="muted">{clientName}{phase === 'review' && file ? <> · <span className="mi-name">{file.name}</span></> : null}</p>
           </div>
           <button type="button" className="mi-x" aria-label="Close" onClick={close}><Icon id="x" /></button>
@@ -112,7 +112,7 @@ export function MenuImport({ clientId, clientName, editorUrl, onClose }: Props) 
             <span className="mi-sp" />
             <button type="button" className="btn secondary" onClick={close} disabled={busy}>Cancel</button>
             <button type="button" className="btn" onClick={add} disabled={busy || editing !== null || review.added + review.updated === 0}>
-              {busy ? 'Working…' : review.added + review.updated > 0 ? `Add ${plural(review.added + review.updated, 'dish', 'dishes')}` : 'Nothing to add'}
+              {busy ? 'Working…' : review.added + review.updated > 0 ? `Add ${plural(review.added + review.updated, 'item', 'items')}` : 'Nothing to add'}
             </button>
           </>}
           {phase === 'done' && <>
@@ -141,7 +141,7 @@ function Start({ file, reading, refused, loadingTemplate, onTemplate, onPick }:
         <span className="mi-n">2</span>
         <div>
           <b>Choose the filled file</b>
-          <p className="help">You then see every dish by section, fix or remove any of them, and confirm. Nothing is added before that.</p>
+          <p className="help">You then see every item by section, fix or remove any of them, and confirm. Nothing is added before that.</p>
           <div className="mi-file">
             <button type="button" className="btn sm secondary" onClick={onPick} disabled={reading}><Icon id="upload" />{reading ? 'Reading…' : file ? 'Choose another file' : 'Choose file'}</button>
             {file && <span className="mi-name" title={file.name}>{file.name}</span>}
@@ -165,7 +165,7 @@ type ReviewProps = {
 
 function Review({ review, rows, busy, editing, onlyProblems, setOnlyProblems, onEdit, onSave, onRemove }: ReviewProps) {
   const items = review.items
-  // By section, in the order the file has them; dishes with no section last.
+  // By section, in the order the file has them; items with no section last.
   const groups = useMemo(() => {
     const map = new Map<string, { name: string; items: MenuImportItem[] }>()
     for (const i of items) {
@@ -182,14 +182,14 @@ function Review({ review, rows, busy, editing, onlyProblems, setOnlyProblems, on
 
   return <>
     <div className="mi-sum">
-      <div><b>{items.length}</b><span>{items.length === 1 ? 'dish' : 'dishes'} in the file</span></div>
+      <div><b>{items.length}</b><span>{items.length === 1 ? 'item' : 'items'} in the file</span></div>
       <div><b>{sectionCount}</b><span>{sectionCount === 1 ? 'section' : 'sections'}{review.newSections.length ? ` · ${review.newSections.length} new` : ''}</span></div>
       <div className="good"><b>{review.added + review.updated}</b><span>to add{review.updated ? ` (${plural(review.updated, 'update')})` : ''}</span></div>
       <div className={review.skipped ? 'bad' : ''}><b>{review.skipped}</b><span>with a problem</span></div>
     </div>
 
     {review.skipped > 0 && <div className="mi-bar">
-      <p className="help">Fix a dish with a problem (<Icon id="edit" className="icon mi-inline" />) or remove it; what is left with a problem is not added.</p>
+      <p className="help">Fix an item with a problem (<Icon id="edit" className="icon mi-inline" />) or remove it; what is left with a problem is not added.</p>
       <div className="chips" role="group" aria-label="Show">
         <button type="button" className="chip" aria-pressed={!onlyProblems} onClick={() => setOnlyProblems(false)}>All<span className="n">{items.length}</span></button>
         <button type="button" className="chip" aria-pressed={onlyProblems} onClick={() => setOnlyProblems(true)}>Problems<span className="n">{review.skipped}</span></button>
@@ -204,21 +204,21 @@ function Review({ review, rows, busy, editing, onlyProblems, setOnlyProblems, on
             {g.items.map((i) => editing === i.row
               ? <Editor key={i.row} row={rows.find((r) => r.row === i.row)!} types={review.orderTypes} sections={allSections} busy={busy}
                   onCancel={() => onEdit(null)} onSave={onSave} />
-              : <Dish key={i.row} i={i} types={review.orderTypes} busy={busy} locked={editing !== null} onEdit={() => onEdit(i.row)} onRemove={() => onRemove(i.row)} />)}
+              : <Item key={i.row} i={i} types={review.orderTypes} busy={busy} locked={editing !== null} onEdit={() => onEdit(i.row)} onRemove={() => onRemove(i.row)} />)}
           </ul>
         </section>
       ))}
-      {shown.length === 0 && <p className="muted mi-none">No dish has a problem now.</p>}
+      {shown.length === 0 && <p className="muted mi-none">No item has a problem now.</p>}
     </div>
   </>
 }
 
-function Dish({ i, types, busy, locked, onEdit, onRemove }:
+function Item({ i, types, busy, locked, onEdit, onRemove }:
   { i: MenuImportItem; types: MenuImportResult['orderTypes']; busy: boolean; locked: boolean; onEdit: () => void; onRemove: () => void }) {
   const [tone, label] = STATUS[i.status]
   const badPrice = !i.priceText && i.price.trim()
   return (
-    <li className={'mi-dish ' + i.status}>
+    <li className={'mi-item ' + i.status}>
       <div className="mi-main">
         <b dir="auto">{i.name || <span className="muted">(no name)</span>}</b>
         {i.description && <small dir="auto">{i.description}</small>}

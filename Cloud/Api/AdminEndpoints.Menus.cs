@@ -78,7 +78,7 @@ public static partial class AdminEndpoints
     }
 
     /// <summary>
-    /// Reads an .xlsx of dishes (the body, as is) for the client's menu. <c>apply=false</c> (the default) only checks it: the answer lists
+    /// Reads an .xlsx of items (the body, as is) for the client's menu. <c>apply=false</c> (the default) only checks it: the answer lists
     /// every row as read, with what would happen to it, for the console to review and edit; then the rows go to <see cref="ImportMenuRows"/>.
     /// <c>apply=true</c> saves the good rows straight away (and makes the menu if the client has none).
     /// </summary>

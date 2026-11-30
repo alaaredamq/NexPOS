@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { http } from '@/api/http'
 import type { PosProduct } from '../catalog/api'
 
-/** One dish of an online order, as the cloud priced it. `posProductId` is this shop's product (null for a dish made in the menu editor). */
+/** One item of an online order, as the cloud priced it. `posProductId` is this shop's product (null for an item made in the menu editor). */
 export interface OnlineOrderLine {
   name: string
   quantity: number

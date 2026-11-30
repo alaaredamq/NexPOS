@@ -12,8 +12,8 @@ namespace Cloud.Services;
 /// a Guide sheet with an example, and a hidden Lists sheet feeding the dropdowns.
 /// </para>
 /// <para>
-/// Import reads the same columns. A row whose section and name match a dish already on the menu updates it (empty cells keep what it
-/// has); any other row adds a dish, and a section that does not exist yet is made. A dish that came from the POS keeps its name,
+/// Import reads the same columns. A row whose section and name match an item already on the menu updates it (empty cells keep what it
+/// has); any other row adds an item, and a section that does not exist yet is made. An item that came from the POS keeps its name,
 /// price and section, which the POS owns. The file is checked first (nothing saved) and applied only when asked; a row with a problem
 /// is skipped, the others go in.
 /// </para>
@@ -129,15 +129,15 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
         [
             "How to fill this file",
             "",
-            "• One row per dish, on the Items sheet. Only Name is required, and Price for a new dish.",
+            "• One row per item, on the Items sheet. Only Name is required, and Price for a new item.",
             "• Section: the menu section it goes in (Breakfast, Drinks...). A section that is not on the menu yet is added. Empty = no section.",
             "• Price: a number only, in the menu's currency (" + currency + "). 0 is allowed.",
             types.Count > 0
-                ? "• \"" + TypePricePrefix + "...\" columns: the dish's own price for that order type. Leave empty to follow the type's rule."
-                : "• This menu has no order types (dine in, delivery...). Add them in the menu editor first if dishes need their own price per type.",
-            "• Hidden: Yes keeps the dish off the public menu. Sold out: Yes shows it as sold out. Empty = No.",
-            "• A row with the same Section and Name as a dish already on the menu updates that dish; empty cells keep what it has.",
-            "• Dishes that come from the POS keep their name, price and section: change those on the POS.",
+                ? "• \"" + TypePricePrefix + "...\" columns: the item's own price for that order type. Leave empty to follow the type's rule."
+                : "• This menu has no order types (dine in, delivery...). Add them in the menu editor first if items need their own price per type.",
+            "• Hidden: Yes keeps the item off the public menu. Sold out: Yes shows it as sold out. Empty = No.",
+            "• A row with the same Section and Name as an item already on the menu updates that item; empty cells keep what it has.",
+            "• Items that come from the POS keep their name, price and section: change those on the POS.",
             "• Pictures are added afterwards, in the menu editor.",
             "",
             "Example",
@@ -178,7 +178,7 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
     // ---- import ----
 
     /// <summary>
-    /// One dish as the file gave it, all as text so a review can show and fix exactly what was typed ("cheap", "maybe"). The provider's
+    /// One item as the file gave it, all as text so a review can show and fix exactly what was typed ("cheap", "maybe"). The provider's
     /// console sends these back after editing them. <c>TypePrices</c> is keyed by the order type's id. <c>Row</c> is the file's row number.
     /// </summary>
     public sealed class ImportRow
@@ -233,11 +233,11 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
     /// <summary>The same for rows already read (and perhaps edited in the review): checked again with the same rules, every time.</summary>
     public async Task<Result> ImportAsync(Client client, List<ImportRow> rows, bool apply)
     {
-        if (rows.Count == 0) throw new FileRefused("There are no dishes to import.");
-        if (rows.Count > MaxRows) throw new FileRefused($"There are more than {MaxRows} dishes. Split them into smaller files.");
+        if (rows.Count == 0) throw new FileRefused("There are no items to import.");
+        if (rows.Count > MaxRows) throw new FileRefused($"There are more than {MaxRows} items. Split them into smaller files.");
         if (!apply) return await RunAsync(client, rows, apply: false);
 
-        // New sections are saved before their dishes (a dish knows its section by id), so both go in one transaction. On SQL Server the
+        // New sections are saved before their items (an item knows its section by id), so both go in one transaction. On SQL Server the
         // execution strategy may run the block again after a dropped connection, so each run starts from a clean slate and redoes it all.
         return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
         {
@@ -258,7 +258,7 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
         var sectionByName = sections.GroupBy(s => MenuCatalogMerge.Same(s.Name)).ToDictionary(g => g.Key, g => g.First());
         var items = menu is null ? [] : await db.MenuItems.Where(i => i.MenuId == menu.Id).Include(i => i.Branches).Include(i => i.TypePrices).ToListAsync();
         var known = sections.Select(s => s.Id).ToHashSet();
-        // A dish whose section is gone counts as in no section, as the editor shows it.
+        // An item whose section is gone counts as in no section, as the editor shows it.
         var itemByKey = items.GroupBy(i => Key(i.SectionId is { } sid && known.Contains(sid) ? sid : 0, i.Name)).ToDictionary(g => g.Key, g => g.First());
 
         var currency = menu?.Currency ?? "$";
@@ -303,7 +303,7 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
             var hidden = ReadFlag(row.Hidden, "Hidden", errors);
             var soldOut = ReadFlag(row.SoldOut, "Sold out", errors);
 
-            // Which section, and is the dish on the menu already? A section this import makes has no dishes yet.
+            // Which section, and is the item on the menu already? A section this import makes has no items yet.
             var sectionKey = MenuCatalogMerge.Same(sectionName);
             var isNewSection = sectionName.Length > 0 && !sectionByName.ContainsKey(sectionKey);
             var section = sectionName.Length == 0 ? null : sectionByName.GetValueOrDefault(sectionKey) ?? newSections.GetValueOrDefault(sectionKey);
@@ -311,11 +311,11 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
             MenuItem? existing = null;
             if (name.Length > 0)
             {
-                if (firstRowOf.TryGetValue(fileKey, out var first)) errors.Add($"This dish is on row {first} already.");
+                if (firstRowOf.TryGetValue(fileKey, out var first)) errors.Add($"This item is on row {first} already.");
                 else if (!isNewSection) existing = itemByKey.GetValueOrDefault(Key(section?.Id ?? 0, name));
             }
             if (existing is null && price is null && !errors.Any(e => e.StartsWith("Price", StringComparison.Ordinal)))
-                errors.Add("Price is required for a new dish.");
+                errors.Add("Price is required for a new item.");
 
             var fromPos = existing is { Branches.Count: > 0 };
             var priceText = price is { } pt ? MenuRules.Price(pt, currency) : existing is null ? null : MenuRules.Price(existing.Price, existing.Currency ?? currency);
@@ -360,7 +360,7 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
             {
                 if (fromPos)
                 {
-                    note = "This dish comes from the POS, so its price stays " + MenuRules.Price(existing.Price, existing.Currency ?? currency) + ". Change it on the POS.";
+                    note = "This item comes from the POS, so its price stays " + MenuRules.Price(existing.Price, existing.Currency ?? currency) + ". Change it on the POS.";
                     priceText = MenuRules.Price(existing.Price, existing.Currency ?? currency);
                     Report(row.Row, note, false);
                 }
@@ -497,9 +497,9 @@ public sealed class MenuSpreadsheet(ControlDbContext db, TimeProvider time)
                 var blank = row.Section!.Length == 0 && row.Name!.Length == 0 && row.Description!.Length == 0 && row.Price!.Length == 0 && row.TypePrices is null;
                 if (blank) continue;
                 rows.Add(row);
-                if (rows.Count > MaxRows) throw new FileRefused($"The file has more than {MaxRows} dishes. Split it into smaller files.");
+                if (rows.Count > MaxRows) throw new FileRefused($"The file has more than {MaxRows} items. Split it into smaller files.");
             }
-            if (rows.Count == 0) throw new FileRefused("The Items sheet has no dishes under its header.");
+            if (rows.Count == 0) throw new FileRefused("The Items sheet has no items under its header.");
             return rows;
         }
     }

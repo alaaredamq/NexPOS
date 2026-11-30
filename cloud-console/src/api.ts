@@ -153,7 +153,7 @@ export interface MenuRow {
     fromPos: boolean; currency: string; updatedAtUtc: string
   } | null
 }
-/** A dish as the file gave it, all as text (what was typed), so the review can show and fix it. typePrices: order type id -> price. */
+/** An item as the file gave it, all as text (what was typed), so the review can show and fix it. typePrices: order type id -> price. */
 export interface MenuImportRow {
   row: number; section: string; name: string; description: string; price: string
   typePrices: Record<string, string>; hidden: string; soldOut: string

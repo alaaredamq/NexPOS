@@ -121,7 +121,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
         {
             var menuId = (await db.Menus.SingleAsync(m => m.Slug == "big-menu")).Id;
             for (var n = 1; n <= 150; n++)
-                db.MenuItems.Add(new MenuItem { MenuId = menuId, SectionId = section, Name = $"Dish {n:000}", Price = n, SortOrder = n, IsHidden = n == 149 });
+                db.MenuItems.Add(new MenuItem { MenuId = menuId, SectionId = section, Name = $"Item {n:000}", Price = n, SortOrder = n, IsHidden = n == 149 });
             return await db.SaveChangesAsync();
         });
         await Ok(owner.PutAsJsonAsync("/menu/v1/settings", new { isPublished = true }));
@@ -129,26 +129,26 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
 
         // The page itself carries the first 60, and a placeholder for the rest.
         var html = await anonymous.GetStringAsync("/m/big-menu");
-        Assert.Contains("Dish 060", html);
-        Assert.DoesNotContain("Dish 061", html);
+        Assert.Contains("Item 060", html);
+        Assert.DoesNotContain("Item 061", html);
         Assert.Contains("data-skip=\"60\"", html);
 
         // The rest, a page at a time. The hidden one never shows.
         var page = await Ok(anonymous.GetAsync($"/m/big-menu/items?section={section}&skip=60&take=40"));
-        Assert.Equal("Dish 061", page.GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("Item 061", page.GetProperty("items")[0].GetProperty("name").GetString());
         Assert.True(page.GetProperty("hasMore").GetBoolean());
-        // What the guest's order needs to add a dish and total it, on the page and in each page of items.
-        var dish61 = page.GetProperty("items")[0];
-        Assert.True(dish61.GetProperty("id").GetInt32() > 0);
-        Assert.Equal(61m, dish61.GetProperty("price").GetDecimal());
-        Assert.Equal("$", dish61.GetProperty("currency").GetString());
+        // What the guest's order needs to add an item and total it, on the page and in each page of items.
+        var item61 = page.GetProperty("items")[0];
+        Assert.True(item61.GetProperty("id").GetInt32() > 0);
+        Assert.Equal(61m, item61.GetProperty("price").GetDecimal());
+        Assert.Equal("$", item61.GetProperty("currency").GetString());
         Assert.Matches("data-price=\"60(\\.0+)?\" data-cur=\"\\$\"", html);
         var last = await Ok(anonymous.GetAsync($"/m/big-menu/items?section={section}&skip=140&take=40"));
         Assert.False(last.GetProperty("hasMore").GetBoolean());
-        Assert.DoesNotContain(last.GetProperty("items").EnumerateArray(), i => i.GetProperty("name").GetString() == "Dish 149");
+        Assert.DoesNotContain(last.GetProperty("items").EnumerateArray(), i => i.GetProperty("name").GetString() == "Item 149");
 
         // Search reaches items the page has not loaded.
-        var found = await Ok(anonymous.GetAsync("/m/big-menu/items?q=dish%2014"));
+        var found = await Ok(anonymous.GetAsync("/m/big-menu/items?q=item%2014"));
         Assert.Equal(9, found.GetProperty("items").GetArrayLength()); // 140-148, without the hidden 149
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/m/no-such-menu/items?section=1")).StatusCode);
 
@@ -158,7 +158,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
         var second = first.GetProperty("items")[1].GetProperty("id").GetInt32();
         await Ok(owner.PostAsJsonAsync($"/menu/v1/items/{second}/move", new { direction = -1 }));
         first = await Ok(owner.GetAsync($"/menu/v1/items?section={section}&take=2"));
-        Assert.Equal("Dish 002", first.GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("Item 002", first.GetProperty("items")[0].GetProperty("name").GetString());
     }
 
     [Fact]
@@ -166,13 +166,13 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
     {
         var (_, owner) = await ShopAsync("secretmenu");
         var state = await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Secret Menu" }));
-        await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Hidden dish", price = 1 }));
+        await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Hidden item", price = 1 }));
         var key = new Uri(state.GetProperty("menu").GetProperty("previewUrl").GetString()!).Query.Split('=')[1];
         var anonymous = _cloud.CreateClient();
 
         Assert.Equal(HttpStatusCode.NotFound, (await anonymous.GetAsync("/m/secret-menu/items?section=0")).StatusCode);
         var page = await Ok(anonymous.GetAsync($"/m/secret-menu/items?section=0&preview={key}"));
-        Assert.Equal("Hidden dish", page.GetProperty("items")[0].GetProperty("name").GetString());
+        Assert.Equal("Hidden item", page.GetProperty("items")[0].GetProperty("name").GetString());
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task Each_shop_picks_how_its_dishes_are_listed()
+    public async Task Each_shop_picks_how_its_items_are_listed()
     {
         var (_, owner) = await ShopAsync("styleshop");
         var state = await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Style Shop" }));
@@ -212,7 +212,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
         // Only the known looks; anything else is refused and changes nothing.
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync("/menu/v1/settings", new { listingStyle = "neon" })).StatusCode);
         Assert.Contains("class=\"style-rails\"", await anonymous.GetStringAsync("/m/style-shop"));
-        // A dish without a picture still gets its letter, so picture styles keep their shape.
+        // An item without a picture still gets its letter, so picture styles keep their shape.
         Assert.Contains("<span class=\"pic blank\" aria-hidden=\"true\">T</span>", await anonymous.GetStringAsync("/m/style-shop"));
     }
 
@@ -275,7 +275,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task The_editor_searches_every_section_and_counts_the_dishes_customers_see_without_a_picture()
+    public async Task The_editor_searches_every_section_and_counts_the_items_customers_see_without_a_picture()
     {
         var (_, owner) = await ShopAsync("findshop");
         await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Find Shop" }));
@@ -288,7 +288,7 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
         await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Lemonade", description = "Fresh, with mint", price = 2, sectionId = cold }));
         state = await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Water", price = 0.5m }));
 
-        // Hidden dishes are found too (the editor is where they are shown again); a description counts.
+        // Hidden items are found too (the editor is where they are shown again); a description counts.
         var found = (await Ok(owner.GetAsync("/menu/v1/items?q=tea"))).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()).ToArray();
         Assert.Equal(new[] { "Iced tea", "Mint tea" }, found.Order().ToArray());
         found = (await Ok(owner.GetAsync("/menu/v1/items?q=MINT"))).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("name").GetString()).ToArray();

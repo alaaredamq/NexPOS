@@ -2,7 +2,7 @@ namespace Cloud.Data;
 
 /// <summary>
 /// Used once by the AddMenuBranchesAndOrderTypes migrations (SQLite and SQL Server): moves a menu's single linked branch, and its POS
-/// dishes' products and prices, into MenuBranches and MenuItemBranches. Plain SQL that both databases read.
+/// items' products and prices, into MenuBranches and MenuItemBranches. Plain SQL that both databases read.
 /// </summary>
 internal static class MenuBranchesCopy
 {

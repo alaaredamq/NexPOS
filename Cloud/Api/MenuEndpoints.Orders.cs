@@ -16,7 +16,7 @@ namespace Cloud.Api;
 /// <item>the owner: <c>GET /menu/v1/orders</c>, <c>PUT /menu/v1/orders/{id}</c> to accept, mark ready, done, or turn it down;</item>
 /// <item>the till: <c>GET /api/sync/menu-orders</c> and <c>PUT /api/sync/menu-orders/{id}</c>, for the orders sent to its branch.</item>
 /// </list>
-/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which dishes and how many.
+/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which items and how many.
 /// </summary>
 public static partial class MenuEndpoints
 {

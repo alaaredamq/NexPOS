@@ -48,7 +48,7 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
         return body.Length == 0 ? default : JsonDocument.Parse(body).RootElement.Clone();
     }
 
-    /// <summary>A published hand-made menu with two dishes. Returns its address and the dishes' ids.</summary>
+    /// <summary>A published hand-made menu with two items. Returns its address and the items' ids.</summary>
     private static async Task<(string Slug, int Hummus, int Kafta)> MenuAsync(HttpClient owner, string title, string mode)
     {
         var state = await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title }));
@@ -146,9 +146,9 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
         var state = await Ok(owner.PutAsJsonAsync("/menu/v1/settings", new { orderMode = "pos" }));
         var slug = state.GetProperty("menu").GetProperty("slug").GetString()!;
         var page = await Ok(owner.GetAsync($"/menu/v1/items?section={state.GetProperty("sections").EnumerateArray().Single().GetProperty("id").GetInt32()}"));
-        var dish = page.GetProperty("items").EnumerateArray().Single().GetProperty("id").GetInt32();
+        var itemId = page.GetProperty("items").EnumerateArray().Single().GetProperty("id").GetInt32();
 
-        var sent = await Ok(_cloud.CreateClient().PostAsJsonAsync($"/m/{slug}/orders", new { name = "Maya", place = "Table 2", lines = new[] { new { id = dish, n = 3 } } }));
+        var sent = await Ok(_cloud.CreateClient().PostAsJsonAsync($"/m/{slug}/orders", new { name = "Maya", place = "Table 2", lines = new[] { new { id = itemId, n = 3 } } }));
         Assert.Equal("pos", sent.GetProperty("route").GetString());
 
         var till = _cloud.DeviceClient(site.Token);

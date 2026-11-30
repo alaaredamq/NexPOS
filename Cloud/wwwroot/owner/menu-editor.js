@@ -96,11 +96,11 @@
       os_new: 'New', os_accepted: 'Accepted', os_ready: 'Ready', os_done: 'Done', os_rejected: 'Turned down',
       oAccept: 'Accept', oReady: 'Ready', oDone: 'Done', oReject: 'Turn down', oRejectQ: 'Turn down order #{0}? The customer sees that it was not taken.', oCall: 'Call',
       ago0: 'just now', agoM: '{0} min ago', agoH: '{0} h ago', agoD: '{0} days ago',
-      tabHome: 'Home', tabOrders: 'Orders', tabDishes: 'Items', tabLook: 'Look', tabShop: 'Shop', pages: 'Menu editor', backTo: 'Back to {0}',
+      tabHome: 'Home', tabOrders: 'Orders', tabItems: 'Items', tabLook: 'Look', tabShop: 'Shop', pages: 'Menu editor', backTo: 'Back to {0}',
       needsH: 'Needs you', needOrder: '1 new order is waiting', needOrders: '{0} new orders are waiting', needPics: '{0} items have no picture',
       needHours: 'Opening hours are not set', needContact: 'No phone, WhatsApp or address yet', needEmpty: 'Nothing on the menu yet',
       needPos: 'Waiting for the shop PC to send its products', allSet: 'Nothing needs you right now.',
-      search: 'Search items', searchNone: 'No item matches "{0}".', secsH: 'Sections', addDish: 'Add item', addSec: 'Add section', secShown: 'Shown on the menu',
+      search: 'Search items', searchNone: 'No item matches "{0}".', secsH: 'Sections', addItemBtn: 'Add item', addSec: 'Add section', secShown: 'Shown on the menu',
       picsH: 'Cover and logo', shopSub: 'What customers see about you, and how the menu works.',
       grpSee: 'What customers see', grpOrders: 'Orders', grpSetup: 'Setup', prodH: 'Products and branches',
       notSet: 'Not set', hrEvery: 'Open every day', hrClosedOn: 'Closed {0}', hrRange: '{0} to {1}', otNoneShort: 'None: one price per item',
@@ -164,7 +164,7 @@
       th_basil: 'ريحان', th_basil_d: 'أخضر الأعشاب. منعش ويناسب أي مطبخ.', th_ember: 'جمر', th_ember_d: 'برتقالي المشاوي وخط عريض. برغر ومشاوي وبيتزا.',
       th_saffron: 'زعفران', th_saffron_d: 'ذهبي دافئ وخط ناعم. مخابز وفطور وحلويات.', th_harbor: 'مرفأ', th_harbor_d: 'أزرق البحر وخط نظيف. مأكولات بحرية ومقاهٍ.',
       th_plum: 'برقوق', th_plum_d: 'بنفسجي داكن وخط أنيق. حانات وحلويات وسهرات.', th_charcoal: 'فحم', th_charcoal_d: 'أبيض وأسود وخط راقٍ. مطاعم فاخرة وقهوة.',
-      cover: 'صورة الغلاف', coverP: 'صورة عريضة في أعلى الصفحة: واجهة المحل أو الصالة أو طبق مميز.', chooseCover: 'اختر الغلاف', logoP: 'المربع هو الأفضل.',
+      cover: 'صورة الغلاف', coverP: 'صورة عريضة في أعلى الصفحة: واجهة المحل أو الصالة أو ما تشتهر به.', chooseCover: 'اختر الغلاف', logoP: 'المربع هو الأفضل.',
       ctH: 'التواصل والموقع', ctP: 'تظهر أزراراً في أعلى القائمة وفي "زورونا" في الأسفل. اترك فارغاً ما لا تستخدمه.',
       cAddr: 'العنوان', cMap: 'رابط الخريطة', cMapHint: 'الصق رابط مشاركة من خرائط Google. فارغ = بحث في الخريطة عن العنوان.', cPhone: 'الهاتف',
       cWa: 'رقم واتساب', cWaHint: 'مع رمز البلد. يمكن للزبائن أيضاً إرسال طلبهم إليه.',
@@ -187,11 +187,11 @@
       os_new: 'جديد', os_accepted: 'مقبول', os_ready: 'جاهز', os_done: 'تم', os_rejected: 'مرفوض',
       oAccept: 'قبول', oReady: 'جاهز', oDone: 'تم', oReject: 'رفض', oRejectQ: 'رفض الطلب رقم {0}؟ سيرى الزبون أنه لم يُقبل.', oCall: 'اتصال',
       ago0: 'الآن', agoM: 'قبل {0} د', agoH: 'قبل {0} س', agoD: 'قبل {0} أيام',
-      tabHome: 'الرئيسية', tabOrders: 'الطلبات', tabDishes: 'الأصناف', tabLook: 'الشكل', tabShop: 'المتجر', pages: 'محرر القائمة', backTo: 'العودة إلى {0}',
+      tabHome: 'الرئيسية', tabOrders: 'الطلبات', tabItems: 'الأصناف', tabLook: 'الشكل', tabShop: 'المتجر', pages: 'محرر القائمة', backTo: 'العودة إلى {0}',
       needsH: 'بحاجة إليك', needOrder: 'طلب جديد بالانتظار', needOrders: 'طلبات جديدة بالانتظار: {0}', needPics: 'أصناف بلا صورة: {0}',
       needHours: 'ساعات العمل غير محددة', needContact: 'لا هاتف ولا واتساب ولا عنوان بعد', needEmpty: 'القائمة فارغة بعد',
       needPos: 'بانتظار كمبيوتر المتجر ليرسل المنتجات', allSet: 'لا شيء بحاجة إليك الآن.',
-      search: 'ابحث في الأصناف', searchNone: 'لا صنف يطابق "{0}".', secsH: 'الأقسام', addDish: 'أضف صنفاً', addSec: 'أضف قسماً', secShown: 'ظاهر في القائمة',
+      search: 'ابحث في الأصناف', searchNone: 'لا صنف يطابق "{0}".', secsH: 'الأقسام', addItemBtn: 'أضف صنفاً', addSec: 'أضف قسماً', secShown: 'ظاهر في القائمة',
       picsH: 'الغلاف والشعار', shopSub: 'ما يراه الزبائن عنك، وكيف تعمل القائمة.',
       grpSee: 'ما يراه الزبائن', grpOrders: 'الطلبات', grpSetup: 'الإعداد', prodH: 'المنتجات والفروع',
       notSet: 'غير محدد', hrEvery: 'مفتوح كل يوم', hrClosedOn: 'مغلق: {0}', hrRange: 'من {0} إلى {1}', otNoneShort: 'لا شيء: سعر واحد لكل صنف',
@@ -281,7 +281,7 @@
     return (Q.items || []).filter(byId)[0] || null;
   }
 
-  // ---- searching dishes across every section (the server looks, so it works on menus of any size) ----
+  // ---- searching items across every section (the server looks, so it works on menus of any size) ----
   var Q = { term: '', items: null, timer: 0 };
   function searchNow() {
     var term = Q.term;
@@ -389,17 +389,19 @@
   }
   function setLang() { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.title = t('title') + ' · Coduo POS'; }
 
-  // ---- pages: five tabs (#home, #orders, #dishes, #look, #shop), a page per section (#dishes/12) and per shop setting (#shop/hours) ----
-  var TABS = ['home', 'orders', 'dishes', 'look', 'shop'];
-  var TAB_ICON = { home: 'home', orders: 'receipt', dishes: 'list', look: 'palette', shop: 'store' };
-  var TAB_LABEL = { home: 'tabHome', orders: 'tabOrders', dishes: 'tabDishes', look: 'tabLook', shop: 'tabShop' };
+  // ---- pages: five tabs (#home, #orders, #items, #look, #shop), a page per section (#items/12) and per shop setting (#shop/hours) ----
+  var TABS = ['home', 'orders', 'items', 'look', 'shop'];
+  var TAB_ICON = { home: 'home', orders: 'receipt', items: 'list', look: 'palette', shop: 'store' };
+  var TAB_LABEL = { home: 'tabHome', orders: 'tabOrders', items: 'tabItems', look: 'tabLook', shop: 'tabShop' };
   var SHOP_PAGES = ['contact', 'hours', 'details', 'taking', 'types', 'products'];
   var WIDE = window.matchMedia ? matchMedia('(min-width:1280px)') : { matches: false };
 
   function route() {
     var parts = (location.hash || '').replace(/^#\/?/, '').split('/');
+    // The items tab used to be #dishes: old links and bookmarks still land on it.
+    if (parts[0] === 'dishes') { parts[0] = 'items'; history.replaceState(null, '', '#' + parts.join('/')); }
     var tab = TABS.indexOf(parts[0]) > -1 ? parts[0] : 'home', sub = parts[1] || '';
-    var ok = tab === 'dishes' ? sub === '' || (sub === '0' ? S.looseCount > 0 : !!secById(+sub))
+    var ok = tab === 'items' ? sub === '' || (sub === '0' ? S.looseCount > 0 : !!secById(+sub))
       : tab === 'shop' ? sub === '' || SHOP_PAGES.indexOf(sub) > -1 : sub === '';
     // A page that is gone (a deleted section, an old link) opens its tab instead.
     if (!ok) { sub = ''; history.replaceState(null, '', '#' + tab); }
@@ -455,7 +457,7 @@
       '<h1 tabindex="-1" dir="auto">' + esc(title) + '</h1><span class="sp"></span>' + (actions || '') + (back ? '' : langHtml()) + '</header>';
   }
   function saveBar(form) { return '<div class="savebar"><button class="btn pri" form="' + form + '">' + t('save') + '</button></div>'; }
-  function fab(section) { return '<button type="button" class="btn pri fab" data-additem="' + section + '">' + ic('plus') + t('addDish') + '</button>'; }
+  function fab(section) { return '<button type="button" class="btn pri fab" data-additem="' + section + '">' + ic('plus') + t('addItemBtn') + '</button>'; }
   function lrow(href, icon, title, value, tone) {
     return '<li><a class="lrow" href="#' + href + '"><span class="li">' + ic(icon) + '</span><span class="lt"><b>' + esc(title) + '</b>' +
       (value ? '<span' + (tone ? ' class="' + tone + '"' : '') + ' dir="auto">' + esc(value) + '</span>' : '') + '</span>' + ic('next', 'flip') + '</a></li>';
@@ -464,7 +466,7 @@
   function pageHtml(r) {
     switch (r.tab) {
       case 'orders': return ordersPage();
-      case 'dishes': return r.sub !== '' ? sectionPage(+r.sub) : dishesPage();
+      case 'items': return r.sub !== '' ? sectionPage(+r.sub) : itemsPage();
       case 'look': return lookPage();
       case 'shop': return r.sub ? shopPage(r.sub) : shopHome();
       default: return homePage();
@@ -531,8 +533,8 @@
     if (S.online && !S.online.menuLive) rows.push(row('', 'clock', 'bad', t('needOff')));
     else if (S.online && S.online.state === 'Grace') rows.push(row('', 'clock', 'warn', t('needGrace', day(S.online.graceEndsAtUtc))));
     if (fresh) rows.push(row('orders', 'receipt', 'bad', fresh === 1 ? t('needOrder') : t('needOrders', fresh)));
-    if (!S.sections.length && !S.looseCount) rows.push(row('dishes', 'list', 'warn', t('needEmpty')));
-    if (S.noPictureCount) rows.push(row('dishes', 'photo', 'warn', t('needPics', S.noPictureCount)));
+    if (!S.sections.length && !S.looseCount) rows.push(row('items', 'list', 'warn', t('needEmpty')));
+    if (S.noPictureCount) rows.push(row('items', 'photo', 'warn', t('needPics', S.noPictureCount)));
     if (!m.hours) rows.push(row('shop/hours', 'clock', 'warn', t('needHours')));
     if (!m.phone && !m.whatsApp && !m.address) rows.push(row('shop/contact', 'pin', 'warn', t('needContact')));
     if ((S.branches || []).some(function (b) { return !b.catalogAtUtc; })) rows.push(row('shop/products', 'link', 'info', t('needPos')));
@@ -633,14 +635,14 @@
     ids[i] = ids[j]; ids[j] = id;
     act(api('PUT', '/order', { types: ids }));
   }
-  /** The price a type gives a dish by its rule (shown as the hint where the dish has no price of its own). */
+  /** The price a type gives an item by its rule (shown as the hint where the item has no price of its own). */
   function byRule(price, ty) {
     var p = +price || 0;
     var v = ty.adjust === 'percent' ? Math.round(p * (1 + ty.adjustValue / 100) * 100) / 100 : ty.adjust === 'amount' ? p + ty.adjustValue : p;
     return Math.max(0, Math.round(v * 100) / 100);
   }
 
-  // ---- how dishes are listed: picture cards that behave as radio buttons (real radios underneath, so keys and screen readers work) ----
+  // ---- how items are listed: picture cards that behave as radio buttons (real radios underneath, so keys and screen readers work) ----
   var STYLES = ['compact', 'grid', 'cards', 'classic', 'rails'];
   function mini(style) {
     var line = function (w) { return '<i class="ln" style="width:' + w + '%"></i>'; };
@@ -754,7 +756,7 @@
     } catch (e) { }
   }
 
-  // ---- the look: colours and lettering, cover and logo, how dishes are listed ----
+  // ---- the look: colours and lettering, cover and logo, how items are listed ----
   var THEMES = ['basil', 'ember', 'saffron', 'harbor', 'plum', 'charcoal'];
   function lookPage() {
     var m = S.menu, current = m.listingStyle || 'compact', theme = m.theme || 'basil';
@@ -1033,10 +1035,10 @@
   function secThumb(s) {
     return '<span class="li sth">' + (s && s.imageUrl ? '<img src="' + esc(s.imageUrl) + '" alt="" loading="lazy">' : esc(((s ? s.name : t('noSection')) || '?').trim().charAt(0).toUpperCase())) + '</span>';
   }
-  /** Dishes: a search over every dish, then the sections; each opens its own page. */
-  function dishesPage() {
+  /** Items: a search over every item, then the sections; each opens its own page. */
+  function itemsPage() {
     var secs = S.sections;
-    var h = head(t('tabDishes'), null, '<button type="button" class="btn pri addbtn" data-additem="">' + ic('plus') + t('addDish') + '</button>') +
+    var h = head(t('tabItems'), null, '<button type="button" class="btn pri addbtn" data-additem="">' + ic('plus') + t('addItemBtn') + '</button>') +
       '<div class="search">' + ic('search') + '<input type="search" id="dq" enterkeyhint="search" autocomplete="off" placeholder="' + esc(t('search')) + '" aria-label="' + esc(t('search')) + '" value="' + esc(Q.term) + '"></div>' +
       '<div id="dres" hidden></div><section class="group" id="dsecs"><div class="gh"><h2>' + t('secsH') + '</h2>' +
       '<button type="button" class="btn sm" id="addsec">' + ic('plus') + t('addSec') + '</button></div>' +
@@ -1044,18 +1046,18 @@
     if (!secs.length && !S.looseCount) h += '<section class="card empty"><p>' + (S.menu.linkedSiteId ? t('emptyLinked') : t('emptyMenu')) + '</p></section>';
     else h += '<ul class="list">' + secs.map(function (s, si) {
       // Only "Hidden" is marked here: nearly every section of a POS menu is from the POS, so that is said once, on the section's page.
-      return '<li class="srow"><a class="lrow" href="#dishes/' + s.id + '">' + secThumb(s) + '<span class="lt"><b dir="auto">' + esc(s.name) + '</b>' +
+      return '<li class="srow"><a class="lrow" href="#items/' + s.id + '">' + secThumb(s) + '<span class="lt"><b dir="auto">' + esc(s.name) + '</b>' +
         '<span>' + t('nItems', s.itemCount) + (s.isHidden ? ' · ' + t('hidden') : '') + '</span></span>' + ic('next', 'flip') + '</a>' +
         (fixedOrder(s.linked) ? '' : '<span class="mvs"><button type="button" class="btn icon" data-smv="' + s.id + '" data-dir="-1" aria-label="' + t('up') + ': ' + esc(s.name) + '"' + (si === 0 ? ' disabled' : '') + '>' + ic('up') + '</button>' +
           '<button type="button" class="btn icon" data-smv="' + s.id + '" data-dir="1" aria-label="' + t('down') + ': ' + esc(s.name) + '"' + (si === secs.length - 1 ? ' disabled' : '') + '>' + ic('down') + '</button></span>') + '</li>';
-    }).join('') + (S.looseCount ? '<li class="srow"><a class="lrow" href="#dishes/0">' + secThumb(null) + '<span class="lt"><b>' + t('noSection') + '</b><span>' + t('nItems', S.looseCount) + '</span></span>' + ic('next', 'flip') + '</a></li>' : '') + '</ul>';
+    }).join('') + (S.looseCount ? '<li class="srow"><a class="lrow" href="#items/0">' + secThumb(null) + '<span class="lt"><b>' + t('noSection') + '</b><span>' + t('nItems', S.looseCount) + '</span></span>' + ic('next', 'flip') + '</a></li>' : '') + '</ul>';
     return h + '</section>' + fab('');
   }
-  /** One section: chips to jump to the others, its picture, line and switch, then its dishes a page at a time. */
+  /** One section: chips to jump to the others, its picture, line and switch, then its items a page at a time. */
   function sectionPage(id) {
     var s = id ? secById(id) : null, count = s ? s.itemCount : S.looseCount;
-    var chip = function (key, name) { return '<a href="#dishes/' + key + '" dir="auto"' + (key === id ? ' aria-current="page"' : '') + '>' + esc(name) + '</a>'; };
-    var h = head(s ? s.name : t('noSection'), ['dishes', t('tabDishes')], '<button type="button" class="btn pri addbtn" data-additem="' + id + '">' + ic('plus') + t('addDish') + '</button>') +
+    var chip = function (key, name) { return '<a href="#items/' + key + '" dir="auto"' + (key === id ? ' aria-current="page"' : '') + '>' + esc(name) + '</a>'; };
+    var h = head(s ? s.name : t('noSection'), ['items', t('tabItems')], '<button type="button" class="btn pri addbtn" data-additem="' + id + '">' + ic('plus') + t('addItemBtn') + '</button>') +
       '<nav class="chips" aria-label="' + esc(t('secsH')) + '">' + S.sections.map(function (x) { return chip(x.id, x.name); }).join('') + (S.looseCount ? chip(0, t('noSection')) : '') + '</nav>';
     if (s)
       h += '<section class="card secsum"><button type="button" class="th sth" data-spic="' + s.id + '" aria-label="' + esc(t('secPic') + ': ' + s.name) + '">' +
@@ -1165,7 +1167,7 @@
     each('data-sren', function (id) { sectionDialog(secById(id)); });
     each('data-sdel', function (id) {
       var s = secById(id);
-      if (confirm(t('delSecQ', s.name))) actItems(api('DELETE', '/sections/' + id)).then(function () { if (location.hash === '#dishes/' + id) location.hash = '#dishes'; }, function () {});
+      if (confirm(t('delSecQ', s.name))) actItems(api('DELETE', '/sections/' + id)).then(function () { if (location.hash === '#items/' + id) location.hash = '#items'; }, function () {});
     });
     on('#sec-shown', 'change', function (e) { var id = +location.hash.split('/')[1]; act(api('PUT', '/sections/' + id, { isHidden: !e.target.checked })); });
     on('#addsec', 'click', function () { sectionDialog(null); });
@@ -1188,7 +1190,7 @@
     if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center' });
     window.scrollTo(0, 0);
   }
-  /** Dish rows: picture, edit, order, and loading more. Used for a section's page and for search results. */
+  /** Item rows: picture, edit, order, and loading more. Used for a section's page and for search results. */
   function bindItems(root) {
     if (!root) return;
     var all = function (attr, fn) { root.querySelectorAll('[' + attr + ']').forEach(function (b) { b.addEventListener('click', function () { fn(+b.getAttribute(attr), b); }); }); };
@@ -1267,7 +1269,7 @@
       });
   }
 
-  /** A dish. A new one goes in <paramref name="inSection"/> (0 = no section) when given, else in the last section. */
+  /** An item. A new one goes in <paramref name="inSection"/> (0 = no section) when given, else in the last section. */
   function itemDialog(i, inSection) {
     var linked = i && i.linked, pending = null, m = S.menu;
     var want = i ? i.sectionId || 0 : inSection != null ? inSection : S.sections.length ? S.sections[S.sections.length - 1].id : 0;
@@ -1281,7 +1283,7 @@
       '<div class="f"><label for="d-p">' + t('iPrice') + '</label><input id="d-p" inputmode="decimal" dir="ltr" required' + (linked ? ' readonly' : '') + ' value="' + esc(i ? i.price : '') + '"></div>' +
       '<div class="f"><label for="d-c">' + t('iCur') + '</label><input id="d-c" maxlength="10" dir="ltr"' + (linked ? ' readonly' : '') + ' value="' + esc(i ? i.currency || '' : '') + '" placeholder="' + esc(m.currency) + '"><span class="hint">' + esc(t('iCurHint', m.currency || '-')) + '</span></div>' +
       (linked ? '' : '<div class="f full"><label for="d-s">' + t('iSec') + '</label><select id="d-s">' + secOpts + '</select></div>') +
-      // Where a POS dish is sold and at what price (read-only: the branches' POS set them).
+      // Where a POS item is sold and at what price (read-only: the branches' POS set them).
       (i && i.branches && i.branches.length > 1 ? '<div class="f full"><label>' + t('brPrices') + '</label><ul class="brprices">' +
         i.branches.map(function (b) { return '<li><span>' + esc(b.name) + '</span><b dir="ltr">' + esc(b.priceText) + '</b></li>'; }).join('') + '</ul></div>' : '') +
       // Its own price per order type; empty = the type's rule.

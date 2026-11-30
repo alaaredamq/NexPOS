@@ -30,7 +30,7 @@ interface Asking {
 }
 
 /**
- * Orders guests sent from the online menu to this till. "Load into sale" puts the dishes on the cart (the till's own products and
+ * Orders guests sent from the online menu to this till. "Load into sale" puts the items on the cart (the till's own products and
  * prices, through the normal add path, so weighed products still ask for the amount) and tells the guest it was accepted. The cashier
  * then takes payment as usual, and marks the order ready and done so the guest's phone follows.
  * An order with a phone asks who it is for first: a POS customer with that number is suggested (the guest typed the number and nobody

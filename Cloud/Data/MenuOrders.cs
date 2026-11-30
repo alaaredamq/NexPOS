@@ -59,14 +59,14 @@ public class MenuOrder
     public List<MenuOrderLine> Lines { get; set; } = [];
 }
 
-/// <summary>One dish of an order, with its name and price as they were when it was ordered.</summary>
+/// <summary>One item of an order, with its name and price as they were when it was ordered.</summary>
 public class MenuOrderLine
 {
     public int Id { get; set; }
     public int OrderId { get; set; }
     public MenuOrder Order { get; set; } = null!;
     public int? MenuItemId { get; set; }
-    /// <summary>The product at the order's branch POS, so the till can ring it up; null for a hand-made dish.</summary>
+    /// <summary>The product at the order's branch POS, so the till can ring it up; null for a hand-made item.</summary>
     public int? PosProductId { get; set; }
     public string Name { get; set; } = "";
     public int Quantity { get; set; }

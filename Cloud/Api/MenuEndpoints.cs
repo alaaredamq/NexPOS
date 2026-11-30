@@ -100,7 +100,7 @@ public static partial class MenuEndpoints
         {
             items = rows.Take(size).Select(i => (Item: i, At: MenuRules.PriceAt(i, site, context.Type, menu.Currency))).Select(x => new
             {
-                // id, price and currency let the page add the dish to the guest's order and total it.
+                // id, price and currency let the page add the item to the guest's order and total it.
                 id = x.Item.Id,
                 price = x.At.Price,
                 currency = x.At.Currency,
@@ -204,7 +204,7 @@ public static partial class MenuEndpoints
             .ToList();
         var known = sections.Select(s => s.id).ToHashSet();
         var looseCount = counts.Where(c => c.Key is null || !known.Contains(c.Key.Value)).Sum(c => c.Count);
-        // For the editor's home page: dishes customers see with no picture yet.
+        // For the editor's home page: items customers see with no picture yet.
         var noPictureCount = await db.MenuItems.CountAsync(i => i.MenuId == menu.Id && !i.IsHidden && i.ImageFile == null);
         var branches = (await db.MenuBranches.Where(b => b.MenuId == menu.Id).OrderBy(b => b.SortOrder).ThenBy(b => b.Id)
             .Select(b => new { b.SiteId, b.Slug, b.Site.Name, b.CatalogAt, b.PosArranged, b.Address, b.MapUrl, b.Phone, b.Hours }).ToListAsync())
@@ -280,7 +280,7 @@ public static partial class MenuEndpoints
         price = i.Price, currency = i.Currency, priceText = MenuRules.Price(i.Price, i.Currency ?? menu.Currency),
         imageUrl = i.ImageFile is null ? null : "/m/img/" + i.ImageFile,
         isHidden = i.IsHidden, isSoldOut = i.IsSoldOut, linked = i.Branches.Count > 0,
-        // Where it is sold and at what price (POS dishes), and its own prices per order type.
+        // Where it is sold and at what price (POS items), and its own prices per order type.
         branches = i.Branches.Where(r => branchNames.ContainsKey(r.SiteId)).OrderBy(r => branchNames[r.SiteId])
             .Select(r => new { siteId = r.SiteId, name = branchNames[r.SiteId], priceText = MenuRules.Price(r.Price, r.Currency ?? menu.Currency) }),
         typePrices = i.TypePrices.ToDictionary(p => p.OrderTypeId.ToString(System.Globalization.CultureInfo.InvariantCulture), p => p.Price),
@@ -471,7 +471,7 @@ public static partial class MenuEndpoints
 
     /// <summary>
     /// Makes <paramref name="wanted"/> the menu's branches, in that order. A branch taken off loses its prices (what only it sold stays,
-    /// as hand-made dishes); a new one sends its list at its shop PC's next check-in. When the main branch changes, every branch sends
+    /// as hand-made items); a new one sends its list at its shop PC's next check-in. When the main branch changes, every branch sends
     /// again so the new main one takes over names and places.
     /// </summary>
     private static async Task SetBranchesAsync(ControlDbContext db, MenuCatalogMerge merge, Menu menu, List<Guid> wanted)
@@ -785,7 +785,7 @@ public static partial class MenuEndpoints
     }
 
     /// <summary>
-    /// A dish's own prices per order type: <c>{"typeId": price}</c>; null (or a type left out of the map) keeps the type's own rule.
+    /// An item's own prices per order type: <c>{"typeId": price}</c>; null (or a type left out of the map) keeps the type's own rule.
     /// Only the types named are touched.
     /// </summary>
     private static async Task<IResult?> SetTypePricesAsync(ControlDbContext db, Menu menu, MenuItem item, Dictionary<string, decimal?> prices)

@@ -13,7 +13,7 @@ public sealed class SiteRemoval(ControlDbContext db, MirrorStore mirrors, MenuCa
     {
         if (siteIds.Count == 0) return;
 
-        // A menu that a removed branch filled loses that branch's prices; what only it sold stays, as hand-made dishes.
+        // A menu that a removed branch filled loses that branch's prices; what only it sold stays, as hand-made items.
         foreach (var link in await db.MenuBranches.Include(b => b.Menu).Where(b => siteIds.Contains(b.SiteId)).ToListAsync())
             await menus.DetachAsync(link.Menu, link.SiteId);
 

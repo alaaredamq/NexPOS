@@ -67,7 +67,7 @@ public class MenuOnlyClientTests
         return http;
     }
 
-    /// <summary>A published menu with one dish, made by the owner; its slug.</summary>
+    /// <summary>A published menu with one item, made by the owner; its slug.</summary>
     private static async Task<string> PublishedMenuAsync(HttpClient owner, string title)
     {
         var state = await JsonAsync(await owner.PostAsJsonAsync("/menu/v1/editor", new { title }));
