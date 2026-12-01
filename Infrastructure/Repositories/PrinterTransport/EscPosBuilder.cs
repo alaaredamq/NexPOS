@@ -266,7 +266,7 @@ public class EscPosBuilder : IEscPosBuilder
             if (vat.VatLbp is { } lbp && receipt.Currency?.Code != "LBP")
                 Row("VAT in LBP:", $"{lbp.ToString("N0", Inv)} LBP");
             if (vat.HasZeroRated || vat.HasExempt)
-                Centered(string.Join(", ", new[] { vat.HasZeroRated ? "Z = zero-rated" : null, vat.HasExempt ? "E = exempt" : null }.Where(s => s != null)));
+                Centered(string.Join(", ", new[] { vat.HasZeroRated ? "Z = zero-rated" : null, vat.HasExempt ? "E = no VAT" : null }.Where(s => s != null)));
             Centered("Prices include VAT");
         }
 

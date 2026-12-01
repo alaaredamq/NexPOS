@@ -94,7 +94,7 @@
   "VatAtRate": "VAT {{rate}}%",
   "VatIncluded": "incl. VAT",
   "VatIncludedAtRate": "incl. VAT {{rate}}%",
-  "VatMarkE": "E = exempt",
+  "VatMarkE": "E = no VAT",
   "VatMarkZ": "Z = zero-rated",
   "VatModeAdded": "Added on top (costs exclude VAT)",
   "VatModeIncluded": "Included in the costs",
