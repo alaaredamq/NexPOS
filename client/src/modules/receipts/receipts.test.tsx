@@ -245,7 +245,7 @@ describe('receipt details', () => {
     expect(screen.getByText(/^VAT .*11/)).toBeInTheDocument()
     expect(screen.getByText(/143,200 LBP/)).toBeInTheDocument()
     expect(screen.getByText('123456-601')).toBeInTheDocument()
-    expect(screen.getByText('E')).toHaveAttribute('title', 'E = exempt')
+    expect(screen.getByText('E')).toHaveAttribute('title', 'E = no VAT')
     expect(screen.getByText(/Prices include VAT/)).toBeInTheDocument()
     expect(screen.queryByText('Tax')).not.toBeInTheDocument()
   })

@@ -35,7 +35,7 @@ public sealed class ReceiptVatPrintTests
         Assert.Matches(@"Total excl\. VAT:\s+\$14\.45", text);
         Assert.Matches(@"VAT 11%:\s+\$1\.10", text);
         Assert.Matches(@"VAT in LBP:\s+98,450 LBP", text);
-        Assert.Contains("E = exempt", text);
+        Assert.Contains("E = no VAT", text);
         Assert.Contains("Prices include VAT", text);
         Assert.DoesNotContain("Tax:", text);
         Assert.DoesNotContain("Adjustment", text);

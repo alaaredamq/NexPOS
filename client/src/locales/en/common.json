@@ -1034,7 +1034,7 @@
   "Validate": "Validate",
   "ValidateAll": "Validate All",
   "Vat_CategoryHint": "The category's products follow this unless a product sets its own. Used only when the shop is registered for VAT.",
-  "Vat_Exempt": "Exempt",
+  "Vat_Exempt": "No VAT (left out of the VAT return)",
   "Vat_Label": "VAT",
   "Vat_SameAsCategory": "Same as category",
   "Vat_SameAsCategoryIs": "Same as category ({{value}})",

@@ -136,7 +136,7 @@
   "details.vatAtRate": "الضريبة {{rate}}",
   "details.vatInLbp": "الضريبة بالليرة اللبنانية",
   "details.vatIncluded": "منها ضريبة",
-  "details.vatMarkE": "E = معفى",
+  "details.vatMarkE": "E = بدون ضريبة",
   "details.vatMarkZ": "Z = خاضع بنسبة صفر",
   "details.vatNumber": "الرقم الضريبي",
   "details.view": "العرض",

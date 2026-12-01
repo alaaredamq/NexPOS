@@ -106,7 +106,7 @@
   "Vat_Description": "VAT collected on sales minus VAT paid on purchases. LBP amounts use the rate saved with each sale and purchase on its own day.",
   "Vat_Documents": "Documents",
   "Vat_Due": "VAT to pay",
-  "Vat_Exempt": "Exempt",
+  "Vat_Exempt": "No VAT",
   "Vat_Expenses": "Expenses",
   "Vat_ExportCsv": "Export for accountant (CSV)",
   "Vat_Input": "VAT on purchases & expenses",

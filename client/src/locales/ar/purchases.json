@@ -94,7 +94,7 @@
   "VatAtRate": "الضريبة {{rate}}%",
   "VatIncluded": "منها ضريبة",
   "VatIncludedAtRate": "منها ضريبة {{rate}}%",
-  "VatMarkE": "E = معفى",
+  "VatMarkE": "E = بدون ضريبة",
   "VatMarkZ": "Z = خاضع بنسبة صفر",
   "VatModeAdded": "مضافة فوق الأسعار (الكلفة دون ضريبة)",
   "VatModeIncluded": "مشمولة في الكلفة",

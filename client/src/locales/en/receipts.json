@@ -136,7 +136,7 @@
   "details.vatAtRate": "VAT {{rate}}",
   "details.vatInLbp": "VAT in LBP",
   "details.vatIncluded": "VAT incl.",
-  "details.vatMarkE": "E = exempt",
+  "details.vatMarkE": "E = no VAT",
   "details.vatMarkZ": "Z = zero-rated",
   "details.vatNumber": "VAT No.",
   "details.view": "View",

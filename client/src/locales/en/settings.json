@@ -130,7 +130,7 @@
   "TaxIdHint": "VAT/Tax registration number",
   "TillPreferenceSaved": "Saved for this computer",
   "TillThisComputer": "Till (this computer only)",
-  "VatPricesInclude": "Selling prices include VAT: the total a customer pays does not change. Mark exempt or zero-rated products on their category or on the product itself.",
+  "VatPricesInclude": "Selling prices include VAT: the total a customer pays does not change. Mark no-VAT or zero-rated products on their category or on the product itself.",
   "VatRate": "VAT rate",
   "VatRateRange": "Enter a rate between 0 and 100.",
   "VatRegistered": "The shop is registered for VAT",
