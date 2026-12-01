@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Core.Entities.Base;
+using Core.Entities.Finance;
+using Core.Entities.Sales;
 
 namespace Core.Entities.Products;
 
@@ -10,9 +12,20 @@ public enum DonationStatus
     Cancelled = 1,
 }
 
+/// <summary>What was given.</summary>
+public enum DonationKind
+{
+    /// <summary>Products out of stock (the <see cref="Donation.Items"/>).</summary>
+    Goods = 0,
+
+    /// <summary>An amount of money (<see cref="Donation.Amount"/> in <see cref="Donation.CurrencyId"/>); no stock moves.</summary>
+    Money = 1,
+}
+
 /// <summary>
-/// Goods the shop gives away: stock goes out with no sale and no money, so it is not in the sales, the VAT or the drawer. Each line keeps
-/// what the goods cost, so the shop knows the value it gave.
+/// What the shop gives away: goods (stock goes out with no sale and no money, so it is not in the sales, the VAT or the drawer; each line
+/// keeps what the goods cost, so the shop knows the value it gave) or an amount of money (taken from the drawer or the Whish wallet, or
+/// recorded only).
 /// </summary>
 public class Donation : BaseEntity, IEntityBase<int>
 {
@@ -26,8 +39,26 @@ public class Donation : BaseEntity, IEntityBase<int>
     [StringLength(500)]
     public string? Notes { get; set; }
 
-    /// <summary>What the goods cost, in the shop's main currency at the day's rates.</summary>
+    public DonationKind Kind { get; set; } = DonationKind.Goods;
+
+    /// <summary>What the goods cost, or the money given, in the shop's main currency at the day's rates.</summary>
     public decimal TotalCost { get; set; }
+
+    /// <summary>The money given, in <see cref="CurrencyId"/> (<see cref="DonationKind.Money"/> only).</summary>
+    public decimal? Amount { get; set; }
+
+    public int? CurrencyId { get; set; }
+
+    public Currency? Currency { get; set; }
+
+    /// <summary>Where the money came from (<see cref="DonationKind.Money"/> only).</summary>
+    public ExpensePaidFrom? PaidFrom { get; set; }
+
+    /// <summary>The cash drop that took the money out of the drawer (<see cref="ExpensePaidFrom.Drawer"/>).</summary>
+    public int? CashDropId { get; set; }
+
+    /// <summary>The Whish wallet row of the payment (<see cref="ExpensePaidFrom.Whish"/>).</summary>
+    public int? WalletTransactionId { get; set; }
 
     public int UserId { get; set; }
 

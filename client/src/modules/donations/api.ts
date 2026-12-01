@@ -5,11 +5,20 @@ import { http } from '@/api/http'
 type Schemas = components['schemas']
 export type Donation = Schemas['DonationDto']
 export type DonationRequest = Schemas['DonationRequest']
+export type DonationOptions = Schemas['DonationOptionsDto']
+export type DonationKind = 'goods' | 'money'
+export type DonationPaidFrom = 'drawer' | 'whish' | 'bank' | 'other'
+export const PAID_FROM: readonly DonationPaidFrom[] = ['drawer', 'whish', 'bank', 'other']
 
 const root = ['donations'] as const
 
 export function useDonations() {
   return useQuery({ queryKey: [...root, 'list'], queryFn: ({ signal }) => http.get<Donation[]>('/donations', { signal }) })
+}
+
+/** Currencies and whether a Whish wallet is set up, for the money form. */
+export function useDonationOptions(enabled = true) {
+  return useQuery({ queryKey: [...root, 'options'], queryFn: ({ signal }) => http.get<DonationOptions>('/donations/options', { signal }), enabled })
 }
 
 export function useCreateDonation() {

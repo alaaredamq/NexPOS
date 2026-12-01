@@ -96,4 +96,58 @@ public sealed class DonationsApiTests : CatalogApiTestBase
         Assert.Equal(HttpStatusCode.Forbidden,
             (await cashier.SendAsync(Json(HttpMethod.Post, "/api/v1/donations", new { lines = new[] { new { productId = product, quantity = 1m } } }))).StatusCode);
     }
+
+    private static async Task<JsonElement?> OpenDrawer(HttpClient client)
+    {
+        var current = (await Body(await client.GetAsync("/api/v1/cash-drawer/current"))).GetProperty("session");
+        return current.ValueKind == JsonValueKind.Null ? null : current;
+    }
+
+    private static async Task CloseDrawer(HttpClient admin)
+    {
+        if (await OpenDrawer(admin) is { } open)
+            Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/cash-drawer/sessions/{open.GetProperty("id").GetInt32()}/close", new { actualCash = 0m }))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Money_is_given_without_products_and_from_the_drawer_it_is_a_cash_drop()
+    {
+        var admin = await Admin();
+        var options = await Body(await admin.GetAsync("/api/v1/donations/options"));
+        var currencyId = options.GetProperty("defaultCurrencyId").GetInt32();
+
+        // Recorded only: no products, no stock, no drawer.
+        var created = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/donations",
+            new { kind = "money", recipient = "Red Cross", amount = 50m, currencyId, paidFrom = "other" }));
+        Assert.True(created.StatusCode == HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var donation = await Body(created);
+        Assert.Equal("money", donation.GetProperty("kind").GetString());
+        Assert.Equal(50m, donation.GetProperty("amount").GetDecimal());
+        Assert.Equal("other", donation.GetProperty("paidFrom").GetString());
+        Assert.Equal(0, donation.GetProperty("lines").GetArrayLength());
+
+        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/donations", new { kind = "money", amount = 0m, currencyId })),
+            HttpStatusCode.BadRequest, "bad_amount");
+
+        // From the drawer: it needs an open drawer and takes the cash out.
+        await CloseDrawer(admin);
+        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/donations", new { kind = "money", amount = 10m, currencyId, paidFrom = "drawer" })),
+            HttpStatusCode.BadRequest, "drawer_not_open");
+        Assert.Equal(HttpStatusCode.Created, (await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/cash-drawer/open", new { openingCash = 100m }))).StatusCode);
+        try
+        {
+            var expected = (await OpenDrawer(admin))!.Value.GetProperty("expectedCash").GetDecimal();
+            var fromDrawer = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/donations", new { kind = "money", amount = 10m, currencyId, paidFrom = "drawer" }));
+            Assert.True(fromDrawer.StatusCode == HttpStatusCode.Created, await fromDrawer.Content.ReadAsStringAsync());
+            var number = (await Body(fromDrawer)).GetProperty("number").GetString();
+
+            var drawer = (await OpenDrawer(admin))!.Value;
+            Assert.Equal(expected - 10m, drawer.GetProperty("expectedCash").GetDecimal());
+            Assert.Contains(drawer.GetProperty("cashDrops").EnumerateArray(), d => d.GetProperty("reason").GetString() == $"Donation {number}");
+        }
+        finally
+        {
+            await CloseDrawer(admin);
+        }
+    }
 }

@@ -1168,8 +1168,25 @@ export interface paths {
         /** Donations of the local days `from` to `to` (both optional), newest first. */
         get: operations["listDonations"];
         put?: never;
-        /** Gives the goods away: they leave stock now. */
+        /** Gives goods away (they leave stock now) or an amount of money (out of the drawer or Whish now, or recorded only). */
         post: operations["createDonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/donations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the money form offers: currencies and whether a Whish wallet is set up. */
+        get: operations["getDonationOptions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3907,7 +3924,7 @@ export interface paths {
         };
         /**
          * The VAT return of the local days `from` to `to`: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
-         *                 Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.
+         *                 Every plan, any period up to 3660 days, like every report.
          */
         get: operations["getVatReport"];
         put?: never;
@@ -3944,7 +3961,7 @@ export interface paths {
         };
         /**
          * Profit and loss of the local days `from` to `to` in the main currency: sales less VAT, less cost of goods, less expenses.
-         *                 Every plan, any period (the owner's choice), like the VAT return.
+         *                 Every plan, any period, like every report.
          */
         get: operations["getProfitLoss"];
         put?: never;
@@ -3981,8 +3998,7 @@ export interface paths {
         };
         /**
          * One product over the local days `from` to `to`: quantity sold, sales, cost and profit (net of VAT, main currency), the
-         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report
-         *                 (403 `plan_upgrade_required` on Basic for more than 7 days).
+         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report.
          */
         get: operations["getProductReport"];
         put?: never;
@@ -5921,20 +5937,39 @@ export interface components {
         DonationCancelRequest: {
             reason?: string | null;
         };
+        DonationCurrencyOptionDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            notation: string;
+        };
         DonationDto: {
             /** Format: int32 */
             id: number;
             /** @description `DON-000001`. */
             number: string;
+            /** @description `goods` (products out of stock, see Web.Api.Donations.DonationDto.Lines) or `money` (see Web.Api.Donations.DonationDto.Amount). */
+            kind: string;
             /** Format: date-time */
             date: string;
             recipient?: string | null;
             notes?: string | null;
             /**
              * Format: double
-             * @description What the goods cost, in the main currency.
+             * @description What the goods cost, or the money given, in the main currency.
              */
             totalCost: number;
+            /**
+             * Format: double
+             * @description The money given, in its own currency (money donations only).
+             */
+            amount?: number | null;
+            /** Format: int32 */
+            currencyId?: number | null;
+            currencyCode?: string | null;
+            currencyNotation?: string | null;
+            /** @description `drawer`, `whish`, `bank` or `other` (money donations only). */
+            paidFrom?: string | null;
             /** @description `recorded` or `cancelled`. */
             status: string;
             cancelReason?: string | null;
@@ -5960,19 +5995,46 @@ export interface components {
             /** Format: double */
             quantity: number;
         };
+        /** @description What the money form offers. */
+        DonationOptionsDto: {
+            /** @description The main currency first. */
+            currencies: components["schemas"]["DonationCurrencyOptionDto"][];
+            /** Format: int32 */
+            defaultCurrencyId: number;
+            /** @description The shop has an active Whish wallet, so money can be given from it. */
+            hasWhishWallet: boolean;
+        };
         DonationPrintResultDto: {
             printed: boolean;
             message: string;
         };
         DonationRequest: {
             /**
+             * @description `goods` (default: the Web.Api.Donations.DonationRequest.Lines leave stock) or `money` (Web.Api.Donations.DonationRequest.Amount, Web.Api.Donations.DonationRequest.CurrencyId,
+             *                 Web.Api.Donations.DonationRequest.PaidFrom).
+             */
+            kind?: string | null;
+            /**
              * Format: date
-             * @description The day the goods were given (default today).
+             * @description The day it was given (default today).
              */
             day?: string | null;
             recipient?: string | null;
             notes?: string | null;
-            lines: components["schemas"]["DonationLineRequest"][];
+            /** @description The goods (goods donations). */
+            lines?: components["schemas"]["DonationLineRequest"][] | null;
+            /**
+             * Format: double
+             * @description The money given (money donations).
+             */
+            amount?: number | null;
+            /** Format: int32 */
+            currencyId?: number | null;
+            /**
+             * @description `drawer` (a cash drop from the user's open drawer), `whish` (a withdrawal in the Whish wallet), `bank` or
+             *                 `other` (recorded only). Money donations; default `other`.
+             */
+            paidFrom?: string | null;
         };
         /** @description One line of the session history (the signed-in user's own sessions). Figures are what was stored at closing, so an open session has none. */
         DrawerHistoryRowDto: {
@@ -14742,6 +14804,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getDonationOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DonationOptionsDto"];
                 };
             };
             /** @description Unauthorized */

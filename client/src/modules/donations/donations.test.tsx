@@ -9,6 +9,7 @@ import routes from './routes'
 const donation = {
   id: 4,
   number: 'DON-000004',
+  kind: 'goods',
   date: '2026-11-28T10:00:00Z',
   recipient: 'Saint Joseph association',
   notes: null,
@@ -70,5 +71,33 @@ describe('donations', () => {
 
     expect(await within(dialog).findByText('Add at least one product.')).toBeInTheDocument()
     expect(api.calls.some((c) => c.method === 'POST' && c.url === '/api/v1/donations')).toBe(false)
+  })
+
+  it('gives an amount of money with no products, from the open drawer by default', async () => {
+    open(Permissions.Products_View, Permissions.Products_Edit)
+    api.routes['GET /api/v1/donations/options'] = () => json({ currencies: [{ id: 1, code: 'USD', notation: '$' }], defaultCurrencyId: 1, hasWhishWallet: false })
+    api.routes['POST /api/v1/donations'] = () =>
+      json({ ...donation, id: 5, number: 'DON-000005', kind: 'money', amount: 50, currencyId: 1, currencyNotation: '$', paidFrom: 'drawer', lines: [] }, 201)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'New donation' }))
+    const dialog = await screen.findByRole('dialog', { name: 'New donation' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Money' }))
+    expect(within(dialog).queryByText('Add a product')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: 'Cash drawer' })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Give away' }))
+    expect(await within(dialog).findByText('Type an amount above zero.')).toBeInTheDocument()
+
+    fireEvent.change(within(dialog).getByLabelText(/^Amount/), { target: { value: '50' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Give away' }))
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'POST' && c.url === '/api/v1/donations')?.body).toMatchObject({
+        kind: 'money',
+        amount: 50,
+        currencyId: 1,
+        paidFrom: 'drawer',
+      }),
+    )
+    expect(await screen.findByText('Donation DON-000005 saved')).toBeInTheDocument()
   })
 })

@@ -574,6 +574,8 @@ public class ErpDbContext : DbContext
         {
             entity.ToTable("Donations");
             entity.Property(d => d.TotalCost).HasPrecision(18, 2);
+            entity.Property(d => d.Amount).HasPrecision(18, 2);
+            entity.HasOne(d => d.Currency).WithMany().HasForeignKey(d => d.CurrencyId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(d => d.DonationDate);
             entity.Ignore(d => d.Number);
             entity.HasMany(d => d.Items).WithOne(i => i.Donation).HasForeignKey(i => i.DonationId).OnDelete(DeleteBehavior.Cascade);
