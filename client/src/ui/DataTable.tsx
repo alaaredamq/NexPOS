@@ -5,6 +5,7 @@ import { IconButton } from './IconButton'
 import { Skeleton } from './Skeleton'
 import { openContextMenu, type ContextMenuEntry } from './ContextMenu'
 import { useVirtualRows } from './hooks/useVirtualRows'
+import { Pagination } from './Pagination'
 import styles from './DataTable.module.css'
 
 export interface Column<T> {
@@ -64,11 +65,18 @@ export interface DataTableProps<T> {
   skeletonRows?: number
   /** Dim the rows while a refetch (new page / sort) is in flight, instead of replacing them with skeletons. */
   refreshing?: boolean
-  /** Rendered under the table — normally `<Pagination />`. */
+  /** Rendered under the table — normally `<Pagination />` for server-paged lists (pass `null` to opt out of the built-in pager without a footer). */
   footer?: ReactNode
+  /**
+   * Rows per page for the built-in client-side pager. It applies whenever the table has no `footer`
+   * (no server paging) and is not virtualized, so every list is paged. Pass `false` to show all rows.
+   */
+  pageSize?: number | false
   /** Rendered above the table, left of the column chooser — normally filters. */
   toolbar?: ReactNode
 }
+
+const PAGE_SIZES = [10, 25, 50, 100]
 
 function useHiddenColumns(storageKey: string | undefined) {
   const [hidden, setHidden] = useState<string[]>(() => {
@@ -106,7 +114,7 @@ function useBelowWidths(widths: number[]): Set<number> {
  */
 export function DataTable<T>({
   columns,
-  rows,
+  rows: allRows,
   rowKey,
   caption,
   loading = false,
@@ -128,6 +136,7 @@ export function DataTable<T>({
   refreshing = false,
   footer,
   toolbar,
+  pageSize: initialPageSize = 25,
 }: DataTableProps<T>) {
   const { t } = useTranslation()
   const [hidden, setHidden] = useHiddenColumns(columnChooserKey)
@@ -140,6 +149,19 @@ export function DataTable<T>({
     () => columns.filter((c) => (c.required || !hidden.includes(c.key)) && !(c.hideBelow && narrow.has(c.hideBelow))),
     [columns, hidden, narrow],
   )
+
+  // Client-side paging for tables whose parent does not page on the server.
+  const clientPaged = footer === undefined && !virtualize && initialPageSize !== false
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(initialPageSize || 25)
+  const pageCount = Math.max(1, Math.ceil(allRows.length / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const offset = clientPaged ? (currentPage - 1) * pageSize : 0
+  const rows = useMemo(
+    () => (clientPaged ? allRows.slice(offset, offset + pageSize) : allRows),
+    [clientPaged, allRows, offset, pageSize],
+  )
+
   const win = useVirtualRows(scrollRef, rows.length, virtualize?.rowHeight ?? 44, !!virtualize && !loading)
 
   const colCount = visible.length + (rowActions ? 1 : 0)
@@ -316,7 +338,7 @@ export function DataTable<T>({
                     <td colSpan={colCount} style={{ blockSize: win.padBefore, padding: 0, border: 0 }} />
                   </tr>
                 )}
-                {rows.slice(win.start, win.end).map((row, i) => renderRow(row, win.start + i))}
+                {rows.slice(win.start, win.end).map((row, i) => renderRow(row, offset + win.start + i))}
                 {win.padAfter > 0 && (
                   <tr aria-hidden="true">
                     <td colSpan={colCount} style={{ blockSize: win.padAfter, padding: 0, border: 0 }} />
@@ -329,6 +351,22 @@ export function DataTable<T>({
       </div>
 
       {footer}
+      {clientPaged && !error && allRows.length > Math.min(...PAGE_SIZES) && (
+        <Pagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={allRows.length}
+          onPageChange={(p) => {
+            setPage(p)
+            scrollRef.current?.scrollTo?.({ top: 0 })
+          }}
+          onPageSizeChange={(s) => {
+            setPageSize(s)
+            setPage(1)
+          }}
+          pageSizes={PAGE_SIZES}
+        />
+      )}
     </section>
   )
 }
