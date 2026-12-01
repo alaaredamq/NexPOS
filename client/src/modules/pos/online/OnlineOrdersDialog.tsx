@@ -30,7 +30,7 @@ interface Asking {
 }
 
 /**
- * Orders guests sent from the online menu to this till. "Load into sale" puts the dishes on the cart (the till's own products and
+ * Orders guests sent from the online menu to this till. "Load into sale" puts the items on the cart (the till's own products and
  * prices, through the normal add path, so weighed products still ask for the amount) and tells the guest it was accepted. The cashier
  * then takes payment as usual, and marks the order ready and done so the guest's phone follows.
  * An order with a phone asks who it is for first: a POS customer with that number is suggested (the guest typed the number and nobody
@@ -113,7 +113,7 @@ export function OnlineOrdersDialog({ onClose }: Props) {
         rememberCustomer(customer.id, customer.name)
         useCartStore.getState().setCustomerId(customer.id)
       }
-      // The order's who and where go on the sale's note, so the receipt says whose it is; then how the guest wants each dish.
+      // The order's who and where go on the sale's note, so the receipt says whose it is; then how the guest wants each item.
       const who = [t('onlineNote', { number: order.number }), order.name, order.place, order.note].filter(Boolean).join(' · ')
       const asked = order.lines.filter((line) => line.note).map((line) => `${line.quantity}× ${line.name}: ${line.note}`)
       const text = [who, ...asked].join('\n')

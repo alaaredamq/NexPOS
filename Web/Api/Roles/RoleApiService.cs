@@ -7,19 +7,20 @@ namespace Web.Api.Roles;
 
 public interface IRoleApiService
 {
-    Task<PagedResult<RoleDto>> ListAsync(PagedQuery query);
+    /// <param name="actorId">The signed-in user: <see cref="RoleDto.WithinYourAccess"/> is judged against their permissions, and so are changes.</param>
+    Task<PagedResult<RoleDto>> ListAsync(PagedQuery query, int actorId);
 
     /// <summary>Null when the role does not exist.</summary>
-    Task<RoleDetailsDto?> GetAsync(int id);
+    Task<RoleDetailsDto?> GetAsync(int id, int actorId);
 
-    /// <summary>Throws <see cref="RoleRuleException"/> for a missing, too long or taken name.</summary>
-    Task<RoleDetailsDto> CreateAsync(RoleRequest request);
+    /// <summary>Throws <see cref="RoleRuleException"/> for a missing, too long or taken name, or a permission the actor does not hold.</summary>
+    Task<RoleDetailsDto> CreateAsync(RoleRequest request, int actorId);
 
-    /// <summary>Throws <see cref="RoleRuleException"/> for a locked (SuperAdmin) role, a bad name or an unknown role.</summary>
-    Task<RoleDetailsDto> UpdateAsync(int id, RoleRequest request);
+    /// <summary>Throws <see cref="RoleRuleException"/> for a locked (SuperAdmin) role, a role or grant beyond the actor's own access, a bad name or an unknown role.</summary>
+    Task<RoleDetailsDto> UpdateAsync(int id, RoleRequest request, int actorId);
 
-    /// <summary>Throws <see cref="RoleRuleException"/> for a built-in role, a role users still hold, or an unknown role.</summary>
-    Task DeleteAsync(int id);
+    /// <summary>Throws <see cref="RoleRuleException"/> for a built-in role, a role users still hold, a role beyond the actor's own access, or an unknown role.</summary>
+    Task DeleteAsync(int id, int actorId);
 }
 
 /// <summary>A role change the shared service refused. <see cref="Code"/> is one of <see cref="RoleErrors"/>; <see cref="Exception.Message"/> is already localized.</summary>
@@ -44,9 +45,10 @@ public sealed class RoleApiService : IRoleApiService
         _text = text;
     }
 
-    public async Task<PagedResult<RoleDto>> ListAsync(PagedQuery query)
+    public async Task<PagedResult<RoleDto>> ListAsync(PagedQuery query, int actorId)
     {
         IEnumerable<RoleSummary> rows = await _roles.ListAsync();
+        var held = await _roles.HeldByAsync(actorId);
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -54,34 +56,34 @@ public sealed class RoleApiService : IRoleApiService
             rows = rows.Where(r => r.Name.Contains(term, StringComparison.OrdinalIgnoreCase) || (r.Description ?? string.Empty).Contains(term, StringComparison.OrdinalIgnoreCase));
         }
 
-        return PagedResult<RoleDto>.From(Sort(rows.Select(ToDto), query), query);
+        return PagedResult<RoleDto>.From(Sort(rows.Select(r => ToDto(r, held)), query), query);
     }
 
-    public async Task<RoleDetailsDto?> GetAsync(int id)
-        => await _roles.GetAsync(id) is { } role ? ToDetails(role) : null;
+    public async Task<RoleDetailsDto?> GetAsync(int id, int actorId)
+        => await _roles.GetAsync(id) is { } role ? ToDetails(role, await _roles.HeldByAsync(actorId)) : null;
 
-    public async Task<RoleDetailsDto> CreateAsync(RoleRequest request)
+    public async Task<RoleDetailsDto> CreateAsync(RoleRequest request, int actorId)
     {
-        var result = await _roles.CreateAsync(request.Name, request.Description, request.Permissions);
-        return await ReadAsync(result);
+        var result = await _roles.CreateAsync(request.Name, request.Description, request.Permissions, actorId);
+        return await ReadAsync(result, actorId);
     }
 
-    public async Task<RoleDetailsDto> UpdateAsync(int id, RoleRequest request)
+    public async Task<RoleDetailsDto> UpdateAsync(int id, RoleRequest request, int actorId)
     {
-        var result = await _roles.UpdateAsync(id, request.Name, request.Description, request.Permissions);
-        return await ReadAsync(result);
+        var result = await _roles.UpdateAsync(id, request.Name, request.Description, request.Permissions, actorId);
+        return await ReadAsync(result, actorId);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(int id, int actorId)
     {
-        var result = await _roles.DeleteAsync(id);
+        var result = await _roles.DeleteAsync(id, actorId);
         if (!result.Success) throw Refusal(result);
     }
 
-    private async Task<RoleDetailsDto> ReadAsync(RoleResult result)
+    private async Task<RoleDetailsDto> ReadAsync(RoleResult result, int actorId)
     {
         if (!result.Success) throw Refusal(result);
-        return ToDetails((await _roles.GetAsync(result.RoleId!.Value))!);
+        return ToDetails((await _roles.GetAsync(result.RoleId!.Value))!, await _roles.HeldByAsync(actorId));
     }
 
     private RoleRuleException Refusal(RoleResult result)
@@ -95,12 +97,13 @@ public sealed class RoleApiService : IRoleApiService
             RoleErrors.NameRequired => _text["Role_NameRequired"],
             RoleErrors.NameTooLong => _text["Role_NameTooLong"],
             RoleErrors.NameTaken => _text["Role_NameTaken"],
+            RoleErrors.BeyondOwnAccess => _text["Role_BeyondOwnAccess"],
             _ => _text["Role_NotFound"],
         };
         return new RoleRuleException(code, message);
     }
 
-    private static RoleDto ToDto(RoleSummary r) => new()
+    private static RoleDto ToDto(RoleSummary r, IReadOnlySet<string> held) => new()
     {
         Id = r.Id,
         Name = r.Name,
@@ -108,11 +111,12 @@ public sealed class RoleApiService : IRoleApiService
         IsSystemRole = r.IsSystemRole,
         IsSuperAdmin = r.IsSuperAdmin,
         UserCount = r.UserCount,
+        WithinYourAccess = r.Permissions.All(held.Contains),
         PermissionCount = r.Permissions.Length,
         CreatedAt = r.CreatedAt,
     };
 
-    private static RoleDetailsDto ToDetails(RoleSummary r) => new() { Role = ToDto(r), Permissions = r.Permissions };
+    private static RoleDetailsDto ToDetails(RoleSummary r, IReadOnlySet<string> held) => new() { Role = ToDto(r, held), Permissions = r.Permissions };
 
     private static IEnumerable<RoleDto> Sort(IEnumerable<RoleDto> rows, PagedQuery query)
     {

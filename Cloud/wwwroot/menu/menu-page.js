@@ -1,7 +1,7 @@
 /* The public menu. The page arrives with its first items only; the rest load as their section nears the screen, a page at a time
    (GET /m/{slug}/items?section=&skip=). Search asks the server, so it finds items that are not loaded yet. Works without IntersectionObserver
    too: everything then loads straight away.
-   Tapping a dish opens it in a sheet (bigger picture, the whole description, how many, special requests, add). The guest's order is kept in this browser only
+   Tapping an item opens it in a sheet (bigger picture, the whole description, how many, special requests, add). The guest's order is kept in this browser only
    (12 hours), drawn as a ticket they can show to staff or send: there is no online ordering, so nothing is sent to the shop by us. */
 (function () {
   var body = document.body, root = document.documentElement;
@@ -179,7 +179,7 @@
     order.at = Date.now();
     try { order.lines.length ? localStorage.setItem(KEY, JSON.stringify(order)) : localStorage.removeItem(KEY); } catch (e) { }
   }
-  // A line is a dish and how the guest wants it: "2 × Burger" and "1 × Burger — no lettuce" are two lines.
+  // A line is an item and how the guest wants it: "2 × Burger" and "1 × Burger — no lettuce" are two lines.
   function noteOf(l) { return l.note || ''; }
   function cleanNote(s) { return String(s || '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim().slice(0, 200); }
   function lineOf(id, note) {
@@ -210,8 +210,8 @@
     return keys.map(function (c) { return money(by[c], c); }).join(' + ');
   }
 
-  // What the page shows of a dish, read from its item.
-  function dishOf(li) {
+  // What the page shows of an item, read from its list row.
+  function itemOf(li) {
     var img = li.querySelector('img.pic'), blank = li.querySelector('.pic.blank'), p = li.querySelector('.txt p');
     return {
       id: +li.dataset.id, name: li.querySelector('h3').textContent.trim(), desc: p ? p.textContent : '',
@@ -304,90 +304,90 @@
     zone.addEventListener('pointercancel', up);
   }
 
-  /* ---- one dish ---- */
+  /* ---- one item ---- */
   // `editing` is the order line the sheet changes (its count and its note), or null when it adds a new one.
-  var dishSheet = document.getElementById('dish'), dish = null, qty = 1, editing = null, backToOrder = false;
+  var itemSheet = document.getElementById('item-sheet'), picked = null, qty = 1, editing = null, backToOrder = false;
   var $ = function (id) { return document.getElementById(id); };
-  var noteBox = $('dish-note');
-  sheet(dishSheet);
-  function openDish(li) {
-    var d = dishOf(li);
+  var noteBox = $('item-note');
+  sheet(itemSheet);
+  function openItem(li) {
+    var d = itemOf(li);
     linesOf(d.id).forEach(function (l) { l.name = d.name; l.cents = d.cents; l.cur = d.cur; });
-    // From the menu it always adds: without a note it joins the dish's plain line, with one it is a line of its own.
+    // From the menu it always adds: without a note it joins the item's plain line, with one it is a line of its own.
     // A line already in the order is changed from the order.
-    editDish(d, null);
+    editItem(d, null);
   }
   // A line of the order, opened from the ticket to change how many or what the guest asked for.
   function openLine(l) {
     var li = menu.querySelector('.item[data-id="' + l.id + '"]');
-    var d = li ? dishOf(li) : { id: l.id, name: l.name, desc: '', img: null, letter: (l.name || '?').charAt(0), priceText: money(l.cents, l.cur), cents: l.cents, cur: l.cur, out: false };
+    var d = li ? itemOf(li) : { id: l.id, name: l.name, desc: '', img: null, letter: (l.name || '?').charAt(0), priceText: money(l.cents, l.cur), cents: l.cents, cur: l.cur, out: false };
     backToOrder = true;
-    editDish(d, l, true);
+    editItem(d, l, true);
   }
-  function editDish(d, line, swap) {
-    dish = d; editing = line;
+  function editItem(d, line, swap) {
+    picked = d; editing = line;
     qty = line ? line.n : 1;
     noteBox.value = line ? noteOf(line) : '';
-    var pic = $('dish-pic'); pic.textContent = '';
-    if (dish.img) { var img = el('img'); img.src = dish.img; img.alt = ''; pic.appendChild(img); }
-    else pic.appendChild(el('div', 'blank', dish.letter));
-    $('dish-name').textContent = dish.name;
-    $('dish-desc').textContent = dish.desc;
-    $('dish-price').textContent = dish.priceText;
-    $('dish-out').hidden = !dish.out;
-    dishSheet.classList.toggle('out', dish.out);
-    drawDish();
-    show(dishSheet, swap);
+    var pic = $('item-pic'); pic.textContent = '';
+    if (picked.img) { var img = el('img'); img.src = picked.img; img.alt = ''; pic.appendChild(img); }
+    else pic.appendChild(el('div', 'blank', picked.letter));
+    $('item-name').textContent = picked.name;
+    $('item-desc').textContent = picked.desc;
+    $('item-price').textContent = picked.priceText;
+    $('item-out').hidden = !picked.out;
+    itemSheet.classList.toggle('out', picked.out);
+    drawItem();
+    show(itemSheet, swap);
   }
-  function drawDish() {
-    var inOrder = !!editing, go = $('dish-go');
-    $('dish-step').hidden = dish.out;
-    $('dish-act').classList.toggle('solo', dish.out);
-    $('dish-q').textContent = qty;
-    dishSheet.querySelector('[data-q="-1"]').disabled = qty <= (inOrder ? 0 : 1);
-    dishSheet.querySelector('[data-q="1"]').disabled = qty >= 99;
-    go.disabled = dish.out;
-    go.querySelector('.go-l').textContent = dish.out ? W.soldOut : !inOrder ? W.add : qty === 0 ? W.remove : W.update;
-    go.querySelector('.go-p').textContent = dish.out || qty === 0 ? '' : money(dish.cents * qty, dish.cur);
+  function drawItem() {
+    var inOrder = !!editing, go = $('item-go');
+    $('item-step').hidden = picked.out;
+    $('item-act').classList.toggle('solo', picked.out);
+    $('item-q').textContent = qty;
+    itemSheet.querySelector('[data-q="-1"]').disabled = qty <= (inOrder ? 0 : 1);
+    itemSheet.querySelector('[data-q="1"]').disabled = qty >= 99;
+    go.disabled = picked.out;
+    go.querySelector('.go-l').textContent = picked.out ? W.soldOut : !inOrder ? W.add : qty === 0 ? W.remove : W.update;
+    go.querySelector('.go-p').textContent = picked.out || qty === 0 ? '' : money(picked.cents * qty, picked.cur);
   }
-  dishSheet.addEventListener('click', function (e) {
+  itemSheet.addEventListener('click', function (e) {
     var b = e.target.closest('[data-q]');
-    if (b && !b.disabled) { qty += +b.dataset.q; drawDish(); }
+    if (b && !b.disabled) { qty += +b.dataset.q; drawItem(); }
   });
-  $('dish-go').addEventListener('click', function () {
-    if (!dish || dish.out) return;
+  $('item-go').addEventListener('click', function () {
+    if (!picked || picked.out) return;
     var note = cleanNote(noteBox.value), at = editing ? order.lines.indexOf(editing) : -1;
     if (at >= 0) order.lines.splice(at, 1);
     if (qty) {
-      // Without a note the dish joins its plain line; each one with a note is a line of its own (where the old one was, when changed).
-      var same = note ? null : lineOf(dish.id, '');
-      if (same) { same.n = Math.min(99, same.n + qty); same.name = dish.name; same.cents = dish.cents; same.cur = dish.cur; }
-      else order.lines.splice(at >= 0 ? at : order.lines.length, 0, newLine(dish, qty, note));
+      // Without a note the item joins its plain line; each one with a note is a line of its own (where the old one was, when changed).
+      var same = note ? null : lineOf(picked.id, '');
+      if (same) { same.n = Math.min(99, same.n + qty); same.name = picked.name; same.cents = picked.cents; same.cur = picked.cur; }
+      else order.lines.splice(at >= 0 ? at : order.lines.length, 0, newLine(picked, qty, note));
     }
     save();
     paint();
-    if (qty && !editing) say.textContent = W.added + ': ' + dish.name + (note ? ' (' + note + ')' : '');
-    close(dishSheet);
+    if (qty && !editing) say.textContent = W.added + ': ' + picked.name + (note ? ' (' + note + ')' : '');
+    close(itemSheet);
   });
   // Opened from the order: closing it goes back to the order.
-  dishSheet.addEventListener('close', function () {
+  itemSheet.addEventListener('close', function () {
     if (!backToOrder) return;
     backToOrder = false;
     if (order.lines.length && !current) { orderSheet.classList.remove('staff'); drawOrder(); show(orderSheet); }
   });
 
-  /* ---- taps on the menu: the add button adds one, anywhere else on a dish opens it ---- */
+  /* ---- taps on the menu: the add button adds one, anywhere else on an item opens it ---- */
   menu.addEventListener('click', function (e) {
     var add = e.target.closest('.add');
     if (add) {
-      var d = dishOf(add.closest('.item')), l = lineOf(d.id, '');
+      var d = itemOf(add.closest('.item')), l = lineOf(d.id, '');
       setQty(d, (l ? l.n : 0) + 1, '');
       pop(add);
       say.textContent = W.added + ': ' + d.name + ' (' + lineOf(d.id, '').n + ')';
       return;
     }
     var open = e.target.closest('.open');
-    if (open) openDish(open.closest('.item'));
+    if (open) openItem(open.closest('.item'));
   });
 
   /* ---- the order, as a ticket ---- */
@@ -399,7 +399,7 @@
     list.textContent = '';
     order.lines.forEach(function (l, i) {
       var li = el('li', 'ln'); li.dataset.i = i;
-      // The dish's name (and what the guest asked for) opens it again, to change the count or the note.
+      // The item's name (and what the guest asked for) opens it again, to change the count or the note.
       var name = el('button', 'nt-edit'); name.type = 'button'; name.dataset.edit = i; name.title = W.editNote || '';
       var b = el('b', null, l.name); b.dir = 'auto'; name.appendChild(b);
       if (noteOf(l)) { var nt = el('span', 'nt', noteOf(l)); nt.dir = 'auto'; name.appendChild(nt); }
@@ -482,7 +482,7 @@
   }
 
   /* ---- sending the order to the shop (when the shop takes orders), and following it ----
-     The phone sends only which dishes, how many and how the guest wants them; the cloud prices them. After that the order lives in the cloud, and this phone keeps
+     The phone sends only which items, how many and how the guest wants them; the cloud prices them. After that the order lives in the cloud, and this phone keeps
      its token (never shown, never shared) to ask where it stands: every few seconds while the sheet is open, now and then otherwise. */
   var ck = document.getElementById('checkout');
   var ORDERS = base.replace(/\/items$/, '/orders'), SENT_KEY = 'coduo-sent:' + base, GUEST_KEY = 'coduo-guest';

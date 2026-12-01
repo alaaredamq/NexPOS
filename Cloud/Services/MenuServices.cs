@@ -16,13 +16,13 @@ namespace Cloud.Services;
 /// replaced picture gets a new name (browsers may cache a name forever). The editor already shrinks pictures before uploading, but the
 /// server does not rely on that: every upload is decoded, turned upright, fitted inside a size limit and saved as WebP. Next to it goes a
 /// small copy, "{name}.t.webp", which the menu shows wherever pictures are small (every listing style except cards), so a phone
-/// scrolling a long menu downloads a few KB per dish rather than the full picture. Pictures saved before this get their small copy the
+/// scrolling a long menu downloads a few KB per item rather than the full picture. Pictures saved before this get their small copy the
 /// first time one is asked for.
 /// </summary>
 public sealed partial class MenuImages(IOptions<CloudOptions> options, ILogger<MenuImages> log)
 {
     public const int MaxBytes = 2 * 1024 * 1024;
-    /// <summary>Longest side of a dish or section picture, a logo, and the wide cover at the top of the page, in pixels.</summary>
+    /// <summary>Longest side of an item or section picture, a logo, and the wide cover at the top of the page, in pixels.</summary>
     public const int ItemSide = 1000, LogoSide = 512, CoverSide = 1600;
     /// <summary>Shortest side of the small copy: crisp at 2x in the grid (about 170 px wide) and rails (156 px), and the logo (72 px).</summary>
     public const int ThumbShortSide = 360;
@@ -39,7 +39,7 @@ public sealed partial class MenuImages(IOptions<CloudOptions> options, ILogger<M
     /// <summary>"abc….webp" becomes "abc….t.webp", the small copy's name.</summary>
     public static string ThumbOf(string name) => name[..name.IndexOf('.')] + ".t.webp";
 
-    /// <summary>The address of a dish picture on the public menu: the small copy, except in the cards style where pictures run full width.</summary>
+    /// <summary>The address of an item picture on the public menu: the small copy, except in the cards style where pictures run full width.</summary>
     public static string? PublicUrl(string? name, string? style) =>
         name is null ? null : "/m/img/" + (style == "cards" ? name : ThumbOf(name));
 
@@ -260,7 +260,7 @@ public static partial class MenuRules
     }
 
     /// <summary>
-    /// What the public page shows at a branch: visible dishes in visible sections that the branch sells, plus the hand-made ones (sold
+    /// What the public page shows at a branch: visible items in visible sections that the branch sells, plus the hand-made ones (sold
     /// everywhere). <paramref name="site"/> null = no branch is linked, so everything visible.
     /// </summary>
     public static IQueryable<MenuItem> Visible(ControlDbContext db, int menuId, Guid? site)
@@ -271,8 +271,8 @@ public static partial class MenuRules
     }
 
     /// <summary>
-    /// A dish's price at a branch for an order type: the branch's POS price (or the dish's own for a hand-made one), then the type's
-    /// rule unless the dish has its own price for that type. Expects the dish's <see cref="MenuItem.Branches"/> and
+    /// An item's price at a branch for an order type: the branch's POS price (or the item's own for a hand-made one), then the type's
+    /// rule unless the item has its own price for that type. Expects the item's <see cref="MenuItem.Branches"/> and
     /// <see cref="MenuItem.TypePrices"/> loaded (at least the ones for this branch and type).
     /// </summary>
     public static (decimal Price, string Currency) PriceAt(MenuItem item, Guid? site, MenuOrderType? type, string menuCurrency)
@@ -304,9 +304,9 @@ public static partial class MenuRules
 /// picture, description and hidden/sold-out marks are kept. A product that left the POS's list leaves that branch (and the menu, when no
 /// branch sells it any more); a new one appears in its section, visible.
 /// <para>
-/// Several branches share one menu. Each branch numbers its products and categories its own way, so across branches a dish and a section
-/// are known by their name: "Labneh 500g" at two branches is one dish with two prices. Within a branch the product's POS id keeps the
-/// link when it is renamed. The main branch (the first) decides where a dish sits and, when its till arranges the menu
+/// Several branches share one menu. Each branch numbers its products and categories its own way, so across branches an item and a section
+/// are known by their name: "Labneh 500g" at two branches is one item with two prices. Within a branch the product's POS id keeps the
+/// link when it is renamed. The main branch (the first) decides where an item sits and, when its till arranges the menu
 /// (<see cref="MenuCatalogPush.Arranged"/>), the order; the others only add what it lacks. Without arranging, the owner's order in the
 /// editor is kept and new items go at the end.
 /// </para>
@@ -316,7 +316,7 @@ public sealed class MenuCatalogMerge(ControlDbContext db, MenuImages images, Tim
     // One merge at a time per menu: two pushes that cross (a retry, two branches at once) would each add the same new sections and items.
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> Gates = new();
 
-    /// <summary>How two names are compared when telling whether two sections or dishes are the same one.</summary>
+    /// <summary>How two names are compared when telling whether two sections or items are the same one.</summary>
     public static string Same(string? name) => (name ?? "").Trim().ToUpperInvariant();
 
     public async Task ApplyAsync(Menu menu, MenuBranch branch, MenuCatalogPush catalog)
@@ -368,26 +368,26 @@ public sealed class MenuCatalogMerge(ControlDbContext db, MenuImages images, Tim
         }
         await db.SaveChangesAsync(); // new sections get their ids
 
-        // Dishes.
+        // Items.
         var here = items.SelectMany(i => i.Branches.Where(r => r.SiteId == site).Select(r => (Item: i, Row: r)))
             .GroupBy(x => x.Row.PosProductId).ToDictionary(g => g.Key, g => g.First());
-        var dishByName = items.GroupBy(i => Same(i.Name)).ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.Branches.Count > 0).ThenBy(i => i.Id).First());
+        var itemByName = items.GroupBy(i => Same(i.Name)).ToDictionary(g => g.Key, g => g.OrderByDescending(i => i.Branches.Count > 0).ThenBy(i => i.Id).First());
         var nextItem = items.Count == 0 ? 0 : items.Max(i => i.SortOrder) + 1;
         var seen = new HashSet<int>();
-        var filled = new HashSet<MenuItem>(); // dishes this list already gave a product to
+        var filled = new HashSet<MenuItem>(); // items this list already gave a product to
         var inOrder = new List<MenuItem>();
-        MenuItem NewDish(string name)
+        MenuItem NewItem(string name)
         {
-            var dish = new MenuItem { MenuId = menu.Id, Name = name, SortOrder = nextItem++ };
-            db.MenuItems.Add(dish);
-            items.Add(dish);
-            dishByName[Same(name)] = dish;
-            return dish;
+            var created = new MenuItem { MenuId = menu.Id, Name = name, SortOrder = nextItem++ };
+            db.MenuItems.Add(created);
+            items.Add(created);
+            itemByName[Same(name)] = created;
+            return created;
         }
-        MenuItemBranch Attach(MenuItem dish, int productId)
+        MenuItemBranch Attach(MenuItem target, int productId)
         {
-            var row = new MenuItemBranch { SiteId = site, PosProductId = productId, MenuItem = dish };
-            dish.Branches.Add(row);
+            var row = new MenuItemBranch { SiteId = site, PosProductId = productId, MenuItem = target };
+            target.Branches.Add(row);
             return row;
         }
 
@@ -395,72 +395,72 @@ public sealed class MenuCatalogMerge(ControlDbContext db, MenuImages images, Tim
         {
             if (!seen.Add(p.ProductId)) continue;
             var name = MenuRules.Clean(p.Name, 200) ?? "-";
-            MenuItem dish;
+            MenuItem menuItem;
             MenuItemBranch row;
             if (here.TryGetValue(p.ProductId, out var known))
             {
-                (dish, row) = known;
-                if (Same(dish.Name) != Same(name))
+                (menuItem, row) = known;
+                if (Same(menuItem.Name) != Same(name))
                 {
-                    // Renamed at this till. A dish only this branch sells takes the new name (and keeps its picture); a shared one stays,
-                    // and this branch's product becomes the dish of its new name.
-                    var other = dishByName.GetValueOrDefault(Same(name));
-                    if (dish.Branches.Count == 1 && other is null)
+                    // Renamed at this till. An item only this branch sells takes the new name (and keeps its picture); a shared one stays,
+                    // and this branch's product becomes the item of its new name.
+                    var other = itemByName.GetValueOrDefault(Same(name));
+                    if (menuItem.Branches.Count == 1 && other is null)
                     {
-                        dishByName.Remove(Same(dish.Name));
-                        dish.Name = name;
-                        dishByName[Same(name)] = dish;
+                        itemByName.Remove(Same(menuItem.Name));
+                        menuItem.Name = name;
+                        itemByName[Same(name)] = menuItem;
                     }
                     else
                     {
-                        dish.Branches.Remove(row);
+                        menuItem.Branches.Remove(row);
                         db.MenuItemBranches.Remove(row);
-                        dish = other ?? NewDish(name);
-                        if (filled.Contains(dish) || dish.Branches.Any(r => r.SiteId == site)) continue;
-                        row = Attach(dish, p.ProductId);
+                        menuItem = other ?? NewItem(name);
+                        if (filled.Contains(menuItem) || menuItem.Branches.Any(r => r.SiteId == site)) continue;
+                        row = Attach(menuItem, p.ProductId);
                     }
                 }
             }
             else
             {
-                dish = dishByName.GetValueOrDefault(Same(name)) ?? NewDish(name);
-                // Two products of one name at one branch: the menu shows the dish once, at the first one's price.
-                if (filled.Contains(dish) || dish.Branches.Any(r => r.SiteId == site)) continue;
-                row = Attach(dish, p.ProductId);
+                menuItem = itemByName.GetValueOrDefault(Same(name)) ?? NewItem(name);
+                // Two products of one name at one branch: the menu shows the item once, at the first one's price.
+                if (filled.Contains(menuItem) || menuItem.Branches.Any(r => r.SiteId == site)) continue;
+                row = Attach(menuItem, p.ProductId);
             }
-            filled.Add(dish);
+            filled.Add(menuItem);
             row.Price = p.Price;
             row.Currency = MenuRules.Clean(p.Currency, 10);
 
-            // The main branch decides the dish's name, normal price and place; another branch only for a dish the main one does not sell.
-            if (isMain || !dish.Branches.Any(r => r.SiteId == main))
+            // The main branch decides the item's name, normal price and place; another branch only for an item the main one does not sell.
+            if (isMain || !menuItem.Branches.Any(r => r.SiteId == main))
             {
-                dish.Name = name;
-                dish.Price = p.Price;
-                dish.Currency = row.Currency;
-                dish.PosDescription = MenuRules.Clean(p.Description, 500);
-                dish.SectionId = sectionOf[p.SectionKey].Id;
+                menuItem.Name = name;
+                menuItem.Price = p.Price;
+                menuItem.Currency = row.Currency;
+                menuItem.PosDescription = MenuRules.Clean(p.Description, 500);
+                menuItem.SectionId = sectionOf[p.SectionKey].Id;
             }
-            else dish.SectionId ??= sectionOf[p.SectionKey].Id;
-            inOrder.Add(dish);
+            else menuItem.SectionId ??= sectionOf[p.SectionKey].Id;
+            inOrder.Add(menuItem);
         }
 
-        // Products this branch no longer sells. A dish no branch sells any more leaves the menu.
-        foreach (var (dish, row) in here.Values.Where(x => !seen.Contains(x.Row.PosProductId)))
+        // Products this branch no longer sells. An item no branch sells any more leaves the menu.
+        foreach (var (menuItem, row) in here.Values.Where(x => !seen.Contains(x.Row.PosProductId)))
         {
-            dish.Branches.Remove(row);
+            menuItem.Branches.Remove(row);
             db.MenuItemBranches.Remove(row);
-            if (dish.Branches.Count == 0)
+            if (menuItem.Branches.Count == 0)
             {
-                images.Delete(dish.ImageFile);
-                db.MenuItems.Remove(dish);
-                items.Remove(dish);
+                images.Delete(menuItem.ImageFile);
+                db.MenuItems.Remove(menuItem);
+                items.Remove(menuItem);
             }
         }
 
         MendDoubles(sections, items);
 
-        // A POS section with nothing left in it goes too (one holding dishes added by hand stays).
+        // A POS section with nothing left in it goes too (one holding items added by hand stays).
         foreach (var empty in sections.Where(s => s.PosKey is not null && !items.Any(i => i.SectionId == s.Id)).ToList())
         {
             db.MenuSections.Remove(empty);
@@ -488,8 +488,8 @@ public sealed class MenuCatalogMerge(ControlDbContext db, MenuImages images, Tim
     }
 
     /// <summary>
-    /// A branch stops filling the menu (the owner took it off, or the branch was removed). Its prices go; a dish only it sold stays, as an
-    /// ordinary hand-made one the owner can now edit, and so does a section left with no POS dish. The other branches send their lists
+    /// A branch stops filling the menu (the owner took it off, or the branch was removed). Its prices go; an item only it sold stays, as an
+    /// ordinary hand-made one the owner can now edit, and so does a section left with no POS item. The other branches send their lists
     /// again, so a new main branch takes over the names and places.
     /// </summary>
     public async Task DetachAsync(Menu menu, Guid siteId)
@@ -509,8 +509,8 @@ public sealed class MenuCatalogMerge(ControlDbContext db, MenuImages images, Tim
     }
 
     /// <summary>
-    /// Once a POS is involved, one section per name and one dish per name: copies (made by hand before the POS sent the same, left by
-    /// unlinking a branch, or by two pushes that crossed before merges were taken one at a time) are folded into one. The dish kept is
+    /// Once a POS is involved, one section per name and one item per name: copies (made by hand before the POS sent the same, left by
+    /// unlinking a branch, or by two pushes that crossed before merges were taken one at a time) are folded into one. The item kept is
     /// a POS one, preferably with the owner's picture or words; the copies' branch prices, pictures and words move to it.
     /// </summary>
     private void MendDoubles(List<MenuSection> sections, List<MenuItem> items)

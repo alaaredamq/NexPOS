@@ -31,6 +31,12 @@ public class UsersController : BaseController
 
     private JsonResult PlanLimit() => Json(new { success = false, message = _text["Plan_UserLimit"].Value, code = "plan_user_limit" });
 
+    private int ActorId => int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : 0;
+
+    // People hand out only what they hold (same rules as the JSON API, so this page is no way around them).
+    private JsonResult RoleBeyondAccess() => Json(new { success = false, message = _text["Usr_RoleBeyondOwnAccess"].Value, code = "role_beyond_own_access" });
+    private JsonResult UserBeyondAccess() => Json(new { success = false, message = _text["Usr_BeyondOwnAccess"].Value, code = "user_beyond_own_access" });
+
     private const string PinRuleMessage = "PIN must be exactly 4 digits";
 
     private static bool IsValidPin(string? pin) =>
@@ -65,6 +71,8 @@ public class UsersController : BaseController
             {
                 return Json(new { success = false, message = $"Unknown role '{dto.Role}'" });
             }
+
+            if (!await _roleAccess.CanHandOutRoleAsync(ActorId, roleId.Value)) return RoleBeyondAccess();
 
             if (!await _userService.IsUsernameUniqueAsync(dto.Username))
             {
@@ -104,7 +112,7 @@ public class UsersController : BaseController
     {
         try
         {
-            var result = await _roleAccess.CreateAsync(dto.Name, dto.Description, dto.Permissions);
+            var result = await _roleAccess.CreateAsync(dto.Name, dto.Description, dto.Permissions, ActorId);
             return Json(new { success = result.Success, message = result.Error ?? "Role created successfully", id = result.RoleId });
         }
         catch (Exception ex)
@@ -143,7 +151,7 @@ public class UsersController : BaseController
     {
         try
         {
-            var result = await _roleAccess.UpdateAsync(id, dto.Name, dto.Description, dto.Permissions);
+            var result = await _roleAccess.UpdateAsync(id, dto.Name, dto.Description, dto.Permissions, ActorId);
             return Json(new { success = result.Success, message = result.Error ?? "Role updated successfully" });
         }
         catch (Exception ex)
@@ -158,7 +166,7 @@ public class UsersController : BaseController
     {
         try
         {
-            var result = await _roleAccess.DeleteAsync(id);
+            var result = await _roleAccess.DeleteAsync(id, ActorId);
             return Json(new { success = result.Success, message = result.Error ?? "Role deleted successfully" });
         }
         catch (Exception ex)
@@ -362,6 +370,7 @@ public class UsersController : BaseController
         try
         {
             var user = await _userService.GetByIdAsync(id);
+            if (!await _roleAccess.CanManageUserAsync(ActorId, id)) return UserBeyondAccess();
 
             if (!await _userService.IsEmailUniqueAsync(dto.Email, id))
             {
@@ -373,6 +382,8 @@ public class UsersController : BaseController
             {
                 return Json(new { success = false, message = "Unknown role" });
             }
+
+            if (!await _roleAccess.CanHandOutRoleAsync(ActorId, dto.RoleId)) return RoleBeyondAccess();
 
             if (dto.IsActive && !user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
 
@@ -402,6 +413,7 @@ public class UsersController : BaseController
     {
         try
         {
+            if (!await _roleAccess.CanManageUserAsync(ActorId, id)) return UserBeyondAccess();
             await _userService.DeleteAsync(id);
             _roleAccess.InvalidateAccess();
             return Json(new { success = true, message = "User deleted successfully" });
@@ -423,6 +435,8 @@ public class UsersController : BaseController
                 return Json(new { success = false, message = PinRuleMessage });
             }
 
+            if (!await _roleAccess.CanManageUserAsync(ActorId, id)) return UserBeyondAccess();
+
             // Admin-set PIN must be changed by the user on their next login
             await _userService.SetPinAsync(id, dto.NewPin, requireChangeOnNextLogin: true);
             return Json(new { success = true, message = "PIN reset successfully" });
@@ -440,6 +454,7 @@ public class UsersController : BaseController
         try
         {
             var user = await _userService.GetByIdAsync(id);
+            if (!await _roleAccess.CanManageUserAsync(ActorId, id)) return UserBeyondAccess();
             if (!user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
             user.IsActive = !user.IsActive;
             await _userService.UpdateAsync(id, user);

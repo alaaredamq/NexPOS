@@ -2486,6 +2486,9 @@
   <data name="Role_NotFound" xml:space="preserve"><value>لم يتم العثور على هذا الدور.</value></data>
   <data name="Role_SuperAdminLocked" xml:space="preserve"><value>دور SuperAdmin يملك كل الصلاحيات دائماً ولا يمكن تعديله.</value></data>
   <data name="Role_SystemRole" xml:space="preserve"><value>لا يمكن حذف الأدوار المدمجة.</value></data>
+  <data name="Role_BeyondOwnAccess" xml:space="preserve"><value>يمكنك منح الصلاحيات التي تملكها فقط، ولا يمكنك تعديل أو حذف دور يملك صلاحيات أكثر منك.</value></data>
+  <data name="Usr_RoleBeyondOwnAccess" xml:space="preserve"><value>يمكنك منح دور فقط إذا كنت تملك جميع صلاحياته.</value></data>
+  <data name="Usr_BeyondOwnAccess" xml:space="preserve"><value>يملك دور هذا المستخدم صلاحيات لا تملكها، لذلك لا يمكنك تعديله أو تعطيله أو حذفه أو إعادة تعيين رقمه السري.</value></data>
   <data name="Role_InUse" xml:space="preserve"><value>لا يزال هناك مستخدمون بهذا الدور. انقلهم إلى دور آخر أولاً.</value></data>
   <data name="Role_NameRequired" xml:space="preserve"><value>يجب إدخال اسم للدور.</value></data>
   <data name="Role_NameTooLong" xml:space="preserve"><value>يجب ألا يزيد اسم الدور على 100 حرف.</value></data>
@@ -2529,8 +2532,6 @@
   <data name="Plan_UpgradeKeepsData" xml:space="preserve"><value>لن تفقد أي شيء أدخلته: سيعود كل شيء فور تفعيل خطة Pro.</value></data>
   <data name="Plan_UpgradeHow" xml:space="preserve"><value>للترقية، أرسل معرّف الجهاز من صفحة الترخيص إلى مزوّدك، ثم فعّل المفتاح الجديد هناك.</value></data>
   <data name="Plan_UsersUsed" xml:space="preserve"><value>المستخدمون النشطون: {0} من {1} (الخطة الأساسية)</value></data>
-  <data name="Plan_ReportsWeek" xml:space="preserve"><value>تعرض الخطة الأساسية تقارير لمدة 7 أيام كحد أقصى. اختر فترة أقصر، أو قم بالترقية إلى Pro لأي فترة.</value></data>
-  <data name="Plan_LongerPeriods" xml:space="preserve"><value>آخر 7 أيام. الشهر والربع والسنة وكل الفترات: متوفرة في Pro.</value></data>
   <data name="Set_VatNumberRequired" xml:space="preserve"><value>أدخل الرقم الضريبي للمتجر: يجب أن يظهر على الإيصالات الخاضعة للضريبة.</value></data>
   <data name="Nav_VatReport" xml:space="preserve"><value>التصريح الضريبي</value></data>
   <data name="Exp_bad_amount" xml:space="preserve"><value>يجب أن يكون المبلغ أكبر من صفر.</value></data>

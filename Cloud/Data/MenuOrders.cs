@@ -59,19 +59,19 @@ public class MenuOrder
     public List<MenuOrderLine> Lines { get; set; } = [];
 }
 
-/// <summary>One dish of an order, with its name and price as they were when it was ordered. The same dish can be on two lines with different notes.</summary>
+/// <summary>One item of an order, with its name and price as they were when it was ordered. The same item can be on two lines with different notes.</summary>
 public class MenuOrderLine
 {
     public int Id { get; set; }
     public int OrderId { get; set; }
     public MenuOrder Order { get; set; } = null!;
     public int? MenuItemId { get; set; }
-    /// <summary>The product at the order's branch POS, so the till can ring it up; null for a hand-made dish.</summary>
+    /// <summary>The product at the order's branch POS, so the till can ring it up; null for a hand-made item.</summary>
     public int? PosProductId { get; set; }
     public string Name { get; set; } = "";
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public string Currency { get; set; } = "";
-    /// <summary>How the guest wants this dish ("no lettuce, no tomato"), as they typed it; null when they asked for nothing special.</summary>
+    /// <summary>How the guest wants this item ("no lettuce, no tomato"), as they typed it; null when they asked for nothing special.</summary>
     public string? Note { get; set; }
 }

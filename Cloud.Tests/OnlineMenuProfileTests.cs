@@ -10,7 +10,7 @@ using Xunit;
 namespace Cloud.Tests;
 
 /// <summary>
-/// What a menu says about the shop besides its dishes: its look (colours, cover), where it is, when it is open, how to reach it,
+/// What a menu says about the shop besides its items: its look (colours, cover), where it is, when it is open, how to reach it,
 /// and pictures for its sections.
 /// </summary>
 public class OnlineMenuProfileTests : IClassFixture<CloudFactory>

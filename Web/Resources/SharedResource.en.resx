@@ -2486,6 +2486,9 @@
   <data name="Role_NotFound" xml:space="preserve"><value>That role was not found.</value></data>
   <data name="Role_SuperAdminLocked" xml:space="preserve"><value>The SuperAdmin role always holds every permission and cannot be edited.</value></data>
   <data name="Role_SystemRole" xml:space="preserve"><value>Built-in roles cannot be deleted.</value></data>
+  <data name="Role_BeyondOwnAccess" xml:space="preserve"><value>You can only give out permissions you hold yourself, and you can't change or delete a role that has more than you.</value></data>
+  <data name="Usr_RoleBeyondOwnAccess" xml:space="preserve"><value>You can only give a role whose permissions you all hold yourself.</value></data>
+  <data name="Usr_BeyondOwnAccess" xml:space="preserve"><value>This user's role has permissions you don't hold, so you can't change, disable or delete them, or reset their PIN.</value></data>
   <data name="Role_InUse" xml:space="preserve"><value>Users still hold this role. Move them to another role first.</value></data>
   <data name="Role_NameRequired" xml:space="preserve"><value>The role needs a name.</value></data>
   <data name="Role_NameTooLong" xml:space="preserve"><value>The role name can be at most 100 characters.</value></data>
@@ -2529,8 +2532,6 @@
   <data name="Plan_UpgradeKeepsData" xml:space="preserve"><value>Nothing you entered is lost: it is all there again as soon as Pro is activated.</value></data>
   <data name="Plan_UpgradeHow" xml:space="preserve"><value>To upgrade, send the Machine ID from the License page to your provider, then activate the new key there.</value></data>
   <data name="Plan_UsersUsed" xml:space="preserve"><value>Active users: {0} of {1} (Basic plan)</value></data>
-  <data name="Plan_ReportsWeek" xml:space="preserve"><value>The Basic plan shows reports for up to 7 days. Choose a shorter range, or upgrade to Pro for any period.</value></data>
-  <data name="Plan_LongerPeriods" xml:space="preserve"><value>Last 7 days. Month, quarter, year and all-time: available in Pro.</value></data>
   <data name="Set_VatNumberRequired" xml:space="preserve"><value>Enter the shop's VAT number: VAT receipts must show it.</value></data>
   <data name="Nav_VatReport" xml:space="preserve"><value>VAT return</value></data>
   <data name="Exp_bad_amount" xml:space="preserve"><value>The amount must be above zero.</value></data>

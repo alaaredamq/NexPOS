@@ -4,7 +4,7 @@ namespace Cloud.Data;
 /// A shop's public online menu: a page anyone can open at /m/{slug} (a QR code on the table, a link in a bio) that lists what the shop
 /// sells, with pictures and prices. One per client. It is filled by hand in the menu editor, and/or from the POS of any of the shop's
 /// branches (<see cref="Branches"/>): each linked shop PC publishes its product names, prices and categories here and keeps them current.
-/// With several branches the guest picks one (or a table QR picks it): the dishes are shared, the prices and what is sold are that branch's.
+/// With several branches the guest picks one (or a table QR picks it): the items are shared, the prices and what is sold are that branch's.
 /// This is the one place where shop data reaches the cloud readable, and only because the owner chose to publish it to the world.
 /// </summary>
 public class Menu
@@ -23,10 +23,10 @@ public class Menu
     public string Language { get; set; } = "en";
     /// <summary>For items added by hand: what their prices are in ("$", "LBP").</summary>
     public string Currency { get; set; } = "$";
-    /// <summary>How the dishes are laid out on the public page; one of <see cref="MenuListingStyles.All"/>. Each shop picks its own.</summary>
+    /// <summary>How the items are laid out on the public page; one of <see cref="MenuListingStyles.All"/>. Each shop picks its own.</summary>
     public string ListingStyle { get; set; } = MenuListingStyles.Default;
     public string? LogoFile { get; set; }
-    /// <summary>A wide photo across the top of the page (the shop front, the dining room, a signature dish).</summary>
+    /// <summary>A wide photo across the top of the page (the shop front, the dining room, a signature item).</summary>
     public string? CoverFile { get; set; }
     /// <summary>The page's colours; one of <see cref="MenuThemes.All"/>.</summary>
     public string Theme { get; set; } = MenuThemes.Default;
@@ -64,13 +64,13 @@ public class Menu
     public List<MenuItem> Items { get; set; } = [];
     /// <summary>The branches whose POS fills this menu, in the order the guest sees them. The first one is the main branch.</summary>
     public List<MenuBranch> Branches { get; set; } = [];
-    /// <summary>Dine in, take out, delivery...: made by the owner; each can price dishes differently. None = one price.</summary>
+    /// <summary>Dine in, take out, delivery...: made by the owner; each can price items differently. None = one price.</summary>
     public List<MenuOrderType> OrderTypes { get; set; } = [];
 }
 
 /// <summary>
-/// A branch whose POS fills the menu. Its shop PC sends its product list; the cloud keeps that branch's prices and which dishes it sells.
-/// The first branch (lowest <see cref="SortOrder"/>) is the main one: it decides where a dish sits on the menu and, when its till arranges
+/// A branch whose POS fills the menu. Its shop PC sends its product list; the cloud keeps that branch's prices and which items it sells.
+/// The first branch (lowest <see cref="SortOrder"/>) is the main one: it decides where an item sits on the menu and, when its till arranges
 /// the menu, the order. The others only add what the main one lacks.
 /// </summary>
 public class MenuBranch
@@ -117,7 +117,7 @@ public class MenuSection
 }
 
 /// <summary>
-/// One dish or product, shared by all branches. A POS one (it has <see cref="Branches"/>) takes its name and section from the POS and
+/// One item or product, shared by all branches. A POS one (it has <see cref="Branches"/>) takes its name and section from the POS and
 /// shows only at the branches that sell it, at their price; the owner adds the picture, a description and whether it shows.
 /// A hand-made one (no branches) shows everywhere at <see cref="Price"/>.
 /// </summary>
@@ -132,7 +132,7 @@ public class MenuItem
     public string? Description { get; set; }
     /// <summary>The description the POS has for the product, if any.</summary>
     public string? PosDescription { get; set; }
-    /// <summary>A hand-made dish's price; for a POS one, the main branch's (shown where no branch is chosen, e.g. in the editor).</summary>
+    /// <summary>A hand-made item's price; for a POS one, the main branch's (shown where no branch is chosen, e.g. in the editor).</summary>
     public decimal Price { get; set; }
     /// <summary>The currency as the shop writes it ("$", "LBP"); null = the menu's <see cref="Menu.Currency"/>.</summary>
     public string? Currency { get; set; }
@@ -143,11 +143,11 @@ public class MenuItem
 
     /// <summary>The branches that sell it, each with its own price. Empty = made by hand.</summary>
     public List<MenuItemBranch> Branches { get; set; } = [];
-    /// <summary>Fixed prices for some order types (delivery...); a type without one prices the dish by its own rule.</summary>
+    /// <summary>Fixed prices for some order types (delivery...); a type without one prices the item by its own rule.</summary>
     public List<MenuItemTypePrice> TypePrices { get; set; } = [];
 }
 
-/// <summary>A dish as one branch's POS sells it: that branch's product and price.</summary>
+/// <summary>An item as one branch's POS sells it: that branch's product and price.</summary>
 public class MenuItemBranch
 {
     public int Id { get; set; }
@@ -162,7 +162,7 @@ public class MenuItemBranch
 
 /// <summary>
 /// A way of ordering (dine in, take out, delivery...) that the owner makes. The guest picks one on the menu and every price follows it:
-/// a dish's own price for this type when it has one (<see cref="MenuItemTypePrice"/>), otherwise its normal price changed by
+/// an item's own price for this type when it has one (<see cref="MenuItemTypePrice"/>), otherwise its normal price changed by
 /// <see cref="Adjust"/>. The POS has no such types, so they live here and work on top of each branch's POS prices.
 /// </summary>
 public class MenuOrderType
@@ -178,7 +178,7 @@ public class MenuOrderType
     public decimal AdjustValue { get; set; }
 }
 
-/// <summary>A dish's own price for one order type, the same at every branch.</summary>
+/// <summary>An item's own price for one order type, the same at every branch.</summary>
 public class MenuItemTypePrice
 {
     public int Id { get; set; }
@@ -206,7 +206,7 @@ public static class MenuPriceAdjust
     public const string Amount = "amount";
     public static bool IsValid(string? s) => s is None or Percent or Amount;
 
-    /// <summary>The price for an order type: the dish's own price for it if set, else the normal price changed by the type's rule. Never below 0.</summary>
+    /// <summary>The price for an order type: the item's own price for it if set, else the normal price changed by the type's rule. Never below 0.</summary>
     public static decimal Apply(decimal normal, MenuOrderType? type, decimal? own)
     {
         if (own is { } fixedPrice) return fixedPrice;
@@ -221,14 +221,14 @@ public static class MenuPriceAdjust
     }
 }
 
-/// <summary>The ways a public menu can list its dishes. The page draws them all from the same markup; only menu.css differs.</summary>
+/// <summary>The ways a public menu can list its items. The page draws them all from the same markup; only menu.css differs.</summary>
 public static class MenuListingStyles
 {
     /// <summary>Round thumbnails, one line of description, price on the right: dense, and fine with or without pictures.</summary>
     public const string Compact = "compact";
     /// <summary>Two columns of square picture cards.</summary>
     public const string Grid = "grid";
-    /// <summary>One large picture card per dish, with its description.</summary>
+    /// <summary>One large picture card per item, with its description.</summary>
     public const string Cards = "cards";
     /// <summary>No pictures: name, dotted leader, price, like a printed menu.</summary>
     public const string Classic = "classic";

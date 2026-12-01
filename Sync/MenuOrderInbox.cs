@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 namespace Sync;
 
 /// <summary>
-/// One dish of an online order, as the cloud priced it. <see cref="PosProductId"/> is this shop's product, when the dish came from the POS;
+/// One item of an online order, as the cloud priced it. <see cref="PosProductId"/> is this shop's product, when the item came from the POS;
 /// <see cref="Note"/> is how the guest wants it ("no lettuce"), when they asked for something.
 /// </summary>
 public sealed record TillOrderLine(string Name, int Quantity, decimal UnitPrice, string Currency, int? PosProductId, string Total, string? Note = null);

@@ -22,6 +22,11 @@ public sealed record UserDto
 
     public required string RoleName { get; init; }
 
+    /// <summary>
+    /// The user's role grants nothing the signed-in user does not hold, so the signed-in user may edit, disable, reset the PIN of or delete them.
+    /// </summary>
+    public required bool WithinYourAccess { get; init; }
+
     /// <summary>A disabled user cannot sign in, and a signed-in one is turned away on their next request.</summary>
     public required bool IsActive { get; init; }
 

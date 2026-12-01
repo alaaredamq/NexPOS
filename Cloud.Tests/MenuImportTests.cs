@@ -70,8 +70,8 @@ public class MenuImportTests
             ["Breakfast", "Labneh sandwich", "", "$3.00", "no", "yes"],
             ["مشروبات", "Fresh orange juice", "", "450,000", "", ""],
             ["", "Water", "", 1, "", ""],
-            ["Breakfast", "manakish ZAATAR", "", 2.5, "", ""],   // the same dish again
-            ["Breakfast", "Foul", "", "", "", ""],               // a new dish needs a price
+            ["Breakfast", "manakish ZAATAR", "", 2.5, "", ""],   // the same item again
+            ["Breakfast", "Foul", "", "", "", ""],               // a new item needs a price
             ["Breakfast", "Fatteh", "", "cheap", "", ""],
             ["", "", "", "", "", ""],                            // blank rows are ignored
         ];
@@ -90,7 +90,7 @@ public class MenuImportTests
         Assert.Contains("\"cheap\" is not a number", issues[2].GetProperty("message").GetString());
         Assert.False(await cloud.WithControlDbAsync(db => db.Menus.AnyAsync()));
 
-        // Applied: the menu is made, with its sections in file order and the dishes in them.
+        // Applied: the menu is made, with its sections in file order and the items in them.
         var done = await JsonAsync(await admin.PostAsync($"{Api}/clients/{seeded.ClientId}/menu/import?apply=true", Sheet(Header, rows)));
         Assert.True(done.GetProperty("applied").GetBoolean());
         Assert.Equal(4, done.GetProperty("added").GetInt32());
@@ -170,7 +170,7 @@ public class MenuImportTests
     }
 
     [Fact]
-    public async Task A_dish_already_on_the_menu_is_updated_but_a_POS_dish_keeps_its_price()
+    public async Task An_item_already_on_the_menu_is_updated_but_a_POS_item_keeps_its_price()
     {
         using var cloud = new CloudFactory();
         var seeded = await cloud.SeedSiteAsync(clientName: "Corner Cafe");
@@ -217,15 +217,15 @@ public class MenuImportTests
         Assert.False(note.GetProperty("skipped").GetBoolean());
         Assert.Contains("comes from the POS", note.GetProperty("message").GetString());
 
-        var dishes = await cloud.WithControlDbAsync(db => db.MenuItems.Include(i => i.TypePrices).OrderBy(i => i.SortOrder).ToListAsync());
-        Assert.Equal(2.25m, dishes[0].Price);
-        Assert.Equal("Double shot", dishes[0].Description);
-        Assert.True(dishes[0].IsHidden);
-        Assert.Equal(2.75m, Assert.Single(dishes[0].TypePrices).Price);
-        Assert.Equal(typeId, dishes[0].TypePrices[0].OrderTypeId);
-        Assert.Equal(sectionId, dishes[0].SectionId);
-        Assert.Equal(3m, dishes[1].Price);
-        Assert.Equal("Silky", dishes[1].Description);
+        var stored = await cloud.WithControlDbAsync(db => db.MenuItems.Include(i => i.TypePrices).OrderBy(i => i.SortOrder).ToListAsync());
+        Assert.Equal(2.25m, stored[0].Price);
+        Assert.Equal("Double shot", stored[0].Description);
+        Assert.True(stored[0].IsHidden);
+        Assert.Equal(2.75m, Assert.Single(stored[0].TypePrices).Price);
+        Assert.Equal(typeId, stored[0].TypePrices[0].OrderTypeId);
+        Assert.Equal(sectionId, stored[0].SectionId);
+        Assert.Equal(3m, stored[1].Price);
+        Assert.Equal("Silky", stored[1].Description);
 
         // A price column for an order type the menu does not have refuses the whole file.
         var unknown = await JsonAsync(await admin.PostAsync($"{Api}/clients/{seeded.ClientId}/menu/import",

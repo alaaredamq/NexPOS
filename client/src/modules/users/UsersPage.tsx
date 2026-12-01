@@ -132,7 +132,9 @@ export default function UsersPage() {
           rowActionsLabel={t('Actions', { ns: 'users' })}
           rowActions={
             canEdit || canDelete
-              ? (u) => (
+              ? (u) =>
+                  // Someone whose role holds permissions you don't is out of your reach: no edit, disable, PIN reset or delete.
+                  u.withinYourAccess && (
                   <>
                     {canEdit && <IconButton icon="edit" label={t('Edit', { ns: 'common' })} onClick={() => setEditing(u)} />}
                     {/* Disabling or deleting yourself would end your own session on the next request. */}
@@ -145,7 +147,7 @@ export default function UsersPage() {
                     )}
                     {canDelete && u.id !== me && <IconButton icon="trash" tone="danger" label={t('Delete', { ns: 'common' })} onClick={() => void askDelete(u)} />}
                   </>
-                )
+                  )
               : undefined
           }
           toolbar={<SearchBox value={params.q} onSearch={(q) => update({ q })} placeholder={t('SearchUsers', { ns: 'users' })} aria-label={t('SearchUsers', { ns: 'users' })} />}
@@ -160,6 +162,7 @@ export default function UsersPage() {
             />
           }
         />
+        {(canEdit || canDelete) && list.data?.items.some((u) => !u.withinYourAccess) && <p className={styles.note}>{t('UsersBeyondAccessNote', { ns: 'users' })}</p>}
       </UsersLayout>
 
       {editing && (

@@ -10,7 +10,7 @@ namespace Cloud.Pages.Public;
 /// A shop's online menu, for anyone: /m/{slug}. An unpublished menu answers 404 unless its preview key is given.
 /// <para>
 /// A shop with several branches shares one menu: <c>?b=</c> picks the branch (a table's QR carries it), and without it the page asks which
-/// branch the guest is at. The dishes are shared; the prices, and which dishes show, are that branch's. When the owner made order types
+/// branch the guest is at. The items are shared; the prices, and which items show, are that branch's. When the owner made order types
 /// (dine in, take out, delivery...), <c>?t=</c> picks one and every price follows it.
 /// </para>
 /// <para>
@@ -49,7 +49,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
     /// <summary>The branch whose prices the page shows; null when the menu has no branch, or the guest still has to pick one.</summary>
     public BranchChoice? Branch { get; private set; }
     private Guid? _site;
-    /// <summary>Several branches and none picked: the page shows the branch list instead of the dishes.</summary>
+    /// <summary>Several branches and none picked: the page shows the branch list instead of the items.</summary>
     public bool NeedsBranch => Branches.Count > 1 && Branch is null;
 
     public List<MenuOrderType> OrderTypes { get; private set; } = [];
@@ -58,7 +58,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
     /// <summary>The shop's chosen listing style (a class on the page; menu.css draws each).</summary>
     public string Style => MenuListingStyles.IsValid(Menu.ListingStyle) ? Menu.ListingStyle : MenuListingStyles.Default;
 
-    /// <summary>The letter shown where a dish has no picture.</summary>
+    /// <summary>The letter shown where an item has no picture.</summary>
     public static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "" : name.Trim()[..1].ToUpperInvariant();
 
     public async Task<IActionResult> OnGetAsync(string slug, string? preview, string? b, int? t)
@@ -90,7 +90,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
         var visible = sections.Where(s => !s.IsHidden).ToList();
         var allIds = sections.Select(s => s.Id).ToHashSet();
 
-        // How many dishes each place holds at this branch (counts only; no rows loaded).
+        // How many items each place holds at this branch (counts only; no rows loaded).
         var counts = await MenuRules.Visible(db, menu.Id, _site).GroupBy(i => i.SectionId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync();
         var looseTotal = counts.Where(c => c.Key is null || !allIds.Contains(c.Key.Value)).Sum(c => c.Count);
 
@@ -136,7 +136,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
 
     public string T(string en, string ar) => Arabic ? ar : en;
 
-    /// <summary>The words menu-page.js needs for what it draws itself (the dish sheet, the order), in the page's language.</summary>
+    /// <summary>The words menu-page.js needs for what it draws itself (the item sheet, the order), in the page's language.</summary>
     public Dictionary<string, string> Words => new()
     {
         ["soldOut"] = T("Sold out", "نفد"),
@@ -153,7 +153,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
         ["clearSure"] = T("Tap again to clear", "اضغط مجدداً للمسح"),
         ["clear"] = T("Clear order", "امسح الطلب"),
         ["order"] = T("Order", "طلب"),
-        // {n} is the number of dishes; Arabic avoids its plural forms by putting the number after a label.
+        // {n} is the number of items; Arabic avoids its plural forms by putting the number after a label.
         ["one"] = T("1 item", "الأصناف: 1"),
         ["many"] = T("{n} items", "الأصناف: {n}"),
         // Sending the order to the shop, and following it.

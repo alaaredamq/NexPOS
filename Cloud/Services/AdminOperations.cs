@@ -25,7 +25,7 @@ public sealed record OwnerHandOver(OwnerUser Owner, string Password)
     /// </summary>
     public static string Message(string signIn, string password, bool menuOnly, string baseUrl) => menuOnly
         ? $"Your online menu login\nOpen: {baseUrl}/owner\nSign in with: {signIn}\nPassword: {password}\n\n" +
-          "There you add your dishes, pictures and prices, publish the menu and print its QR code.\n" +
+          "There you add your items, pictures and prices, publish the menu and print its QR code.\n" +
           "هناك تضيف أصنافك وصورها وأسعارها، ثم تنشر القائمة وتطبع رمز QR الخاص بها."
         : $"Coduo POS app login\nSign in with: {signIn}\nPassword: {password}\n\n" +
           "After signing in the app asks for the recovery code. Find it on the shop PC: Coduo POS > Settings > Online > Show recovery code.\n" +

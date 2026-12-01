@@ -1019,7 +1019,7 @@ export interface paths {
         };
         /**
          * The sales chart. `period` is `week`, `month` (default), `quarter`, `year` or `all` (since the first sale); an unknown value means the month.
-         *     The Basic plan has only `week`: any other period answers 403 `plan_upgrade_required` (feature `Reports`).
+         *     Every plan has every period.
          */
         get: operations["getSalesTrend"];
         put?: never;
@@ -1243,6 +1243,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employees/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listShifts"];
+        put?: never;
+        post: operations["createShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/shifts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateShift"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/rota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rota from `from` to `to` (`yyyy-MM-dd`, at most 62 days). */
+        get: operations["getRota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/rota/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Puts the employee on a shift that day, or gives them the day off (`shiftId` null: 204). */
+        put: operations["setRota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/rota/copy-week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copies a week of the rota onto another, filling only the days with nothing set. */
+        post: operations["copyRotaWeek"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every employee on `day` (default today): their shift, whether they came, when they clocked in and out. */
+        get: operations["getAttendanceDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/attendance/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every employee's month (`month` = `yyyy-MM`, default this month): days worked, absent, late, hours. */
+        get: operations["getAttendanceMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One employee's days in the month (`yyyy-MM`) that have a shift or a record, oldest first. */
+        get: operations["listEmployeeAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/clock-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clockIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/clock-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clockOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/attendance/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Writes what the employee did on `day` (present with times, absent, leave or sick), replacing what was there. */
+        put: operations["recordAttendance"];
+        post?: never;
+        /** Removes what was recorded for the employee on `day`. */
+        delete: operations["clearAttendance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/attendance/{day}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The documents kept with the employee's day (a medical report, a justification), oldest first. 404 when nothing is recorded. */
+        get: operations["listAttendanceAttachments"];
+        put?: never;
+        /** Keeps a document with the employee's recorded day (multipart: `file`, optional `note`): a picture or PDF up to 5 MB. */
+        post: operations["addAttendanceAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/{id}/attendance/{day}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The document itself, inline (a picture or PDF opens in the browser; the download keeps its name). */
+        get: operations["getAttendanceAttachment"];
+        put?: never;
+        post?: never;
+        /** Removes the document for good. */
+        delete: operations["removeAttendanceAttachment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/employees": {
         parameters: {
             query?: never;
@@ -1268,6 +1488,23 @@ export interface paths {
         };
         get: operations["getEmployee"];
         put: operations["updateEmployee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employees/user-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The app's users and the employee each is linked to, to pick an employee's login. */
+        get: operations["listEmployeeUserOptions"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3616,7 +3853,7 @@ export interface paths {
         };
         /**
          * The sales report for the local days `from` to `to` (both inclusive, `yyyy-MM-dd`). 400 when `to` is before `from` or the range is over 3660 days.
-         *                 403 `plan_upgrade_required` (feature `Reports`) on the Basic plan for a range over 7 days; the CSV and PDF follow the same rules.
+         *                 Every plan has any range; the CSV and PDF follow the same rules.
          */
         get: operations["getSalesReport"];
         put?: never;
@@ -3786,7 +4023,7 @@ export interface paths {
          */
         get: operations["listRoles"];
         put?: never;
-        /** Creates a role holding exactly the permissions sent. */
+        /** Creates a role holding exactly the permissions sent. 403 `role_beyond_own_access` when one of them is not held by the signed-in user. */
         post: operations["createRole"];
         delete?: never;
         options?: never;
@@ -3805,11 +4042,15 @@ export interface paths {
         get: operations["getRole"];
         /**
          * Replaces the name, description and grants of a role. People who hold the role are affected on their next request.
-         *     409 `role_super_admin_locked` for SuperAdmin, which always holds everything.
+         *     409 `role_super_admin_locked` for SuperAdmin, which always holds everything. 403 `role_beyond_own_access` when the role
+         *     grants, or would grant, a permission the signed-in user does not hold.
          */
         put: operations["updateRole"];
         post?: never;
-        /** Deletes a role. 409 `role_system` for a built-in role and `role_in_use` while users still hold it. */
+        /**
+         * Deletes a role. 409 `role_system` for a built-in role and `role_in_use` while users still hold it; 403 `role_beyond_own_access`
+         *     for a role that grants more than the signed-in user holds.
+         */
         delete: operations["deleteRole"];
         options?: never;
         head?: never;
@@ -4518,6 +4759,112 @@ export interface components {
                 [key: string]: string[];
             } | null;
         };
+        AttendanceAttachmentDto: {
+            /** Format: int32 */
+            id: number;
+            fileName: string;
+            /** @description `image/jpeg`, `image/png`, `image/webp` or `application/pdf`. */
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            note?: string | null;
+            addedBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Where the file itself is served (inline). */
+            url: string;
+        };
+        AttendanceDayDto: {
+            /** @description `yyyy-MM-dd`. */
+            day: string;
+            /** @description The day is today (clock in / clock out apply to it). */
+            isToday: boolean;
+            rows: components["schemas"]["AttendanceRowDto"][];
+        };
+        AttendanceMonthDto: {
+            month: string;
+            rows: components["schemas"]["AttendanceMonthRowDto"][];
+        };
+        AttendanceMonthRowDto: {
+            /** Format: int32 */
+            employeeId: number;
+            name: string;
+            position?: string | null;
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @description Days on the rota.
+             */
+            scheduledDays: number;
+            /** Format: int32 */
+            presentDays: number;
+            /** Format: int32 */
+            absentDays: number;
+            /** Format: int32 */
+            leaveDays: number;
+            /** Format: int32 */
+            sickDays: number;
+            /**
+             * Format: int32
+             * @description Days on the rota, before today, with nothing recorded.
+             */
+            missingDays: number;
+            /** Format: int32 */
+            lateDays: number;
+            /** Format: int32 */
+            lateMinutes: number;
+            /** Format: int32 */
+            workedMinutes: number;
+            /**
+             * Format: int32
+             * @description The length of the shifts on the rota.
+             */
+            scheduledMinutes: number;
+        };
+        AttendanceRequest: {
+            /** @description `present`, `absent`, `leave` or `sick`. */
+            status: string;
+            /** @description Local `HH:mm`; required when present. */
+            clockIn?: string | null;
+            /** @description Local `HH:mm`; empty while still at work, at or before the clock-in means the next day. */
+            clockOut?: string | null;
+            notes?: string | null;
+        };
+        AttendanceRowDto: {
+            /** Format: int32 */
+            employeeId: number;
+            name: string;
+            position?: string | null;
+            /** @description `yyyy-MM-dd`. */
+            day: string;
+            shift?: components["schemas"]["RotaEntryDto"];
+            /** @description `present`, `absent`, `leave`, `sick`, or null when nothing is recorded. */
+            status?: string | null;
+            /** @description Local `HH:mm`. */
+            clockIn?: string | null;
+            /** @description Local `HH:mm`; null while still at work. */
+            clockOut?: string | null;
+            /** @description They left the day after (a night shift). */
+            clockOutNextDay: boolean;
+            notes?: string | null;
+            /**
+             * Format: int32
+             * @description Minutes after the shift's start they came in (null: no shift or not present).
+             */
+            lateMinutes?: number | null;
+            /**
+             * Format: int32
+             * @description Clock-in to clock-out (null until they clock out).
+             */
+            workedMinutes?: number | null;
+            /** @description Clocked in and not out yet. */
+            atWork: boolean;
+            /**
+             * Format: int32
+             * @description Documents kept with the day (medical report, justification).
+             */
+            attachmentCount: number;
+        };
         /** @description One field of a record that changed. A create has only Web.Api.AuditLogs.Contracts.AuditFieldChangeDto.NewValue, a delete only Web.Api.AuditLogs.Contracts.AuditFieldChangeDto.OldValue. */
         AuditFieldChangeDto: {
             field: string;
@@ -5086,6 +5433,22 @@ export interface components {
             /** Format: int32 */
             displayOrder: number;
             metadata?: string | null;
+        };
+        CopyWeekRequest: {
+            /**
+             * Format: date
+             * @description First day of the week to copy.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description First day of the week to fill (only days with nothing set are filled).
+             */
+            to: string;
+        };
+        CopyWeekResultDto: {
+            /** Format: int32 */
+            added: number;
         };
         CreateWalletPaymentRequest: {
             /**
@@ -5728,6 +6091,14 @@ export interface components {
             currencyNotation: string;
             isActive: boolean;
             notes?: string | null;
+            /**
+             * Format: int32
+             * @description The linked app login (null: this employee does not sign in).
+             */
+            userId?: number | null;
+            username?: string | null;
+            /** @description The role of the linked login (Cashier, Manager ...). */
+            userRole?: string | null;
         };
         EmployeePaymentDto: {
             /** Format: int32 */
@@ -5776,6 +6147,25 @@ export interface components {
             currencyId: number;
             isActive?: boolean;
             notes?: string | null;
+            /**
+             * Format: int32
+             * @description The app login to link (a user not linked to another employee); null for none.
+             */
+            userId?: number | null;
+        };
+        EmployeeUserOptionDto: {
+            /** Format: int32 */
+            id: number;
+            username: string;
+            name: string;
+            role: string;
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @description The employee this user is linked to now, if any.
+             */
+            employeeId?: number | null;
+            employeeName?: string | null;
         };
         /** @description A pair-specific rate that overrides the USD bridge: `1 from = rate to`, optionally only for one supplier's products. */
         ExchangeRateDto: {
@@ -6892,6 +7282,11 @@ export interface components {
              * @description Due - paid: still to pay (negative: paid ahead).
              */
             left: number;
+            /**
+             * Format: int32
+             * @description Days marked absent in the month (attendance); no money is taken off by itself.
+             */
+            absentDays: number;
         };
         PosCartInput: {
             /**
@@ -8548,6 +8943,11 @@ export interface components {
              */
             userCount: number;
             /**
+             * @description Every permission of the role is one the signed-in user holds. Only then can they give the role to a user, edit it or delete it:
+             *     people hand out only what they have themselves.
+             */
+            withinYourAccess: boolean;
+            /**
              * Format: int32
              * @description How many permissions are granted (the whole catalogue for SuperAdmin).
              */
@@ -8576,8 +8976,27 @@ export interface components {
             /** @description Trimmed; unique without regard to case. */
             name: string;
             description?: string | null;
-            /** @description Permission keys to grant. Unknown keys are dropped. */
+            /** @description Permission keys to grant. Unknown keys are dropped; a key the signed-in user does not hold answers 403 `role_beyond_own_access`. */
             permissions?: string[] | null;
+        };
+        RotaEntryDto: {
+            /** Format: int32 */
+            employeeId: number;
+            /** @description `yyyy-MM-dd`. */
+            day: string;
+            /** Format: int32 */
+            shiftId: number;
+            shiftName: string;
+            /** @description `HH:mm` (as it was when they were put on it). */
+            start: string;
+            end: string;
+        };
+        RotaRequest: {
+            /**
+             * Format: int32
+             * @description The shift; null for a day off.
+             */
+            shiftId?: number | null;
         };
         /** @description The customer a sale should belong to. Shared by the order and the receipt endpoints: they are the same sale. */
         SaleCustomerRequest: {
@@ -8790,6 +9209,26 @@ export interface components {
              * @description The standard rate in percent (11).
              */
             ratePercent: number;
+        };
+        ShiftDto: {
+            /** Format: int32 */
+            id: number;
+            name: string;
+            /** @description `HH:mm`. */
+            start: string;
+            /** @description `HH:mm`; before Web.Api.Employees.ShiftDto.Start runs past midnight. */
+            end: string;
+            /** Format: int32 */
+            lengthMinutes: number;
+            isActive: boolean;
+        };
+        ShiftRequest: {
+            name: string;
+            /** @description `HH:mm`. */
+            start: string;
+            /** @description `HH:mm`; before Web.Api.Employees.ShiftRequest.Start runs past midnight. */
+            end: string;
+            isActive?: boolean;
         };
         /** @description What the (unauthenticated) sign-in screen may know: who can be picked, and who signed in last on this PC. */
         SignInOptionsDto: {
@@ -9432,6 +9871,8 @@ export interface components {
             /** Format: int32 */
             roleId: number;
             roleName: string;
+            /** @description The user's role grants nothing the signed-in user does not hold, so the signed-in user may edit, disable, reset the PIN of or delete them. */
+            withinYourAccess: boolean;
             /** @description A disabled user cannot sign in, and a signed-in one is turned away on their next request. */
             isActive: boolean;
             /** @description The PIN was set by an admin and the user has not replaced it yet. */
@@ -14536,6 +14977,927 @@ export interface operations {
             };
         };
     };
+    listShifts: {
+        parameters: {
+            query?: {
+                includeInactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    updateShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ShiftRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getRota: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotaEntryDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setRota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RotaRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotaEntryDto"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    copyRotaWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CopyWeekRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyWeekResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getAttendanceDay: {
+        parameters: {
+            query?: {
+                day?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDayDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getAttendanceMonth: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceMonthDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listEmployeeAttendance: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRowDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    clockIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRowDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    clockOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRowDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    recordAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRowDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    clearAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listAttendanceAttachments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceAttachmentDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    addAttendanceAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    File?: string;
+                    Note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceAttachmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getAttendanceAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    removeAttendanceAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                day: string;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     listEmployees: {
         parameters: {
             query?: {
@@ -14729,6 +16091,44 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listEmployeeUserOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeUserOptionDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

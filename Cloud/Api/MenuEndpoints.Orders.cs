@@ -16,7 +16,7 @@ namespace Cloud.Api;
 /// <item>the owner: <c>GET /menu/v1/orders</c>, <c>PUT /menu/v1/orders/{id}</c> to accept, mark ready, done, or turn it down;</item>
 /// <item>the till: <c>GET /api/sync/menu-orders</c> and <c>PUT /api/sync/menu-orders/{id}</c>, for the orders sent to its branch.</item>
 /// </list>
-/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which dishes, how many, and
+/// Prices are worked out here from the menu as it is when the order arrives; the guest's phone only says which items, how many, and
 /// how they want each one (a note per line, such as "no lettuce").
 /// </summary>
 public static partial class MenuEndpoints
@@ -41,7 +41,7 @@ public static partial class MenuEndpoints
 
     // ---- the guest ----
 
-    /// <summary>A dish, how many, and how the guest wants it ("no lettuce"). The same dish may come twice with different notes.</summary>
+    /// <summary>An item, how many, and how the guest wants it ("no lettuce"). The same item may come twice with different notes.</summary>
     public sealed record OrderLineRequest(int Id, int N, string? Note = null);
     public sealed record SendOrderRequest(
         string? B, int? T, string? Preview, string? Name, string? Phone, string? Place, string? Note, OrderLineRequest[]? Lines);
@@ -59,7 +59,7 @@ public static partial class MenuEndpoints
         if (name is null) return Error(StatusCodes.Status400BadRequest, "name_required", "Write your name, so the staff know whose order it is.");
         var phone = MenuRules.Clean(body.Phone, 30);
         if (phone is not null && !MenuContact.IsPhone(phone)) return Error(StatusCodes.Status400BadRequest, "bad_phone", "That phone number does not look right.");
-        // A dish without a note is one line however often it comes; each one with a note stays a line of its own, as the guest made it.
+        // An item without a note is one line however often it comes; each one with a note stays a line of its own, as the guest made it.
         var wanted = new List<(int Id, string? Note, int N)>();
         foreach (var l in body.Lines ?? [])
         {

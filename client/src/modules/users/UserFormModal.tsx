@@ -71,7 +71,10 @@ export function UserFormModal({ user, onClose, onResetPin }: Props) {
     },
   })
 
-  const options = (roles.data?.items ?? []).map((r) => ({ value: r.id, label: r.name }))
+  // People hand out only what they hold: a role with a permission you don't have is not yours to give (the server refuses it too).
+  const allRoles = roles.data?.items ?? []
+  const options = allRoles.filter((r) => r.withinYourAccess).map((r) => ({ value: r.id, label: r.name }))
+  const someHidden = options.length < allRoles.length
 
   const submit = form.handleSubmit(async (values) => {
     setFormErrors([])
@@ -118,6 +121,7 @@ export function UserFormModal({ user, onClose, onResetPin }: Props) {
               )}
               <SelectField<FormValues, number> control={form.control} name="roleId" label={t('Role', { ns: 'users' })} required options={options} placeholder={t('SelectRole', { ns: 'users' })} />
             </div>
+            {someHidden && <p className={styles.note}>{t('RolesBeyondAccessHidden', { ns: 'users' })}</p>}
             <SwitchField<FormValues> control={form.control} name="isActive" label={t('ActiveUser', { ns: 'users' })} />
           </div>
         </ModalBody>

@@ -13,8 +13,8 @@ using Xunit;
 namespace Cloud.Tests;
 
 /// <summary>
-/// One online menu for a shop with several branches: the dishes are shared, each branch's POS sets its own prices and what it sells, and
-/// the guest picks the branch (a table QR carries it). Order types (dine in, delivery...) made by the owner price every dish on top.
+/// One online menu for a shop with several branches: the items are shared, each branch's POS sets its own prices and what it sells, and
+/// the guest picks the branch (a table QR carries it). Order types (dine in, delivery...) made by the owner price every item on top.
 /// </summary>
 public class OnlineMenuBranchesTests : IClassFixture<CloudFactory>
 {
@@ -65,21 +65,21 @@ public class OnlineMenuBranchesTests : IClassFixture<CloudFactory>
 
     private async Task<string[]> Prices(string slug, string query)
     {
-        // Name and price of every dish on the page, as "Name=$1.50", from the item markup.
+        // Name and price of every item on the page, as "Name=$1.50", from the item markup.
         var html = await _cloud.CreateClient().GetStringAsync($"/m/{slug}{query}");
         return System.Text.RegularExpressions.Regex.Matches(html, "class=\"open\">([^<]+)</button></h3>[\\s\\S]*?<span dir=\"ltr\">([^<]+)</span>")
             .Select(m => WebUtility.HtmlDecode(m.Groups[1].Value) + "=" + m.Groups[2].Value).OrderBy(s => s, StringComparer.Ordinal).ToArray();
     }
 
     [Fact]
-    public async Task Branches_share_the_dishes_and_each_shows_its_own_prices_and_what_it_sells()
+    public async Task Branches_share_the_items_and_each_shows_its_own_prices_and_what_it_sells()
     {
         var (_, hamra, achrafieh, owner) = await ChainAsync("chainshop");
         await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Chain Shop" }));
         var state = await Ok(owner.PutAsJsonAsync("/menu/v1/settings", new { isPublished = true, branchIds = new[] { hamra.Id.ToString(), achrafieh.Id.ToString() } }));
         Assert.Equal(new[] { "hamra", "achrafieh" }, state.GetProperty("branches").EnumerateArray().Select(b => b.GetProperty("slug").GetString()));
 
-        // Each till numbers its products its own way; the same name is the same dish.
+        // Each till numbers its products its own way; the same name is the same item.
         await Push(hamra.Token, "h1", (11, "Labneh 500g", 2.90m, "Dairy"), (12, "Akkawi (per kg)", 11.50m, "Cheese"));
         await Push(achrafieh.Token, "a1", (501, "Labneh 500g", 3.10m, "Dairy"), (502, "Halloumi", 6m, "Cheese"));
         await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Tea", price = 1 })); // made by hand: sold everywhere
@@ -155,7 +155,7 @@ public class OnlineMenuBranchesTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task Order_types_price_every_dish_by_their_rule_unless_the_dish_has_its_own_price()
+    public async Task Order_types_price_every_item_by_their_rule_unless_the_item_has_its_own_price()
     {
         var (_, hamra, achrafieh, owner) = await ChainAsync("typeshop");
         await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Type Shop" }));
@@ -186,7 +186,7 @@ public class OnlineMenuBranchesTests : IClassFixture<CloudFactory>
         var page = await _cloud.CreateClient().GetStringAsync($"/m/type-shop?b=hamra&t={types["Delivery"]}");
         Assert.Contains($"href=\"/m/type-shop?b=hamra&amp;t={types["Delivery"]}\" dir=\"auto\" aria-current=\"true\">Delivery</a>", page);
 
-        // Clearing the dish's own price falls back to the rule; deleting a type takes its prices with it.
+        // Clearing the item's own price falls back to the rule; deleting a type takes its prices with it.
         await Ok(owner.PutAsJsonAsync($"/menu/v1/items/{labnehId}", new { typePrices = new Dictionary<string, decimal?> { [types["Delivery"].ToString()] = null } }));
         Assert.Contains("Labneh 500g=$3.19", await Prices("type-shop", $"?b=hamra&t={types["Delivery"]}"));
         await Ok(owner.PutAsJsonAsync($"/menu/v1/items/{labnehId}", new { typePrices = new Dictionary<string, decimal?> { [types["Delivery"].ToString()] = 4 } }));

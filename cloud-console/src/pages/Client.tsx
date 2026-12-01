@@ -59,7 +59,7 @@ export function ClientPage() {
         <p className="help">A public page with this shop's products, pictures and prices, shared by link or QR code. {menuOnly ? 'The owner fills it by hand.' : 'Fill it by hand, or link it to a branch so it follows the POS.'} It is part of Online: without Online months (after the grace week) it is offline.</p>
         <div className="row">
           <a className="btn secondary" href={editorUrl}><Icon id="book" />Open the menu editor</a>
-          <button type="button" className="btn secondary" onClick={() => setImporting(true)}><Icon id="upload" />Import dishes from Excel</button>
+          <button type="button" className="btn secondary" onClick={() => setImporting(true)}><Icon id="upload" />Import items from Excel</button>
         </div>
       </Item>
       <AnimatePresence>
@@ -288,7 +288,7 @@ function HandOver({ h, menuOnly, onClose }: { h: LoginHandOver; menuOnly: boolea
       {menuOnly ? (
         <ol className="help" style={{ margin: '12px 0 0', paddingInlineStart: 20 }}>
           <li>The owner opens the owner website and signs in with the name and password above.</li>
-          <li>It opens their online menu editor: they add their dishes, pictures and prices, then publish it and print the QR code.</li>
+          <li>It opens their online menu editor: they add their items, pictures and prices, then publish it and print the QR code.</li>
         </ol>
       ) : (
         <ol className="help" style={{ margin: '12px 0 0', paddingInlineStart: 20 }}>

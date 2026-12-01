@@ -79,7 +79,7 @@ describe('online orders at the till', () => {
     setup([order()])
     fireEvent.click(await screen.findByRole('button', { name: /online orders/i }))
     expect(await screen.findByText('Maya')).toBeTruthy()
-    expect(screen.getByText('No pickles')).toBeTruthy() // how the guest wants the dish, under it
+    expect(screen.getByText('No pickles')).toBeTruthy() // how the guest wants the item, under it
 
     fireEvent.click(screen.getByRole('button', { name: 'Load into sale' }))
 

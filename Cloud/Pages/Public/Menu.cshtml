@@ -185,7 +185,7 @@ else
       @foreach (var i in g.Items)
       {
       var desc = i.Description ?? i.PosDescription;
-      @* The same markup as itemNode() in menu-page.js. The name is a button stretched over the whole item, so tapping anywhere opens the dish. *@
+      @* The same markup as itemNode() in menu-page.js. The name is a button stretched over the whole item, so tapping anywhere opens the item. *@
       <li class="item@(i.IsSoldOut ? " out" : "")" data-id="@i.Id" data-price="@Model.Amount(i)" data-cur="@Model.CurrencyOf(i)">
         @if (i.ImageFile is not null)
         {
@@ -229,24 +229,24 @@ else
   <span class="t" id="bag-t" dir="ltr"></span>
 </button>
 
-<dialog class="sheet dish" id="dish" aria-labelledby="dish-name">
+<dialog class="sheet item-sheet" id="item-sheet" aria-labelledby="item-name">
   <button type="button" class="x" data-close aria-label="@Model.T("Close", "إغلاق")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   <div class="sheet-scroll">
-    <div class="d-pic" data-drag><span class="grab" aria-hidden="true"></span><div id="dish-pic"></div></div>
+    <div class="d-pic" data-drag><span class="grab" aria-hidden="true"></span><div id="item-pic"></div></div>
     <div class="d-body">
-      <h2 id="dish-name" dir="auto"></h2>
-      <p class="d-price"><span id="dish-price" dir="ltr"></span><em id="dish-out" hidden>@Model.T("Sold out", "نفد")</em></p>
-      <p class="d-desc" id="dish-desc" dir="auto"></p>
-      <label class="fld d-note" id="dish-note-f"><span>@Model.T("Special requests (optional)", "طلبات خاصة (اختياري)")</span><textarea id="dish-note" maxlength="200" rows="2" dir="auto" placeholder="@Model.T("e.g. no lettuce, no tomato", "مثلاً: بدون خس، بدون بندورة")"></textarea></label>
+      <h2 id="item-name" dir="auto"></h2>
+      <p class="d-price"><span id="item-price" dir="ltr"></span><em id="item-out" hidden>@Model.T("Sold out", "نفد")</em></p>
+      <p class="d-desc" id="item-desc" dir="auto"></p>
+      <label class="fld d-note" id="item-note-f"><span>@Model.T("Special requests (optional)", "طلبات خاصة (اختياري)")</span><textarea id="item-note" maxlength="200" rows="2" dir="auto" placeholder="@Model.T("e.g. no lettuce, no tomato", "مثلاً: بدون خس، بدون بندورة")"></textarea></label>
     </div>
   </div>
-  <div class="d-act" id="dish-act">
-    <div class="step" id="dish-step">
+  <div class="d-act" id="item-act">
+    <div class="step" id="item-step">
       <button type="button" data-q="-1" aria-label="@Model.T("One less", "واحد أقل")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <output id="dish-q" aria-live="polite">1</output>
+      <output id="item-q" aria-live="polite">1</output>
       <button type="button" data-q="1" aria-label="@Model.T("One more", "واحد إضافي")"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
-    <button type="button" class="go" id="dish-go"><span class="go-l"></span><span class="go-p" dir="ltr"></span></button>
+    <button type="button" class="go" id="item-go"><span class="go-l"></span><span class="go-p" dir="ltr"></span></button>
   </div>
 </dialog>
 

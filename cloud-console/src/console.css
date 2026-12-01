@@ -68,7 +68,7 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
   .item.mrow .mrow-acts { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
-/* Import dishes from Excel: the confirm dialog's glass, wider, with two numbered steps and the check's findings. */
+/* Import items from Excel: the confirm dialog's glass, wider, with two numbered steps and the check's findings. */
 .c-dialog.mi { max-width: 620px; max-height: calc(100dvh - 32px); overflow-y: auto; outline: none; }
 .mi-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .mi-head h3 { margin-bottom: 4px; }
@@ -98,7 +98,7 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
 .mi-bad .icon { flex: none; color: var(--bad); margin-top: 2px; }
 .mi-ok { display: flex; gap: 10px; align-items: center; margin: 0; color: var(--ok); font-weight: 600; }
 
-/* The review: wider, the totals, then every dish by section; each one opens into a small form. */
+/* The review: wider, the totals, then every item by section; each one opens into a small form. */
 .c-dialog.mi.wide { max-width: 940px; }
 .mi-sp { flex: 1; }
 .c-dialog.mi .row .btn.ghost { margin-inline-end: auto; }
@@ -114,12 +114,12 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
 .mi-sec h4 .pill { text-transform: none; letter-spacing: 0; }
 .mi-sec h4 .n { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mi-sec ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line-2); border-radius: 14px; overflow: hidden; }
-.mi-dish { display: grid; grid-template-columns: minmax(0, 1fr) auto 92px auto; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line-2); transition: background-color .2s; }
+.mi-item { display: grid; grid-template-columns: minmax(0, 1fr) auto 92px auto; gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line-2); transition: background-color .2s; }
 .mi-sec li:first-child { border-top: 0; }
-.mi-dish:hover { background: rgb(109 141 240 / .05); }
-.mi-dish.skip { background: linear-gradient(90deg, rgb(255 107 133 / .07), transparent 70%); }
-.mi-dish.same { opacity: .7; }
-.mi-dish > .pill { justify-self: start; }
+.mi-item:hover { background: rgb(109 141 240 / .05); }
+.mi-item.skip { background: linear-gradient(90deg, rgb(255 107 133 / .07), transparent 70%); }
+.mi-item.same { opacity: .7; }
+.mi-item > .pill { justify-self: start; }
 .mi-main { min-width: 0; display: grid; gap: 2px; }
 .mi-main b { color: var(--hi); font-weight: 600; }
 .mi-main small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -145,9 +145,9 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
 .mi-edit .row { justify-content: flex-end; margin-top: 14px; }
 .mi-none { text-align: center; padding: 20px; }
 @media (max-width: 640px) {
-  .mi-dish { grid-template-columns: minmax(0, 1fr) auto; }
-  .mi-dish > .pill { grid-row: 2; }
-  .mi-dish .mi-acts { grid-row: 2; justify-self: end; }
+  .mi-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .mi-item > .pill { grid-row: 2; }
+  .mi-item .mi-acts { grid-row: 2; justify-self: end; }
   .mi-grid { grid-template-columns: minmax(0, 1fr); }
   .mi-grid .span2 { grid-column: auto; }
   .mi-list { max-height: none; overflow: visible; }
