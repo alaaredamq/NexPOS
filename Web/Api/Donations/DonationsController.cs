@@ -5,6 +5,7 @@ using Application.IServices.Settings;
 using Application.Services.Printing;
 using Application.Services.Products;
 using Core.Auditing;
+using Core.Entities.Finance;
 using Core.Entities.Logging;
 using Core.Entities.Products;
 using Core.Printing;
@@ -41,14 +42,29 @@ public sealed record DonationDto
     /// <summary><c>DON-000001</c>.</summary>
     public required string Number { get; init; }
 
+    /// <summary><c>goods</c> (products out of stock, see <see cref="Lines"/>) or <c>money</c> (see <see cref="Amount"/>).</summary>
+    public required string Kind { get; init; }
+
     public required DateTime Date { get; init; }
 
     public string? Recipient { get; init; }
 
     public string? Notes { get; init; }
 
-    /// <summary>What the goods cost, in the main currency.</summary>
+    /// <summary>What the goods cost, or the money given, in the main currency.</summary>
     public required decimal TotalCost { get; init; }
+
+    /// <summary>The money given, in its own currency (money donations only).</summary>
+    public decimal? Amount { get; init; }
+
+    public int? CurrencyId { get; init; }
+
+    public string? CurrencyCode { get; init; }
+
+    public string? CurrencyNotation { get; init; }
+
+    /// <summary><c>drawer</c>, <c>whish</c>, <c>bank</c> or <c>other</c> (money donations only).</summary>
+    public string? PaidFrom { get; init; }
 
     /// <summary><c>recorded</c> or <c>cancelled</c>.</summary>
     public required string Status { get; init; }
@@ -69,7 +85,12 @@ public sealed record DonationLineRequest
 
 public sealed record DonationRequest
 {
-    /// <summary>The day the goods were given (default today).</summary>
+    /// <summary><c>goods</c> (default: the <see cref="Lines"/> leave stock) or <c>money</c> (<see cref="Amount"/>, <see cref="CurrencyId"/>,
+    /// <see cref="PaidFrom"/>).</summary>
+    [RegularExpression("(?i)^(goods|money)$")]
+    public string? Kind { get; init; }
+
+    /// <summary>The day it was given (default today).</summary>
     public DateOnly? Day { get; init; }
 
     [StringLength(150)]
@@ -78,8 +99,40 @@ public sealed record DonationRequest
     [StringLength(500)]
     public string? Notes { get; init; }
 
-    [Required, MinLength(1)]
-    public required IReadOnlyList<DonationLineRequest> Lines { get; init; }
+    /// <summary>The goods (goods donations).</summary>
+    public IReadOnlyList<DonationLineRequest>? Lines { get; init; }
+
+    /// <summary>The money given (money donations).</summary>
+    [Range(0, 1_000_000_000_000)]
+    public decimal? Amount { get; init; }
+
+    public int? CurrencyId { get; init; }
+
+    /// <summary><c>drawer</c> (a cash drop from the user's open drawer), <c>whish</c> (a withdrawal in the Whish wallet), <c>bank</c> or
+    /// <c>other</c> (recorded only). Money donations; default <c>other</c>.</summary>
+    [RegularExpression("(?i)^(drawer|whish|bank|other)$")]
+    public string? PaidFrom { get; init; }
+}
+
+public sealed record DonationCurrencyOptionDto
+{
+    public required int Id { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Notation { get; init; }
+}
+
+/// <summary>What the money form offers.</summary>
+public sealed record DonationOptionsDto
+{
+    /// <summary>The main currency first.</summary>
+    public required IReadOnlyList<DonationCurrencyOptionDto> Currencies { get; init; }
+
+    public required int DefaultCurrencyId { get; init; }
+
+    /// <summary>The shop has an active Whish wallet, so money can be given from it.</summary>
+    public required bool HasWhishWallet { get; init; }
 }
 
 public sealed record DonationCancelRequest
@@ -96,9 +149,10 @@ public sealed record DonationPrintResultDto
 }
 
 /// <summary>
-/// Donations: goods the shop gives away. Saving one takes the goods out of stock with no sale and no money (not in sales, VAT or the drawer);
-/// cancelling puts them back. Each has a paper with the items and quantities to sign. Refusals: 400 with a code (<c>no_lines</c>,
-/// <c>insufficient_stock</c>, <c>future_date</c>, <c>already_cancelled</c> ...).
+/// Donations: what the shop gives away, goods or money. Goods leave stock with no sale and no money (not in sales, VAT or the drawer) and
+/// come back when the donation is cancelled. Money is taken from the drawer (a cash drop) or the Whish wallet, or recorded only; cancelling
+/// it keeps that movement (the money did leave). Each has a paper to sign. Refusals: 400 with a code (<c>no_lines</c>,
+/// <c>insufficient_stock</c>, <c>bad_amount</c>, <c>drawer_not_open</c>, <c>future_date</c>, <c>already_cancelled</c> ...).
 /// </summary>
 [Route("api/v1/donations")]
 public sealed class DonationsController : ApiControllerBase
@@ -131,6 +185,22 @@ public sealed class DonationsController : ApiControllerBase
         return (await _donations.ListAsync(fromUtc, toUtc)).Select(ToDto).ToList();
     }
 
+    /// <summary>What the money form offers: currencies and whether a Whish wallet is set up.</summary>
+    [HttpGet("options")]
+    [RequirePermission(PermissionHelper.Permissions.Products_View)]
+    [ProducesResponseType<DonationOptionsDto>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "getDonationOptions")]
+    public async Task<DonationOptionsDto> Options()
+    {
+        var o = await _donations.OptionsAsync();
+        return new DonationOptionsDto
+        {
+            Currencies = o.Currencies.Select(c => new DonationCurrencyOptionDto { Id = c.Id, Code = c.Code, Notation = c.Notation }).ToList(),
+            DefaultCurrencyId = o.DefaultCurrencyId,
+            HasWhishWallet = o.HasWhishWallet,
+        };
+    }
+
     [HttpGet("{id:int}")]
     [RequirePermission(PermissionHelper.Permissions.Products_View)]
     [ProducesResponseType<DonationDto>(StatusCodes.Status200OK)]
@@ -138,7 +208,7 @@ public sealed class DonationsController : ApiControllerBase
     [SwaggerOperation(OperationId = "getDonation")]
     public async Task<ActionResult<DonationDto>> Get(int id) => await _donations.GetAsync(id) is { } d ? ToDto(d) : NotFound();
 
-    /// <summary>Gives the goods away: they leave stock now.</summary>
+    /// <summary>Gives goods away (they leave stock now) or an amount of money (out of the drawer or Whish now, or recorded only).</summary>
     [HttpPost]
     [RequirePermission(PermissionHelper.Permissions.Products_Edit)]
     [ProducesResponseType<DonationDto>(StatusCodes.Status201Created)]
@@ -146,13 +216,22 @@ public sealed class DonationsController : ApiControllerBase
     [SwaggerOperation(OperationId = "createDonation")]
     public async Task<ActionResult<DonationDto>> Create(DonationRequest request)
     {
+        var day = request.Day ?? DateOnly.FromDateTime(DateTime.Now);
         try
         {
-            var saved = await _donations.CreateAsync(new NewDonation(
-                request.Day ?? DateOnly.FromDateTime(DateTime.Now),
-                request.Recipient,
-                request.Notes,
-                request.Lines.Select(l => new DonationLineInput(l.ProductId, l.Quantity)).ToList()), CurrentUserId);
+            var saved = string.Equals(request.Kind, "money", StringComparison.OrdinalIgnoreCase)
+                ? await _donations.CreateMoneyAsync(new NewMoneyDonation(
+                    day,
+                    request.Recipient,
+                    request.Notes,
+                    request.Amount ?? 0,
+                    request.CurrencyId ?? (await _donations.OptionsAsync()).DefaultCurrencyId,
+                    Enum.Parse<ExpensePaidFrom>(request.PaidFrom ?? "other", ignoreCase: true)), CurrentUserId)
+                : await _donations.CreateAsync(new NewDonation(
+                    day,
+                    request.Recipient,
+                    request.Notes,
+                    (request.Lines ?? []).Select(l => new DonationLineInput(l.ProductId, l.Quantity)).ToList()), CurrentUserId);
             return StatusCode(StatusCodes.Status201Created, ToDto(saved));
         }
         catch (DonationRuleException ex)
@@ -221,13 +300,16 @@ public sealed class DonationsController : ApiControllerBase
         string Quantity(DonationItem i)
             => i.Quantity.ToString("0.###", inv) + (string.IsNullOrWhiteSpace(i.Unit) || i.Unit == "piece" ? "" : $" {i.Unit}");
         var notes = d.Status == DonationStatus.Cancelled ? $"*** CANCELLED *** {d.CancelReason}".Trim() : d.Notes;
+        List<(string, string)> lines = d.Kind == DonationKind.Money
+            ? [("Cash donation", $"{(d.Amount ?? 0).ToString("#,0.##", inv)} {d.Currency?.Notation ?? d.Currency?.Code}".Trim())]
+            : d.Items.OrderBy(i => i.Id).Select(i => (i.ProductName, Quantity(i))).ToList();
         return ReportDocuments.DeliveryNote(
             store.StoreName,
             [store.AddressLine1, store.AddressLine2, store.Phone],
             d.Number,
             d.DonationDate.UtcToLocal().ToString("yyyy-MM-dd", inv),
             [("Given to", d.Recipient ?? "")],
-            d.Items.OrderBy(i => i.Id).Select(i => (i.ProductName, Quantity(i))).ToList(),
+            lines,
             notes,
             title: "DONATION",
             filePrefix: "Donation");
@@ -237,10 +319,16 @@ public sealed class DonationsController : ApiControllerBase
     {
         Id = d.Id,
         Number = d.Number,
+        Kind = d.Kind == DonationKind.Money ? "money" : "goods",
         Date = DateTime.SpecifyKind(d.DonationDate, DateTimeKind.Utc),
         Recipient = d.Recipient,
         Notes = d.Notes,
         TotalCost = d.TotalCost,
+        Amount = d.Amount,
+        CurrencyId = d.CurrencyId,
+        CurrencyCode = d.Currency?.Code,
+        CurrencyNotation = d.Currency?.Notation,
+        PaidFrom = d.PaidFrom?.ToString().ToLowerInvariant(),
         Status = d.Status == DonationStatus.Cancelled ? "cancelled" : "recorded",
         CancelReason = d.CancelReason,
         Lines = d.Items.OrderBy(i => i.Id).Select(i => new DonationLineDto
