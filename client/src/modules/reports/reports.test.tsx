@@ -133,10 +133,15 @@ describe('reports', () => {
 
   it('shows the server message when the range is refused', async () => {
     open()
+    // Let the URL's range load first: refusing it too would render an alert for the old range, which the click then
+    // unmounts, so findByRole could hand back that stale (detached) node instead of the one for the refused range.
+    await screen.findByText('Total Sales')
     api.routes['GET /api/v1/reports/sales'] = () => problem(400, 'validation_failed', 'Choose a range of at most 3660 days.')
-    fireEvent.click(await screen.findByRole('button', { name: 'This year' }))
+    fireEvent.click(screen.getByRole('button', { name: 'This year' }))
 
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Choose a range of at most 3660 days.')
+    expect(api.calls.filter((c) => c.url.includes('/reports/sales')).at(-1)?.url).toContain(`from=${new Date().getFullYear()}-01-01`)
   })
 
   it('says so, instead of drawing empty charts, when nothing was sold', async () => {
