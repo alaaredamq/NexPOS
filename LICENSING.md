@@ -35,11 +35,12 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 2. On your PC, from the repo root:
 
    ```powershell
-   dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind full|provisional|trial
+   dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind full|provisional|trial --plan basic|pro
    ```
 
    | Option | Meaning |
    |---|---|
+   | `--plan basic` or `--plan pro` | **Required.** The edition (see *Plans* below). |
    | `--days N` or `--until yyyy-MM-dd` | Length. Defaults: full 365 days, provisional 45, trial 14. |
    | `--out <file>` | Also save the key to a file. |
    | `--allow-past` | Allow an end date in the past (only for testing the expiry screens). |
@@ -49,10 +50,10 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 
 ### Packages with several PCs (seats)
 
-A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. The GUI keygen has a "PCs (package)" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
+Pro only: a Basic key always covers exactly 1 PC (the issuer refuses `--plan basic --seats 2`, and the app treats any Basic key as 1 PC). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. The GUI keygen has a "PCs (package)" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
 
 ```powershell
-dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --seats 3
+dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --plan pro --seats 3
 ```
 
 - **Compatibility:** a 1-seat key is written exactly as before, so every installed build still accepts it. A multi-seat key (format version 2) is refused by builds that predate seats with "unsupported version", never read as a 1-PC key. Ship the update before issuing multi-seat keys to a customer.
@@ -62,6 +63,28 @@ dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --custom
 - **Not enforceable yet:** the app still listens on `localhost:5000` only, so no other PC can connect and every request counts as the server's own. The check starts to matter the day the server is opened to the shop network ("store server mode", `docs/online/STORE-SERVER.md`). It trusts only the socket address (never `X-Forwarded-For`), so **do not put a reverse proxy on the server PC in front of a multi-seat install** - every request would look local.
 - **Backstop gap:** the sale services (`POSCheckoutService`, `OrderService`) still only repeat the licence check, not the till check, because they have no request to look at. The endpoints are the gate.
 - `issued.csv` gets a `seats` column (last, so older rows still line up).
+
+### Plans: Basic and Pro (built 2026-11-15)
+
+The plan is part of the signed key, like the seats. `Common/Licensing/PlanRules.cs` is the one place that says what each plan includes.
+
+| | Basic | Pro |
+|---|---|---|
+| POS, products, categories, customers and debts, receipts, cash drawer and Z-report, currencies, taxes, backups, reports, dashboard | yes | yes |
+| Inventory (stock, low stock, stock value), Suppliers, Purchases, Audit log | locked | yes |
+| PCs | 1 | the key's seats |
+| Active users | 3 (the owner and 2 cashiers, any roles) | unlimited |
+| Reports and the dashboard chart | any range | any range |
+
+- **Old keys are Pro.** A Pro key is still written as format version 1 or 2, so every installed build accepts it, and every key issued before plans existed reads as Pro. A Basic key is format version 3; a build that predates plans refuses it ("unsupported version") instead of running it as Pro. Ship the update before issuing Basic keys.
+- **Locked pages:** the controllers carry `[RequirePlan(ProFeature.X)]` (API: 403 `plan_upgrade_required` with `feature`; Razor: redirect to `/app/upgrade`). The menu still lists them with a lock, and opening one shows the upgrade screen. Nothing is deleted, so after an upgrade everything is there again.
+- **User limit:** creating an active user, or switching one on, is refused (409 `plan_user_limit`) when 3 are already active. Users who were already active over the limit (after a downgrade) stay active.
+- **No key / Debug:** with no key installed the plan is Basic (selling is stopped anyway). A Debug build without a key is Pro, so development sees every page; install a Basic key to try Basic.
+- **Online** (cloud sync, owner portal, mobile app) is a separate subscription that works with either plan. The shop PC hands the cloud its **signed licence key** on its regular check-in (`X-Coduo-License` header on `GET api/sync/ping`: at once on connecting, then every 10 minutes; an older cloud ignores it). The cloud verifies the issuer's signature with the same public key the app embeds (`Cloud:LicensePublicKey`, defaults to `LicensePublicKey.SpkiBase64`) and keeps only what the key says: `Site.ShopPlan`, `ShopLicenseKind`, `ShopLicenseUntil`, `ShopLicenseSeats` (admin portal: branch page, "Licence plan" / "Licence key"). The key text and the customer name in it are not stored. A forged or edited key, or plain text like `Pro`, fails the signature and is ignored, so the plan cannot be claimed, only proven. The cloud then hands the plan and hands it to the phone and the owner website (`shopPlan` on `/owner/v1/me` and on every `/owner/v1/rows` page). On Basic they show a **Products** list with prices (no stock figures, low-stock alerts, Adjust stock, suppliers or "Add a supplier"); a new product goes under the default supplier (id 1). A shop whose key the cloud has not seen yet (a shop PC older than 2.5.1, or no key installed) is shown everything, as before. The real check stays on the shop PC: the phone's `stock.adjust` and `supplier.create` are refused there with `plan_upgrade_required`.
+- **Reports on Basic:** no limit. Reports, the dashboard tiles and chart, CSV and PDF cover any range on every plan, on the till and on the phone (the old 7-day limit and `ProFeature.Reports` were removed). Discounts need no limit either: a discount is already just a name and a rate.
+- **Products on Basic:** no stock column, tiles or filter on the list; no supplier, stock or stock value on the details; the form hides the supplier (it keeps the default one) and the stock fields.
+- **POS on Basic:** no stock on the product keys, search results or price check, and no "selling past stock" toast (selling past stock was always allowed).
+- `issued.csv` gets a `plan` column (last).
 
 Renewing is the same thing: issue a new key and paste it in. A newer key replaces an older one; an older key can never replace a newer one (same day: Full beats time-limited).
 
@@ -75,8 +98,57 @@ Other tool commands:
 | `pubkey` | Print the public key (the one embedded in the app). |
 | `inspect <key>` | Decode a key and verify it against the app's public key. |
 | `protect` | Add a passphrase to the private key. The key does not change, so existing licenses stay valid. |
+| `cloud-login --url <https://your-cloud> --user <admin>` | Connect to the cloud admin portal. Every `issue` is then also recorded there (Licences page), linked to its client. Only a token is kept, in `~/.nexpos-license/cloud.json`. |
+| `cloud-import` | Send the whole `issued.csv` to the cloud once (keys from before connecting). Repeating it skips what is there. |
+| `cloud-logout` | Forget the connection on this PC. |
 
-Every key you issue is appended to `issued.csv` next to the private key, so you can find renewals later.
+Every key you issue is appended to `issued.csv` next to the private key, so you can find renewals later. Once connected to the cloud
+(`cloud-login`), each key is also recorded there; add `--no-cloud` to `issue` to skip that once.
+
+The Keygen app has the same thing: the **Cloud** row on the Keys tab (**Connect...**, then **Send issued.csv**).
+
+## Licences in the cloud (built 2026-11-24)
+
+The admin portal's **Licences** page (and `/api/admin/v1/licenses`, see `docs/online/admin-api.md`) keeps every key with its client:
+
+- **Where keys come from:** issued in the portal; reported by the desktop tools after each `issue` (once connected); pasted (the signature
+  is checked); imported from `issued.csv` (details only, no key text); or seen at a connected shop PC's check-in (details only, as before).
+- **Linking:** to the client picked, else the client whose branch has that Machine ID, else the client of an earlier key for that PC,
+  else the one client with exactly the name in the key. The rest wait under **Not linked**.
+- **Following up:** time-limited keys ending within 14 days, in their grace week or expired, and keys not linked to a client, show in
+  **Needs you**. Those and Full keys whose updates plan ends within 30 days are listed as renewals in Finance.
+- **POS-only clients:** a client can be **POS only** (no Online): no branch or link, no Online or connection warnings. Its licences and
+  payments are what the portal follows. Online can be turned on later from the client page.
+- **Three kinds of client, one subscription.** New client asks what they bought: **POS only** (a licence key, no Online), **POS +
+  Online** (a licence key and Online months) or **Online menu only** (Online months, no POS: no branch, no link, no licence key; the
+  owner edits the menu on the owner website with a phone login). Online is the only subscription: its months cover the cloud copy,
+  the phone app and the online menu. A menu-only client must be given at least 1 month (the form has no "0" for it). A menu-only
+  client that later buys the POS becomes POS + Online from its page ("They bought the POS"), keeping its months.
+- **The online menu needs Online time.** When a client's months end, the menu keeps working through the 7-day grace week, then the
+  public page, its order button and its sitemap entry answer "not found" until months are added (adding them brings it straight back;
+  nothing is deleted, and the owner can still sign in and edit). This applies to every client, so a POS + Online client with 0 months
+  has no menu either. The owner's menu editor says why the menu is offline; **Needs you** lists published menus that are offline or
+  in their grace week.
+
+### Issuing keys online
+
+Off until you set it up. The signing key then lives on the server, so it is protected the same way as on your PC:
+
+1. Make sure your `private.pem` has a passphrase (`LicenseIssuer protect`). **The server refuses a key without one.**
+2. Copy that file to the server, **outside the site folder** (for example next to `cloud.settings.json`, never under `wwwroot`).
+3. Set `"LicenseSigningKeyPath": "<full path>"` in the `Cloud` section of `cloud.settings.json` and restart.
+4. The Licences page now shows **Issue a key**. Each issue asks for the passphrase; the key is unlocked for that one signature and the
+   passphrase is never stored. Five wrong passphrases lock issuing for 15 minutes.
+
+What this protects against, and what it does not:
+
+- **Someone who copies the server's files or database** gets the encrypted key file only. Without the passphrase they cannot sign.
+- **Someone who takes over the running server** could capture the passphrase the next time you type it, and then sign keys. That is the
+  price of issuing online. If you suspect it: stop online issuing (empty the setting), change the passphrase on your PC, and keep
+  issuing from your PC. Changing the key pair itself would invalidate every key already sold, because shop PCs only trust one public key.
+- Every key issued here is recorded and cannot be deleted from the portal, so the Licences page is also the audit trail of what the
+  server signed.
+- A key that does not match the public key the app trusts is refused before anything is handed out.
 
 ## Do these now
 

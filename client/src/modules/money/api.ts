@@ -10,10 +10,6 @@ export type Conversion = Schemas['CurrencyConversionDto']
 export type ExchangeRate = Schemas['ExchangeRateDto']
 export type ExchangeRateList = Schemas['ExchangeRateDtoPagedResult']
 export type ExchangeRateInput = Schemas['ExchangeRateRequest']
-export type TaxRate = Schemas['TaxRateDto']
-export type TaxRateList = Schemas['TaxRateDtoPagedResult']
-export type TaxRateInput = Schemas['TaxRateRequest']
-export type TaxCalculation = Schemas['TaxCalculationDto']
 export type Discount = Schemas['DiscountDto']
 export type DiscountList = Schemas['DiscountDtoPagedResult']
 export type DiscountInput = Schemas['DiscountRequest']
@@ -42,13 +38,11 @@ export const moneyKeys = {
   currencies: (params: ListParams) => [...root, 'currencies', params] as const,
   rates: (params: ListParams) => [...root, 'rates', params] as const,
   rateCount: [...root, 'rates', 'count'] as const,
-  taxes: (params: ListParams) => [...root, 'taxes', params] as const,
   discounts: (params: ListParams) => [...root, 'discounts', params] as const,
   methods: (params: ListParams) => [...root, 'methods', params] as const,
   lists: (params: ListParams) => [...root, 'lists', params] as const,
   list: (id: number) => [...root, 'lists', 'list', id] as const,
   suppliers: [...root, 'suppliers'] as const,
-  categories: [...root, 'categories'] as const,
   options: [...root, 'options'] as const,
 }
 
@@ -85,12 +79,6 @@ export function useExchangeRateCount() {
 
 export function useRateSuppliers() {
   return useQuery({ queryKey: moneyKeys.suppliers, queryFn: ({ signal }) => http.get<Option[]>('/exchange-rates/suppliers', { signal }) })
-}
-
-export const useTaxes = (params: ListParams) => useList<TaxRateList>(moneyKeys.taxes(params), '/taxes', params)
-
-export function useTaxCategories() {
-  return useQuery({ queryKey: moneyKeys.categories, queryFn: ({ signal }) => http.get<Option[]>('/taxes/categories', { signal }) })
 }
 
 export const useDiscounts = (params: ListParams) => useList<DiscountList>(moneyKeys.discounts(params), '/discounts', params)
@@ -148,25 +136,6 @@ export function useConvert() {
 
 export const useSaveExchangeRate = () => useSave<ExchangeRateInput, ExchangeRate>('/exchange-rates')
 export const useDeleteExchangeRate = () => useRemove('/exchange-rates')
-
-export const useSaveTax = () => useSave<TaxRateInput, TaxRate>('/taxes')
-export const useDeleteTax = () => useRemove('/taxes')
-
-export function useSetDefaultTax() {
-  const invalidate = useInvalidate()
-  return useMutation({ mutationFn: (id: number) => http.post<TaxRate>(`/taxes/${id}/default`, {}), onSuccess: invalidate })
-}
-
-export function useDeactivateTax() {
-  const invalidate = useInvalidate()
-  return useMutation({ mutationFn: (id: number) => http.post<TaxRate>(`/taxes/${id}/deactivate`, {}), onSuccess: invalidate })
-}
-
-export function useCalculateTax() {
-  return useMutation({
-    mutationFn: (input: { baseAmount: number; taxId?: number | null; taxType?: number | null }) => http.post<TaxCalculation>('/taxes/calculate', input),
-  })
-}
 
 export const useSaveDiscount = () => useSave<DiscountInput, Discount>('/discounts')
 export const useDeleteDiscount = () => useRemove('/discounts')

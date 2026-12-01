@@ -75,6 +75,13 @@ public class EscPosBuilder : IEscPosBuilder
             : EncodeLinesAsImage(lines);
     }
 
+    /// <summary>The document for a 2-in-1 printer in label mode: the same picture the slip would be, sent as TSPL on continuous paper.</summary>
+    public byte[] BuildLabelModeJob(PrintDocument document)
+    {
+        using var bitmap = RenderBitmap(document.Lines);
+        return TsplLabelBuilder.ContinuousJob(bitmap);
+    }
+
     public byte[] BuildPdf(PrintDocument document, PdfPaper paper = PdfPaper.Receipt)
     {
         var scale = paper == PdfPaper.A4 ? A4Scale : ReceiptPdfScale;
@@ -194,7 +201,7 @@ public class EscPosBuilder : IEscPosBuilder
             if (!string.IsNullOrEmpty(storeSettings.Phone))
                 Centered($"Phone: {storeSettings.Phone}");
             if (!string.IsNullOrEmpty(storeSettings.TaxId))
-                Centered($"Tax ID: {storeSettings.TaxId}");
+                Centered(receipt.TaxIncluded ? $"VAT No: {storeSettings.TaxId}" : $"Tax ID: {storeSettings.TaxId}");
         }
         else
         {
@@ -220,9 +227,12 @@ public class EscPosBuilder : IEscPosBuilder
 
         // Items
         Separator();
+        var vat = Core.Vat.ReceiptVat.Of(receipt);
         foreach (var item in receipt.ReceiptItems)
         {
-            lines.Add(PrintLine.Bold(item.ProductName));
+            // A zero-rated or exempt line carries its letter, explained under the VAT lines.
+            var mark = vat is null ? null : Core.Vat.ReceiptVat.Mark(item.VatTreatment);
+            lines.Add(PrintLine.Bold(mark is null ? item.ProductName : $"{item.ProductName} ({mark})"));
 
             var quantityDisplay = item.Quantity.ToString("0.###", Inv);
             if (!string.IsNullOrEmpty(item.Unit) && !item.Unit.Equals("piece", StringComparison.OrdinalIgnoreCase))
@@ -241,18 +251,45 @@ public class EscPosBuilder : IEscPosBuilder
             // Both forms, whichever way the cashier entered it: "Discount (10%):  -$5.00"
             Row($"Discount ({receipt.GetDiscount().PercentageText}):", $"-{Money(receipt.DiscountAmount)}");
         }
-        if (receipt.TaxAmount > 0)
+        // VAT inside the prices is shown under the total, never added to it; tax from before VAT was added on top.
+        if (vat is null && receipt.TaxAmount > 0)
             Row("Tax:", Money(receipt.TaxAmount));
         var adjustment = receipt.GetAdjustment();
         if (adjustment != 0)
             Row(adjustment > 0 ? "Surcharge:" : "Adjustment:", $"{(adjustment > 0 ? "+" : "-")}{Money(Math.Abs(adjustment))}");
         Row("TOTAL:", Money(receipt.TotalAmount), PrintLineKind.Bold);
 
+        if (vat is not null)
+        {
+            Row("Total excl. VAT:", Money(vat.TotalExcludingVat));
+            Row(vat.RatePercent is null ? "VAT:" : $"VAT {vat.RateText}:", Money(vat.Vat));
+            if (vat.VatLbp is { } lbp && receipt.Currency?.Code != "LBP")
+                Row("VAT in LBP:", $"{lbp.ToString("N0", Inv)} LBP");
+            if (vat.HasZeroRated || vat.HasExempt)
+                Centered(string.Join(", ", new[] { vat.HasZeroRated ? "Z = zero-rated" : null, vat.HasExempt ? "E = exempt" : null }.Where(s => s != null)));
+            Centered("Prices include VAT");
+        }
+
         // Payment
         Separator();
-        if (!string.IsNullOrEmpty(receipt.PaymentMethod?.Name))
+        // Settled more than one way (part paid now, the rest on the customer's account): one row per way, e.g. "Cash: 30.00" and
+        // "Customer Debt: 70.00", instead of one method and "Paid".
+        var payments = receipt.ReceiptPayments?.Where(p => !p.IsDeleted).ToList() ?? [];
+        var split = payments.Count > 1;
+        if (split)
+        {
+            foreach (var payment in payments)
+                Row($"{payment.PaymentMethod?.Name ?? "Payment"}:", Money(payment.Amount));
+        }
+        else if (!string.IsNullOrEmpty(receipt.PaymentMethod?.Name))
             Row("Payment:", receipt.PaymentMethod.Name);
-        if (receipt.AmountPaid > 0)
+        // The provider's own number (a Whish transfer) when the cashier typed one. "TXN-..." is the till's internal id, not worth printing.
+        var reference = receipt.ReceiptPayments?
+            .Select(p => p.ReferenceNumber)
+            .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r) && !r.StartsWith("TXN-", StringComparison.Ordinal));
+        if (reference != null)
+            Row("Ref:", reference);
+        if (receipt.AmountPaid > 0 && !split)
             Row("Paid:", Money(receipt.AmountPaid));
         if (receipt.ChangeAmount > 0)
             Row("Change:", Money(receipt.ChangeAmount));
@@ -486,10 +523,19 @@ public class EscPosBuilder : IEscPosBuilder
     /// </summary>
     private static byte[] EncodeRaster(SKBitmap bitmap)
     {
-        var widthBytes = (bitmap.Width + 7) / 8;
-
-        var result = new List<byte>(widthBytes * bitmap.Height + 64);
+        var result = new List<byte>();
         result.AddRange(new byte[] { 0x1B, 0x40 }); // Initialize printer
+        result.AddRange(RasterBands(bitmap));
+        result.AddRange(new byte[] { 0x1B, (byte)'d', FeedLinesBeforeCut }); // Feed past the cutter
+        result.AddRange(new byte[] { 0x1D, (byte)'V', 0x01 }); // Cut paper
+        return result.ToArray();
+    }
+
+    /// <summary>The picture as <c>GS v 0</c> raster bands, nothing before or after (no initialise, no cut).</summary>
+    internal static byte[] RasterBands(SKBitmap bitmap)
+    {
+        var widthBytes = (bitmap.Width + 7) / 8;
+        var result = new List<byte>(widthBytes * bitmap.Height + 64);
 
         for (var top = 0; top < bitmap.Height; top += RasterBandRows)
         {
@@ -517,9 +563,6 @@ public class EscPosBuilder : IEscPosBuilder
             });
             result.AddRange(data);
         }
-
-        result.AddRange(new byte[] { 0x1B, (byte)'d', FeedLinesBeforeCut }); // Feed past the cutter
-        result.AddRange(new byte[] { 0x1D, (byte)'V', 0x01 }); // Cut paper
 
         return result.ToArray();
     }

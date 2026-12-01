@@ -53,6 +53,14 @@ public static class PermissionHelper
         public const string Purchases_Create = "Purchases.Create";
         public const string Purchases_Cancel = "Purchases.Cancel";
 
+        // Expenses (rent, salaries, the generator ...: running costs that are not stock)
+        public const string Expenses_View = "Expenses.View";
+        public const string Expenses_Manage = "Expenses.Manage";
+
+        // Employees (staff, their salaries, advances, bonuses and deductions; money paid out is an expense)
+        public const string Employees_View = "Employees.View";
+        public const string Employees_Manage = "Employees.Manage";
+
         // Sales Management
         public const string Sales_View = "Sales.View";
         public const string Sales_Create = "Sales.Create";
@@ -219,6 +227,10 @@ public static class PermissionHelper
             Permissions.Purchases_View,
             Permissions.Purchases_Create,
             Permissions.Purchases_Cancel,
+            Permissions.Expenses_View,
+            Permissions.Expenses_Manage,
+            Permissions.Employees_View,
+            Permissions.Employees_Manage,
             Permissions.Sales_Manage,
             Permissions.Orders_Manage,
             Permissions.Inventory_Edit,
@@ -226,6 +238,7 @@ public static class PermissionHelper
             Permissions.Inventory_Reports,
             Permissions.Inventory_Manage,
             Permissions.Reports_Manage,
+            Permissions.Settings_View, // Manager had it and Admin did not; an Admin must hold all of Manager to give that role out
             Permissions.Settings_Manage,
             Permissions.Dashboard_Manage,
             Permissions.POS_Manage,
@@ -297,6 +310,10 @@ public static class PermissionHelper
             Permissions.Purchases_View,
             Permissions.Purchases_Create,
             Permissions.Purchases_Cancel,
+            Permissions.Expenses_View,
+            Permissions.Expenses_Manage,
+            Permissions.Employees_View,
+            Permissions.Employees_Manage,
             Permissions.Sales_Manage,
             Permissions.Orders_Manage,
             Permissions.Inventory_View,

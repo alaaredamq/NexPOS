@@ -137,5 +137,7 @@
   "ValuePercentage": "Value %",
   "ViewDetails": "View Details",
   "ViewHistory": "View History",
-  "ZeroQuantity": "Zero quantity"
+  "ZeroQuantity": "Zero quantity",
+  "ExpiryDateOptional": "Expiry date (optional)",
+  "ExpiryDateHint": "The added units then show on the expiry list with their own date and alert."
 }

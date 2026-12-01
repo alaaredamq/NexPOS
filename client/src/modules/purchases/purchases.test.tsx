@@ -62,6 +62,7 @@ const supplier = {
   city: null,
   country: null,
   postalCode: null,
+  vatNumber: null as string | null,
   discountRate: 10,
   isActive: true,
   currencyId: 1,
@@ -88,6 +89,7 @@ const product = {
   isActive: true,
   isPack: false,
   stockLevel: 'low',
+  effectiveVatTreatment: 'Standard',
 }
 
 const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 25 })
@@ -127,11 +129,21 @@ function openAs(path: string, session: ReturnType<typeof sessionWith>) {
 
 describe('purchaseTotals', () => {
   it('rounds each line, then takes the discount off the subtotal', () => {
-    expect(purchaseTotals([{ quantity: 3, unitCost: 3.333 }, { quantity: 1, unitCost: 0.5 }], 10)).toEqual({ subtotal: 10.5, discount: 1.05, total: 9.45 })
+    expect(purchaseTotals([{ quantity: 3, unitCost: 3.333 }, { quantity: 1, unitCost: 0.5 }], 10)).toEqual({ subtotal: 10.5, discount: 1.05, vat: 0, total: 9.45 })
   })
 
   it('is zero for an empty purchase', () => {
-    expect(purchaseTotals([], 25)).toEqual({ subtotal: 0, discount: 0, total: 0 })
+    expect(purchaseTotals([], 25)).toEqual({ subtotal: 0, discount: 0, vat: 0, total: 0 })
+  })
+
+  it('adds VAT on top after the discount, leaving exempt lines out - the same numbers as the server', () => {
+    // 40.00 + 10.00, 10% off (4.00 off the taxed line), 11% on 36.00 = 3.96.
+    const lines = [{ quantity: 10, unitCost: 4, vatTreatment: 'Standard' }, { quantity: 1, unitCost: 10, vatTreatment: 'Exempt' }]
+    expect(purchaseTotals(lines, 10, { mode: 'Added', ratePercent: 11 })).toEqual({ subtotal: 50, discount: 5, vat: 3.96, total: 48.96 })
+  })
+
+  it('finds the VAT inside costs that include it without changing the total', () => {
+    expect(purchaseTotals([{ quantity: 2, unitCost: 11.1 }], 0, { mode: 'Included', ratePercent: 11 })).toEqual({ subtotal: 22.2, discount: 0, vat: 2.2, total: 22.2 })
   })
 })
 
@@ -217,9 +229,31 @@ describe('new purchase', () => {
       discountPercent: 10,
       amountPaid: 40.5,
       payFromDrawer: true, // the user's drawer is open, so paid cash comes out of it unless they untick it
-      lines: [{ productId: 9, quantity: 5, unitCost: 9, updateCostPrice: true }],
+      vatMode: 'None', // the shop is not VAT-registered
+      lines: [{ productId: 9, quantity: 5, unitCost: 9, updateCostPrice: true, expiryDate: null }],
     }))
     await waitFor(() => expect(api.calls.some((c) => c.url.endsWith('/purchases/7'))).toBe(true))
+  })
+
+  it('for a VAT-registered shop, starts a supplier with a VAT number on VAT added on top and sends it', async () => {
+    openAs('/purchases/new?supplier=1', { ...sessionWith(...ALL), vat: { registered: true, ratePercent: 11 } })
+    api.routes['GET /api/v1/suppliers/1'] = () => json({ ...supplier, discountRate: 0, vatNumber: '300400-601' })
+    api.routes['POST /api/v1/purchases'] = () => json(detail({ id: 7, number: 'PUR-000007' }), 201)
+    api.routes['GET /api/v1/purchases/7'] = () => json(detail({ id: 7, number: 'PUR-000007' }))
+    await screen.findByRole('heading', { name: 'New purchase' })
+
+    fireEvent.change(await screen.findByRole('combobox', { name: /Add a product/ }), { target: { value: 'olive' } })
+    fireEvent.click(await screen.findByRole('option', { name: /Olive oil 1L/ }))
+    fireEvent.change(await screen.findByLabelText('Quantity: Olive oil 1L'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Unit cost: Olive oil 1L'), { target: { value: '10' } })
+
+    // 100.00 + 11% = 111.00 owed to the supplier.
+    expect(await screen.findByDisplayValue('Added on top (costs exclude VAT)')).toBeInTheDocument()
+    expect(screen.getByText('VAT 11%')).toBeInTheDocument()
+    expect(screen.getAllByText(/111\.00/).length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save purchase' }))
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toMatchObject({ vatMode: 'Added' }))
   })
 
   it("offers only the chosen supplier's products", async () => {
@@ -297,7 +331,7 @@ describe('new purchase', () => {
   })
 
   it('offers no drawer checkbox while nothing is paid, and cannot use a drawer that is closed', async () => {
-    openAs('/purchases/new?supplier=1', makeSession({ permissions: [...ALL], drawer: { isOpen: false, openingCash: 0 } }))
+    openAs('/purchases/new?supplier=1', makeSession({ permissions: [...ALL], drawer: { isOpen: false, openingCash: 0, cashInDrawer: 0 } }))
     await screen.findByRole('heading', { name: 'New purchase' })
     api.routes['POST /api/v1/purchases'] = () => json(detail({ id: 7, number: 'PUR-000007' }), 201)
     api.routes['GET /api/v1/purchases/7'] = () => json(detail({ id: 7, number: 'PUR-000007' }))

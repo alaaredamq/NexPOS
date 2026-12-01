@@ -66,6 +66,8 @@ public static class RoleErrors
     public const string NameRequired = "role_name_required";
     public const string NameTooLong = "role_name_too_long";
     public const string NameTaken = "role_name_taken";
+    /// <summary>The role holds, or would hold, a permission the person making the change does not hold themselves.</summary>
+    public const string BeyondOwnAccess = "role_beyond_own_access";
 }
 
 public interface IRoleAccessService
@@ -78,9 +80,28 @@ public interface IRoleAccessService
 
     Task<List<RoleSummary>> ListAsync();
     Task<RoleSummary?> GetAsync(int roleId);
-    Task<RoleResult> CreateAsync(string? name, string? description, IEnumerable<string>? permissions);
-    Task<RoleResult> UpdateAsync(int roleId, string? name, string? description, IEnumerable<string>? permissions);
-    Task<RoleResult> DeleteAsync(int roleId);
+
+    /// <param name="actorId">
+    /// The user making the change. When given, they can only hand out what they hold: a role may grant only permissions the actor holds,
+    /// and a role that grants more than that can be neither edited nor deleted by them. Null (startup, tests) means no such limit.
+    /// </param>
+    Task<RoleResult> CreateAsync(string? name, string? description, IEnumerable<string>? permissions, int? actorId = null);
+    /// <inheritdoc cref="CreateAsync" path="/param[@name='actorId']"/>
+    Task<RoleResult> UpdateAsync(int roleId, string? name, string? description, IEnumerable<string>? permissions, int? actorId = null);
+    /// <inheritdoc cref="CreateAsync" path="/param[@name='actorId']"/>
+    Task<RoleResult> DeleteAsync(int roleId, int? actorId = null);
+
+    /// <summary>The permissions <paramref name="userId"/> holds right now, so may hand out (every one for SuperAdmin). Empty for an unknown or disabled user.</summary>
+    Task<IReadOnlySet<string>> HeldByAsync(int userId);
+
+    /// <summary>Whether every permission of the role is held by <paramref name="actorId"/>: only then may they give the role to someone. False for an unknown role.</summary>
+    Task<bool> CanHandOutRoleAsync(int actorId, int roleId);
+
+    /// <summary>
+    /// Whether <paramref name="actorId"/> may change, disable, reset the PIN of or delete <paramref name="userId"/>: the user's role must not grant
+    /// anything the actor does not hold. True for an unknown user (the caller answers "not found").
+    /// </summary>
+    Task<bool> CanManageUserAsync(int actorId, int userId);
 
     /// <summary>Call after changing a user's role or active flag so open sessions pick it up.</summary>
     void InvalidateAccess();
@@ -126,7 +147,10 @@ public class RoleAccessService : IRoleAccessService
         // The built-in roles used to get their grants from a dictionary in code. Copy that into the database
         // exactly once; after that the Users page owns them (re-seeding would undo every edit on restart).
         if (await _db.AppSettings.AnyAsync(s => s.Name == DefaultsSeededMarker))
+        {
+            await GrantAddedLaterAsync(permissions);
             return;
+        }
 
         var defaultRoleNames = PermissionHelper.DefaultRolePermissions.Keys.ToArray();
         var roles = await _db.Roles.Where(r => defaultRoleNames.Contains(r.Name)).ToListAsync();
@@ -149,7 +173,47 @@ public class RoleAccessService : IRoleAccessService
 
         _db.AppSettings.Add(new AppSetting(DefaultsSeededMarker, "true",
             "Built-in roles have been given their default permissions; the Users page manages them from here on.", "bool"));
+        // A fresh install got everything above, the permissions added later included.
+        foreach (var (marker, _) in AddedLater)
+            _db.AppSettings.Add(new AppSetting(marker, "true", "Added-later permissions given to the built-in roles.", "bool"));
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Permissions of a feature added after an install's roles were seeded: given once to the built-in roles that have them in
+    /// <see cref="PermissionHelper.DefaultRolePermissions"/> (Admin, Manager), so the feature is usable after the update without a trip
+    /// to the Users page. A marker per batch makes it a one-time grant: taking one away afterwards sticks.
+    /// </summary>
+    private static readonly (string Marker, string[] Names)[] AddedLater =
+    [
+        ("RoleDefaultsGranted.Expenses", [PermissionHelper.Permissions.Expenses_View, PermissionHelper.Permissions.Expenses_Manage]),
+        ("RoleDefaultsGranted.Employees", [PermissionHelper.Permissions.Employees_View, PermissionHelper.Permissions.Employees_Manage]),
+        // Admin lacked Settings.View that Manager has, and people can only hand out roles they hold all of (Users page).
+        ("RoleDefaultsGranted.AdminSettingsView", [PermissionHelper.Permissions.Settings_View]),
+    ];
+
+    private async Task GrantAddedLaterAsync(Dictionary<string, Permission> permissions)
+    {
+        foreach (var (marker, names) in AddedLater)
+        {
+            if (await _db.AppSettings.AnyAsync(s => s.Name == marker)) continue;
+
+            var roleNames = PermissionHelper.DefaultRolePermissions.Keys.ToArray();
+            var roles = await _db.Roles.Where(r => roleNames.Contains(r.Name)).ToListAsync();
+            foreach (var role in roles)
+            {
+                foreach (var name in names.Where(n => PermissionHelper.DefaultRolePermissions[role.Name].Contains(n)))
+                {
+                    var permissionId = permissions[name].Id;
+                    if (!await _db.RolePermissions.AnyAsync(rp => rp.RoleId == role.Id && rp.PermissionId == permissionId))
+                        _db.RolePermissions.Add(new RolePermission(role.Id, permissionId));
+                }
+            }
+
+            _db.AppSettings.Add(new AppSetting(marker, "true", "Added-later permissions given to the built-in roles.", "bool"));
+            await _db.SaveChangesAsync();
+            _cache.Clear();
+        }
     }
 
     /// <summary>
@@ -221,6 +285,20 @@ public class RoleAccessService : IRoleAccessService
         return access;
     }
 
+    public async Task<IReadOnlySet<string>> HeldByAsync(int userId)
+        => (await GetUserAccessAsync(userId))?.Permissions.ToHashSet(StringComparer.Ordinal) ?? new HashSet<string>();
+
+    public async Task<bool> CanHandOutRoleAsync(int actorId, int roleId)
+        => await GetAsync(roleId) is { } role && Covers(await HeldByAsync(actorId), role.Permissions);
+
+    public async Task<bool> CanManageUserAsync(int actorId, int userId)
+    {
+        var roleId = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => (int?)u.RoleId).FirstOrDefaultAsync();
+        return roleId is null || await CanHandOutRoleAsync(actorId, roleId.Value);
+    }
+
+    private static bool Covers(IReadOnlySet<string> held, IEnumerable<string> permissions) => permissions.All(held.Contains);
+
     public async Task<List<RoleSummary>> ListAsync()
     {
         var roles = await _db.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync();
@@ -252,14 +330,17 @@ public class RoleAccessService : IRoleAccessService
     public async Task<RoleSummary?> GetAsync(int roleId)
         => (await ListAsync()).FirstOrDefault(r => r.Id == roleId);
 
-    public async Task<RoleResult> CreateAsync(string? name, string? description, IEnumerable<string>? permissions)
+    public async Task<RoleResult> CreateAsync(string? name, string? description, IEnumerable<string>? permissions, int? actorId = null)
     {
         name = name?.Trim() ?? string.Empty;
         var refused = await ValidateNameAsync(name, exceptRoleId: null);
         if (refused is not null) return refused;
 
-        var role = new Role(name, string.IsNullOrWhiteSpace(description) ? null : description.Trim());
         var wanted = PermissionHelper.Permissions.Normalize(permissions);
+        if (actorId is { } creator && !Covers(await HeldByAsync(creator), wanted))
+            return BeyondOwnAccess();
+
+        var role = new Role(name, string.IsNullOrWhiteSpace(description) ? null : description.Trim());
         var permissionIds = await PermissionIdsAsync(wanted);
         foreach (var permissionName in wanted)
             role.RolePermissions.Add(new RolePermission(0, permissionIds[permissionName]));
@@ -270,7 +351,7 @@ public class RoleAccessService : IRoleAccessService
         return RoleResult.Ok(role.Id);
     }
 
-    public async Task<RoleResult> UpdateAsync(int roleId, string? name, string? description, IEnumerable<string>? permissions)
+    public async Task<RoleResult> UpdateAsync(int roleId, string? name, string? description, IEnumerable<string>? permissions, int? actorId = null)
     {
         var role = await _db.Roles
             .Include(r => r.RolePermissions).ThenInclude(rp => rp.Permission)
@@ -278,6 +359,15 @@ public class RoleAccessService : IRoleAccessService
         if (role is null) return RoleResult.Fail("Role not found.", RoleErrors.NotFound);
         if (IsSuperAdmin(role.Name, role.IsSystemRole))
             return RoleResult.Fail("The SuperAdmin role always holds every permission and cannot be edited.", RoleErrors.SuperAdminLocked);
+
+        // Nobody can reshape a role that grants more than they hold, nor make one grant more than they hold.
+        if (actorId is { } editor)
+        {
+            var held = await HeldByAsync(editor);
+            var current = role.RolePermissions.Where(rp => rp.IsGranted).Select(rp => rp.Permission.Name).Where(PermissionHelper.Permissions.IsValid);
+            if (!Covers(held, current) || !Covers(held, PermissionHelper.Permissions.Normalize(permissions)))
+                return BeyondOwnAccess();
+        }
 
         name = name?.Trim() ?? string.Empty;
         var refused = await ValidateNameAsync(name, exceptRoleId: roleId);
@@ -316,11 +406,12 @@ public class RoleAccessService : IRoleAccessService
         return RoleResult.Ok(role.Id);
     }
 
-    public async Task<RoleResult> DeleteAsync(int roleId)
+    public async Task<RoleResult> DeleteAsync(int roleId, int? actorId = null)
     {
         var role = await _db.Roles.Include(r => r.RolePermissions).FirstOrDefaultAsync(r => r.Id == roleId);
         if (role is null) return RoleResult.Fail("Role not found.", RoleErrors.NotFound);
         if (role.IsSystemRole) return RoleResult.Fail("Built-in roles cannot be deleted.", RoleErrors.SystemRole);
+        if (actorId is { } remover && !await CanHandOutRoleAsync(remover, roleId)) return BeyondOwnAccess();
 
         // The foreign key is restrictive, so this would fail at the database anyway - answer with something
         // the page can show instead of a constraint violation.
@@ -333,6 +424,9 @@ public class RoleAccessService : IRoleAccessService
         _cache.Clear();
         return RoleResult.Ok(roleId);
     }
+
+    private static RoleResult BeyondOwnAccess()
+        => RoleResult.Fail("You can only give out permissions you hold yourself.", RoleErrors.BeyondOwnAccess);
 
     private async Task<RoleResult?> ValidateNameAsync(string name, int? exceptRoleId)
     {

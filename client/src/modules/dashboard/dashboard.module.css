@@ -30,6 +30,11 @@
   gap: var(--space-4);
 }
 
+/* Basic plan: no category donut, so the chart takes the whole row. */
+.charts > :only-child {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 1100px) {
   .charts {
     grid-template-columns: minmax(0, 1fr);

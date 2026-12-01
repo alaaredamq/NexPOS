@@ -9,7 +9,7 @@ import { loadNamespaces } from '@/core/i18n'
  */
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({
   Component: (await load()).default,
-  loader: () => loadNamespaces('products', 'common').then(() => null),
+  loader: () => loadNamespaces('products', 'common', 'expiry').then(() => null),
 })
 
 const routes: RouteObject[] = [

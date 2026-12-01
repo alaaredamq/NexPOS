@@ -18,11 +18,23 @@ public class Client
     public string? Email { get; set; }
     public string? Notes { get; set; }
     public bool IsActive { get; set; } = true;
+    /// <summary>
+    /// False for a shop that only runs the POS offline (it bought a licence, not Online): it has no branch to connect, so the portal
+    /// does not ask for one. Clients made before this existed use Online.
+    /// </summary>
+    public bool HasOnline { get; set; } = true;
+    /// <summary>
+    /// False for a shop that bought only the online menu: it has Online (paid months) but no Coduo POS, so no branch to connect and no
+    /// licence key. Clients made before this existed have the POS. See <see cref="ClientKinds"/>.
+    /// </summary>
+    public bool HasPos { get; set; } = true;
     public DateTime CreatedAt { get; set; }
 
     public Subscription? Subscription { get; set; }
     public List<Site> Sites { get; set; } = [];
     public List<ClientEvent> Events { get; set; } = [];
+    public List<Payment> Payments { get; set; } = [];
+    public List<License> Licenses { get; set; } = [];
 }
 
 /// <summary>The paid "Online" service for one client. It gates the cloud mirror only; the till itself never depends on it.</summary>
@@ -58,6 +70,18 @@ public class Site
     public string? LastSchemaVersion { get; set; }
     /// <summary>Set from the portal; the till sees it in its next acknowledgement and re-sends everything.</summary>
     public bool ResyncRequested { get; set; }
+    /// <summary>
+    /// The shop's licence plan (<c>Basic</c> or <c>Pro</c>), read from the signed licence key the till hands over on its check-in after the
+    /// issuer's signature was verified here; null until a till that sends its key has checked in. The phone and the owner website show
+    /// only what it includes; the shop PC itself refuses a Pro change.
+    /// </summary>
+    public string? ShopPlan { get; set; }
+    /// <summary>From the same verified key: <c>Full</c>, <c>Provisional</c> or <c>Trial</c>. For the admin portal.</summary>
+    public string? ShopLicenseKind { get; set; }
+    /// <summary>From the same verified key: Full = last day of the updates plan; Provisional/Trial = the day it expires.</summary>
+    public DateOnly? ShopLicenseUntil { get; set; }
+    /// <summary>From the same verified key: how many PCs the package covers (always 1 on Basic).</summary>
+    public int? ShopLicenseSeats { get; set; }
     public bool IsDisabled { get; set; }
 
     public List<DeviceToken> Tokens { get; set; } = [];
@@ -130,4 +154,47 @@ public class SiteHeartbeat
     /// <summary>Start of the hour, UTC.</summary>
     public DateTime Hour { get; set; }
     public int Contacts { get; set; }
+}
+
+/// <summary>
+/// One signed-in admin app (a phone or desktop app using /api/admin/v1). Only the token's hash is stored, so a leaked control
+/// database cannot be used to sign in. The portal in the browser uses its cookie instead and has no row here.
+/// </summary>
+public class AdminSession
+{
+    public int Id { get; set; }
+    public int AdminUserId { get; set; }
+    public AdminUser AdminUser { get; set; } = null!;
+    public string TokenHash { get; set; } = "";
+    /// <summary>What the app called itself at sign-in ("Alaa's iPhone"), so a lost device can be told apart and signed out.</summary>
+    public string? DeviceName { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>
+/// What a client bought, as the portal and the admin API name it. There is one subscription, Online (paid months); it covers the cloud
+/// copy, the phone app and the online menu. The kinds only say whether the client also runs the POS:
+/// <list type="bullet">
+/// <item><c>pos</c>: POS only. A licence key, no Online.</item>
+/// <item><c>online</c>: POS + Online. A licence key and Online months.</item>
+/// <item><c>menu</c>: Online menu only. Online months, no POS, so no branch and no licence key.</item>
+/// </list>
+/// </summary>
+public static class ClientKinds
+{
+    public const string Pos = "pos", Online = "online", Menu = "menu";
+
+    public static string Of(Client client) => Of(client.HasOnline, client.HasPos);
+
+    public static string Of(bool hasOnline, bool hasPos) => !hasOnline ? Pos : hasPos ? Online : Menu;
+
+    public static string Label(string kind) => kind switch
+    {
+        Pos => "POS only",
+        Menu => "Online menu only",
+        _ => "POS + Online",
+    };
 }

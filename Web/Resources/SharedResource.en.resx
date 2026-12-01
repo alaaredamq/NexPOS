@@ -697,18 +697,20 @@
   <data name="CashDrawer" xml:space="preserve">
     <value>Cash Drawer</value>
   </data>
-  <data name="NavSectionSales" xml:space="preserve">
-    <value>Sales</value>
-  </data>
-  <data name="NavSectionCatalog" xml:space="preserve">
-    <value>Catalog &amp; People</value>
-  </data>
-  <data name="NavSectionInsights" xml:space="preserve">
-    <value>Insights</value>
-  </data>
-  <data name="NavSectionAdmin" xml:space="preserve">
-    <value>Administration</value>
-  </data>
+  <data name="NavGroup_Sales" xml:space="preserve"><value>Sales</value></data>
+  <data name="NavGroup_Products" xml:space="preserve"><value>Products</value></data>
+  <data name="NavGroup_Stock" xml:space="preserve"><value>Stock &amp; purchasing</value></data>
+  <data name="NavGroup_Reports" xml:space="preserve"><value>Reports</value></data>
+  <data name="NavGroup_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="NavGroup_Money" xml:space="preserve"><value>Money</value></data>
+  <data name="Nav_ZReports" xml:space="preserve"><value>Z reports</value></data>
+  <data name="Nav_StoreSettings" xml:space="preserve"><value>Store settings</value></data>
+  <data name="Nav_Currencies" xml:space="preserve"><value>Currencies</value></data>
+  <data name="Nav_ExchangeRates" xml:space="preserve"><value>Exchange rates</value></data>
+  <data name="Nav_Taxes" xml:space="preserve"><value>VAT</value></data>
+  <data name="Nav_Discounts" xml:space="preserve"><value>Discounts</value></data>
+  <data name="Nav_PaymentMethods" xml:space="preserve"><value>Payment methods</value></data>
+  <data name="Nav_CodeLists" xml:space="preserve"><value>Code lists</value></data>
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
@@ -726,6 +728,12 @@
   </data>
   <data name="ProductDisplayOrder" xml:space="preserve">
     <value>Product Display Order</value>
+  </data>
+  <data name="WhishWallet" xml:space="preserve">
+    <value>Whish Wallet</value>
+  </data>
+  <data name="OnlineMenu" xml:space="preserve">
+    <value>Online Menu</value>
   </data>
   <data name="LowStockReport" xml:space="preserve">
     <value>Low Stock Report</value>
@@ -2389,7 +2397,8 @@
   <data name="JumpToNoResults" xml:space="preserve"><value>No matching pages</value></data>
   <data name="CollapseMenu" xml:space="preserve"><value>Collapse menu</value></data>
   <data name="ExpandMenu" xml:space="preserve"><value>Expand menu</value></data>
-  <data name="DrawerOpenWithAmount" xml:space="preserve"><value>Drawer open · {0}</value></data>
+  <data name="DrawerOpenWithAmount" xml:space="preserve"><value>Drawer open · {0} in drawer</value></data>
+  <data name="DrawerStartedWith" xml:space="preserve"><value>started with {0}</value></data>
   <data name="DrawerNotOpened" xml:space="preserve"><value>Drawer not opened</value></data>
   <!-- api/v1 error messages (Web/Api/Infrastructure/ApiCodes.cs) -->
   <data name="Api_Unauthenticated" xml:space="preserve"><value>Your session has ended. Please sign in again.</value></data>
@@ -2420,6 +2429,7 @@
   <data name="Pos_OrderNotFound" xml:space="preserve"><value>That sale was not found.</value></data>
   <data name="Pos_PhoneInvalid" xml:space="preserve"><value>Enter a valid phone number (up to 20 characters).</value></data>
   <data name="Pos_PaymentMethodInvalid" xml:space="preserve"><value>Select a payment method.</value></data>
+  <data name="Pos_PaidNowCoversTotal" xml:space="preserve"><value>The amount paid now covers the whole total: complete the sale as paid instead.</value></data>
   <data name="Pos_PriceBelowMinimum" xml:space="preserve"><value>The price {1} for {0} is below the minimum of {2}.</value></data>
   <data name="Pos_PriceNotAvailable" xml:space="preserve"><value>The selected price is not available for {0}.</value></data>
   <data name="Pos_PrintFailed" xml:space="preserve"><value>Could not print. Check that the receipt printer is connected and selected in Settings &gt; Printers.</value></data>
@@ -2476,6 +2486,9 @@
   <data name="Role_NotFound" xml:space="preserve"><value>That role was not found.</value></data>
   <data name="Role_SuperAdminLocked" xml:space="preserve"><value>The SuperAdmin role always holds every permission and cannot be edited.</value></data>
   <data name="Role_SystemRole" xml:space="preserve"><value>Built-in roles cannot be deleted.</value></data>
+  <data name="Role_BeyondOwnAccess" xml:space="preserve"><value>You can only give out permissions you hold yourself, and you can't change or delete a role that has more than you.</value></data>
+  <data name="Usr_RoleBeyondOwnAccess" xml:space="preserve"><value>You can only give a role whose permissions you all hold yourself.</value></data>
+  <data name="Usr_BeyondOwnAccess" xml:space="preserve"><value>This user's role has permissions you don't hold, so you can't change, disable or delete them, or reset their PIN.</value></data>
   <data name="Role_InUse" xml:space="preserve"><value>Users still hold this role. Move them to another role first.</value></data>
   <data name="Role_NameRequired" xml:space="preserve"><value>The role needs a name.</value></data>
   <data name="Role_NameTooLong" xml:space="preserve"><value>The role name can be at most 100 characters.</value></data>
@@ -2508,4 +2521,31 @@
   <data name="Mny_CodeListValueTaken" xml:space="preserve"><value>This list already has that value.</value></data>
   <data name="Backup_Err_DayOfWeekRequired" xml:space="preserve"><value>Choose the day of the week for a weekly schedule.</value></data>
   <data name="Backup_Err_DayOfMonthRequired" xml:space="preserve"><value>Choose the day of the month for a monthly schedule.</value></data>
+  <data name="Plan_Label" xml:space="preserve"><value>Plan</value></data>
+  <data name="Plan_Basic" xml:space="preserve"><value>Basic</value></data>
+  <data name="Plan_Pro" xml:space="preserve"><value>Pro</value></data>
+  <data name="Plan_ProOnly" xml:space="preserve"><value>Available in Pro</value></data>
+  <data name="Plan_UpgradeRequired" xml:space="preserve"><value>This is part of the Pro plan. Upgrade your licence to use it.</value></data>
+  <data name="Plan_UserLimit" xml:space="preserve"><value>The Basic plan includes up to 3 active users: the owner and 2 cashiers. Deactivate a user first, or upgrade to Pro.</value></data>
+  <data name="Plan_UpgradeTitle" xml:space="preserve"><value>Available in Pro</value></data>
+  <data name="Plan_UpgradeBody" xml:space="preserve"><value>Your shop runs the Basic plan. Pro adds stock tracking, suppliers and purchases, the audit log, extra tills and unlimited users.</value></data>
+  <data name="Plan_UpgradeKeepsData" xml:space="preserve"><value>Nothing you entered is lost: it is all there again as soon as Pro is activated.</value></data>
+  <data name="Plan_UpgradeHow" xml:space="preserve"><value>To upgrade, send the Machine ID from the License page to your provider, then activate the new key there.</value></data>
+  <data name="Plan_UsersUsed" xml:space="preserve"><value>Active users: {0} of {1} (Basic plan)</value></data>
+  <data name="Set_VatNumberRequired" xml:space="preserve"><value>Enter the shop's VAT number: VAT receipts must show it.</value></data>
+  <data name="Nav_VatReport" xml:space="preserve"><value>VAT return</value></data>
+  <data name="Exp_bad_amount" xml:space="preserve"><value>The amount must be above zero.</value></data>
+  <data name="Exp_bad_vat" xml:space="preserve"><value>The VAT must be part of the amount (less than it).</value></data>
+  <data name="Exp_category_required" xml:space="preserve"><value>Pick or type a category.</value></data>
+  <data name="Exp_future_date" xml:space="preserve"><value>The date cannot be in the future.</value></data>
+  <data name="Exp_unknown_currency" xml:space="preserve"><value>Pick the currency it was paid in.</value></data>
+  <data name="Exp_drawer_not_open" xml:space="preserve"><value>Open your cash drawer first to pay from it.</value></data>
+  <data name="Exp_no_whish_wallet" xml:space="preserve"><value>Set up the shop's Whish wallet first (Sales, Whish wallet).</value></data>
+  <data name="Exp_already_cancelled" xml:space="preserve"><value>This expense is already cancelled.</value></data>
+  <data name="Nav_Expenses" xml:space="preserve"><value>Expenses</value></data>
+  <data name="Nav_ProfitLoss" xml:space="preserve"><value>Profit &amp; loss</value></data>
+  <data name="Nav_ProductReport" xml:space="preserve"><value>Product report</value></data>
+  <data name="Nav_Donations" xml:space="preserve"><value>Donations</value></data>
+  <data name="Nav_Employees" xml:space="preserve"><value>Employees</value></data>
+  <data name="Nav_ExpiryDates" xml:space="preserve"><value>Expiry dates</value></data>
 </root>

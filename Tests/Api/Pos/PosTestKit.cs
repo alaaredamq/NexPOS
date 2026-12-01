@@ -38,6 +38,7 @@ internal static class PosTestKit
             Status = LicenseStatus.Active,
             MachineId = "TEST-TEST-TEST-TEST",
             BuildDate = DateOnly.FromDateTime(DateTime.Today),
+            Plan = Common.Licensing.LicensePlan.Pro,
         };
 
         public LicenseActivationResult Activate(string licenseKeyText) => throw new NotSupportedException();
@@ -86,7 +87,8 @@ internal static class PosTestKit
         => new { currencyId, lines, discountAmount, discountPercentage, discountLabel };
 
     public static object Checkout(object cart, decimal totalAmount, int paymentMethodId = 1, int? customerId = null, bool addToDebt = false,
-        string? key = null, bool allowInsufficientStock = false, bool requireOpenDrawer = false, bool printReceipt = false, string? notes = null)
+        string? key = null, bool allowInsufficientStock = false, bool requireOpenDrawer = false, bool printReceipt = false, string? notes = null,
+        decimal? paidNow = null)
         => new
         {
             idempotencyKey = key ?? Guid.NewGuid().ToString("N"),
@@ -94,6 +96,7 @@ internal static class PosTestKit
             customerId,
             paymentMethodId,
             addToDebt,
+            paidNow,
             totalAmount,
             notes,
             printReceipt,

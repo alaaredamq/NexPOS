@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/http'
 import { Button } from '@/ui/Button'
 import { DataTable, type Column } from '@/ui/DataTable'
@@ -15,6 +15,7 @@ import { DonutChart } from '../_shared/charts/DonutChart'
 import { TrendPanel } from '../_shared/charts/TrendPanel'
 import { saveDownload } from '../_shared/saveDownload'
 import { reportsApi, useReportsSummary, useSalesReport, type Range, type SalesReport, type SalesReportPayment, type SalesReportProduct } from './api'
+import { productReportHref } from './productReportHref'
 import styles from './reports.module.css'
 
 /** `3 Oct` - the x-axis text; the tooltip and the table carry the full date. */
@@ -33,11 +34,11 @@ function lastDays(days: number): Range {
 }
 
 /** The range lives in the URL (`?from=2026-10-01&to=2026-10-31`): a refresh, the back button and a copied link show the same report. */
-function useRange() {
+function useRange(defaultDays: number) {
   const [search, setSearch] = useSearchParams()
   const from = search.get('from') ?? ''
   const to = search.get('to') ?? ''
-  const range = useMemo<Range>(() => (ISO_DAY.test(from) && ISO_DAY.test(to) && from <= to ? { from, to } : lastDays(30)), [from, to])
+  const range = useMemo<Range>(() => (ISO_DAY.test(from) && ISO_DAY.test(to) && from <= to ? { from, to } : lastDays(defaultDays)), [from, to, defaultDays])
   const setRange = useCallback((next: DateRangeValue) => setSearch(next.from && next.to ? { from: next.from, to: next.to } : {}, { replace: true }), [setSearch])
   return [range, setRange] as const
 }
@@ -91,7 +92,17 @@ function Results({ report, refreshing }: { report: SalesReport; refreshing: bool
 
   const productColumns: Column<SalesReportProduct>[] = [
     { key: 'rank', header: t('Rank'), width: 56, cell: (_p, i) => i + 1 },
-    { key: 'name', header: t('Product'), required: true, cell: (p) => <strong className={styles.name}><bdi>{p.name}</bdi></strong> },
+    {
+      key: 'name',
+      header: t('Product'),
+      required: true,
+      // Opens that product's own report for the same period.
+      cell: (p) => (
+        <Link className={styles.name} to={productReportHref(p.productId, { from: report.from, to: report.to })}>
+          <bdi>{p.name}</bdi>
+        </Link>
+      ),
+    },
     { key: 'qty', header: t('QuantitySold'), align: 'end', cell: (p) => formatQty(p.quantitySold) },
     { key: 'revenue', header: t('Revenue'), align: 'end', cell: (p) => <strong>{formatMoney(p.revenue, notation)}</strong> },
     { key: 'avg', header: t('AvgPrice'), align: 'end', hideBelow: 700, cell: (p) => formatMoney(p.averagePrice, notation) },
@@ -167,7 +178,7 @@ function Results({ report, refreshing }: { report: SalesReport; refreshing: bool
 /** `/app/reports`: today / month / year tiles and the sales report of a date range, with CSV and PDF export. */
 export default function ReportsPage() {
   const { t } = useTranslation(['reports', 'common'])
-  const [range, setRange] = useRange()
+  const [range, setRange] = useRange(30)
   const report = useSalesReport(range)
   const [exporting, setExporting] = useState<'csv' | 'pdf' | null>(null)
 

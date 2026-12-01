@@ -27,10 +27,17 @@ public sealed class DashboardController : ApiControllerBase
     [SwaggerOperation(OperationId = "getDashboard")]
     public async Task<DashboardDto> Get() => await _dashboard.GetAsync();
 
-    /// <summary>The sales chart. <c>period</c> is <c>week</c>, <c>month</c> (default), <c>quarter</c>, <c>year</c> or <c>all</c> (since the first sale); an unknown value means the month.</summary>
+    /// <summary>
+    /// The sales chart. <c>period</c> is <c>week</c>, <c>month</c> (default), <c>quarter</c>, <c>year</c> or <c>all</c> (since the first sale); an unknown value means the month.
+    /// Every plan has every period.
+    /// </summary>
     [HttpGet("sales-trend")]
     [RequirePermission(PermissionHelper.Permissions.Dashboard_View)]
     [ProducesResponseType<SalesTrendDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status403Forbidden, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "getSalesTrend")]
-    public async Task<SalesTrendDto> SalesTrend([FromQuery] string? period) => await _dashboard.TrendAsync(period);
+    public async Task<ActionResult<SalesTrendDto>> SalesTrend([FromQuery] string? period)
+    {
+        return await _dashboard.TrendAsync(period);
+    }
 }

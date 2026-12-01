@@ -124,6 +124,35 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-11-30 — Employees: attendance, shifts and the rota
+
+Follow-up to the Employees commit, which left attendance and shifts out.
+
+- **Shifts** (`Shifts`): name, start, end as minutes after midnight; an end before the start runs past midnight. A shift no
+  longer used is kept for the days it is already on.
+- **Rota** (`ShiftAssignments`): one shift per employee per day; no row is a day off. The shift's times are copied onto the
+  day, so editing a shift later does not rewrite past days. "Copy last week" fills only days with nothing set.
+- **Attendance** (`AttendanceRecords`): one row per employee per day, present (clock in / out, UTC), absent, leave or sick.
+  Clock in / out for today; a manual entry for any past day (a "left" time at or before "came in" is the next day). Clock-out
+  also closes yesterday's open day, for night shifts. Lateness = clock-in after the start of that day's rota shift (no grace
+  period); hours = clock-in to clock-out. Month summary per employee: on rota, present, absent, leave/sick, not recorded,
+  late, hours worked vs scheduled.
+- **Payroll** shows absent days per employee, and the deduction dialog repeats them. No money is taken off automatically.
+- API under `api/v1/employees` (`AttendanceController`), same `Employees.View` / `Employees.Manage` permissions; client
+  pages `/app/employees/attendance` and `/app/employees/shifts` with tabs. Migration `AddShiftsAndAttendance`.
+- Tests: `Tests/Api/Employees/AttendanceApiTests.cs` (4) and client `employees.test.tsx` (+6). Full suite on Linux: 30
+  failures, the same 30 as before this change (SkiaSharp native library missing, plus 3 others that also fail unchanged).
+- **Employee ↔ user link** (same day, migration `LinkEmployeeToUser`): `Employees.UserId`, optional, unique (a login
+  belongs to one employee at most), set to null if the user row is removed. Picked in the employee dialog ("App login");
+  `GET api/v1/employees/user-options` lists users and who each is linked to. What the person can do still comes from the
+  user's role; the link only says which employee a login is.
+- **Attendance documents** (same day, migration `AddAttendanceAttachments`): pictures/PDF up to 5 MB, 10 per recorded day
+  (a medical report for a sick day, a paper for an absence or leave), bytes in their own table so backups carry them,
+  deleted with the day. Same type check and name cleaning as receipt files, now shared in
+  `Application/Services/Files/KeptFiles.cs`. Files picked in the day dialog are sent right after the day is saved.
+- **Not built:** employees clocking themselves in at the till (now possible through the link), a grace period before "late", paid
+  overtime, a separate permission for attendance without seeing salaries.
+
 ### 2026-11-06 — O3: store-server design, upgrade safety net, portal redesign (branch `online/platform`)
 
 Why: the owner wants stores with several PCs, nothing lost or broken for clients, and a portal that no longer looks like
@@ -895,3 +924,95 @@ Release APK still debug-signed.
 
 **Not done:** staff cannot be added from the phone (the provider adds them in the portal, on the owner's request); the cash drawer cannot be
 opened, counted or closed from the phone (read only); the till's "expected cash" still counts card sales as cash.
+
+## 2026-11-26 — Cloud admin portal: "glass console" redesign with an opening animation
+
+**Why:** the owner asked for the admin panel to look futuristic, with a lot of motion: start on the cloud logo with its eyes winking, zoom
+smoothly into it while the site appears, and animate every number and graph; glass look.
+
+- **Look** (`Cloud/wwwroot/cloud.css`, rewritten): dark navy room, frosted-glass cards, the rail floats as a glass panel; light comes from
+  the logo (periwinkle #6D8DF0 frame, teal #3DDBCB eyes). Every class name of the old light theme is kept, so pages and tests did not change
+  shape. Card titles are small mono capitals; big numbers use a white-to-teal gradient. The connection slip stays paper on purpose.
+- **Opening** (`Cloud/wwwroot/fx.js` + markup in `_Layout.cshtml`): the cloud draws itself, eyes pop open, blink, the right one winks while
+  the cloud tilts, then the cloud becomes a window onto the page (an SVG mask hole) and the camera flies in through it (~4.5 s). Plays once
+  per browser session and again after each sign-in (the login page clears `sessionStorage["coduo.intro"]`); add `?intro` to any admin
+  address to replay it. A click, key or scroll skips ahead. Reduced-motion users get no intro and no animation at all.
+- **Motion on every page:** blocks glide in as they scroll into view; numbers count up (dates are left alone); bars grow, meters fill, the
+  24-hour strips light up cell by cell; a line with a glowing "now" dot is drawn over the contact chart; a star field reaches for the
+  pointer; glass edges light up near the pointer; the rail highlight slides between links (and from the last page's link); the logo's eyes
+  follow the pointer and close while a password is typed; a ticking console clock; toasts slide in and out.
+- **Dashboard markup:** a ring gauge (% of clients online) beside the big number, and a donut for Online plans (replaces the stacked bar).
+- **Safety:** `<head>` sets `html.fx/fx-wait/fx-intro` before the first paint; if fx.js has not run after 2.5 s the page shows as it is.
+  Print shows every block. Trap found while testing: the page class must not be called `intro` (the overlay's `.intro {display:none}`
+  matched `<html>` and hid the whole page); it is `fx-intro`.
+- Checked in a browser on a throwaway Cloud (port 5199, scratch DataRoot, demo data): sign-in, the opening frame by frame, Clients,
+  Finance, Licences, client and branch pages, New client, phone width, reduced motion; no console errors. `Cloud.Tests`: 395/395 pass.
+
+## 2026-11-26 (later) — Light mode, livelier logo face, and the React provider console (/console)
+
+**Why:** the owner wanted a light mode, a cloud face that follows the cursor more, and then said the Razor portal felt buggy moving
+between pages (full reloads; cards sometimes appeared at once instead of one after the other) and asked for React.
+
+- **Light mode** (both portals): `cloud.css` colours go through channel variables (`--hi`, `--fg-rgb`, `--line-rgb`, `--deep-rgb`,
+  `--well-rgb`) plus a `[data-theme="light"]` block. Switch in the rail (floating on sign-in), remembered per device
+  (`localStorage["coduo.theme"]`), dark by default; the new theme spreads in a circle from the button (View Transitions).
+- **Logo face:** eyes move up to 8/6 units toward the pointer and the whole cloud leans/turns (`[data-face]`), eased per frame.
+- **React console** — new folder `cloud-console/` (Vite + React 19 + TypeScript + react-router + TanStack Query + motion), built into
+  `Cloud/wwwroot/console/` (`npm run build` in cloud-console; the built files are committed so a publish always ships them).
+  Served at `/console` by `MapFallbackToFile("/console/{**path:nonfile}")` in Program.cs (no-cache, public files: all data comes
+  from the admin API). Signs in through `/api/admin/v1/auth/login` like the phone app (token in `localStorage["coduo.console.token"]`),
+  so the API security did not change. Every page of the old portal: Clients dashboard, client (subscription, branches, licences,
+  payments, menu, phone logins, details, history), branch (link slip, disconnect, resync, disable, rename, tokens, uploads, remove),
+  New client, Licences (issue/renew, link, record, import), Finance (period, KPIs, chart, budget, breakdowns, renewals, forms, list, CSV).
+  The rail, background and stars never reload; pages fade; cards enter in order from one motion timeline (`Stagger`/`Item` in fx.tsx),
+  which fixes the "some cards show at once" bug. Numbers count up, charts/rings/donuts draw, the opening is a React port.
+- `/admin` (Razor) stays as it was, with a "New console (React)" rail link, until the owner approves switching `/admin` to the console.
+  `robots.txt` hides `/console`. The menu editor accepts the console token (`?from=console`).
+- Found and fixed: duplicate `id="phone"` on the client page (logins heading vs phone field; the Razor page still has it).
+- Checked in a browser on a throwaway Cloud: sign-in, opening, every page, page changes, add months, payment, phone login, new client
+  with link slip, light mode, back button, phone width, menu editor from the console; no errors. `Cloud.Tests` pass.
+
+## 2026-11-28 — Console: every online menu in one place, and dishes imported from Excel (provider only)
+
+**Why:** when a client asks the provider to fill their menu, the provider needs to open any menu quickly and bring in a whole list of
+dishes from Excel. Only the provider (admin console) gets this; owners do not.
+
+- **Online menus page** (`/console/menus`, rail entry): every client with Online or a menu, with status (live, offline, not published,
+  no menu yet), dishes and sections, last change, and per row Open editor (the existing editor, as that client), Import, and a preview
+  link that works before publishing. Search and filters (published, not published, no menu yet, offline, no dishes).
+- **Import from Excel** (`cloud-console/src/MenuImport.tsx`, also on the client page's Online menu card): download a template made for
+  that menu (its sections in a dropdown, a price column per order type, a Guide sheet), choose the filled file, then a **review popup**:
+  totals (dishes, sections and new ones, to add, problems), every dish by section with its status, each one editable or removable
+  (every change is checked again by the cloud), a Problems filter, then a confirmation; only then is anything saved.
+- **Server:** `Cloud/Services/MenuSpreadsheet.cs` (ClosedXML 0.105.1, the version the POS product import uses) and
+  `Cloud/Api/AdminEndpoints.Menus.cs`: `GET /menus`, `GET /clients/{id}/menu/template`, `POST /clients/{id}/menu/import` (check the
+  file), `POST /clients/{id}/menu/import/rows` (check or, with `apply=true`, save the reviewed rows). Same section + name updates a dish;
+  POS dishes keep their name, price and section; new sections are saved before their dishes in one transaction run through the
+  execution strategy (SQL Server retries). Menu creation moved to `MenuRules.CreateAsync`, shared with the editor. Documented in
+  `docs/online/admin-api.md`.
+- Tests: `Cloud.Tests/MenuImportTests.cs` (check then apply, review edits, updates and POS dishes, template, listing, refusals, no
+  access without the admin token). Checked in a browser on a throwaway Cloud with a real workbook: list, review, edit, remove,
+  confirm, result in the editor; desktop, phone, light mode.
+- Not done: the old Razor `/admin` portal has none of this (the console is the one going forward); no export of an existing menu to
+  Excel yet (re-importing the same file is safe: it changes nothing).
+
+## 2026-11-30 — Users page: people hand out only the permissions they hold
+
+**Why:** a manager adding a user could give them any role, including one with more access than the manager has (and anyone with
+`Users.Manage` could build such a role). Permissions stay per role (no per-user grants); the rule is now "only what you hold yourself".
+
+- **Roles:** a role can be created or edited only with permissions the signed-in user holds, and a role that already grants more than
+  they hold can be neither edited nor deleted by them (403 `role_beyond_own_access`). SuperAdmin holds everything, so is unaffected.
+- **Users:** a new or edited user can only be given a role within your access (400 on `roleId`), and a user whose role grants more than
+  you hold cannot be edited, enabled/disabled, given a new PIN or deleted by you (403 `user_beyond_own_access`) - no taking over a
+  bigger account by resetting its PIN.
+- Shared checks in `RoleAccessService` (`HeldByAsync`, `CanHandOutRoleAsync`, `CanManageUserAsync`, optional `actorId` on role
+  create/update/delete; null = startup/tests, unrestricted). Used by the JSON API and by the old Razor `UsersController`, so that page is
+  no way around it. `RoleDto` and `UserDto` carry `withinYourAccess`.
+- **React:** the user form lists only roles within your access (with a note when some are hidden); out-of-reach users have no action
+  buttons (note under the table); the role editor greys out permissions you don't hold (the group box ticks only yours) and opens a role
+  beyond your access read-only, with no delete.
+- **Found and fixed:** the built-in Admin role never had `Settings.View`, which Manager has, so under this rule an Admin could not give
+  out the Manager role. Added to Admin's defaults, plus a one-time grant on existing installs (`RoleDefaultsGranted.AdminSettingsView`).
+- Tests: 4 API tests in `Tests/Api/Users/UsersApiTests.cs`, 4 client tests in `users.test.tsx`. Whole .NET suite: the only failures are
+  the 30 PDF/printing/cloud tests that fail identically without this change on a Linux container (no Windows drawing, no network).

@@ -26,6 +26,36 @@ public class CashDrawerSessionRepository : BaseRepository<CashDrawerSession, int
             .FirstOrDefaultAsync(s => s.UserId == userId && s.IsOpen);
     }
 
+    public async Task<Dictionary<int, string>> GetPaymentMethodNamesByOrderIdsAsync(IReadOnlyCollection<int> orderIds)
+    {
+        if (orderIds.Count == 0) return new Dictionary<int, string>();
+
+        var rows = await _context.Receipts.AsNoTracking()
+            .Where(r => orderIds.Contains(r.OrderId) && !r.IsDeleted)
+            .Select(r => new { r.OrderId, r.Id, Method = r.PaymentMethod.Name })
+            .ToListAsync();
+
+        // One receipt per sale in practice; if there are more, the newest one speaks for the order.
+        return rows.GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Id).First().Method);
+    }
+
+    public async Task<Dictionary<int, IReadOnlyList<OrderPaymentPart>>> GetSplitPaymentsByOrderIdsAsync(IReadOnlyCollection<int> orderIds)
+    {
+        if (orderIds.Count == 0) return new Dictionary<int, IReadOnlyList<OrderPaymentPart>>();
+
+        var rows = await _context.ReceiptPayments.AsNoTracking()
+            .Where(p => !p.IsDeleted && !p.Receipt.IsDeleted && orderIds.Contains(p.Receipt.OrderId))
+            .Select(p => new { p.Receipt.OrderId, p.ReceiptId, Method = p.PaymentMethod.Name, p.Amount })
+            .ToListAsync();
+
+        // The newest receipt speaks for the order (as above); only one settled more than one way is a split.
+        return rows.GroupBy(r => r.OrderId)
+            .Select(g => g.Where(r => r.ReceiptId == g.Max(x => x.ReceiptId)).ToList())
+            .Where(parts => parts.Count > 1)
+            .ToDictionary(parts => parts[0].OrderId,
+                parts => (IReadOnlyList<OrderPaymentPart>)parts.Select(p => new OrderPaymentPart(p.Method, p.Amount)).ToList());
+    }
+
     public async Task<int?> GetOpenSessionIdByUserIdAsync(int userId)
     {
         return await _Entities

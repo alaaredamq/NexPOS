@@ -8,6 +8,10 @@ namespace Application.DTOs.Sales
         public decimal PaidAmount { get; set; }
         public decimal ChangeAmount { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
+
+        /// <summary>What went on the customer's account: the whole total for a sale on account, the rest after
+        /// <see cref="PaidAmount"/> for a part-paid one, 0 for a paid sale.</summary>
+        public decimal DebtAmount { get; set; }
         public DateTime OrderDate { get; set; }
         public string Status { get; set; } = string.Empty;
         public string ReceiptUrl { get; set; } = string.Empty;

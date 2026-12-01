@@ -46,4 +46,38 @@ public sealed class SuperAdminGrantsTests : CatalogApiTestBase
         await scope.ServiceProvider.GetRequiredService<IRoleAccessService>().EnsureCatalogAsync();
         Assert.Equal(before, await db.RolePermissions.CountAsync(rp => rp.RoleId == superAdmin.Id));
     }
+
+    [Fact]
+    public async Task An_install_seeded_before_expenses_gives_its_admin_and_manager_the_expense_permissions_once()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ErpDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IRoleAccessService>();
+        var roleNames = new[] { PermissionHelper.Roles.Admin, PermissionHelper.Roles.Manager };
+        var expenseNames = new[] { PermissionHelper.Permissions.Expenses_View, PermissionHelper.Permissions.Expenses_Manage };
+
+        // As an install from before the feature: its roles were seeded, the expense grants and the marker do not exist.
+        var roles = await db.Roles.Where(r => roleNames.Contains(r.Name)).Select(r => r.Id).ToListAsync();
+        db.RolePermissions.RemoveRange(db.RolePermissions.Where(rp => roles.Contains(rp.RoleId) && expenseNames.Contains(rp.Permission.Name)));
+        db.AppSettings.RemoveRange(db.AppSettings.Where(s => s.Name == "RoleDefaultsGranted.Expenses"));
+        await db.SaveChangesAsync();
+
+        await service.EnsureCatalogAsync();
+
+        db.ChangeTracker.Clear();
+        int Granted() => db.RolePermissions.Count(rp => roles.Contains(rp.RoleId) && expenseNames.Contains(rp.Permission.Name) && rp.IsGranted);
+        Assert.Equal(roles.Count * expenseNames.Length, Granted());
+
+        // Once only: the owner takes one away on the Users page, and the next start does not give it back.
+        var manager = await db.Roles.SingleAsync(r => r.Name == PermissionHelper.Roles.Manager);
+        db.RolePermissions.RemoveRange(db.RolePermissions.Where(rp => rp.RoleId == manager.Id && rp.Permission.Name == PermissionHelper.Permissions.Expenses_Manage));
+        await db.SaveChangesAsync();
+        await service.EnsureCatalogAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal(roles.Count * expenseNames.Length - 1, Granted());
+
+        // Leave the shared database as the other tests expect it.
+        db.RolePermissions.Add(new Core.Entities.Users.RolePermission(manager.Id, (await db.Permissions.SingleAsync(p => p.Name == PermissionHelper.Permissions.Expenses_Manage)).Id));
+        await db.SaveChangesAsync();
+    }
 }

@@ -18,6 +18,8 @@ const store = (overrides = {}) => ({
   footerLine1: 'No refunds',
   footerLine2: '',
   footerLine3: '',
+  vatRegistered: false,
+  vatRatePercent: 11,
   ...overrides,
 })
 
@@ -127,6 +129,25 @@ describe('store settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
 
     expect(await screen.findByText('Phone is too long.')).toBeInTheDocument()
+  })
+
+  it('registers the shop for VAT only with a VAT number, and sends the rate', async () => {
+    open('/settings/store', Permissions.Settings_Manage)
+    api.routes['PUT /api/v1/settings/store'] = (init) => json(store(JSON.parse(String(init?.body))))
+    fireEvent.change(await screen.findByLabelText(/^Tax ID/), { target: { value: '' } })
+
+    fireEvent.click(screen.getByRole('switch', { name: /registered for VAT/ }))
+    expect(screen.getByLabelText(/^VAT rate/)).toHaveValue('11')
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    expect(await screen.findByText(/Enter the shop's VAT number/)).toBeInTheDocument()
+    expect(calls('PUT', '/api/v1/settings/store')).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(/^Tax ID/), { target: { value: '123456-601' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(calls('PUT', '/api/v1/settings/store')).toHaveLength(1))
+    expect(calls('PUT', '/api/v1/settings/store')[0]!.body).toMatchObject({ vatRegistered: true, vatRatePercent: 11, taxId: '123456-601' })
   })
 
   it('resets to the factory text only after confirming', async () => {

@@ -3,6 +3,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/http'
+import { useIsPro } from '@/core/license/license'
 import { Button } from '@/ui/Button'
 import { Loader } from '@/ui/Loader'
 import { PageHeader } from '@/ui/PageHeader'
@@ -30,6 +31,7 @@ import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { NotFoundCard } from './NotFoundCard'
 import { PriceTiersEditor } from './PriceTiersEditor'
+import { vatLabel, vatOptions } from '../_shared/vat'
 import styles from './ProductForm.module.css'
 
 /** `/products/new` and `/products/:id/edit`: the same form, loaded with the lookups (and the product when editing). */
@@ -49,6 +51,8 @@ export default function ProductFormPage() {
 
 function ProductForm({ lookups, product }: { lookups: ProductLookups; product: ProductDetail | undefined }) {
   const { t } = useTranslation('products')
+  // Basic has no suppliers: the supplier stays the default one (a product must have one) and its field is left out.
+  const pro = useIsPro()
   const navigate = useNavigate()
   const editing = product !== undefined
   const save = useSaveProduct(product?.id ?? null)
@@ -89,7 +93,7 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
         },
   })
   const { control, handleSubmit, setValue, getValues, clearErrors } = form
-  const [currencyId, purchase, selling, isPack] = useWatch({ control, name: ['currencyId', 'purchasePrice', 'sellingPrice', 'isPack'] })
+  const [currencyId, purchase, selling, isPack, categoryId] = useWatch({ control, name: ['currencyId', 'purchasePrice', 'sellingPrice', 'isPack', 'categoryId'] })
   const notation = lookups.currencies.find((c) => c.id === currencyId)?.notation ?? ''
   const profit = (selling ?? 0) - (purchase ?? 0)
 
@@ -104,6 +108,9 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
   )
   const currencyOptions = useMemo(() => lookups.currencies.map((c) => ({ value: c.id, label: ltrIsolate(`${c.code} (${c.notation})`) })), [lookups.currencies])
   const unitOptions = useMemo(() => UNITS.map((u) => ({ value: u, label: t(`Prod_Unit_${u}`, { ns: 'common' }) })), [t])
+  // Left empty, the product follows its category's VAT: the placeholder says which one that is.
+  const categoryVat = lookups.categories.find((c) => c.id === categoryId)?.vatTreatment
+  const vatPlaceholder = categoryVat ? t('Vat_SameAsCategoryIs', { ns: 'common', value: vatLabel(t, categoryVat) }) : t('Vat_SameAsCategory', { ns: 'common' })
 
   const onSubmit = handleSubmit(async (values) => {
     setFormErrors([])
@@ -176,8 +183,10 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
 
             <div className={styles.row}>
               <SelectField<ProductFormValues, number> name="categoryId" label={t('Category', { ns: 'common' })} options={categoryOptions} placeholder={t('Prod_PhCategory', { ns: 'common' })} required />
-              <SelectField<ProductFormValues, number> name="supplierId" label={t('Supplier', { ns: 'common' })} options={supplierOptions} placeholder={t('Prod_PhSupplier', { ns: 'common' })} required />
+              {pro && <SelectField<ProductFormValues, number> name="supplierId" label={t('Supplier', { ns: 'common' })} options={supplierOptions} placeholder={t('Prod_PhSupplier', { ns: 'common' })} required />}
             </div>
+
+            <SelectField<ProductFormValues, string> name="vatTreatment" label={t('Vat_Label', { ns: 'common' })} options={vatOptions(t)} placeholder={vatPlaceholder} clearable />
 
             <div className={styles.row4}>
               <MoneyField<ProductFormValues> name="purchasePrice" label={t('Purchase Price', { ns: 'common' })} currency={notation} placeholder="0.00" required />

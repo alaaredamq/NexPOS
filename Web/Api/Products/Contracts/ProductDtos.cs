@@ -26,6 +26,9 @@ public sealed record ProductListItemDto
     /// <summary>Null when the category row is gone; the UI shows its own "No category" text.</summary>
     public string? CategoryName { get; init; }
 
+    /// <summary>The VAT the product sells and is bought with: its own, else its category's (`Standard`, `ZeroRated`, `Exempt`).</summary>
+    public required string EffectiveVatTreatment { get; init; }
+
     public required int SupplierId { get; init; }
 
     public string? SupplierName { get; init; }
@@ -121,6 +124,9 @@ public sealed record ProductDetailDto
 
     public string? Unit { get; init; }
 
+    /// <summary>The product's own VAT (`Standard`, `ZeroRated`, `Exempt`); null = same as its category.</summary>
+    public string? VatTreatment { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required bool IsPack { get; init; }
@@ -183,6 +189,10 @@ public sealed class ProductSaveRequest
     [StringLength(50)]
     public string? Unit { get; set; }
 
+    /// <summary>`Standard`, `ZeroRated` or `Exempt`; null or omitted = same as the category.</summary>
+    [RegularExpression(Core.Vat.VatNames.Pattern)]
+    public string? VatTreatment { get; set; }
+
     /// <summary>Create only - a product's pack setting cannot be changed afterwards (an update ignores the three pack fields).</summary>
     public bool IsPack { get; set; }
 
@@ -219,6 +229,9 @@ public sealed record ProductCategoryOption
     public required int Id { get; init; }
 
     public required string Name { get; init; }
+
+    /// <summary>The category's VAT, which its products follow unless they set their own.</summary>
+    public required string VatTreatment { get; init; }
 }
 
 public sealed record ProductSupplierOption

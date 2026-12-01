@@ -107,7 +107,7 @@ describe('create and edit', () => {
     fireEvent.change(within(dialog).getByLabelText(/Category name/), { target: { value: '  Bakery  ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Bakery', description: null, isActive: true }))
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ name: 'Bakery', description: null, isActive: true, vatTreatment: 'Standard' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before))
     expect(await screen.findByText('Category created successfully!')).toBeInTheDocument()

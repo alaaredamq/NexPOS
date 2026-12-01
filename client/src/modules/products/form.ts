@@ -13,6 +13,8 @@ export interface ProductFormValues {
   purchasePrice: number | null
   sellingPrice: number | null
   unit: string | null
+  /** `Standard`, `ZeroRated`, `Exempt`; null = same as the category. */
+  vatTreatment: string | null
   stockQuantity: number | null
   minStockLevel: number | null
   isActive: boolean
@@ -24,6 +26,28 @@ export interface ProductFormValues {
 
 /** The units the old form offered (labels are the `Prod_Unit_*` keys). */
 export const UNITS = ['piece', 'kg', 'lb', 'liter', 'gallon', 'box', 'pack'] as const
+
+/** Units a product is weighed or measured in; every other unit (or none) is counted. */
+const MEASURED: Record<string, { family: 'weight' | 'volume'; short: string }> = {
+  kg: { family: 'weight', short: 'kg' },
+  lb: { family: 'weight', short: 'lb' },
+  liter: { family: 'volume', short: 'L' },
+  gallon: { family: 'volume', short: 'gal' },
+}
+
+/**
+ * How a product is sold, from its stored unit: `measured` is the short symbol for quantities and prices (`12.5 kg`, `$4 / kg`)
+ * when it is weighed or measured, null when it is counted (piece, box, pack, or no unit).
+ */
+export function describeUnit(unit: string | null | undefined): {
+  key: string
+  family: 'weight' | 'volume' | 'count'
+  measured: string | null
+} {
+  const key = (unit ?? '').trim().toLowerCase() || 'piece'
+  const m = MEASURED[key]
+  return { key, family: m?.family ?? 'count', measured: m?.short ?? null }
+}
 
 /** Localized texts of every rule, so the schema itself stays free of i18n (and testable without it). */
 export interface ProductFormMessages {
@@ -62,6 +86,7 @@ export function productFormSchema(m: ProductFormMessages, mode: 'create' | 'edit
       purchasePrice: z.number().nullable(),
       sellingPrice: z.number().nullable(),
       unit: z.string().nullable(),
+      vatTreatment: z.string().nullable(),
       stockQuantity: z.number().nullable(),
       minStockLevel: z.number().nullable(),
       isActive: z.boolean(),
@@ -131,6 +156,7 @@ export function emptyProductForm(lookups: ProductLookups | undefined): ProductFo
     purchasePrice: null,
     sellingPrice: null,
     unit: null,
+    vatTreatment: null,
     stockQuantity: 0,
     minStockLevel: 0,
     isActive: true,
@@ -152,6 +178,7 @@ export function formFromProduct(p: ProductDetail): ProductFormValues {
     purchasePrice: p.purchasePrice,
     sellingPrice: p.sellingPrice,
     unit: p.unit ?? null,
+    vatTreatment: p.vatTreatment ?? null,
     stockQuantity: p.stockQuantity,
     minStockLevel: p.minStockLevel,
     isActive: p.isActive,
@@ -177,6 +204,7 @@ export function toSaveRequest(v: ProductFormValues): ProductSaveRequest {
     minStockLevel: v.minStockLevel ?? 0,
     isActive: v.isActive,
     unit: v.unit || null,
+    vatTreatment: v.vatTreatment || null,
     isPack: v.isPack,
     packSize: v.isPack ? v.packSize : null,
     singleProductId: v.isPack ? v.singleProductId : null,

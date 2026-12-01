@@ -6,7 +6,7 @@ type Schemas = components['schemas']
 
 export type Session = Schemas['SessionDto']
 export type SessionUser = Schemas['SessionUserDto']
-export type NavSection = Schemas['NavSectionDto']
+export type NavNode = Schemas['NavNodeDto']
 export type NavItem = Schemas['NavItemDto']
 export type LicenseSummary = Schemas['LicenseSummaryDto']
 export type Branding = Schemas['BrandingDto']

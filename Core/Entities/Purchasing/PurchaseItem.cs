@@ -25,4 +25,16 @@ public class PurchaseItem : BaseEntity, IEntityBase<int>
 
     /// <summary>True when this line also set the product's cost price (converted to the product's currency).</summary>
     public bool UpdatedCostPrice { get; set; }
+
+    /// <summary>The line's VAT as bought (the product's, or its category's); null when the purchase has no VAT.</summary>
+    public Core.Enum.VatTreatment? VatTreatment { get; set; }
+
+    /// <summary>The VAT rate as a fraction (0.11), 0 for zero-rated and exempt lines.</summary>
+    public decimal TaxRate { get; set; }
+
+    /// <summary>The line's share of <see cref="Purchase.VatAmount"/>, rounded to cents.</summary>
+    public decimal VatAmount { get; set; }
+
+    /// <summary>The day these units expire, when the supplier's goods have one (they then make an expiry batch of the product).</summary>
+    public DateTime? ExpiryDate { get; set; }
 }

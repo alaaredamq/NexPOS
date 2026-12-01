@@ -15,11 +15,18 @@ export interface SaleFingerprintInput {
   paymentMethodId: number
   addToDebt: boolean
   totalAmount: number
+  /** A paid online Whish request: a different payment of the same cart is a different attempt (the server fingerprints it too). */
+  walletPaymentRequestId?: number | null
+  /** A sale on account part paid now: how much was paid (by `paymentMethodId`). */
+  paidNow?: number | null
 }
 
 /** What makes two attempts "the same sale": everything that changes money (the server fingerprints the same fields). */
 export function saleFingerprint(sale: SaleFingerprintInput): string {
-  return JSON.stringify([sale.cart, sale.customerId, sale.addToDebt ? 0 : sale.paymentMethodId, sale.addToDebt, sale.totalAmount])
+  const paysPart = sale.addToDebt && !!sale.paidNow
+  const base = [sale.cart, sale.customerId, sale.addToDebt && !paysPart ? 0 : sale.paymentMethodId, sale.addToDebt, sale.totalAmount]
+  const extra = [...(sale.walletPaymentRequestId ? [sale.walletPaymentRequestId] : []), ...(paysPart ? [{ paidNow: sale.paidNow }] : [])]
+  return JSON.stringify([...base, ...extra])
 }
 
 let attempt: { fingerprint: string; key: string } | null = null

@@ -16,8 +16,8 @@ public sealed record SessionDto
     /// </summary>
     public required IReadOnlyList<string> Permissions { get; init; }
 
-    /// <summary>The rail / Ctrl+K palette, already filtered to what the user may open, grouped by section, in rail order.</summary>
-    public required IReadOnlyList<NavSectionDto> Nav { get; init; }
+    /// <summary>The rail / Ctrl+K palette as a tree (pages and groups), already filtered to what the user may open, in menu order.</summary>
+    public required IReadOnlyList<NavNodeDto> Nav { get; init; }
 
     public required LicenseSummaryDto License { get; init; }
 
@@ -34,6 +34,17 @@ public sealed record SessionDto
 
     /// <summary>Unread notifications, for the bell badge. 0 when it could not be read.</summary>
     public required int UnreadNotifications { get; init; }
+
+    /// <summary>Whether the shop is VAT-registered, and its rate: screens show VAT only to a registered shop.</summary>
+    public required SessionVatDto Vat { get; init; }
+}
+
+public sealed record SessionVatDto
+{
+    public required bool Registered { get; init; }
+
+    /// <summary>The standard rate in percent (11).</summary>
+    public required decimal RatePercent { get; init; }
 }
 
 public sealed record SessionUserDto
@@ -60,9 +71,13 @@ public sealed record SessionRoleDto
     public required string Name { get; init; }
 }
 
-public sealed record NavSectionDto
+/// <summary>
+/// One entry of the menu tree: a page (<see cref="Item"/> set, no children) or a group of entries (<see cref="Item"/> null).
+/// Groups nest up to three levels (Settings, then Money, then Taxes); a group the user has nothing in is left out.
+/// </summary>
+public sealed record NavNodeDto
 {
-    /// <summary><c>Sales</c>, <c>Catalog</c>, <c>Insights</c> or <c>Admin</c>.</summary>
+    /// <summary>The page's key (<see cref="NavItemDto.Key"/>) or the group's (<c>Sales</c>, <c>Reports</c>, <c>Money</c>).</summary>
     public required string Key { get; init; }
 
     /// <summary>Key in the shared resources / the SPA's <c>common</c> namespace.</summary>
@@ -71,7 +86,14 @@ public sealed record NavSectionDto
     /// <summary>Already localized for this response.</summary>
     public required string Label { get; init; }
 
-    public required IReadOnlyList<NavItemDto> Items { get; init; }
+    /// <summary>Font Awesome class of the Razor rail (<c>fa-box</c>); the SPA maps it to its own icon set.</summary>
+    public required string Icon { get; init; }
+
+    /// <summary>The page, for a page entry; null for a group.</summary>
+    public NavItemDto? Item { get; init; }
+
+    /// <summary>A group's entries, in menu order; empty for a page.</summary>
+    public required IReadOnlyList<NavNodeDto> Children { get; init; }
 }
 
 public sealed record NavItemDto
@@ -103,6 +125,12 @@ public sealed record NavItemDto
 
     /// <summary>Where a link should go right now: <see cref="SpaPath"/> when migrated, otherwise <see cref="LegacyPath"/> (full navigation, same cookie).</summary>
     public required string Href { get; init; }
+
+    /// <summary>The Pro feature this page belongs to (<c>Inventory</c>, <c>Suppliers</c>, <c>Purchases</c>, <c>AuditLog</c>); null for pages in every plan.</summary>
+    public string? Feature { get; init; }
+
+    /// <summary>The shop's plan does not include this page: show it with a lock; the route shows the upgrade screen.</summary>
+    public required bool Locked { get; init; }
 }
 
 public sealed record LicenseSummaryDto
@@ -126,6 +154,12 @@ public sealed record LicenseSummaryDto
 
     /// <summary>A Debug build: nothing is enforced.</summary>
     public required bool EnforcementDisabled { get; init; }
+
+    /// <summary><c>Basic</c> or <c>Pro</c>.</summary>
+    public required string Plan { get; init; }
+
+    /// <summary>Most users that may be active at once; null = no limit (Pro).</summary>
+    public int? MaxActiveUsers { get; init; }
 
     /// <summary>Banner headline, localized for this response (same text as the Razor banner).</summary>
     public required string Title { get; init; }
@@ -159,6 +193,9 @@ public sealed record DrawerStatusDto
 
     /// <summary>Opening cash of the open session; 0 when closed.</summary>
     public required decimal OpeningCash { get; init; }
+
+    /// <summary>What the drawer should hold now: opening cash + cash sales - cash drops (the "expected cash"); 0 when closed.</summary>
+    public required decimal CashInDrawer { get; init; }
 
     public DateTime? OpenedAt { get; init; }
 }

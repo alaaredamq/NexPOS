@@ -23,7 +23,8 @@ class ReportsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final r = periodReport(context.watch<ShopData>(), DateTime.now(), days);
+    final shop = context.watch<ShopData>();
+    final r = periodReport(shop, DateTime.now(), days);
     final locale = Localizations.localeOf(context).languageCode;
     final n = r.notation;
     final change = r.changePercent;

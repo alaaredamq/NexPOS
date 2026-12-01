@@ -17,6 +17,8 @@ public static class ProductHistoryKind
     public const string Updated = "updated";
     public const string Deleted = "deleted";
     public const string Received = "received";
+    public const string Donated = "donated";
+    public const string DonationReturned = "donationReturned";
 }
 
 /// <summary>One line of a product's history. The page builds the sentence from these fields, in the user's language.</summary>

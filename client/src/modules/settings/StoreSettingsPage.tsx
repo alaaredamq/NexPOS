@@ -6,7 +6,8 @@ import { isApiError } from '@/api/http'
 import { Button } from '@/ui/Button'
 import { confirm } from '@/ui/confirm'
 import { FormError } from '@/ui/form/FormError'
-import { Switch } from '@/ui/form/SwitchField'
+import { Switch, SwitchField } from '@/ui/form/SwitchField'
+import { NumberField } from '@/ui/form/NumberField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { Loader } from '@/ui/Loader'
@@ -79,7 +80,11 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
         footerLine1: z.string().max(200),
         footerLine2: z.string().max(200),
         footerLine3: z.string().max(200),
-      }),
+        vatRegistered: z.boolean(),
+        vatRatePercent: z.number({ message: t('VatRateRange', { ns: 'settings' }) }).min(0, t('VatRateRange', { ns: 'settings' })).max(100, t('VatRateRange', { ns: 'settings' })),
+      })
+        // A VAT receipt prints the shop's VAT number, so registering needs one (the server says the same).
+        .refine((v) => !v.vatRegistered || v.taxId.trim().length > 0, { path: ['taxId'], message: t('Set_VatNumberRequired', { ns: 'common' }) }),
     [t],
   )
 
@@ -135,6 +140,19 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
             <TextField<FormValues> control={form.control} name="taxId" dir="ltr" label={t('TaxId', { ns: 'settings' })} hint={t('TaxIdHint', { ns: 'settings' })} maxLength={50} autoComplete="off" />
           </div>
           <TextField<FormValues> control={form.control} name="website" type="url" dir="ltr" label={t('Website', { ns: 'settings' })} placeholder="www.yourstore.com" maxLength={200} autoComplete="off" />
+        </section>
+
+        <section className={styles.card} aria-labelledby="store-vat">
+          <h2 id="store-vat" className={styles.cardTitle}>
+            {t('VatTitle', { ns: 'settings' })}
+          </h2>
+          <SwitchField<FormValues> control={form.control} name="vatRegistered" label={t('VatRegistered', { ns: 'settings' })} hint={t('VatRegisteredHint', { ns: 'settings' })} />
+          {values.vatRegistered && (
+            <>
+              <NumberField<FormValues> control={form.control} name="vatRatePercent" label={t('VatRate', { ns: 'settings' })} decimals={2} min={0} max={100} unit="%" required />
+              <p className={styles.note}>{t('VatPricesInclude', { ns: 'settings' })}</p>
+            </>
+          )}
         </section>
 
         <section className={styles.card} aria-labelledby="receipt-text">

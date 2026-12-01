@@ -101,4 +101,25 @@ public sealed class ReceiptsController : PosControllerBase
         var (pdf, fileName) = await _receipts.GetPdfAsync(id);
         return File(pdf, "application/pdf", fileName);
     }
+
+    /// <summary>Prints the sale's delivery note (items and quantities, no prices, lines to sign). <c>printed: false</c> when the printer is unavailable.</summary>
+    [HttpPost("{id:int}/delivery-note/print")]
+    [RequirePermission(PermissionHelper.Permissions.Sales_View)]
+    [SwaggerOperation(OperationId = "printDeliveryNote")]
+    [ProducesResponseType<ReceiptPrintResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    public async Task<ReceiptPrintResultDto> PrintDeliveryNote(int id) => await _receipts.PrintDeliveryNoteAsync(id);
+
+    /// <summary>The sale's delivery note as an A4 PDF.</summary>
+    [HttpGet("{id:int}/delivery-note/pdf")]
+    [RequirePermission(PermissionHelper.Permissions.Sales_View)]
+    [SwaggerOperation(OperationId = "getDeliveryNotePdf")]
+    [Produces("application/pdf", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    public async Task<IActionResult> DeliveryNotePdf(int id)
+    {
+        var (pdf, fileName) = await _receipts.GetDeliveryNotePdfAsync(id);
+        return File(pdf, "application/pdf", fileName);
+    }
 }

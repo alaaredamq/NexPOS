@@ -26,6 +26,16 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
     public int PaymentMethodId { get; set; }
     public int CurrencyId { get; set; }
     public decimal ExchangeRate { get; set; } = 1.0m;
+
+    /// <summary>
+    /// <see cref="TaxAmount"/> is VAT already inside the prices (a VAT-registered shop's sale): it is shown, not added on top.
+    /// False on receipts from before VAT, and on a shop that is not registered (TaxAmount 0).
+    /// </summary>
+    public bool TaxIncluded { get; set; }
+
+    /// <summary>The VAT in Lebanese pounds at the rate of the day of the sale (Lebanese invoices state it in LBP); null when the shop has no LBP currency.</summary>
+    public decimal? TaxAmountLbp { get; set; }
+
     public string? Notes { get; set; }
     public string? CustomerName { get; set; }
     public string? CustomerPhone { get; set; }
@@ -102,7 +112,8 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
 
     public decimal CalculateChangeAmount()
     {
-        ChangeAmount = AmountPaid - TotalAmount;
+        // A sale part paid now (the rest on the customer's account) paid less than the total: no change, never a negative one.
+        ChangeAmount = Math.Max(0m, AmountPaid - TotalAmount);
         return ChangeAmount;
     }
 
@@ -129,7 +140,7 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
     /// </summary>
     public decimal GetAdjustment()
     {
-        var adjustment = TotalAmount - (SubTotal - DiscountAmount + TaxAmount);
+        var adjustment = TotalAmount - (SubTotal - DiscountAmount + (TaxIncluded ? 0 : TaxAmount));
         return Math.Round(adjustment, 2) == 0 ? 0 : adjustment;
     }
 
@@ -156,6 +167,16 @@ public class ReceiptItem : ISSoftDeletable, IEntityBase<int>
     public decimal TaxRate { get; set; }
     public decimal TaxAmount { get; set; }
     public decimal LineTotal { get; set; }
+
+    /// <summary>The line's VAT as sold (standard, zero-rated, exempt); null on a receipt without VAT. <see cref="TaxRate"/> holds the rate as a fraction.</summary>
+    public Core.Enum.VatTreatment? VatTreatment { get; set; }
+
+    /// <summary>
+    /// The product's cost price per unit at the moment of the sale, in the receipt's currency: profit and loss uses it, so a later
+    /// change of the cost price never rewrites past profit. Null on receipts from before it was kept, and for a product without a cost.
+    /// </summary>
+    public decimal? UnitCost { get; set; }
+
     public string? Notes { get; set; }
 
     #region Navigation Properties

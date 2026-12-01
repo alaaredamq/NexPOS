@@ -13,6 +13,9 @@ public class Supplier : ISSoftDeletable, IEntityBase<int>
     public string? City { get; set; }
     public string? Country { get; set; }
     public string? PostalCode { get; set; }
+
+    /// <summary>The supplier's VAT registration number. A VAT-registered shop's purchases from a supplier that has one start with VAT added on top.</summary>
+    public string? VatNumber { get; set; }
     public bool IsActive { get; set; }
     public int CurrencyId { get; set; }
 

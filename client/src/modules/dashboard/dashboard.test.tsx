@@ -149,3 +149,20 @@ describe('dashboard', () => {
     expect(screen.getAllByRole('button', { name: /try again/i }).length).toBeGreaterThan(0)
   })
 })
+
+describe('dashboard on the Basic plan', () => {
+  it('has the month tiles and every chart period, like Pro', async () => {
+    const session = sessionWith(Permissions.Dashboard_View, Permissions.Orders_View)
+    session.nav = [section('Sales', [navItem('Dashboard', { migrated: true, href: '/app/dashboard' })])]
+    api = fakeApi({ ...session, license: { ...session.license, plan: 'Basic' } })
+    api.routes['GET /api/v1/dashboard'] = () => json(overview)
+    api.routes['GET /api/v1/dashboard/sales-trend'] = (_init, url) => json(trend(new URL(url, 'http://x').searchParams.get('period') ?? 'month'))
+    mountModule('/dashboard', routes)
+
+    expect(await screen.findByText('4 orders today')).toBeInTheDocument()
+    expect(screen.getByText('Revenue this month')).toBeInTheDocument()
+    expect(screen.getByText('Total revenue')).toBeInTheDocument()
+    expect(screen.queryByText(/available in Pro/)).not.toBeInTheDocument()
+    await waitFor(() => expect(api.calls.some((c) => c.url.includes('sales-trend?period=month'))).toBe(true))
+  })
+})

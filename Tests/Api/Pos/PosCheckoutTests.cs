@@ -182,6 +182,69 @@ public sealed class PosCheckoutTests
     }
 
     [Fact]
+    public async Task A_sale_on_account_can_be_part_paid_now_and_only_the_rest_goes_on_the_account()
+    {
+        var (till, userId) = await Till();
+        var before = await BalanceOf(till, "Elias Sfeir");
+        var cart = Cart(Usd, [Line(42, quantity: 3)]);
+        var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
+        var paidNow = Math.Round(total / 3, 2);
+
+        // The drawer this cashier sells into (another test may have left one open): only the part paid in cash goes in it.
+        int sessionId;
+        decimal cashBefore;
+        using (var scope = Selling(_factory).Services.CreateScope())
+        {
+            var drawer = scope.ServiceProvider.GetRequiredService<ICashDrawerService>();
+            sessionId = await drawer.GetOpenSessionIdByUserIdAsync(userId) ?? (await drawer.OpenDrawerAsync(userId, 50m)).Id;
+            cashBefore = await drawer.CalculateExpectedCashAsync(sessionId);
+        }
+
+        var sale = await Sold(await Sell(till, Checkout(cart, total, Cash, customerId: 9, addToDebt: true, paidNow: paidNow)));
+
+        Assert.True(sale.GetProperty("addedToDebt").GetBoolean());
+        Assert.Equal(paidNow, sale.GetProperty("paid").GetDecimal());
+        Assert.Equal(total - paidNow, sale.GetProperty("debtAmount").GetDecimal());
+        Assert.Equal("Cash", sale.GetProperty("paymentMethod").GetString());
+        Assert.Equal(before + total - paidNow, await BalanceOf(till, "Elias Sfeir"));
+
+        var admin = (await SignedIn(Selling(_factory), ApiFactory.AdminUser, ApiFactory.AdminPin)).Browser;
+        var receiptId = sale.GetProperty("receiptId").GetInt32();
+        var receipt = await Body(await admin.GetAsync($"/api/v1/receipts/{receiptId}"));
+        var payments = receipt.GetProperty("payments").EnumerateArray()
+            .Select(p => (p.GetProperty("paymentMethod").GetString(), p.GetProperty("amount").GetDecimal())).ToList();
+        Assert.Equal([("Cash", paidNow), ("Customer Debt", total - paidNow)], payments);
+
+        using (var scope = Selling(_factory).Services.CreateScope())
+            Assert.Equal(cashBefore + paidNow, await scope.ServiceProvider.GetRequiredService<ICashDrawerService>().CalculateExpectedCashAsync(sessionId));
+
+        // The customer's statement shows the sale by its receipt number, for the part put on the account.
+        var statement = await Body(await admin.GetAsync("/api/v1/customers/9/statement"));
+        var line = statement.GetProperty("entries").EnumerateArray().Last();
+        Assert.Equal("Sale", line.GetProperty("kind").GetString());
+        Assert.Equal(sale.GetProperty("receiptNumber").GetString(), line.GetProperty("reference").GetString());
+        Assert.Equal(total - paidNow, line.GetProperty("amount").GetDecimal());
+
+        // Voiding the sale takes back only what was put on the account.
+        var voided = await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/receipts/{receiptId}/void", new { reason = "test" }));
+        Assert.Equal(HttpStatusCode.OK, voided.StatusCode);
+        Assert.Equal(before, await BalanceOf(till, "Elias Sfeir"));
+    }
+
+    [Fact]
+    public async Task A_part_paid_now_must_be_less_than_the_total_and_paid_by_a_real_method()
+    {
+        var (till, _) = await Till();
+        var before = await BalanceOf(till, "Elias Sfeir");
+        var cart = Cart(Usd, [Line(43)]);
+        var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
+
+        await AssertProblem(await Sell(till, Checkout(cart, total, Cash, customerId: 9, addToDebt: true, paidNow: total)), HttpStatusCode.BadRequest, "invalid_amount");
+        await AssertProblem(await Sell(till, Checkout(cart, total, paymentMethodId: 0, customerId: 9, addToDebt: true, paidNow: 0.5m)), HttpStatusCode.BadRequest, "payment_method_invalid");
+        Assert.Equal(before, await BalanceOf(till, "Elias Sfeir"));
+    }
+
+    [Fact]
     public async Task A_walk_in_cannot_buy_on_account_and_an_unknown_customer_or_payment_method_is_refused()
     {
         var (till, _) = await Till();

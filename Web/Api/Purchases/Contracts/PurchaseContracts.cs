@@ -68,6 +68,15 @@ public sealed record PurchaseItemDto
 
     /// <summary>This line also set the product's cost price.</summary>
     public required bool UpdatedCostPrice { get; init; }
+
+    /// <summary>The line's VAT (0 on a purchase without VAT).</summary>
+    public required decimal VatAmount { get; init; }
+
+    /// <summary>The day these units expire, when the line had one.</summary>
+    public DateOnly? ExpiryDate { get; init; }
+
+    /// <summary>`Z` zero-rated or `E` exempt; null for a standard-rated line or a purchase without VAT.</summary>
+    public string? VatMark { get; init; }
 }
 
 /// <summary>A purchase with its lines: the screen and the receipt.</summary>
@@ -100,6 +109,15 @@ public sealed record PurchaseDetailDto
     public required decimal DiscountPercent { get; init; }
 
     public required decimal DiscountAmount { get; init; }
+
+    /// <summary>How the supplier's invoice showed VAT: `None`, `Added` (on top, part of the total) or `Included` (inside the costs).</summary>
+    public required string VatMode { get; init; }
+
+    /// <summary>The VAT the shop paid on the purchase (input VAT).</summary>
+    public required decimal VatAmount { get; init; }
+
+    /// <summary>The supplier's VAT number, when it has one.</summary>
+    public string? VatNumber { get; init; }
 
     public required decimal Total { get; init; }
 
@@ -142,6 +160,9 @@ public sealed record PurchaseLineRequest
 
     /// <summary>Also make this the product's cost price (default: yes).</summary>
     public bool UpdateCostPrice { get; init; } = true;
+
+    /// <summary>The day these units expire (<c>yyyy-MM-dd</c>), when they do: they become an expiry batch of the product.</summary>
+    public DateOnly? ExpiryDate { get; init; }
 }
 
 /// <summary>Body of a new purchase ("goods received").</summary>
@@ -169,6 +190,10 @@ public sealed record PurchaseRequest
 
     /// <summary>Take the paid amount out of the cash drawer (a cash drop). 409 <c>drawer_not_open</c> when the signed-in user has no open drawer.</summary>
     public bool PayFromDrawer { get; init; }
+
+    /// <summary>How the supplier's invoice shows VAT: `None` (default), `Added` on top of the costs, or `Included` in them. Ignored unless the shop is VAT-registered.</summary>
+    [RegularExpression("^(None|Added|Included)$")]
+    public string? VatMode { get; init; }
 
     [Required]
     [MinLength(1)]

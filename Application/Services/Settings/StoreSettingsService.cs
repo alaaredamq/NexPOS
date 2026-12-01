@@ -53,6 +53,8 @@ public class StoreSettingsService : IStoreSettingsService
         settings.FooterLine1 = request.FooterLine1;
         settings.FooterLine2 = request.FooterLine2;
         settings.FooterLine3 = request.FooterLine3;
+        if (request.VatRegistered is { } registered) settings.VatRegistered = registered;
+        if (request.VatRatePercent is { } rate) settings.VatRatePercent = rate;
         // Only the fields printed on receipts are editable. The remaining columns (email, currency
         // symbol, language, logo, return policy, tax/barcode toggles, social, registration number)
         // aren't used anywhere, so a save leaves them untouched.
@@ -190,6 +192,8 @@ public class StoreSettingsService : IStoreSettingsService
             LogoPath = settings.LogoPath,
             ReturnPolicyDays = settings.ReturnPolicyDays,
             ShowTaxBreakdown = settings.ShowTaxBreakdown,
+            VatRegistered = settings.VatRegistered,
+            VatRatePercent = settings.VatRatePercent,
             PrintBarcode = settings.PrintBarcode,
             SocialMedia = settings.SocialMedia,
             BusinessRegistrationNumber = settings.BusinessRegistrationNumber

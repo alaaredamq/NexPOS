@@ -30,6 +30,12 @@ public sealed record StoreSettingsDto
     public required string FooterLine2 { get; init; }
 
     public required string FooterLine3 { get; init; }
+
+    /// <summary>The shop is VAT-registered: each sale records the VAT inside its prices and receipts show it with <see cref="TaxId"/>.</summary>
+    public required bool VatRegistered { get; init; }
+
+    /// <summary>The standard VAT rate in percent (11 in Lebanon). Selling prices include it.</summary>
+    public required decimal VatRatePercent { get; init; }
 }
 
 /// <summary>Body of "save the store details". Blank optional fields are stored as empty text.</summary>
@@ -65,6 +71,13 @@ public sealed record StoreSettingsRequest
 
     [StringLength(200)]
     public string? FooterLine3 { get; init; }
+
+    /// <summary>Null leaves it as it is. Turning it on needs a VAT number (<see cref="TaxId"/>).</summary>
+    public bool? VatRegistered { get; init; }
+
+    /// <summary>Null leaves it as it is.</summary>
+    [Range(0, 100)]
+    public decimal? VatRatePercent { get; init; }
 }
 
 /// <summary>The shared printing settings: which printer prints receipts, and how big a barcode sticker is.</summary>
@@ -78,6 +91,23 @@ public sealed record PrintingSettingsDto
 
     /// <summary>Barcode sticker height in millimetres (10 - 150).</summary>
     public required int StickerHeightMm { get; init; }
+
+    /// <summary>
+    /// The mode each 2-in-1 printer is set to ("receipt" or "label"), by printer name. A printer that is not listed gets each job's default
+    /// language: receipts as receipt-printer commands, direct labels as label-printer commands.
+    /// </summary>
+    public required IReadOnlyDictionary<string, string> PrinterModes { get; init; }
+}
+
+/// <summary>Body of "this printer is set to receipt / label mode". <c>Mode</c> null forgets it.</summary>
+public sealed record PrinterModeRequest
+{
+    [Required]
+    [StringLength(200, MinimumLength = 1)]
+    public required string PrinterName { get; init; }
+
+    [RegularExpression("^(receipt|label)$")]
+    public string? Mode { get; init; }
 }
 
 /// <summary>Body of "save the printing settings".</summary>

@@ -152,6 +152,21 @@ public sealed record PosPaymentMethodDto
 
     /// <summary>The checkout dialog asks for the amount handed over and shows change.</summary>
     public required bool RequiresChange { get; init; }
+
+    /// <summary>The money goes into a wallet (Whish): the checkout dialog asks for the transfer number.</summary>
+    public bool AsksReference { get; init; }
+
+    /// <summary>The shop's number on that wallet (the phone customers send Whish money to), to show the cashier. Null when not set.</summary>
+    public string? WalletAccountNumber { get; init; }
+
+    /// <summary>The wallet's company (<c>Whish</c>), so the button can show its logo. Null for a method with no wallet.</summary>
+    public string? WalletProvider { get; init; }
+
+    /// <summary>The wallet, for <c>pos/whish/requests</c>. Null for a method with no wallet.</summary>
+    public int? WalletId { get; init; }
+
+    /// <summary>The till can send this wallet a payment request (online payments set up, and the plan includes them).</summary>
+    public bool OnlinePayments { get; init; }
 }
 
 public sealed record PosDiscountDto
@@ -176,6 +191,8 @@ public sealed record PosCustomerDto
     public required string Name { get; init; }
 
     public string? Email { get; init; }
+
+    public string? PhoneNumber { get; init; }
 
     /// <summary>What the customer owes (positive) or has in credit (negative).</summary>
     public required decimal Balance { get; init; }
@@ -341,11 +358,26 @@ public sealed class PosCheckoutRequest
     /// <summary>Null or 0 is a walk-in customer.</summary>
     public int? CustomerId { get; set; }
 
-    /// <summary>Ignored when <see cref="AddToDebt"/> is true (the server resolves the system "Customer Debt" method itself).</summary>
+    /// <summary>Ignored when <see cref="AddToDebt"/> is true (the server resolves the system "Customer Debt" method itself), unless part of
+    /// the sale is paid now (<see cref="PaidNow"/>): then it is how that part is paid.</summary>
     public int PaymentMethodId { get; set; }
 
     /// <summary>Put the sale on the customer's account instead of collecting payment. Needs a real customer.</summary>
     public bool AddToDebt { get; set; }
+
+    /// <summary>With <see cref="AddToDebt"/>: the part the customer pays now, by <see cref="PaymentMethodId"/>; only the rest goes on the
+    /// account. Null or 0 puts the whole sale on the account; it must be less than the total. Not with an online Whish payment.</summary>
+    [Range(0, 1_000_000_000)]
+    public decimal? PaidNow { get; set; }
+
+    /// <summary>The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
+    /// method has <c>asksReference</c>; optional, but it is what lets the owner match the sale in the Whish app later.</summary>
+    [StringLength(100)]
+    public string? PaymentReference { get; set; }
+
+    /// <summary>A Whish payment request (<c>pos/whish/requests</c>) the customer paid online. Whish must have confirmed it, and its amount and
+    /// currency must match this sale; it then pays for this sale only. Its Whish number goes on the receipt (<c>paymentReference</c> is ignored).</summary>
+    public int? WalletPaymentRequestId { get; set; }
 
     /// <summary>What the customer pays, in the cart currency: the priced total, which the cashier may lower (a discount) or raise
     /// (cash rounding). No limit is enforced.</summary>
@@ -418,6 +450,10 @@ public sealed record PosSaleDto
     public string? CustomerName { get; init; }
 
     public required bool AddedToDebt { get; init; }
+
+    /// <summary>What went on the customer's account: the total for a sale on account, the rest after <see cref="Paid"/> when part was
+    /// paid now (by <see cref="PaymentMethod"/>), 0 for a paid sale.</summary>
+    public decimal DebtAmount { get; init; }
 
     /// <summary>True: this response replays an earlier checkout with the same <c>idempotencyKey</c>; nothing was sold again.</summary>
     public required bool Replayed { get; init; }

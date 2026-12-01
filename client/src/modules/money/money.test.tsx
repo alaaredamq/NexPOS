@@ -4,9 +4,9 @@ import '@/core/i18n'
 import { loadNamespaces, setLanguage } from '@/core/i18n'
 import { Permissions } from '@/api/permissions'
 import { toast } from '@/ui/toast'
+import { makeSession } from '@/test/sessionFixture'
 import { fakeApi, json, mountModule, sessionWith, stubMatchMedia, type FakeApi } from '../_shared/testApp'
 import routes from './routes'
-import { dayOf, endOfDay, startOfDay } from './taxDates'
 
 const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 25 })
 
@@ -40,25 +40,6 @@ const rate = (id: number, overrides = {}) => ({
   ...overrides,
 })
 
-const tax = (id: number, overrides = {}) => ({
-  id,
-  name: `Tax ${id}`,
-  description: null,
-  rate: 11,
-  type: 0,
-  taxCode: null,
-  isDefault: false,
-  isActive: true,
-  isInclusive: false,
-  applyToAllProducts: true,
-  categoryId: null,
-  categoryName: null,
-  effectiveFrom: null,
-  effectiveTo: null,
-  createdAt: '2026-01-05T10:00:00Z',
-  ...overrides,
-})
-
 const method = (id: number, name: string, overrides = {}) => ({
   id,
   name,
@@ -87,16 +68,12 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 const CURRENCY_ADMIN = [Permissions.Currency_View, Permissions.Currency_Create, Permissions.Currency_Edit, Permissions.Currency_Delete]
-const TAX_ADMIN = [Permissions.Tax_View, Permissions.Tax_Create, Permissions.Tax_Edit, Permissions.Tax_Delete, Permissions.Tax_Manage]
 
 function open(path: string, ...permissions: string[]) {
   api = fakeApi(sessionWith(...permissions))
   api.routes['GET /api/v1/currencies'] = () => json(page([currency(1, 'USD'), currency(2, 'EUR', { rateToUsd: 1.1 }), currency(3, 'LBP', { isActive: false })]))
   api.routes['GET /api/v1/exchange-rates'] = () => json(page([rate(1), rate(2, { fromCurrencyId: 2, fromCurrencyCode: 'EUR', supplierId: 4, supplierName: 'Acme Foods' })]))
   api.routes['GET /api/v1/exchange-rates/suppliers'] = () => json([{ id: 4, name: 'Acme Foods' }])
-  api.routes['GET /api/v1/taxes'] = () =>
-    json(page([tax(1, { name: 'VAT 11', isDefault: true, effectiveFrom: '2026-01-01T00:00:00Z', effectiveTo: '2026-12-31T23:59:59Z' }), tax(2, { name: 'Old levy', isActive: false, type: 3, categoryName: 'Drinks', categoryId: 7 })]))
-  api.routes['GET /api/v1/taxes/categories'] = () => json([{ id: 7, name: 'Drinks' }])
   api.routes['GET /api/v1/discounts'] = () => json(page([{ id: 1, name: 'No Discount', rate: 0, isDefault: true, createdAt: '2026-01-05T10:00:00Z' }]))
   api.routes['GET /api/v1/payment-methods'] = () =>
     json(page([method(1, 'Cash', { isDefault: true }), method(2, 'Card'), method(3, 'Customer Debt', { isSystem: true })]))
@@ -104,21 +81,6 @@ function open(path: string, ...permissions: string[]) {
     json(page([{ id: 5, key: 'units', name: 'Units', description: null, isActive: true, allowMultipleSelection: false, displayOrder: 1, valueCount: 1, createdAt: '2026-01-05T10:00:00Z' }]))
   return mountModule(path, routes)
 }
-
-describe('taxDates', () => {
-  it('a period starts at the first second of its first day and ends at the last second of its last day, both in UTC', () => {
-    expect(startOfDay('2026-03-01')).toBe('2026-03-01T00:00:00Z')
-    expect(endOfDay('2026-12-31')).toBe('2026-12-31T23:59:59Z')
-    expect(startOfDay('')).toBeNull()
-    expect(endOfDay('')).toBeNull()
-  })
-
-  it('reads the day back the way it was written', () => {
-    expect(dayOf('2026-12-31T23:59:59Z')).toBe('2026-12-31')
-    expect(dayOf('2026-03-01T00:00:00Z')).toBe('2026-03-01')
-    expect(dayOf(null)).toBe('')
-  })
-})
 
 describe('currencies', () => {
   it('lists the currencies with their rate, the default badge and the tiles', async () => {
@@ -255,7 +217,7 @@ describe('the tab bar', () => {
     expect(tabs.getByRole('link', { name: 'Currencies' })).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: 'Exchange Rates' })).toBeInTheDocument()
     expect(tabs.getByRole('link', { name: 'Discounts' })).toBeInTheDocument()
-    expect(tabs.queryByRole('link', { name: 'Taxes' })).not.toBeInTheDocument()
+    expect(tabs.queryByRole('link', { name: 'VAT' })).not.toBeInTheDocument()
     expect(tabs.queryByRole('link', { name: 'Payment Methods' })).not.toBeInTheDocument()
     expect(tabs.queryByRole('link', { name: 'Code Lists' })).not.toBeInTheDocument()
   })
@@ -303,112 +265,35 @@ describe('exchange rates', () => {
   })
 })
 
-describe('taxes', () => {
-  it('lists the rates as percentages with the type, the default badge and the whole days of the period', async () => {
-    window.innerWidth = 1400 // the category column hides below 1200 px
-    open('/tax', ...TAX_ADMIN)
+describe('VAT', () => {
+  const openVat = (registered: boolean, ...permissions: string[]) => {
+    api = fakeApi(makeSession({ permissions: [Permissions.Tax_View, ...permissions], vat: { registered, ratePercent: 11 } }))
+    return mountModule('/tax', routes)
+  }
 
-    expect(await screen.findByText('VAT 11')).toBeInTheDocument()
-    expect(screen.getAllByText(/11%/).length).toBe(2)
-    expect(screen.getByText('Excise tax')).toBeInTheDocument()
-    expect(screen.getByText('Drinks')).toBeInTheDocument()
-    // The period is shown by its UTC days, so "until 31 Dec" reads 31 Dec in every time zone.
-    expect(screen.getByText(/Dec 31, 2026/)).toBeInTheDocument()
-    expect(screen.getByText(/Jan 1, 2026/)).toBeInTheDocument()
+  it('says the shop is registered and at what rate, and how VAT works', async () => {
+    openVat(true)
+
+    expect(await screen.findByText(/registered for VAT at .?11%/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'How VAT works' })).toBeInTheDocument()
+    expect(screen.getByText(/Selling prices include VAT/)).toBeInTheDocument()
+    // The old tax-rate table is gone: nothing asks for it.
+    expect(api.calls.some((c) => c.url.includes('/taxes'))).toBe(false)
   })
 
-  it('saves a period as start of the first day to end of the last day, and nothing as null', async () => {
-    open('/tax', ...TAX_ADMIN)
-    api.routes['POST /api/v1/taxes'] = () => json(tax(9), 201)
-    await screen.findByText('VAT 11')
+  it('says when the shop is not registered', async () => {
+    openVat(false)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tax' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add Tax' })
-    fireEvent.change(within(dialog).getByLabelText(/^Tax name/), { target: { value: ' Service ' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Rate/), { target: { value: '8.5' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Effective from/), { target: { value: '2026-03-01' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Effective to/), { target: { value: '2026-12-31' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Tax' }))
-
-    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toMatchObject({
-      name: 'Service',
-      rate: 8.5,
-      type: 0,
-      taxCode: null,
-      description: null,
-      effectiveFrom: '2026-03-01T00:00:00Z',
-      effectiveTo: '2026-12-31T23:59:59Z',
-      categoryId: null,
-      isDefault: false,
-      isActive: true,
-    }))
+    expect(await screen.findByText(/not registered for VAT/)).toBeInTheDocument()
   })
 
-  it('refuses a rate above 100 and an end before the start', async () => {
-    open('/tax', ...TAX_ADMIN)
-    await screen.findByText('VAT 11')
+  it('links to where VAT is set, only the places the user may open', async () => {
+    openVat(true, Permissions.Settings_Manage, Permissions.Reports_View)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Tax' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add Tax' })
-    fireEvent.change(within(dialog).getByLabelText(/^Tax name/), { target: { value: 'Bad' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Rate/), { target: { value: '101' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Effective from/), { target: { value: '2026-06-01' } })
-    fireEvent.change(within(dialog).getByLabelText(/^Effective to/), { target: { value: '2026-01-01' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add Tax' }))
-
-    expect(await within(dialog).findByText("The end date can't be before the start date.")).toBeInTheDocument()
-    expect(within(dialog).getByText('Enter a percentage from 0 to 100.')).toBeInTheDocument()
-    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
-  })
-
-  it('"make default" and "deactivate" ask first and call their own endpoints', async () => {
-    open('/tax', ...TAX_ADMIN)
-    api.routes['POST /api/v1/taxes/2/default'] = () => json(tax(2, { isDefault: true }))
-    api.routes['POST /api/v1/taxes/1/deactivate'] = () => json(tax(1, { isActive: false }))
-    await screen.findByText('VAT 11')
-
-    // VAT 11 is the default already, so only the other tax offers it; the inactive tax cannot be deactivated again.
-    const vat = screen.getByText('VAT 11').closest('tr')!
-    const levy = screen.getByText('Old levy').closest('tr')!
-    expect(within(vat).queryByRole('button', { name: 'Make default' })).not.toBeInTheDocument()
-    expect(within(levy).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument()
-
-    fireEvent.click(within(levy).getByRole('button', { name: 'Make default' }))
-    let dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Make default' }))
-    await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && c.url.endsWith('/taxes/2/default'))).toBe(true))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-
-    fireEvent.click(within(vat).getByRole('button', { name: 'Deactivate' }))
-    dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate' }))
-    await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && c.url.endsWith('/taxes/1/deactivate'))).toBe(true))
-  })
-
-  it('a user with Edit only can edit but not make default, deactivate, delete or add', async () => {
-    open('/tax', Permissions.Tax_View, Permissions.Tax_Edit)
-    await screen.findByText('VAT 11')
-
-    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2)
-    for (const name of ['Make default', 'Deactivate', 'Delete', 'Add Tax']) {
-      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
-    }
-  })
-
-  it('the calculator posts the amount and the tax picked, and shows base, tax and total', async () => {
-    open('/tax', ...TAX_ADMIN)
-    api.routes['POST /api/v1/taxes/calculate'] = () => json({ baseAmount: 200, taxAmount: 22, totalAmount: 222 })
-    await screen.findByText('VAT 11')
-
-    const form = await screen.findByRole('form', { name: 'Tax calculator' })
-    fireEvent.change(within(form).getByLabelText(/^Base amount/), { target: { value: '200' } })
-    fireEvent.click(within(form).getByRole('button', { name: 'Calculate' }))
-
-    const result = await within(form).findByRole('status')
-    expect(result).toHaveTextContent('200.00')
-    expect(result).toHaveTextContent('22.00')
-    expect(result).toHaveTextContent('222.00')
-    expect(api.calls.find((c) => c.url.endsWith('/taxes/calculate'))?.body).toEqual({ baseAmount: 200, taxId: null })
+    const where = within(await screen.findByRole('navigation', { name: 'Where VAT is set' }))
+    expect(where.getByRole('link', { name: /Store settings/ })).toHaveAttribute('href', '/settings/store')
+    expect(where.getByRole('link', { name: /VAT return/ })).toHaveAttribute('href', '/reports/vat')
+    expect(where.queryByRole('link', { name: /Categories/ })).not.toBeInTheDocument()
   })
 })
 

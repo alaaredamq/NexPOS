@@ -36,6 +36,20 @@ namespace Application.DTOs.Sales
         /// </summary>
         public bool AddToDebt { get; set; }
 
+        /// <summary>
+        /// With <see cref="AddToDebt"/>: the part of the total the customer pays now, by <see cref="PaymentMethodId"/> (cash, card, a
+        /// Whish transfer ...). Only the rest goes on the customer's account. Null or 0 puts the whole sale on the account; it must be
+        /// less than the total (paying all of it is a normal sale). Ignored without <see cref="AddToDebt"/>.
+        /// </summary>
+        public decimal? PaidNow { get; set; }
+
+        /// <summary>The payment provider's own number for this payment (e.g. the Whish transfer number), when the cashier typed one.</summary>
+        [StringLength(100)]
+        public string? PaymentReference { get; set; }
+
+        /// <summary>A paid online Whish payment request that pays for this sale (step 2). Linked to the order in the checkout transaction.</summary>
+        public int? WalletPaymentRequestId { get; set; }
+
         public decimal? DiscountAmount { get; set; }
         
         public string? DiscountCode { get; set; }

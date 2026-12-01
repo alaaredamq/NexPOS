@@ -21,7 +21,7 @@ interface Context {
   currencyNotation: string
 }
 
-const STOCK_LINE_TYPES = new Set(['stockAdded', 'stockRemoved', 'sold', 'saleReturned', 'received'])
+const STOCK_LINE_TYPES = new Set(['stockAdded', 'stockRemoved', 'sold', 'saleReturned', 'received', 'donated', 'donationReturned'])
 
 /** Turns one stored history line into the sentence the user reads. The server stores facts, not sentences, so this follows the UI language. */
 export function describeEvent(item: ProductHistoryItem, { t, unit, currencyNotation }: Context): DescribedEvent {
@@ -52,6 +52,10 @@ export function describeEvent(item: ProductHistoryItem, { t, unit, currencyNotat
       return done('history.event.stockAdded', 'success')
     case 'received':
       return done('history.event.received', 'success')
+    case 'donated':
+      return done('history.event.donated', 'warning', { ...params, reason: item.reason ?? '' })
+    case 'donationReturned':
+      return done('history.event.donationReturned', 'success')
     case 'saleReturned':
       return done('history.event.saleReturned', 'success')
     case 'stockRemoved':

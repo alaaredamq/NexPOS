@@ -37,7 +37,9 @@
   "NoUsersMatch": "No users match your search",
   "OwnAccessWarning": "This is your own role. Without Users.Manage you will no longer be able to edit roles.",
   "PasswordsDoNotMatch": "Passwords do not match",
+  "PermissionNotHeld": "You don't hold this permission, so you can't give it.",
   "Permissions": "Permissions",
+  "PermissionsNotHeldNote": "Greyed-out permissions are ones you don't hold yourself, so you can't give them.",
   "PermissionsSelected": "{{count}} / {{total}} selected",
   "PinFourDigits": "Login PIN (4 digits)",
   "PinHint": "The user must change this at first sign-in.",
@@ -46,6 +48,7 @@
   "ResetPin": "Reset PIN",
   "ResetPinHint": "The user will be asked to choose their own PIN at the next sign-in.",
   "Role": "Role",
+  "RoleBeyondAccessNote": "This role has permissions you don't hold, so you can view it but not change it.",
   "RoleCreated": "Role created.",
   "RoleCreatedSuccessfully": "Role created successfully",
   "RoleDeleted": "Role deleted.",
@@ -54,6 +57,7 @@
   "RoleRequired": "Choose a role.",
   "RoleUpdated": "Role updated.",
   "Roles": "Roles",
+  "RolesBeyondAccessHidden": "Only roles whose permissions you all hold yourself are listed.",
   "SaveRole": "Save Role",
   "SearchRoles": "Search roles",
   "SearchUsers": "Search users",
@@ -75,6 +79,7 @@
   "UserUpdated": "User updated.",
   "UsernameRequired": "Enter a username.",
   "Users": "Users",
+  "UsersBeyondAccessNote": "Users without action buttons have a role with permissions you don't hold, so you can't change them.",
   "ViewRole": "View Role",
   "VsLastMonth": "vs last month"
 }

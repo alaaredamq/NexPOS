@@ -24,6 +24,8 @@ public interface ISettingsApiService
 
     Task<PrinterTestResultDto> TestPrinterAsync(string printerName);
 
+    Task<PrintingSettingsDto> SetPrinterModeAsync(PrinterModeRequest request);
+
     BrandingSettingsDto GetBranding();
 
     /// <summary>Throws <see cref="SettingsRuleException"/> for a name that is too long, a file of a type that is not allowed, or one that is too big.</summary>
@@ -72,6 +74,9 @@ public sealed class SettingsApiService : ISettingsApiService
     {
         var storeName = request.StoreName.Trim();
         if (storeName.Length == 0) throw new SettingsRuleException(nameof(StoreSettingsRequest.StoreName), _text["Set_StoreNameRequired"]);
+        // A VAT receipt must carry the shop's VAT number, so registering needs one.
+        if (request.VatRegistered == true && Clean(request.TaxId).Length == 0)
+            throw new SettingsRuleException(nameof(StoreSettingsRequest.TaxId), _text["Set_VatNumberRequired"]);
 
         // The other columns of UpdateStoreSettingsRequest are ignored by the service: it copies the receipt fields only.
         var saved = await _store.UpdateStoreSettingsAsync(new UpdateStoreSettingsRequest
@@ -86,6 +91,8 @@ public sealed class SettingsApiService : ISettingsApiService
             FooterLine1 = Clean(request.FooterLine1),
             FooterLine2 = Clean(request.FooterLine2),
             FooterLine3 = Clean(request.FooterLine3),
+            VatRegistered = request.VatRegistered,
+            VatRatePercent = request.VatRatePercent,
         }, userId);
         return ToDto(saved);
     }
@@ -94,7 +101,14 @@ public sealed class SettingsApiService : ISettingsApiService
 
     // ---- printers & labels ---------------------------------------------------------------------------------------
 
-    public async Task<PrintingSettingsDto> GetPrintingAsync() => ToDto(await _system.GetAppSettingsAsync());
+    public async Task<PrintingSettingsDto> GetPrintingAsync() => ToDto(await _system.GetAppSettingsAsync(), await _printers.GetPrinterModesAsync());
+
+    public async Task<PrintingSettingsDto> SetPrinterModeAsync(PrinterModeRequest request)
+    {
+        Core.Printing.PrinterMode? mode = Core.Printing.PrinterModes.TryRead(request.Mode, out var m) ? m : null;
+        await _printers.SetPrinterModeAsync(request.PrinterName, mode);
+        return await GetPrintingAsync();
+    }
 
     public async Task<PrintingSettingsDto> SavePrintingAsync(PrintingSettingsRequest request)
     {
@@ -103,7 +117,7 @@ public sealed class SettingsApiService : ISettingsApiService
         current.ReceiptPrinterName = request.ReceiptPrinterName?.Trim() ?? string.Empty;
         current.StickerWidthMm = request.StickerWidthMm;
         current.StickerHeightMm = request.StickerHeightMm;
-        return ToDto(await _system.UpdateAppSettingsAsync(current));
+        return ToDto(await _system.UpdateAppSettingsAsync(current), await _printers.GetPrinterModesAsync());
     }
 
     public IReadOnlyList<string> InstalledPrinters() => _printers.GetAvailablePrinters();
@@ -189,13 +203,16 @@ public sealed class SettingsApiService : ISettingsApiService
         FooterLine1 = s.FooterLine1,
         FooterLine2 = s.FooterLine2,
         FooterLine3 = s.FooterLine3,
+        VatRegistered = s.VatRegistered,
+        VatRatePercent = s.VatRatePercent,
     };
 
-    private static PrintingSettingsDto ToDto(AppSettingsDTO s) => new()
+    private static PrintingSettingsDto ToDto(AppSettingsDTO s, IReadOnlyDictionary<string, Core.Printing.PrinterMode> modes) => new()
     {
         ReceiptPrinterName = s.ReceiptPrinterName,
         StickerWidthMm = s.StickerWidthMm,
         StickerHeightMm = s.StickerHeightMm,
+        PrinterModes = modes.ToDictionary(p => p.Key, p => Core.Printing.PrinterModes.Name(p.Value)),
     };
 
     private static BrandingSettingsDto ToDto(IBrandingService b)
