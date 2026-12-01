@@ -13,6 +13,8 @@ interface ProductTileProps {
   onPress: (product: PosProduct) => void
   /** `compact` (default): name and price only. `pictures`: a picture (or lettered tile) on top of the same name and price. */
   layout?: TileLayout
+  /** The product form's preview: the picture is shown as is, even for a product with no stock yet (it is there to judge the picture). */
+  preview?: boolean
 }
 
 /**
@@ -22,7 +24,7 @@ interface ProductTileProps {
  * height and lines up with its neighbours. The name always reserves two lines for the same reason.
  * A sold-out key stays pressable: the cashier may still sell it, and the cart/checkout ask before selling past zero.
  */
-export const ProductTile = memo(function ProductTile({ product, onPress, layout = 'compact' }: ProductTileProps) {
+export const ProductTile = memo(function ProductTile({ product, onPress, layout = 'compact', preview = false }: ProductTileProps) {
   const { t } = useTranslation(['pos', 'common'])
   const level = stockLevel(product)
   const style = { '--tile-accent': categoryColor(product.categoryName) } as CSSProperties
@@ -36,6 +38,7 @@ export const ProductTile = memo(function ProductTile({ product, onPress, layout 
       style={style}
       data-stock={level}
       data-layout={layout}
+      data-preview={preview || undefined}
       onClick={() => onPress(product)}
     >
       {layout === 'pictures' && <TileMedia key={product.imageUrl ?? ''} name={product.name} imageUrl={product.imageUrl}>{pack}</TileMedia>}

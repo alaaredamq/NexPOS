@@ -116,7 +116,7 @@ public sealed class ProductImageService(ErpDbContext db, ICacheService cache, IA
     }
 
     /// <summary>The image type from its first bytes, or null when it is not JPEG, PNG or WebP.</summary>
-    internal static string? Sniff(ReadOnlySpan<byte> b)
+    public static string? Sniff(ReadOnlySpan<byte> b)
     {
         if (b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return "image/jpeg";
         if (b.Length >= 8 && b[..8].SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })) return "image/png";
@@ -158,7 +158,7 @@ public sealed class ProductImageService(ErpDbContext db, ICacheService cache, IA
     }
 
     /// <summary>Phone cameras store pictures sideways with a note saying which way is up; this turns the pixels so the note is not needed.</summary>
-    private static SKBitmap Upright(SKBitmap source, SKEncodedOrigin origin)
+    internal static SKBitmap Upright(SKBitmap source, SKEncodedOrigin origin)
     {
         if (origin == SKEncodedOrigin.TopLeft) return source.Copy();
         var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;

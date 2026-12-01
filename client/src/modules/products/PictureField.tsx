@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
+import { Icon } from '@/ui/Icon'
 import { ProductTile } from '../pos/catalog/ProductTile'
 import type { PosProduct } from '../pos/catalog/api'
 import { PICTURE_ACCEPT } from './picture'
@@ -15,13 +16,15 @@ interface PictureFieldProps {
   busy: boolean
   onPick: (file: File) => void
   onRemove: () => void
+  /** Offered while there is a picture whose background has not been removed yet. */
+  onRemoveBackground?: () => void
 }
 
 /**
  * The product's picture, shown as the actual till key it will become (same component, same size), so the owner sees the crop, the
  * category band and the lettered fallback before saving. Click "Choose picture" or drop a file on the key.
  */
-export function PictureField({ imageUrl, preview, busy, onPick, onRemove }: PictureFieldProps) {
+export function PictureField({ imageUrl, preview, busy, onPick, onRemove, onRemoveBackground }: PictureFieldProps) {
   const { t } = useTranslation('products')
   const input = useRef<HTMLInputElement>(null)
   const hintId = useId()
@@ -66,7 +69,7 @@ export function PictureField({ imageUrl, preview, busy, onPick, onRemove }: Pict
         onDrop={drop}
       >
         <div className={styles.pictureKey} inert aria-hidden="true">
-          <ProductTile product={product} onPress={() => {}} layout="pictures" />
+          <ProductTile product={product} onPress={() => {}} layout="pictures" preview />
         </div>
         <span className={styles.pictureCaption}>{t('picture.onTheTill')}</span>
       </div>
@@ -75,6 +78,12 @@ export function PictureField({ imageUrl, preview, busy, onPick, onRemove }: Pict
         <Button loading={busy} onClick={() => input.current?.click()} aria-describedby={hintId}>
           {imageUrl ? t('picture.replace') : t('picture.choose')}
         </Button>
+        {imageUrl && onRemoveBackground && (
+          <Button onClick={onRemoveBackground}>
+            <Icon name="wand" size={16} />
+            {t('cutout.button')}
+          </Button>
+        )}
         {imageUrl && (
           <Button variant="ghost" onClick={onRemove}>
             {t('picture.remove')}

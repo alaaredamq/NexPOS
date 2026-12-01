@@ -357,11 +357,11 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
 }
 
-.tile[data-layout='pictures'][data-stock='out'] .tileMedia {
+.tile[data-layout='pictures'][data-stock='out']:not([data-preview]) .tileMedia {
   opacity: 0.6;
 }
 
-.tile[data-layout='pictures'][data-stock='out'] .tileImage {
+.tile[data-layout='pictures'][data-stock='out']:not([data-preview]) .tileImage {
   filter: grayscale(1);
 }
 

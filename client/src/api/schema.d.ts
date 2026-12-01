@@ -3302,6 +3302,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/background-removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether background removal is ready on this computer, and the progress of its one-time download. */
+        get: operations["getBackgroundRemovalStatus"];
+        put?: never;
+        /**
+         * The product cut out of a photo (multipart: `file`), as a PNG with transparency at up to 1600 px. Nothing is saved: the owner
+         *     looks at the result and sets it as the picture if it is right. The `X-Cutout-Warning` header says when the result looks doubtful:
+         *     `little_kept`, `nothing_removed` or `middle_removed`.
+         * @description Refusals: 409 `model_missing` (download it first); 400 `file_type_not_allowed`, `file_unreadable`, `file_too_big`.
+         */
+        post: operations["removeBackground"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/background-removal/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts the one-time model download (no-op when it is ready or already downloading); poll the status for progress. */
+        post: operations["prepareBackgroundRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -5021,6 +5061,18 @@ export interface components {
             items: components["schemas"]["AvailableProductDto"][];
             /** @description Whether another page exists after these rows. */
             hasMore: boolean;
+        };
+        /** @description Whether this computer can remove backgrounds yet. The model is downloaded once, on first use (about 190 MB). */
+        BackgroundRemovalStatusDto: {
+            /** @description `missing` (not downloaded), `downloading`, `ready` or `failed` (see Web.Api.Products.BackgroundRemovalStatusDto.Error). */
+            state: string;
+            /** Format: int64 */
+            downloadedBytes: number;
+            /** Format: int64 */
+            totalBytes: number;
+            error?: string | null;
+            /** @description Where the model file goes; a shop without internet can copy it there by hand. */
+            modelFolder: string;
         };
         /** @description How many of the requested backups were removed (ids that no longer exist are skipped, not errors). */
         BackupBulkDeleteResult: {
@@ -21699,6 +21751,150 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getBackgroundRemovalStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundRemovalStatusDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    removeBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    File?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    prepareBackgroundRemoval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundRemovalStatusDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

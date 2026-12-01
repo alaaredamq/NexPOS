@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -16,6 +16,7 @@ import { SwitchField } from '@/ui/form/SwitchField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { toast } from '@/ui/toast'
+import { useObjectUrl } from '@/ui/hooks/useObjectUrl'
 import { productsApi, useInvalidateProducts, useProduct, useProductLookups, useSaveProduct, type ProductDetail, type ProductLookups } from './api'
 import {
   UNITS,
@@ -31,13 +32,18 @@ import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { NotFoundCard } from './NotFoundCard'
 import { PictureField } from './PictureField'
+import { RemoveBackgroundDialog } from './RemoveBackgroundDialog'
 import { PictureError, shrinkPicture } from './picture'
 import { PriceTiersEditor } from './PriceTiersEditor'
 import { vatLabel, vatOptions } from '../_shared/vat'
 import styles from './ProductForm.module.css'
 
 /** A picture chosen in the form but not saved yet: a new one (already shrunk), its removal, or no change. */
-type PictureChange = { kind: 'keep' } | { kind: 'set'; blob: Blob; url: string } | { kind: 'remove' }
+type PictureChange =
+  | { kind: 'keep' }
+  /** `original` is the file as chosen (background removal works on it at full detail); `cutout` once its background was removed. */
+  | { kind: 'set'; blob: Blob; original?: Blob; cutout?: boolean }
+  | { kind: 'remove' }
 
 /** `/products/new` and `/products/:id/edit`: the same form, loaded with the lookups (and the product when editing). */
 export default function ProductFormPage() {
@@ -71,15 +77,10 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
   // The picture is applied with the rest of the form on Save (a new product has no id to attach it to before that).
   const [picture, setPicture] = useState<PictureChange>({ kind: 'keep' })
   const [shrinking, setShrinking] = useState(false)
+  const [cutoutSource, setCutoutSource] = useState<Blob | null>(null)
   const invalidateProducts = useInvalidateProducts()
-  const pictureUrl = picture.kind === 'set' ? picture.url : picture.kind === 'remove' ? null : (product?.imageUrl ?? null)
-
-  // A chosen picture lives as an object URL until it is replaced or the form closes.
-  useEffect(() => {
-    if (picture.kind !== 'set') return
-    const url = picture.url
-    return () => URL.revokeObjectURL(url)
-  }, [picture])
+  const chosenUrl = useObjectUrl(picture.kind === 'set' ? picture.blob : null)
+  const pictureUrl = picture.kind === 'set' ? chosenUrl : picture.kind === 'remove' ? null : (product?.imageUrl ?? null)
 
   const messages = useMemo<ProductFormMessages>(
     () => ({
@@ -136,12 +137,25 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
     setShrinking(true)
     try {
       const blob = await shrinkPicture(file)
-      setPicture({ kind: 'set', blob, url: URL.createObjectURL(blob) })
+      setPicture({ kind: 'set', blob, original: file })
     } catch (error) {
       const problem = error instanceof PictureError ? error.problem : 'unreadable'
       toast.error(t(`picture.error.${problem}`))
     } finally {
       setShrinking(false)
+    }
+  }
+
+  /** Opens background removal on the best copy at hand: the file as chosen, else the saved picture. */
+  const openCutout = async () => {
+    if (picture.kind === 'set') return setCutoutSource(picture.original ?? picture.blob)
+    if (!pictureUrl) return
+    try {
+      const response = await fetch(pictureUrl, { credentials: 'same-origin' })
+      if (!response.ok) throw new Error(String(response.status))
+      setCutoutSource(await response.blob())
+    } catch {
+      toast.error(t('cutout.failed'))
     }
   }
 
@@ -318,6 +332,7 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
               busy={shrinking}
               onPick={(file) => void pickPicture(file)}
               onRemove={() => setPicture({ kind: 'remove' })}
+              onRemoveBackground={picture.kind === 'set' && picture.cutout ? undefined : () => void openCutout()}
               preview={{
                 name: name ?? '',
                 price: selling ?? 0,
@@ -359,6 +374,17 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
         </form>
       </FormProvider>
       {label.dialog}
+      {cutoutSource && (
+        <RemoveBackgroundDialog
+          source={cutoutSource}
+          onClose={() => setCutoutSource(null)}
+          onUse={(blob) => {
+            setPicture({ kind: 'set', blob, cutout: true })
+            setCutoutSource(null)
+            toast.success(t('cutout.applied'))
+          }}
+        />
+      )}
     </div>
   )
 }
