@@ -77,6 +77,13 @@ export const productsApi = {
       signal,
       query: { kind: params.kind === 'all' ? null : params.kind, page: params.page, pageSize: params.pageSize },
     }),
+  /** Sets the product's picture; the server turns it upright and keeps a WebP of at most 640 px. */
+  setImage: (id: number, picture: Blob) => {
+    const form = new FormData()
+    form.set('file', picture, 'picture.webp')
+    return http.put<Schemas['ProductImageDto']>(`/products/${id}/image`, form)
+  },
+  removeImage: (id: number) => http.delete<void>(`/products/${id}/image`),
   export: () => http.download('/products/export'),
   importTemplate: () => http.download('/products/import-template'),
   import: (file: File, apply: boolean) => {

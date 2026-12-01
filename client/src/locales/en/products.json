@@ -145,5 +145,17 @@
   "printLabel.size": "Sticker size (mm)",
   "printLabel.systemDefault": "System default",
   "printLabel.title": "Print label",
-  "printLabel.width": "Width"
+  "printLabel.width": "Width",
+  "picture.title": "Picture",
+  "picture.onTheTill": "How the key looks on the till",
+  "picture.choose": "Choose picture",
+  "picture.replace": "Replace picture",
+  "picture.remove": "Remove",
+  "picture.untitled": "Product name",
+  "picture.hintEmpty": "JPG, PNG or WebP. Without a picture the key shows the product's initials in its category colour. You can also drop a file on the key.",
+  "picture.hintSet": "The picture is cropped to fill the key: keep the product in the middle. Saved with the product.",
+  "picture.error.type": "Choose a JPG, PNG or WebP picture.",
+  "picture.error.size": "This picture is too large (more than 25 MB).",
+  "picture.error.unreadable": "This picture could not be read.",
+  "picture.error.save": "The product was saved, but its picture was not. {{detail}}"
 }

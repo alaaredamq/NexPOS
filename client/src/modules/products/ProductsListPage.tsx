@@ -33,6 +33,7 @@ import { ImportDialog } from './ImportDialog'
 import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { PAGE_SIZES, readListParams, writeListParams } from './listParams'
+import { ProductThumb } from '../_shared/ProductThumb'
 import styles from './ProductsList.module.css'
 
 /** `/products`: summary tiles, filters mirrored in the URL, a server-paged table with row actions, CSV import/export. */
@@ -84,13 +85,24 @@ export default function ProductsListPage() {
     }
   }
 
+  // Thumbnails only once the page shows a product with a picture: a shop without pictures keeps its compact list.
+  const withThumbs = (list.data?.items ?? []).some((p) => Boolean(p.imageUrl))
+
   const columns: Column<ProductListItem>[] = [
     {
       key: 'name',
       header: t('Name'),
       sortable: true,
       required: true,
-      cell: (p) => <strong>{p.name}</strong>,
+      cell: (p) =>
+        withThumbs ? (
+          <span className={styles.nameCell}>
+            <ProductThumb name={p.name} imageUrl={p.imageUrl} categoryName={p.categoryName} size={32} />
+            <strong>{p.name}</strong>
+          </span>
+        ) : (
+          <strong>{p.name}</strong>
+        ),
     },
     { key: 'barcode', header: t('Barcode'), sortable: true, mono: true, hideBelow: 700, cell: (p) => <span dir="ltr">{p.barcode}</span> },
     { key: 'category', header: t('Category'), sortable: true, hideBelow: 900, cell: (p) => p.categoryName ?? t('list.noCategory') },

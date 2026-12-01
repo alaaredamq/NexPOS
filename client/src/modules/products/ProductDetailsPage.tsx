@@ -19,6 +19,7 @@ import { describeUnit, UNITS } from './form'
 import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { NotFoundCard } from './NotFoundCard'
+import { ProductThumb } from '../_shared/ProductThumb'
 import styles from './ProductDetails.module.css'
 
 /** `/products/:id`: everything about one product, with the actions the old details page had. */
@@ -92,6 +93,9 @@ function Details({ product: p }: { product: ProductDetail }) {
         <section className={styles.card} aria-label={t('details.information')}>
           <h2 className={styles.cardTitle}>{t('details.information')}</h2>
           <dl className={styles.grid}>
+            <Item label={t('picture.title')} wide>
+              <ProductThumb name={p.name} imageUrl={p.imageUrl} categoryName={p.categoryName} size={88} />
+            </Item>
             <Item label={t('Product Name', { ns: 'common' })}>{p.name}</Item>
             <Item label={t('Barcode', { ns: 'common' })}>
               <span dir="ltr" className="mono">

@@ -10,6 +10,7 @@ import { stockLevel } from '../catalog/stock'
 import { KeystrokeTimer } from '../scan/rapidInput'
 import { posBus } from '../slots'
 import { onFocusSearch } from './focusSearch'
+import { ProductThumb } from '../../_shared/ProductThumb'
 import styles from './search.module.css'
 
 export const SEARCH_DEBOUNCE_MS = 250
@@ -93,6 +94,9 @@ export function ProductSearch() {
     if (list.scrollTop + list.clientHeight >= list.scrollHeight - NEAR_BOTTOM_PX && search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage()
   }
 
+  // Thumbnails only when one of the results has a picture: a shop without pictures keeps its plain list, and rows never misalign.
+  const withThumbs = items.some((product) => Boolean(product.imageUrl))
+
   return (
     <div className={styles.search}>
       <span className={styles.icon}>
@@ -137,6 +141,7 @@ export function ProductSearch() {
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(product)}
             >
+              {withThumbs && <ProductThumb name={product.name} imageUrl={product.imageUrl} categoryName={product.categoryName} size={34} />}
               <span className={styles.optionMain}>
                 <span className={styles.optionName}>{product.name}</span>
                 <span className={styles.optionMeta} dir="ltr">

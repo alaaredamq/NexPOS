@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -16,7 +16,7 @@ import { SwitchField } from '@/ui/form/SwitchField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { toast } from '@/ui/toast'
-import { productsApi, useProduct, useProductLookups, useSaveProduct, type ProductDetail, type ProductLookups } from './api'
+import { productsApi, useInvalidateProducts, useProduct, useProductLookups, useSaveProduct, type ProductDetail, type ProductLookups } from './api'
 import {
   UNITS,
   emptyProductForm,
@@ -30,9 +30,14 @@ import {
 import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { NotFoundCard } from './NotFoundCard'
+import { PictureField } from './PictureField'
+import { PictureError, shrinkPicture } from './picture'
 import { PriceTiersEditor } from './PriceTiersEditor'
 import { vatLabel, vatOptions } from '../_shared/vat'
 import styles from './ProductForm.module.css'
+
+/** A picture chosen in the form but not saved yet: a new one (already shrunk), its removal, or no change. */
+type PictureChange = { kind: 'keep' } | { kind: 'set'; blob: Blob; url: string } | { kind: 'remove' }
 
 /** `/products/new` and `/products/:id/edit`: the same form, loaded with the lookups (and the product when editing). */
 export default function ProductFormPage() {
@@ -63,6 +68,18 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
   const presetSupplier = Number(search.get('supplier'))
   const [formErrors, setFormErrors] = useState<string[]>([])
   const [generating, setGenerating] = useState(false)
+  // The picture is applied with the rest of the form on Save (a new product has no id to attach it to before that).
+  const [picture, setPicture] = useState<PictureChange>({ kind: 'keep' })
+  const [shrinking, setShrinking] = useState(false)
+  const invalidateProducts = useInvalidateProducts()
+  const pictureUrl = picture.kind === 'set' ? picture.url : picture.kind === 'remove' ? null : (product?.imageUrl ?? null)
+
+  // A chosen picture lives as an object URL until it is replaced or the form closes.
+  useEffect(() => {
+    if (picture.kind !== 'set') return
+    const url = picture.url
+    return () => URL.revokeObjectURL(url)
+  }, [picture])
 
   const messages = useMemo<ProductFormMessages>(
     () => ({
@@ -93,7 +110,10 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
         },
   })
   const { control, handleSubmit, setValue, getValues, clearErrors } = form
-  const [currencyId, purchase, selling, isPack, categoryId] = useWatch({ control, name: ['currencyId', 'purchasePrice', 'sellingPrice', 'isPack', 'categoryId'] })
+  const [currencyId, purchase, selling, isPack, categoryId, name, stock, minStock, unit] = useWatch({
+    control,
+    name: ['currencyId', 'purchasePrice', 'sellingPrice', 'isPack', 'categoryId', 'name', 'stockQuantity', 'minStockLevel', 'unit'],
+  })
   const notation = lookups.currencies.find((c) => c.id === currencyId)?.notation ?? ''
   const profit = (selling ?? 0) - (purchase ?? 0)
 
@@ -112,10 +132,36 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
   const categoryVat = lookups.categories.find((c) => c.id === categoryId)?.vatTreatment
   const vatPlaceholder = categoryVat ? t('Vat_SameAsCategoryIs', { ns: 'common', value: vatLabel(t, categoryVat) }) : t('Vat_SameAsCategory', { ns: 'common' })
 
+  const pickPicture = async (file: File) => {
+    setShrinking(true)
+    try {
+      const blob = await shrinkPicture(file)
+      setPicture({ kind: 'set', blob, url: URL.createObjectURL(blob) })
+    } catch (error) {
+      const problem = error instanceof PictureError ? error.problem : 'unreadable'
+      toast.error(t(`picture.error.${problem}`))
+    } finally {
+      setShrinking(false)
+    }
+  }
+
+  /** Applies the picture change once the product exists. A failure here leaves the product saved and says so. */
+  const savePicture = async (productId: number) => {
+    if (picture.kind === 'keep') return
+    try {
+      if (picture.kind === 'set') await productsApi.setImage(productId, picture.blob)
+      else if (product?.imageUrl) await productsApi.removeImage(productId)
+      await invalidateProducts()
+    } catch (error) {
+      toast.error(t('picture.error.save', { detail: isApiError(error) ? error.message : '' }))
+    }
+  }
+
   const onSubmit = handleSubmit(async (values) => {
     setFormErrors([])
     try {
       const saved = await save.mutateAsync(toSaveRequest(values))
+      await savePicture(saved.id)
       toast.success(editing ? t('form.updated') : t('form.created'))
       navigate(editing ? `/products/${saved.id}` : '/products')
     } catch (error) {
@@ -266,6 +312,23 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
           </div>
 
           <aside className={styles.card} aria-label={t('Prod_Guidelines', { ns: 'common' })}>
+            <h2 className={styles.cardTitle}>{t('picture.title')}</h2>
+            <PictureField
+              imageUrl={pictureUrl}
+              busy={shrinking}
+              onPick={(file) => void pickPicture(file)}
+              onRemove={() => setPicture({ kind: 'remove' })}
+              preview={{
+                name: name ?? '',
+                price: selling ?? 0,
+                notation,
+                categoryName: lookups.categories.find((c) => c.id === categoryId)?.name ?? '',
+                stock: stock ?? 0,
+                minStock: minStock ?? 0,
+                unit: unit ?? null,
+              }}
+            />
+            <hr className={styles.rule} />
             <h2 className={styles.cardTitle}>{t('Prod_Guidelines', { ns: 'common' })}</h2>
             <ul className={styles.guidelines}>
               <li>{t('Prod_G1', { ns: 'common' })}</li>

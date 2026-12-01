@@ -3280,6 +3280,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture itself. Any signed-in user may read it (cashiers see it on the till's keys).
+         * @description The address carries a version (`?v=`) that changes with every new picture, so it is cached for a year.
+         */
+        get: operations["getProductImage"];
+        /** Sets (or replaces) the product's picture (multipart: `file`). */
+        put: operations["setProductImage"];
+        post?: never;
+        /** Removes the product's picture (the key goes back to its lettered tile). */
+        delete: operations["removeProductImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -3907,7 +3929,7 @@ export interface paths {
         };
         /**
          * The VAT return of the local days `from` to `to`: VAT collected on sales minus VAT paid on purchases, per currency and in LBP.
-         *                 Every plan, any period up to 3660 days: VAT is owed whatever the plan (the owner's choice), so the Basic 7-day limit does not apply.
+         *                 Every plan, any period up to 3660 days, like every report.
          */
         get: operations["getVatReport"];
         put?: never;
@@ -3944,7 +3966,7 @@ export interface paths {
         };
         /**
          * Profit and loss of the local days `from` to `to` in the main currency: sales less VAT, less cost of goods, less expenses.
-         *                 Every plan, any period (the owner's choice), like the VAT return.
+         *                 Every plan, any period, like every report.
          */
         get: operations["getProfitLoss"];
         put?: never;
@@ -3981,8 +4003,7 @@ export interface paths {
         };
         /**
          * One product over the local days `from` to `to`: quantity sold, sales, cost and profit (net of VAT, main currency), the
-         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report
-         *                 (403 `plan_upgrade_required` on Basic for more than 7 days).
+         *                 stock movement, sales per day, and its sale and purchase lines. 404 for an unknown product. Same period rules as the sales report.
          */
         get: operations["getProductReport"];
         put?: never;
@@ -7647,6 +7668,8 @@ export interface components {
             singleProductId?: number | null;
             /** @description False for packs: they have no stored extra prices to choose from. */
             canChangePrice: boolean;
+            /** @description The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile. */
+            imageUrl?: string | null;
         };
         /** @description A page of the product grid. */
         PosProductPageDto: {
@@ -7659,6 +7682,8 @@ export interface components {
             pageSize: number;
             /** @description True when the list is the shop's configured "main screen" order (display order); false when it is every active product. */
             isMainScreen: boolean;
+            /** @description True when at least one active product has a picture: the till then lays its keys out with pictures (lettered tiles for the rest). */
+            hasPictures?: boolean;
         };
         PosProformaPrintResultDto: {
             printed: boolean;
@@ -7838,6 +7863,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             name: string;
+            /** @description The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile. */
+            imageUrl?: string | null;
             description?: string | null;
             barcode: string;
             /** Format: int32 */
@@ -7992,6 +8019,10 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
+        /** @description The product's picture address after a change; null once it is removed. */
+        ProductImageDto: {
+            imageUrl?: string | null;
+        };
         ProductImportIssueDto: {
             /**
              * Format: int32
@@ -8039,6 +8070,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             name: string;
+            /** @description The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile. */
+            imageUrl?: string | null;
             barcode: string;
             /** Format: int32 */
             categoryId: number;
@@ -21480,6 +21513,171 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProductHistoryDto"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    File?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductImageDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    removeProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

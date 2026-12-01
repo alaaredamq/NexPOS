@@ -145,5 +145,17 @@
   "printLabel.size": "حجم الملصق (مم)",
   "printLabel.systemDefault": "الافتراضية للنظام",
   "printLabel.title": "طباعة ملصق",
-  "printLabel.width": "العرض"
+  "printLabel.width": "العرض",
+  "picture.title": "الصورة",
+  "picture.onTheTill": "شكل الزر على نقطة البيع",
+  "picture.choose": "اختيار صورة",
+  "picture.replace": "تغيير الصورة",
+  "picture.remove": "إزالة",
+  "picture.untitled": "اسم المنتج",
+  "picture.hintEmpty": "JPG أو PNG أو WebP. بدون صورة يظهر الزر بالأحرف الأولى من اسم المنتج بلون فئته. يمكنك أيضاً إفلات ملف على الزر.",
+  "picture.hintSet": "تُقصّ الصورة لتملأ الزر: اجعل المنتج في الوسط. تُحفظ مع المنتج.",
+  "picture.error.type": "اختر صورة JPG أو PNG أو WebP.",
+  "picture.error.size": "هذه الصورة كبيرة جداً (أكثر من 25 ميغابايت).",
+  "picture.error.unreadable": "تعذّرت قراءة هذه الصورة.",
+  "picture.error.save": "تم حفظ المنتج، لكن لم تُحفظ صورته. {{detail}}"
 }
