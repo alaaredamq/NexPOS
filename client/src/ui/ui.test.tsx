@@ -215,6 +215,21 @@ describe('DataTable', () => {
     expect(screen.queryByRole('columnheader', { name: 'Price' })).toBeNull()
     expect(JSON.parse(localStorage.getItem('test.cols')!)).toEqual(['price'])
   })
+
+  it('pages rows on the client when the parent does not page on the server', () => {
+    const many: Row[] = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `Item ${i + 1}`, price: i }))
+    const { rerender } = wrap(<DataTable columns={cols} rows={many} rowKey={(r) => r.id} caption="Items" />)
+    expect(screen.getAllByRole('row')).toHaveLength(26) // header + 25
+    expect(screen.getByText('1–25 of 30')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+    expect(screen.getByText('Item 30')).toBeInTheDocument()
+    expect(screen.queryByText('Item 1')).toBeNull()
+
+    // A server-paged table (footer given, even null) keeps its own rows untouched.
+    rerender(<I18nextProvider i18n={getKitI18n('en')}><DataTable columns={cols} rows={many} rowKey={(r) => r.id} caption="Items" footer={null} /></I18nextProvider>)
+    expect(screen.getAllByRole('row')).toHaveLength(31)
+    expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull()
+  })
 })
 
 describe('Pagination', () => {

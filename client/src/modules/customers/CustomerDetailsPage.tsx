@@ -233,7 +233,7 @@ export default function CustomerDetailsPage() {
               footer={
                 (ledger.data?.total ?? 0) > LEDGER_PAGE_SIZE ? (
                   <Pagination page={ledgerPage} pageSize={LEDGER_PAGE_SIZE} total={ledger.data?.total ?? 0} pageSizes={[LEDGER_PAGE_SIZE]} onPageChange={setLedgerPage} />
-                ) : undefined
+                ) : null
               }
             />
           </section>
