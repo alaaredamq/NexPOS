@@ -147,7 +147,7 @@ function Results({ report: r, refreshing }: { report: ProductReport; refreshing:
 
   const saleColumns: Column<Row<ProductSaleLine>>[] = [
     { key: 'date', header: t('Date'), cell: (l) => formatDateTime(l.date) },
-    { key: 'receipt', header: t('Prod_Receipt'), required: true, cell: (l) => <Link to={`/receipts/${l.receiptId}`}><bdi dir="ltr">{l.receiptNumber}</bdi></Link> },
+    { key: 'receipt', header: t('Prod_Receipt'), required: true, cell: (l) => <Link className={styles.link} to={`/receipts/${l.receiptId}`}><bdi dir="ltr">{l.receiptNumber}</bdi></Link> },
     { key: 'customer', header: t('Prod_Customer'), hideBelow: 700, cell: (l) => (l.customer ? <bdi>{l.customer}</bdi> : <span className={styles.muted}>{t('Prod_WalkIn')}</span>) },
     { key: 'qty', header: t('QuantitySold'), align: 'end', cell: (l) => formatQty(l.quantity) },
     { key: 'price', header: t('Prod_UnitPrice'), align: 'end', hideBelow: 700, cell: (l) => formatMoney(l.unitPrice, l.currencyNotation) },
@@ -156,7 +156,7 @@ function Results({ report: r, refreshing }: { report: ProductReport; refreshing:
 
   const purchaseColumns: Column<Row<ProductPurchaseLine>>[] = [
     { key: 'date', header: t('Date'), cell: (l) => formatDate(l.date) },
-    { key: 'number', header: t('Prod_Purchase'), required: true, cell: (l) => <Link to={`/purchases/${l.purchaseId}`}><bdi dir="ltr">{l.number}</bdi></Link> },
+    { key: 'number', header: t('Prod_Purchase'), required: true, cell: (l) => <Link className={styles.link} to={`/purchases/${l.purchaseId}`}><bdi dir="ltr">{l.number}</bdi></Link> },
     { key: 'supplier', header: t('Prod_Supplier'), hideBelow: 700, cell: (l) => <bdi>{l.supplier}</bdi> },
     { key: 'qty', header: t('Prod_Quantity'), align: 'end', cell: (l) => formatQty(l.quantity) },
     { key: 'cost', header: t('Prod_UnitCost'), align: 'end', hideBelow: 700, cell: (l) => formatMoney(l.unitCost, l.currencyNotation) },
@@ -176,7 +176,7 @@ function Results({ report: r, refreshing }: { report: ProductReport; refreshing:
   return (
     <div className={styles.results} data-refreshing={refreshing || undefined}>
       <h2 className={styles.cardTitle}>
-        <Link to={`/products/${r.productId}`}><bdi>{r.name}</bdi></Link>
+        <Link className={styles.titleLink} to={`/products/${r.productId}`}><bdi>{r.name}</bdi></Link>
         {r.category && <span className={styles.muted}> · {r.category}</span>}
       </h2>
 
