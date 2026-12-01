@@ -19,6 +19,9 @@ public sealed record ProductListItemDto
 
     public required string Name { get; init; }
 
+    /// <summary>The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile.</summary>
+    public string? ImageUrl { get; init; }
+
     public required string Barcode { get; init; }
 
     public required int CategoryId { get; init; }
@@ -85,6 +88,9 @@ public sealed record ProductDetailDto
     public required int Id { get; init; }
 
     public required string Name { get; init; }
+
+    /// <summary>The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile.</summary>
+    public string? ImageUrl { get; init; }
 
     public string? Description { get; init; }
 

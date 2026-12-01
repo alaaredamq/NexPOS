@@ -64,6 +64,7 @@ public sealed class PosCatalogService : IPosCatalogService
     {
         IEnumerable<ProductDTO> source;
         var isMainScreen = false;
+        var hasPictures = (await _search.GetAllActiveProductsAsync()).Any(p => !string.IsNullOrEmpty(p.Image));
 
         if (mainScreen)
         {
@@ -105,6 +106,7 @@ public sealed class PosCatalogService : IPosCatalogService
             Page = query.Page,
             PageSize = query.PageSize,
             IsMainScreen = isMainScreen,
+            HasPictures = hasPictures,
         };
     }
 
@@ -178,6 +180,7 @@ public sealed class PosCatalogService : IPosCatalogService
         PackSize = p.PackSize,
         SingleProductId = p.SingleProductId,
         CanChangePrice = !p.IsPack,
+        ImageUrl = p.Image,
     };
 
     private static readonly HashSet<string> WeightUnits = new(StringComparer.OrdinalIgnoreCase)

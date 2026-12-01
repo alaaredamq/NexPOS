@@ -1,0 +1,214 @@
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.panel figcaption {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-ink) 4%, var(--color-card));
+}
+
+.frame img {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  object-fit: contain;
+}
+
+.frame[data-background='white'] {
+  background: #fff;
+}
+
+/* transparency shown the way image editors do: a quiet checkerboard */
+.frame[data-background='transparent'] {
+  background:
+    repeating-conic-gradient(color-mix(in srgb, var(--color-ink) 9%, var(--color-card)) 0 25%, var(--color-card) 0 50%) 0 0 / 16px 16px;
+}
+
+.frame[data-busy='true'] {
+  background: color-mix(in srgb, var(--color-ink) 4%, var(--color-card));
+}
+
+.ghost {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+
+/* a soft band sweeping over the photo while the model works */
+.scan {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-primary) 22%, transparent) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan {
+    animation: none;
+  }
+}
+
+.busyLabel {
+  position: absolute;
+  inset-block-end: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+
+.optionsLabel {
+  margin-inline-end: var(--space-1);
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.option[aria-checked='true'] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.option:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.swatch {
+  inline-size: 16px;
+  block-size: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.swatch[data-background='transparent'] {
+  background: repeating-conic-gradient(#cbd5e1 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+}
+
+.warning,
+.problem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 var(--space-3);
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.warning {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.problem {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.warning > :first-child,
+.problem > :first-child {
+  flex: none;
+  margin-block-start: 2px;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.setup p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.fine {
+  color: var(--color-muted);
+  font-size: 12.5px;
+}
+
+.fine code {
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  block-size: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
+}
+
+.progress > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: inline-size 0.3s ease-out;
+}

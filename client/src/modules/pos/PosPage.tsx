@@ -4,6 +4,8 @@ import { LicenseBanner } from '@/shell/LicenseBanner'
 import { usePosCategories, type PosProduct } from './catalog/api'
 import { CategoryChips } from './catalog/CategoryChips'
 import { ProductGrid } from './catalog/ProductGrid'
+import { TileLayoutSwitch } from './catalog/TileLayoutSwitch'
+import { useTileLayout } from './catalog/tileLayout'
 import { PosTopBar } from './layout/PosTopBar'
 import { QuickActions } from './layout/QuickActions'
 import { ShortcutsDialog } from './layout/ShortcutsDialog'
@@ -13,6 +15,7 @@ import { ProductSearch } from './search/ProductSearch'
 import { PriceCheckDialog } from './scan/PriceCheckDialog'
 import { ScanBar } from './scan/ScanBar'
 import { posBus } from './slots'
+import catalogStyles from './catalog/catalog.module.css'
 import styles from './layout/layout.module.css'
 
 /**
@@ -25,6 +28,8 @@ export default function PosPage() {
   const cartColumn = useRef<HTMLDivElement>(null)
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [mainScreenConfigured, setMainScreenConfigured] = useState(true)
+  const [shopHasPictures, setShopHasPictures] = useState(false)
+  const [tileLayout, setTileLayout] = useTileLayout(shopHasPictures)
   const [priceCheck, setPriceCheck] = useState(false)
   const [shortcuts, setShortcuts] = useState(false)
   const categories = usePosCategories()
@@ -56,13 +61,22 @@ export default function PosPage() {
 
         <section className={styles.catalogColumn} aria-label={t('ProductCatalog')}>
           <ProductSearch />
-          <CategoryChips
-            categories={categories.data ?? []}
-            selected={categoryId}
-            onSelect={setCategoryId}
-            mainScreenConfigured={mainScreenConfigured}
+          <div className={catalogStyles.catalogBar}>
+            <CategoryChips
+              categories={categories.data ?? []}
+              selected={categoryId}
+              onSelect={setCategoryId}
+              mainScreenConfigured={mainScreenConfigured}
+            />
+            {shopHasPictures && <TileLayoutSwitch value={tileLayout} onChange={setTileLayout} />}
+          </div>
+          <ProductGrid
+            categoryId={categoryId}
+            onPress={press}
+            onMainScreenKind={setMainScreenConfigured}
+            layout={tileLayout}
+            onHasPictures={setShopHasPictures}
           />
-          <ProductGrid categoryId={categoryId} onPress={press} onMainScreenKind={setMainScreenConfigured} />
           <QuickActions onPriceCheck={openPriceCheck} />
         </section>
       </main>

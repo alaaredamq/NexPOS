@@ -386,6 +386,9 @@ builder.Services.AddScoped<Application.Services.Products.IDonationService, Appli
 builder.Services.AddScoped<Application.Services.Statements.IAccountStatementService, Application.Services.Statements.AccountStatementService>();
 builder.Services.AddScoped<Application.Services.Reports.IProductReportService, Application.Services.Reports.ProductReportService>();
 builder.Services.AddScoped<Application.Services.Sales.IReceiptAttachmentService, Application.Services.Sales.ReceiptAttachmentService>();
+builder.Services.AddScoped<Application.Services.Products.IProductImageService, Application.Services.Products.ProductImageService>();
+builder.Services.AddHttpClient(nameof(Application.Services.Products.Cutout.BackgroundRemovalService));
+builder.Services.AddSingleton<Application.Services.Products.Cutout.IBackgroundRemovalService, Application.Services.Products.Cutout.BackgroundRemovalService>();
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer

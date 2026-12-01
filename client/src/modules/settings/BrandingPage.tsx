@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { isApiError } from '@/api/http'
@@ -9,6 +9,7 @@ import { Loader } from '@/ui/Loader'
 import { toast } from '@/ui/toast'
 import { useBrandingSettings, useSaveBranding, type BrandingSettings } from './api'
 import { SettingsLayout } from './SettingsLayout'
+import { useObjectUrl } from '@/ui/hooks/useObjectUrl'
 import styles from './settings.module.css'
 
 interface FormValues {
@@ -178,8 +179,7 @@ interface ImageBoxProps {
 
 /** The image in use (or the one just picked, before it is saved), a file picker, and "remove" when a custom image exists. */
 function ImageBox({ kind, label, help, alt, currentUrl, accept, file, error, hasCustom, removed, removeLabel, clearLabel, inputKey, onChoose, onClear, onRemove }: ImageBoxProps) {
-  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
-  useEffect(() => () => void (previewUrl && URL.revokeObjectURL(previewUrl)), [previewUrl])
+  const previewUrl = useObjectUrl(file)
   const id = `brand-${kind}`
 
   return (

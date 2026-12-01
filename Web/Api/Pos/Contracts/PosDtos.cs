@@ -59,6 +59,9 @@ public sealed record PosProductDto
 
     /// <summary>False for packs: they have no stored extra prices to choose from.</summary>
     public required bool CanChangePrice { get; init; }
+
+    /// <summary>The product's picture (a relative address with a version), or null when it has none: the client then shows a lettered tile.</summary>
+    public string? ImageUrl { get; init; }
 }
 
 public sealed record PosCategoryDto
@@ -84,6 +87,9 @@ public sealed record PosProductPageDto
 
     /// <summary>True when the list is the shop's configured "main screen" order (display order); false when it is every active product.</summary>
     public required bool IsMainScreen { get; init; }
+
+    /// <summary>True when at least one active product has a picture: the till then lays its keys out with pictures (lettered tiles for the rest).</summary>
+    public bool HasPictures { get; init; }
 }
 
 /// <summary>Result of a product search: one exact barcode hit, or a page of name matches.</summary>

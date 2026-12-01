@@ -13,6 +13,8 @@ export type ProductPriceTier = Schemas['ProductPriceTierDto']
 export type ProductImportResult = Schemas['ProductImportResultDto']
 export type ProductOption = Schemas['ProductOptionDto']
 export type StickerSettings = Schemas['StickerSettingsDto']
+export type BackgroundRemovalStatus = Schemas['BackgroundRemovalStatusDto']
+export type CutoutWarning = 'little_kept' | 'nothing_removed' | 'middle_removed'
 export type ProductHistory = Schemas['ProductHistoryDto']
 export type ProductHistoryItem = Schemas['ProductHistoryItemDto']
 
@@ -77,6 +79,22 @@ export const productsApi = {
       signal,
       query: { kind: params.kind === 'all' ? null : params.kind, page: params.page, pageSize: params.pageSize },
     }),
+  /** Sets the product's picture; the server turns it upright and keeps a WebP of at most 640 px. */
+  setImage: (id: number, picture: Blob) => {
+    const form = new FormData()
+    form.set('file', picture, 'picture.webp')
+    return http.put<Schemas['ProductImageDto']>(`/products/${id}/image`, form)
+  },
+  removeImage: (id: number) => http.delete<void>(`/products/${id}/image`),
+  backgroundRemovalStatus: (signal?: AbortSignal) => http.get<BackgroundRemovalStatus>('/products/background-removal', { signal }),
+  prepareBackgroundRemoval: () => http.post<BackgroundRemovalStatus>('/products/background-removal/prepare'),
+  /** The product cut out of `picture` (PNG with transparency) and the server's doubt about it, if any. Nothing is saved. */
+  removeBackground: async (picture: Blob, signal?: AbortSignal) => {
+    const form = new FormData()
+    form.set('file', picture, 'picture')
+    const response = await http.postRaw('/products/background-removal', form, { signal, quiet: true })
+    return { cutout: await response.blob(), warning: response.headers.get('X-Cutout-Warning') as CutoutWarning | null }
+  },
   export: () => http.download('/products/export'),
   importTemplate: () => http.download('/products/import-template'),
   import: (file: File, apply: boolean) => {

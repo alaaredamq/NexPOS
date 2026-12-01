@@ -253,6 +253,170 @@
   opacity: 0.6;
 }
 
+/* ---- picture keys ----
+   Same key, three stacked rows: the picture takes whatever height is left, the name always reserves two lines, the footer is fixed. Every
+   key in a row is therefore exactly as tall as its neighbours, and the price lines up across the whole grid whatever the name's length. */
+.tile[data-layout='pictures'] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* one full-width column (the compact key's space-between would shrink it to the widest name) */
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 0;
+  padding: 0;
+}
+
+/* the category band moves from the key's top edge to the seam under the picture */
+.tile[data-layout='pictures']::before {
+  display: none;
+}
+
+.tileMedia {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+  /* the lettered tile: a soft tint of the category colour with a little light from one corner, so a wall of them does not read flat */
+  background:
+    radial-gradient(120% 90% at 18% 0%, color-mix(in srgb, var(--tile-accent) 10%, transparent), transparent 70%),
+    color-mix(in srgb, var(--tile-accent) 13%, var(--color-card));
+}
+
+.tileMedia::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: var(--tile-accent);
+  pointer-events: none;
+}
+
+.tileMonogram {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-block-end: 3px;
+  color: color-mix(in srgb, var(--tile-accent) 78%, var(--color-ink));
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.tileImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.18s ease-out;
+}
+
+.tileMedia[data-picture='loaded'] {
+  background: var(--color-card);
+}
+
+.tileMedia[data-picture='loaded'] .tileImage {
+  opacity: 1;
+}
+
+.tileMedia[data-picture='loaded'] .tileMonogram {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileImage {
+    transition: none;
+  }
+}
+
+.tile[data-layout='pictures'] .tileName {
+  /* two lines, always: a one-line name leaves the same space, so footers line up across the row */
+  min-height: calc(2 * 1.3 * 0.8125rem + 7px);
+  padding-block-start: 7px;
+  padding-inline: 10px;
+}
+
+.tile[data-layout='pictures'] .tileFoot {
+  margin-block-start: 4px;
+  margin-inline: 10px;
+  padding-block: 5px 8px;
+}
+
+/* on a picture key the pack badge rides on the picture's corner instead of eating into the name's two lines */
+.tileMedia .packBadge {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  margin: 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.tile[data-layout='pictures'][data-stock='out']:not([data-preview]) .tileMedia {
+  opacity: 0.6;
+}
+
+.tile[data-layout='pictures'][data-stock='out']:not([data-preview]) .tileImage {
+  filter: grayscale(1);
+}
+
+/* ---- key layout switch (pictures / compact), at the end of the chips row ---- */
+.catalogBar {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.catalogBar > .chips {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.layoutSwitch {
+  flex: none;
+  display: inline-flex;
+  margin-block-start: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+}
+
+.layoutOption {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.12s ease-out, color 0.12s ease-out;
+}
+
+.layoutOption:hover {
+  color: var(--color-ink);
+}
+
+.layoutOption:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.layoutOption[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-card));
+  color: var(--color-primary);
+}
+
 /* the unit word is the first thing to go when a key is narrow */
 @container (max-width: 560px) {
   .stockUnit {

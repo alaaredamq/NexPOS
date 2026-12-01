@@ -320,5 +320,8 @@
   "proformaHint": "أسعار السلة على ورقة يأخذها العميل. لا يُباع ولا يُحفظ شيء، وتبقى السلة كما هي.",
   "proformaValidDays": "الأسعار صالحة لمدة (أيام)",
   "proformaPrint": "طباعة",
-  "proformaFailed": "تعذّر إنشاء الفاتورة المبدئية."
+  "proformaFailed": "تعذّر إنشاء الفاتورة المبدئية.",
+  "tileLayout": "شكل الأزرار",
+  "tileLayoutPictures": "أزرار بالصور",
+  "tileLayoutCompact": "أزرار مختصرة"
 }

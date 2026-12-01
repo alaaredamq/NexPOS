@@ -73,6 +73,7 @@ public class ErpDbContext : DbContext
         public DbSet<ReceiptItem> ReceiptItems { get; set; }
         public DbSet<ReceiptPayment> ReceiptPayments { get; set; }
         public DbSet<ReceiptAttachment> ReceiptAttachments { get; set; }
+        public DbSet<ProductImage> ProductImages { get; set; }
 
         // Wallets (Whish Money): money the shop holds outside the drawer
         public DbSet<Wallet> Wallets { get; set; }
@@ -443,6 +444,18 @@ public class ErpDbContext : DbContext
             entity.HasOne(e => e.Receipt)
                 .WithMany()
                 .HasForeignKey(e => e.ReceiptId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // A product's picture. Own table so the product list and the till's cache never read the bytes; one row per product.
+        modelBuilder.Entity<ProductImage>(entity =>
+        {
+            entity.ToTable("ProductImages");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ProductId).IsUnique();
+            entity.HasOne<Product>()
+                .WithMany()
+                .HasForeignKey(e => e.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

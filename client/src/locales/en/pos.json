@@ -320,5 +320,8 @@
   "proformaHint": "The cart's prices on paper for the customer to take away. Nothing is sold or saved, and the cart stays as it is.",
   "proformaValidDays": "Prices valid for (days)",
   "proformaPrint": "Print",
-  "proformaFailed": "Could not make the proforma."
+  "proformaFailed": "Could not make the proforma.",
+  "tileLayout": "Key layout",
+  "tileLayoutPictures": "Keys with pictures",
+  "tileLayoutCompact": "Compact keys"
 }

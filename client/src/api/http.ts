@@ -130,4 +130,6 @@ export const http = {
   download: (path: string, options?: RequestOptions) => download('GET', path, options),
   /** POST a JSON body and receive a generated file. */
   downloadPost: (path: string, body: unknown, options?: RequestOptions) => download('POST', path, { ...options, body }),
+  /** POST and get the response itself (for a binary answer whose headers matter). Errors are thrown like every other call. */
+  postRaw: (path: string, body: unknown, options?: RequestOptions) => send('POST', path, { ...options, body }),
 }

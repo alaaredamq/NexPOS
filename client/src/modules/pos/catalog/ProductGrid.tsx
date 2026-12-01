@@ -6,12 +6,18 @@ import { Button } from '@/ui/Button'
 import { Loader } from '@/ui/Loader'
 import { usePosProducts, type PosProduct } from './api'
 import { ProductTile } from './ProductTile'
+import type { TileLayout } from './tileLayout'
 import { useGridColumns } from './useGridColumns'
 import styles from './catalog.module.css'
 
-/** Tile geometry. The row height is fixed (a tile is two lines of name plus a footer), which lets the virtualizer skip measuring. */
-const TILE_MIN_WIDTH = 148
-const TILE_HEIGHT = 84
+/**
+ * Tile geometry per layout. The row height is fixed (compact: two lines of name plus a footer; pictures: a picture of about 95 px above the
+ * same), which lets the virtualizer skip measuring and makes every key in the grid the same height.
+ */
+const GEOMETRY: Record<TileLayout, { minWidth: number; height: number }> = {
+  compact: { minWidth: 148, height: 84 },
+  pictures: { minWidth: 140, height: 172 },
+}
 const GAP = 8
 const FETCH_AHEAD_ROWS = 3
 
@@ -21,17 +27,27 @@ interface ProductGridProps {
   onPress: (product: PosProduct) => void
   /** Told whether the main-screen list is the shop's display order or just every product, so the first chip can say which. */
   onMainScreenKind?: (isMainScreen: boolean) => void
+  /** How the keys are drawn; see tileLayout.ts. */
+  layout?: TileLayout
+  /** Told whether any active product has a picture, so the till can pick its default layout. */
+  onHasPictures?: (hasPictures: boolean) => void
 }
 
-export function ProductGrid({ categoryId, onPress, onMainScreenKind }: ProductGridProps) {
+export function ProductGrid({ categoryId, onPress, onMainScreenKind, layout = 'compact', onHasPictures }: ProductGridProps) {
   const { t } = useTranslation(['pos', 'common'])
   const scrollRef = useRef<HTMLDivElement>(null)
   const query = usePosProducts(categoryId)
-  const columns = useGridColumns(scrollRef, TILE_MIN_WIDTH, GAP)
+  const { minWidth, height: tileHeight } = GEOMETRY[layout]
+  const columns = useGridColumns(scrollRef, minWidth, GAP)
 
   const products = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data])
   const total = query.data?.pages[0]?.total ?? 0
   const isMainScreen = query.data?.pages[0]?.isMainScreen
+  const hasPictures = query.data?.pages[0]?.hasPictures
+
+  useEffect(() => {
+    if (hasPictures !== undefined) onHasPictures?.(hasPictures)
+  }, [hasPictures, onHasPictures])
 
   useEffect(() => {
     if (categoryId === null && isMainScreen !== undefined) onMainScreenKind?.(isMainScreen)
@@ -43,9 +59,14 @@ export function ProductGrid({ categoryId, onPress, onMainScreenKind }: ProductGr
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => TILE_HEIGHT + GAP,
+    estimateSize: () => tileHeight + GAP,
     overscan: 4,
   })
+
+  // A new layout changes every row's height: drop the cached sizes so rows are placed at the new pitch.
+  useEffect(() => {
+    virtualizer.measure()
+  }, [tileHeight, virtualizer])
   const rows = virtualizer.getVirtualItems()
   const lastRow = rows.at(-1)?.index ?? -1
 
@@ -74,10 +95,10 @@ export function ProductGrid({ categoryId, onPress, onMainScreenKind }: ProductGr
               <li
                 key={row.key}
                 className={styles.gridRow}
-                style={{ height: TILE_HEIGHT, transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+                style={{ height: tileHeight, transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
               >
                 {products.slice(row.index * columns, row.index * columns + columns).map((product) => (
-                  <ProductTile key={product.id} product={product} onPress={onPress} />
+                  <ProductTile key={product.id} product={product} onPress={onPress} layout={layout} />
                 ))}
               </li>
             ))}

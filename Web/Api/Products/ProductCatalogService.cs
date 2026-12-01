@@ -356,6 +356,7 @@ public sealed class ProductCatalogService : IProductCatalogService
     {
         Id = p.Id,
         Name = p.Name ?? "",
+        ImageUrl = p.Image,
         Barcode = p.Barcode ?? "",
         CategoryId = p.CategoryId,
         CategoryName = p.Category?.Name,
@@ -390,6 +391,7 @@ public sealed class ProductCatalogService : IProductCatalogService
         {
             Id = p.Id,
             Name = p.Name ?? "",
+            ImageUrl = p.Image,
             Description = p.Description,
             Barcode = p.Barcode ?? "",
             CategoryId = p.CategoryId,

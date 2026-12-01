@@ -35,6 +35,8 @@ public static class AuditActions
     public const string SaleCustomerChanged = "SaleCustomerChanged";
     public const string ReceiptFileAdded = "ReceiptFileAdded";
     public const string ReceiptFileRemoved = "ReceiptFileRemoved";
+    public const string ProductPictureSet = "ProductPictureSet";
+    public const string ProductPictureRemoved = "ProductPictureRemoved";
     public const string ProductsImported = "ProductsImported";
     public const string ProductsExported = "ProductsExported";
     public const string StockAdjusted = "StockAdjusted";
