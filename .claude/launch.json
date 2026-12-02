@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "client", "run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "cloud-static",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["-y", "http-server", "Cloud/wwwroot", "-p", "5181", "-c-1", "--silent"],
+      "port": 5181
     }
   ]
 }

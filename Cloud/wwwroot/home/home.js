@@ -28,7 +28,6 @@
   let lastY = scrollY;
   const onScrollTop = () => {
     top.classList.toggle('scrolled', scrollY > 30);
-    if (scrollY > 60) root.classList.add('scrolled-once');
   };
   onScrollTop();
 
@@ -40,8 +39,8 @@
     root.style.setProperty('--fed', `${Math.round(clamp(room, 0, want))}px`);
   };
   if (reduce) feedFirst();
-  else (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(feedFirst, 450));
-  addEventListener('resize', () => { if (!reduce) hero.style.transition = 'none'; feedFirst(); requestAnimationFrame(() => { hero.style.transition = ''; }); }, { passive: true });
+  else (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => { feedFirst(); root.classList.add('fed'); }, 450));
+  addEventListener('resize', feedFirst, { passive: true });
 
   /* ---------------- printing: a line is blank until it clears the printer ---------------- */
   const feedSel = ['.r-head > *', '.r > .rev', '.r > .mute', '.r > .rule', '.r > .kv', '.item > *', '.steps > li', '.pl > *',
@@ -102,7 +101,7 @@
     if (!setup) return;
     const r = setup.closest('.rrow').getBoundingClientRect();
     const p = clamp((innerHeight * .85 - r.top) / (r.height + innerHeight * .25), 0, 1);
-    suBar.style.width = `${Math.round(p * 100)}%`;
+    suBar.style.transform = `scaleX(${p.toFixed(3)})`;
     suPct.textContent = `${Math.round(p * 100)}%`;
     const s = SU.filter(x => p >= x[0]).pop();
     suStep.textContent = s[1]; suWhat.textContent = p >= 1 ? 'Done' : s[2];
@@ -192,7 +191,7 @@
     const add = () => {
       if (!on || document.hidden) { timer = setTimeout(add, 1500); return; }
       const li = document.createElement('li');
-      li.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Sale #${++n} &middot; $${amounts[n % amounts.length].toFixed(2)}</b>Saved on this PC</span>`;
+      li.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span><b>Sale #${++n}, $${amounts[n % amounts.length].toFixed(2)}</b>Saved on this PC</span>`;
       toasts.append(li);
       while (toasts.children.length > 3) toasts.firstElementChild.remove();
       timer = setTimeout(add, 2400);

@@ -1,0 +1,14 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "polish",
+  "scope": "page",
+  "prompt": "Coduo POS landing: point of sale for shops in Lebanon, one action: ask for a demo",
+  "waived": [
+   "38iii",
+   "39b",
+   "72"
+  ],
+  "date": "2026-12-02"
+ }
+]
