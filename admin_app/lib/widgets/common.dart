@@ -1,3 +1,5 @@
+import 'dart:ui' show FontFeature, ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,8 @@ import '../api/models.dart';
 import '../state/session.dart';
 import '../theme.dart';
 import '../util/format.dart';
+import 'console.dart';
+import 'fx.dart';
 
 enum Tone { ok, warn, bad, none, info }
 
@@ -62,11 +66,12 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fg, bg) = toneColors(tone);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99), border: Border.all(color: fg.withValues(alpha: .28))),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (dot) ...[Container(width: 6, height: 6, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)), const SizedBox(width: 5)],
-        Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+        // The console's pills glow from a dot; a healthy one breathes.
+        if (dot) ...[GlowDot(color: fg, size: 6, blink: tone == Tone.ok, period: const Duration(milliseconds: 2400)), const SizedBox(width: 7)],
+        Text(text, style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.4)),
       ]),
     );
   }
@@ -74,31 +79,37 @@ class Pill extends StatelessWidget {
 
 /// A white card with a heading, the building block of every detail page.
 class SectionCard extends StatelessWidget {
-  const SectionCard({super.key, this.title, this.trailing, required this.children, this.padding = const EdgeInsets.all(16)});
+  const SectionCard({super.key, this.title, this.trailing, required this.children, this.padding = const EdgeInsets.all(18), this.edge, this.icon});
 
   final String? title;
   final Widget? trailing;
   final List<Widget> children;
   final EdgeInsets padding;
 
+  /// Lights the card's edge and heading in a colour (warn for "needs you").
+  final Color? edge;
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: padding,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (title != null || trailing != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+    return Glass(
+      padding: padding,
+      edge: edge,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (title != null || trailing != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 28),
               child: Row(children: [
                 if (title != null)
-                  Expanded(child: Text(title!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Tokens.ink))),
+                  Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: CardHeading(title!, icon: icon, color: edge ?? Tokens.ink2))),
                 ?trailing,
               ]),
             ),
-          ...children,
-        ]),
-      ),
+          ),
+        ...children,
+      ]),
     );
   }
 }
@@ -116,10 +127,10 @@ class InfoRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 120, child: Text(label, style: const TextStyle(color: Tokens.muted, fontSize: 14))),
+        SizedBox(width: 120, child: Text(label, style: TextStyle(color: Tokens.muted, fontSize: 14))),
         Expanded(
           child: SelectableText(value.isEmpty ? '—' : value,
-              style: TextStyle(fontSize: 14, color: Tokens.ink, fontFamily: mono ? 'monospace' : null, fontWeight: FontWeight.w500)),
+              style: TextStyle(fontSize: 14, color: Tokens.ink, fontFamily: mono ? Tokens.mono : null, fontFamilyFallback: mono ? Tokens.monoFallback : null, fontWeight: FontWeight.w500)),
         ),
       ]),
     );
@@ -148,10 +159,20 @@ class EmptyState extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 48),
       child: Column(children: [
-        Icon(icon, size: 44, color: Tokens.muted),
-        const SizedBox(height: 12),
-        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Tokens.ink)),
-        if (message != null) ...[const SizedBox(height: 6), Text(message!, textAlign: TextAlign.center, style: const TextStyle(color: Tokens.muted))],
+        Container(
+          width: 76,
+          height: 76,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Tokens.navyLight,
+            border: Border.all(color: Tokens.line),
+            boxShadow: [BoxShadow(color: Tokens.navy.withAlpha(0x40), blurRadius: 30, spreadRadius: -6)],
+          ),
+          child: Icon(icon, size: 34, color: Tokens.accent, shadows: [Shadow(color: Tokens.accent.withAlpha(0x99), blurRadius: 12)]),
+        ),
+        const SizedBox(height: 16),
+        Text(title, textAlign: TextAlign.center, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: Tokens.hi)),
+        if (message != null) ...[const SizedBox(height: 6), Text(message!, textAlign: TextAlign.center, style: TextStyle(color: Tokens.muted))],
         if (action != null) ...[const SizedBox(height: 16), action!],
       ]),
     );
@@ -238,7 +259,16 @@ class LoaderState<T> extends State<Loader<T>> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading && _data == null) return const Center(child: CircularProgressIndicator());
+    return AnimatedSwitcher(
+      duration: Duration(milliseconds: motionOn(context) ? 380 : 0),
+      switchInCurve: Tokens.ease,
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+      child: KeyedSubtree(key: ValueKey(_loading && _data == null ? 'loading' : _data == null ? 'error' : 'data'), child: _body(context)),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    if (_loading && _data == null) return const SkeletonPage();
     if (_data == null) {
       return ListView(children: [
         EmptyState(
@@ -251,12 +281,13 @@ class LoaderState<T> extends State<Loader<T>> {
     }
     return RefreshIndicator(
       onRefresh: reload,
+      color: Tokens.accent,
       child: Column(children: [
         // A refresh that failed while the old figures are still on screen.
         if (_error != null)
           MaterialBanner(
             backgroundColor: Tokens.warnBg,
-            content: Text('Not up to date: $_error', style: const TextStyle(color: Tokens.warn)),
+            content: Text('Not up to date: $_error', style: TextStyle(color: Tokens.warn)),
             actions: [TextButton(onPressed: reload, child: const Text('Retry'))],
           ),
         Expanded(child: widget.builder(context, _data as T, reload)),
@@ -277,7 +308,7 @@ class PageList extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPadding),
       children: [
-        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 12), children[i]],
+        for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 14), Rise(index: i, child: children[i])],
       ],
     );
   }
@@ -305,15 +336,15 @@ Future<bool> act(BuildContext context, Future<void> Function() work, {String? do
 
 /// Asks before something that cannot be undone, or that a shop would notice.
 Future<bool> confirm(BuildContext context, {required String title, required String message, required String yes, bool danger = false}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
+  final ok = await showGlassDialog<bool>(
+    context,
+    (context) => AlertDialog(
       title: Text(title),
       content: Text(message),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(
-          style: danger ? FilledButton.styleFrom(backgroundColor: Tokens.bad) : null,
+          style: danger ? dangerButton() : null,
           onPressed: () => Navigator.pop(context, true),
           child: Text(yes),
         ),
@@ -321,6 +352,37 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
     ),
   );
   return ok ?? false;
+}
+
+/// A dialog over the console's blurred backdrop: the page behind goes soft and dark, and the dialog springs up into place.
+Future<T?> showGlassDialog<T>(BuildContext context, WidgetBuilder builder) {
+  final calm = !motionOn(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: Duration(milliseconds: calm ? 0 : 420),
+    pageBuilder: (context, _, _) => builder(context),
+    transitionBuilder: (context, a, _, child) {
+      final v = Tokens.ease.transform(a.value);
+      final pop = a.status == AnimationStatus.reverse ? v : spring.transform(a.value);
+      return Stack(children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 6 * v, sigmaY: 6 * v),
+              child: ColoredBox(color: Tokens.palette.scrim.withValues(alpha: Tokens.palette.scrim.a * v)),
+            ),
+          ),
+        ),
+        Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.translate(offset: Offset(0, 18 * (1 - pop)), child: Transform.scale(scale: .94 + .06 * pop, child: child)),
+        ),
+      ]);
+    },
+  );
 }
 
 Future<void> openUrl(BuildContext context, String url) async {
@@ -343,14 +405,20 @@ Future<void> showShownOnce(BuildContext context, ShownOnce item) {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(item.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          Text(item.title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Tokens.hi)),
           const SizedBox(height: 6),
           MutedText(item.note ?? 'Shown only now. Copy it or send it; if it is lost, make a new one.'),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: Tokens.canvas, borderRadius: BorderRadius.circular(12), border: Border.all(color: Tokens.line)),
-            child: SelectableText(item.text, style: const TextStyle(fontFamily: 'monospace', fontSize: 14.5, height: 1.4)),
+            decoration: BoxDecoration(
+              color: Tokens.canvas,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Tokens.ok.withAlpha(0x73)),
+              boxShadow: [BoxShadow(color: Tokens.ok.withAlpha(0x40), blurRadius: 30, spreadRadius: -12)],
+            ),
+            child: SelectableText(item.text,
+                style: TextStyle(fontFamily: Tokens.mono, fontFamilyFallback: Tokens.monoFallback, fontSize: 14.5, height: 1.4, color: Tokens.hi)),
           ),
           if (item.expiresAt != null) ...[const SizedBox(height: 8), MutedText('Works until ${formatDay(item.expiresAt)}.', size: 13)],
           const SizedBox(height: 16),
@@ -375,7 +443,8 @@ Future<void> showShownOnce(BuildContext context, ShownOnce item) {
   );
 }
 
-/// The 24-hour contact strip: one bar per hour, lit when a shop PC was heard from.
+/// The 24-hour contact strip (the console's signature): one bar per hour, lit teal when a shop PC was heard from, the busiest
+/// brightest. The bars grow in from the left when it first shows, and the current hour has a blinking mark under it.
 class PulseStrip extends StatelessWidget {
   const PulseStrip(this.cells, {super.key, this.height = 22});
   final List<PulseCell> cells;
@@ -384,21 +453,69 @@ class PulseStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final most = cells.fold<int>(1, (m, c) => c.contacts > m ? c.contacts : m);
+    final n = cells.length;
     return Semantics(
       label: '${cells.where((c) => c.contacts > 0).length} of the last 24 hours with contact',
       child: SizedBox(
-        height: height,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (final c in cells)
-            Expanded(
+        height: height + 6,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: motionOn(context) ? const Duration(milliseconds: 1400) : Duration.zero,
+          builder: (context, t, _) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < n; i++)
+              Expanded(child: _PulseBar(cells[i], most, height, Tokens.ease.transform((t * 1.6 - i / n * .6).clamp(0.0, 1.0)), now: i == n - 1)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _PulseBar extends StatelessWidget {
+  const _PulseBar(this.cell, this.most, this.height, this.grow, {required this.now});
+  final PulseCell cell;
+  final int most;
+  final double height;
+  final double grow;
+  final bool now;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = cell.contacts > 0;
+    final busy = on && cell.contacts * 2 > most;
+    final h = (on ? height * (.45 + .55 * cell.contacts / most) : height) * (.15 + .85 * grow);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
+      child: Column(children: [
+        SizedBox(
+          height: height,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Opacity(
+              opacity: (.3 + .7 * grow).clamp(0.0, 1.0),
               child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 1),
-                height: c.contacts == 0 ? 3 : 6 + (height - 6) * c.contacts / most,
-                decoration: BoxDecoration(color: c.contacts == 0 ? Tokens.line : Tokens.data, borderRadius: BorderRadius.circular(2)),
+                height: h,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(3),
+                  color: on ? null : Tokens.fg.withAlpha(Tokens.isLight ? 0x0F : 0x12),
+                  gradient: on
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: busy ? Tokens.palette.pulseBusy : Tokens.palette.pulseOn,
+                        )
+                      : null,
+                  boxShadow: on ? [BoxShadow(color: Tokens.accent.withValues(alpha: busy ? .8 : .55), blurRadius: busy ? 10 : 7, spreadRadius: -3)] : null,
+                ),
               ),
             ),
-        ]),
-      ),
+          ),
+        ),
+        if (now) ...[
+          const SizedBox(height: 3),
+          SizedBox(height: 3, child: GlowDot(color: Tokens.accent, size: 3, blink: true, period: Duration(milliseconds: 1800))),
+        ],
+      ]),
     );
   }
 }
@@ -414,39 +531,58 @@ class AttentionTile extends StatelessWidget {
     final (fg, bg) = toneColors(item.bad ? Tone.bad : Tone.warn);
     return ListTile(
       onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-      leading: CircleAvatar(backgroundColor: bg, foregroundColor: fg, child: Icon(item.bad ? Icons.error_outline : Icons.schedule, size: 20)),
-      title: Text(item.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: fg.withValues(alpha: .35))),
+        child: Icon(item.bad ? Icons.error_outline : Icons.schedule, size: 20, color: fg, shadows: [Shadow(color: fg, blurRadius: 8)]),
+      ),
+      title: Text(item.title, style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.hi, fontSize: 15.5)),
       subtitle: Text(item.reason),
       trailing: onTap == null ? null : Icon(Icons.chevron_right, color: Tokens.muted, semanticLabel: item.action),
     );
   }
 }
 
-/// A big number with a small label under it (the money and count tiles).
+/// A big number with a small label over it (the money and count tiles). Give [amount] and the figure counts up to it, like the
+/// console's (in the provider's money unless [format] says otherwise); or give a ready [value].
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.label, required this.value, this.note, this.color = Tokens.ink});
+  const StatTile({super.key, required this.label, this.value, this.amount, this.format, this.note, this.color})
+      : assert(value != null || amount != null);
   final String label;
-  final String value;
+  final String? value;
+  final double? amount;
+  final String Function(double)? format;
   final String? note;
-  final Color color;
+
+  /// The figure's colour; plain (the brightest text, no glow) when not given.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: Tokens.muted, fontSize: 13, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color)),
-          ),
-          if (note != null) ...[const SizedBox(height: 2), Text(note!, style: const TextStyle(color: Tokens.muted, fontSize: 12))],
-        ]),
-      ),
+    final color = this.color ?? Tokens.hi;
+    final style = TextStyle(
+      fontSize: 25,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -.6,
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      shadows: color == Tokens.hi ? null : [Shadow(color: color.withValues(alpha: .45), blurRadius: 14)],
+    );
+    return Glass(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: Tokens.muted, fontSize: 12.5, fontWeight: FontWeight.w500), maxLines: 2),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: amount == null ? Text(value!, style: style) : CountUp(amount!, format: format ?? context.money, style: style),
+        ),
+        if (note != null) ...[const SizedBox(height: 4), Text(note!, style: TextStyle(color: Tokens.muted, fontSize: 12))],
+      ]),
     );
   }
 }
@@ -459,7 +595,7 @@ class TileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: left), const SizedBox(width: 12), Expanded(child: right)]));
+      IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: left), const SizedBox(width: 14), Expanded(child: right)]));
 }
 
 extension SessionMoney on BuildContext {

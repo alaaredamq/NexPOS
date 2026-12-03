@@ -104,7 +104,7 @@ class _SiteScreenState extends State<SiteScreen> {
                 if (s.connected) const PopupMenuItem(value: 'resync', child: Text('Re-send everything')),
                 if (s.connected) const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
                 PopupMenuItem(value: 'disable', child: Text(s.isDisabled ? 'Enable branch' : 'Disable branch')),
-                const PopupMenuItem(value: 'remove', child: Text('Remove branch', style: TextStyle(color: Tokens.bad))),
+                PopupMenuItem(value: 'remove', child: Text('Remove branch', style: TextStyle(color: Tokens.bad))),
               ],
             ),
         ],
@@ -116,7 +116,7 @@ class _SiteScreenState extends State<SiteScreen> {
           final s = d.site;
           final (hTone, hLabel) = healthPill(s.health);
           return PageList(children: [
-            Text(widget.clientName, style: const TextStyle(color: Tokens.muted)),
+            Text(widget.clientName, style: TextStyle(color: Tokens.muted)),
             SectionCard(
               title: 'Connection',
               trailing: Pill(s.connectionLabel, tone: connectionTone(s.connection), dot: true),
@@ -140,7 +140,7 @@ class _SiteScreenState extends State<SiteScreen> {
                 InfoRow('Last data', s.lastSyncAt == null ? 'never' : '${ago(s.lastSyncAt)} · ${formatTime(s.lastSyncAt)}'),
                 if (s.resyncRequested) const InfoRow('Re-send', 'asked; happens at the next contact'),
                 const SizedBox(height: 8),
-                const Text('Last 24 hours', style: TextStyle(color: Tokens.muted, fontSize: 13)),
+                Text('Last 24 hours', style: TextStyle(color: Tokens.muted, fontSize: 13)),
                 const SizedBox(height: 6),
                 PulseStrip(s.pulse, height: 30),
               ],

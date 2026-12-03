@@ -22,7 +22,7 @@ class LicenceTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       onTap: onTap,
       title: Text(showClient ? (l.clientName ?? '${l.customer} · not linked') : l.machineId,
-          style: TextStyle(fontWeight: FontWeight.w600, fontFamily: showClient ? null : 'monospace', fontSize: showClient ? 15 : 13.5)),
+          style: TextStyle(fontWeight: FontWeight.w600, fontFamily: showClient ? null : Tokens.mono, fontFamilyFallback: showClient ? null : Tokens.monoFallback, fontSize: showClient ? 15 : 13.5)),
       subtitle: Text([
         if (showClient) l.machineId,
         '${l.plan} · ${l.kind}${l.seats > 1 ? ' · ${l.seats} PCs' : ''}',
@@ -142,7 +142,7 @@ class _LicenceScreenState extends State<LicenceScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: Tokens.canvas, borderRadius: BorderRadius.circular(10), border: Border.all(color: Tokens.line)),
-                  child: SelectableText(l.key!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+                  child: SelectableText(l.key!, style: TextStyle(fontFamily: Tokens.mono, fontFamilyFallback: Tokens.monoFallback, fontSize: 12.5, color: Tokens.ink)),
                 ),
                 const SizedBox(height: 10),
                 Row(children: [
@@ -175,8 +175,8 @@ class _LicenceScreenState extends State<LicenceScreen> {
             if (l.source != 'Cloud')
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.delete_outline, color: Tokens.bad),
-                title: const Text('Delete this record', style: TextStyle(color: Tokens.bad)),
+                leading: Icon(Icons.delete_outline, color: Tokens.bad),
+                title: Text('Delete this record', style: TextStyle(color: Tokens.bad)),
                 onTap: () => _delete(l),
               ),
           ]),
@@ -363,7 +363,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
                   const SizedBox(height: 12),
                   TextField(controller: _customer, decoration: const InputDecoration(labelText: 'Name in the key (optional)', helperText: 'Defaults to the client\'s name')),
                   const SizedBox(height: 16),
-                  const Text('Plan', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+                  Text('Plan', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
                     emptySelectionAllowed: true,
@@ -386,7 +386,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
                     ]),
                   ],
                   const SizedBox(height: 16),
-                  const Text('Kind', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+                  Text('Kind', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
                   RadioGroup<String>(
                     groupValue: _kind,
                     onChanged: (k) => setState(() => _kind = k!),
@@ -435,7 +435,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
                       helperMaxLines: 2,
                     ),
                   ),
-                  if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
+                  if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
                   const SizedBox(height: 20),
                   FilledButton.icon(onPressed: _busy ? null : _issue, icon: const Icon(Icons.key), label: Text(_busy ? 'Signing...' : 'Issue the key')),
                 ]),
@@ -511,7 +511,7 @@ class _RecordLicenceScreenState extends State<RecordLicenceScreen> {
             },
           ),
         ),
-        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
+        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
         const SizedBox(height: 20),
         FilledButton(onPressed: _busy ? null : _save, child: const Text('Record key')),
       ]),

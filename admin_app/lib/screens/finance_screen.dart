@@ -4,6 +4,8 @@ import '../api/models.dart';
 import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import '../widgets/console.dart';
+import '../widgets/fx.dart';
 import 'client_screen.dart';
 import 'payment_forms.dart';
 
@@ -40,8 +42,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.south_west, color: Tokens.ok), title: const Text('Payment (money in)'), onTap: () => Navigator.pop(context, 'payment')),
-          ListTile(leading: const Icon(Icons.north_east, color: Tokens.bad), title: const Text('Expense (money out)'), onTap: () => Navigator.pop(context, 'expense')),
+          ListTile(leading: Icon(Icons.south_west, color: Tokens.ok), title: const Text('Payment (money in)'), onTap: () => Navigator.pop(context, 'payment')),
+          ListTile(leading: Icon(Icons.north_east, color: Tokens.bad), title: const Text('Expense (money out)'), onTap: () => Navigator.pop(context, 'expense')),
         ]),
       ),
     );
@@ -59,8 +61,8 @@ class _FinanceScreenState extends State<FinanceScreen> {
   Widget build(BuildContext context) {
     final s = _shown;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Finance'),
+      appBar: ConsoleAppBar(
+        title: 'Finance',
         actions: [
           IconButton(
             tooltip: 'Budget',
@@ -72,24 +74,40 @@ class _FinanceScreenState extends State<FinanceScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(heroTag: 'record-money', onPressed: _add, icon: const Icon(Icons.add), label: const Text('Record')),
+      floatingActionButton: GlowFab(onPressed: _add, icon: Icons.add, label: 'Record'),
       body: Column(children: [
-        // The period: previous / next, and month or the whole year.
+        // The period: previous / next, and month or the whole year, on a glass strip; the label slides when it changes.
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(children: [
-            IconButton(tooltip: 'Earlier', onPressed: s?.previous == null ? null : () => _go(s!.previous), icon: const Icon(Icons.chevron_left)),
-            Expanded(
-              child: Text(s?.label ?? '', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            ),
-            IconButton(tooltip: 'Later', onPressed: s?.next == null ? null : () => _go(s!.next), icon: const Icon(Icons.chevron_right)),
-            TextButton(
-              onPressed: s == null
-                  ? null
-                  : () => _go(s.isYear ? 'm=${monthKey(DateTime.now())}' : 'y=${(s.query.length >= 6 ? s.query.substring(2, 6) : '${DateTime.now().year}')}'),
-              child: Text(s?.isYear == true ? 'Month' : 'Year'),
-            ),
-          ]),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+          child: Glass(
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(children: [
+              IconButton(tooltip: 'Earlier', onPressed: s?.previous == null ? null : () => _go(s!.previous), icon: const Icon(Icons.chevron_left)),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: Duration(milliseconds: motionOn(context) ? 320 : 0),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: const Offset(0, .35), end: Offset.zero).animate(a), child: child),
+                  ),
+                  child: Text(
+                    s?.label ?? '',
+                    key: ValueKey(s?.label),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Tokens.hi),
+                  ),
+                ),
+              ),
+              IconButton(tooltip: 'Later', onPressed: s?.next == null ? null : () => _go(s!.next), icon: const Icon(Icons.chevron_right)),
+              TextButton(
+                onPressed: s == null
+                    ? null
+                    : () => _go(s.isYear ? 'm=${monthKey(DateTime.now())}' : 'y=${(s.query.length >= 6 ? s.query.substring(2, 6) : '${DateTime.now().year}')}'),
+                child: Text(s?.isYear == true ? 'Month' : 'Year'),
+              ),
+            ]),
+          ),
         ),
         Expanded(
           child: Loader<FinanceSummary>(
@@ -101,20 +119,20 @@ class _FinanceScreenState extends State<FinanceScreen> {
             },
             builder: (context, s, reload) => PageList(children: [
               TileRow(
-                StatTile(label: 'Collected', value: context.money(s.collected), color: Tokens.ok, note: _change(s.collectedChange)),
-                StatTile(label: 'Spent', value: context.money(s.spent), note: _change(s.spentChange)),
+                StatTile(label: 'Collected', amount: s.collected, color: Tokens.ok, note: _change(s.collectedChange)),
+                StatTile(label: 'Spent', amount: s.spent, note: _change(s.spentChange)),
               ),
               TileRow(
                 StatTile(
                   label: 'Profit',
-                  value: context.money(s.profit),
-                  color: s.profit < 0 ? Tokens.bad : Tokens.ink,
+                  amount: s.profit,
+                  color: s.profit < 0 ? Tokens.bad : Tokens.hi,
                   note: s.marginPercent == null ? null : '${s.marginPercent}% of what came in',
                 ),
-                StatTile(label: 'Balance', value: context.money(s.balance), note: '${s.payingClients} paying client${s.payingClients == 1 ? '' : 's'}'),
+                StatTile(label: 'Balance', amount: s.balance, color: Tokens.accent, note: '${s.payingClients} paying client${s.payingClients == 1 ? '' : 's'}'),
               ),
               if (s.attention.isNotEmpty)
-                SectionCard(title: 'Needs you', children: [
+                SectionCard(title: 'Needs you', edge: Tokens.warn, children: [
                   for (final a in s.attention)
                     AttentionTile(a, onTap: a.clientId == null ? null : () => _openClient(context, a.clientId!, reload)),
                 ]),
@@ -134,7 +152,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text('${r.what} ${until(r.endsAt)} · ${formatDay(r.endsAt)}'),
-                        trailing: r.lastPaid == null ? null : Text('last ${context.money(r.lastPaid!)}', style: const TextStyle(color: Tokens.muted)),
+                        trailing: r.lastPaid == null ? null : Text('last ${context.money(r.lastPaid!)}', style: TextStyle(color: Tokens.muted)),
                         onTap: () => _openClient(context, r.clientId, reload),
                       ),
                   ],
@@ -147,16 +165,25 @@ class _FinanceScreenState extends State<FinanceScreen> {
                 for (final l in s.lines)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      radius: 18,
-                      backgroundColor: l.isPayment ? Tokens.okBg : Tokens.badBg,
-                      foregroundColor: l.isPayment ? Tokens.ok : Tokens.bad,
-                      child: Icon(l.isPayment ? Icons.south_west : Icons.north_east, size: 18),
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: l.isPayment ? Tokens.okBg : Tokens.spend.withAlpha(0x24),
+                        border: Border.all(color: (l.isPayment ? Tokens.ok : Tokens.spend).withValues(alpha: .35)),
+                      ),
+                      child: Icon(l.isPayment ? Icons.south_west : Icons.north_east, size: 18, color: l.isPayment ? Tokens.ok : Tokens.spend),
                     ),
-                    title: Text(l.who, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    title: Text(l.who, style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.hi)),
                     subtitle: Text([formatDay(l.date), if (l.details.isNotEmpty) l.details, ?l.note].join(' · ')),
                     trailing: Text('${l.isPayment ? '+' : '-'}${context.money(l.amount)}',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: l.isPayment ? Tokens.ok : Tokens.ink)),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: l.isPayment ? Tokens.ok : Tokens.ink,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        )),
                     onTap: () => _open(l.isPayment ? PaymentFormScreen(paymentId: l.id, clientName: l.clientId == null ? null : l.who) : ExpenseFormScreen(expenseId: l.id)),
                   ),
               ]),
@@ -189,13 +216,10 @@ class _BudgetBar extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-        Text('${context.money(use.actual)} of ${context.money(use.planned)}', style: const TextStyle(color: Tokens.muted)),
+        Text('${context.money(use.actual)} of ${context.money(use.planned)}', style: TextStyle(color: Tokens.muted)),
       ]),
       const SizedBox(height: 6),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(99),
-        child: LinearProgressIndicator(value: (use.percent / 100).clamp(0, 1).toDouble(), minHeight: 10, color: color, backgroundColor: Tokens.noneBg),
-      ),
+      GlowBar(value: (use.percent / 100).clamp(0, 1).toDouble(), height: 10, color: color),
       const SizedBox(height: 4),
       Text(
         use.over ? '${context.money(-use.left)} over' : goodWhenFull ? '${context.money(use.left)} to go' : '${context.money(use.left)} left',
@@ -213,41 +237,54 @@ class _Trend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final most = months.fold<double>(1, (m, t) => [m, t.collected, t.spent].reduce((a, b) => a > b ? a : b));
+    final n = months.length;
     return Column(children: [
-      SizedBox(
-        height: 120,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          for (final t in months)
-            Expanded(
-              child: Tooltip(
-                message: '${monthLabel(t.month)}: in ${context.money(t.collected)}, out ${context.money(t.spent)}',
-                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Expanded(child: _bar(t.collected / most, Tokens.data)),
-                  const SizedBox(width: 1),
-                  Expanded(child: _bar(t.spent / most, Tokens.line)),
-                  const SizedBox(width: 3),
-                ]),
+      // The bars grow up from the axis, month after month.
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: motionOn(context) ? const Duration(milliseconds: 1500) : Duration.zero,
+        builder: (context, t, _) => SizedBox(
+          height: 120,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (var i = 0; i < n; i++)
+              Expanded(
+                child: Tooltip(
+                  message: '${monthLabel(months[i].month)}: in ${context.money(months[i].collected)}, out ${context.money(months[i].spent)}',
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(child: _bar(months[i].collected / most * _grow(t, i, n), Tokens.data, last: i == n - 1)),
+                    const SizedBox(width: 1),
+                    Expanded(child: _bar(months[i].spent / most * _grow(t, i, n), Tokens.spend, last: i == n - 1)),
+                    const SizedBox(width: 3),
+                  ]),
+                ),
               ),
-            ),
-        ]),
+          ]),
+        ),
       ),
       const SizedBox(height: 4),
       Row(children: [
         for (final t in months)
-          Expanded(child: Text(monthLabel(t.month).substring(0, 1), textAlign: TextAlign.center, style: const TextStyle(color: Tokens.muted, fontSize: 11))),
+          Expanded(child: Text(monthLabel(t.month).substring(0, 1), textAlign: TextAlign.center, style: TextStyle(color: Tokens.muted, fontSize: 11))),
       ]),
       const SizedBox(height: 8),
-      const Row(children: [
+      Row(children: [
         _Key(Tokens.data, 'In'),
         SizedBox(width: 14),
-        _Key(Tokens.line, 'Out'),
+        _Key(Tokens.spend, 'Out'),
       ]),
     ]);
   }
 
-  Widget _bar(double share, Color color) => Container(
+  static double _grow(double t, int i, int n) => Tokens.ease.transform((t * 1.7 - i / n * .7).clamp(0.0, 1.0));
+
+  /// One month's bar; the latest month's glows.
+  Widget _bar(double share, Color color, {bool last = false}) => Container(
         height: share <= 0 ? 2 : 2 + 118 * share.clamp(0, 1),
-        decoration: BoxDecoration(color: color, borderRadius: const BorderRadius.vertical(top: Radius.circular(3))),
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color, color.withValues(alpha: last ? .7 : .45)]),
+          boxShadow: last ? [BoxShadow(color: color.withValues(alpha: .6), blurRadius: 10, spreadRadius: -3)] : null,
+        ),
       );
 }
 
@@ -260,7 +297,7 @@ class _Key extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
         const SizedBox(width: 5),
-        Text(label, style: const TextStyle(color: Tokens.muted, fontSize: 12.5)),
+        Text(label, style: TextStyle(color: Tokens.muted, fontSize: 12.5)),
       ]);
 }
 
@@ -282,10 +319,7 @@ class _ShareCard extends StatelessWidget {
               Text(context.money(r.amount), style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 4),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(value: total == 0 ? 0 : r.amount / total, minHeight: 6, color: Tokens.data, backgroundColor: Tokens.noneBg),
-            ),
+            GlowBar(value: total == 0 ? 0 : r.amount / total, height: 6, delay: .06 * rows.indexOf(r)),
           ]),
         ),
     ]);

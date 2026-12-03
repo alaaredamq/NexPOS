@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/console.dart';
+import '../widgets/fx.dart';
 import 'client_form.dart';
 import 'client_screen.dart';
 
@@ -52,8 +54,8 @@ class _ClientsScreenState extends State<ClientsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Clients')),
-      floatingActionButton: FloatingActionButton.extended(heroTag: 'new-client', onPressed: _create, icon: const Icon(Icons.add), label: const Text('New client')),
+      appBar: const ConsoleAppBar(title: 'Clients'),
+      floatingActionButton: GlowFab(onPressed: _create, icon: Icons.add, label: 'New client'),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -119,12 +121,16 @@ class _ClientsScreenState extends State<ClientsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     itemCount: rows.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) => ClientCard(
-                      rows[i],
-                      onTap: () async {
-                        await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientScreen(clientId: rows[i].id)));
-                        await reload();
-                      },
+                    itemBuilder: (context, i) => Rise(
+                      index: i,
+                      sideways: true,
+                      child: ClientCard(
+                        rows[i],
+                        onTap: () async {
+                          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientScreen(clientId: rows[i].id)));
+                          await reload();
+                        },
+                      ),
                     ),
                   ),
           ),
@@ -147,40 +153,48 @@ class ClientCard extends StatelessWidget {
       row.type == ClientType.online ? (row.branches == 1 ? '1 branch' : '${row.branches} branches') : row.type.label,
       ?row.phone,
     ].join(' · ');
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+    final attention = row.tags.contains('attention');
+    return Glass(
+      onTap: onTap,
+      radius: 18,
+      edge: attention ? Tokens.warn : null,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(children: [
+        Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Expanded(
-                child: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                child: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Tokens.hi)),
               ),
               if (!row.isActive) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Pill('inactive')),
-              if (row.tags.contains('attention')) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Icon(Icons.error, size: 18, color: Tokens.warn)),
+              if (attention)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: 6),
+                  child: Icon(Icons.error, size: 18, color: Tokens.warn, shadows: [Shadow(color: Tokens.warn, blurRadius: 8)]),
+                ),
               posOnly ? const Pill('POS only') : Pill(label, tone: tone, dot: true),
             ]),
             const SizedBox(height: 4),
-            Text(sub, style: const TextStyle(color: Tokens.muted, fontSize: 13.5)),
-            if (!posOnly && row.planNote.isNotEmpty) Text('Online ${row.planNote}', style: const TextStyle(color: Tokens.muted, fontSize: 13)),
+            Text(sub, style: TextStyle(color: Tokens.muted, fontSize: 13.5)),
+            if (!posOnly && row.planNote.isNotEmpty) Text('Online ${row.planNote}', style: TextStyle(color: Tokens.muted, fontSize: 13)),
             if (row.type == ClientType.online) ...[
-              const SizedBox(height: 10),
-              PulseStrip(row.pulse, height: 16),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
+              PulseStrip(row.pulse, height: 18),
+              const SizedBox(height: 4),
               Text(
                 [
                   'Last contact: ${row.seen}',
                   if (row.products != null) '${row.products} products',
                   if (row.orders != null) '${row.orders} orders',
                 ].join(' · '),
-                style: const TextStyle(color: Tokens.muted, fontSize: 12.5),
+                style: TextStyle(color: Tokens.ink2, fontSize: 12.5),
               ),
             ],
           ]),
         ),
-      ),
+        const SizedBox(width: 4),
+        Icon(Icons.chevron_right, color: Tokens.muted, size: 20),
+      ]),
     );
   }
 }

@@ -16,7 +16,7 @@ pages, so a rule changed in the cloud applies to both.
 | | Branch page: connection, last contact, 24-hour strip, the shop PC's licence, data held, recent syncs | New connection link (copy or WhatsApp), re-send everything, disconnect, disable, rename / Machine ID, remove |
 | **Finance** | A month or a year: collected, spent, profit, balance, budget bars, 12-month trend, renewals due, money by purpose / payer / category, every line | Record a payment (several purposes at once) or an expense; tap a line to correct or delete it; set the monthly budget |
 | **Licences** | Every POS licence key (in force, needs you, not linked, all); search | **Issue a key** (signed on the server with the passphrase, optional payment), record a key issued elsewhere, link to a client, note, renew, copy or WhatsApp the key |
-| **More** | Who is signed in, the devices signed in to your admin account | Sign a lost phone out, open the portal in the browser, sign out |
+| **More** | Who is signed in, the devices signed in to your admin account | Light or dark (Appearance: System, Light, Dark), sign a lost phone out, open the portal in the browser, sign out |
 
 Links, keys and passwords the cloud shows only once open in a sheet with **Copy** and **WhatsApp**.
 
@@ -33,7 +33,24 @@ Links, keys and passwords the cloud shows only once open in a sheet with **Copy*
 - The online **menu editor** opens in the browser (it needs the portal's sign-in there).
 
 Layout: `lib/api` (the API client and its models), `lib/state/session.dart` (sign-in), `lib/screens`, `lib/widgets/common.dart`
-(cards, pills, the loader, confirm, the "shown once" sheet), `lib/theme.dart` (the portal's colours).
+(cards, pills, the loader, confirm, the "shown once" sheet), `lib/theme.dart` (the console's dark colours).
+
+It looks like the provider console (`/console`): `lib/widgets/console.dart` has its pieces (glass cards, the HUD line and
+gradient titles, the floating tab bar, the gradient button) and `lib/widgets/fx.dart` its motion (the space background, the
+cloud logo whose eyes blink and follow your finger, cards rising in, numbers counting up). Never-ending motion is off when the
+phone asks for less motion and under `flutter test`, so `pumpAndSettle` still settles.
+
+Each launch opens like the console (`lib/widgets/opening.dart`, after `cloud-console/src/Intro.tsx`): the cloud draws itself,
+blinks, winks, becomes a window onto the app and the camera flies in through it (about 4.5 s; a tap skips ahead). Android's own
+launch screen is only the page colour, so it runs straight into it.
+
+Light and dark are the console's two palettes (`Palette.dark` / `Palette.light` in `lib/theme.dart`); `Tokens` hands out the one in
+use, so read colours from `Tokens` when building or painting and never keep them in a `const`. The choice (System by default) is
+kept on the phone (`lib/state/appearance.dart`); `lib/widgets/theme_switch.dart` carries out a change: the new theme spreads in a
+circle from where you tapped, and every widget rebuilds and repaints with the new colours. The sun/moon button on the sign-in
+screen and More → Appearance change it.
+
+The console's type is bundled in `assets/fonts`: Geist for all text, Geist Mono for the small capitals and licence keys (SIL Open Font License, `OFL.txt` there).
 
 ## Run and build
 

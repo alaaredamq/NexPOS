@@ -172,7 +172,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? 'Payment' : 'Record a payment'),
-        actions: [if (_editing) IconButton(tooltip: 'Delete', onPressed: _delete, icon: const Icon(Icons.delete_outline, color: Tokens.bad))],
+        actions: [if (_editing) IconButton(tooltip: 'Delete', onPressed: _delete, icon: Icon(Icons.delete_outline, color: Tokens.bad))],
       ),
       body: o == null
           ? Center(child: _loadError == null ? const CircularProgressIndicator() : Text('$_loadError'))
@@ -205,7 +205,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                 Expanded(child: DayField(label: 'Received on', value: _date, onChanged: (d) => setState(() => _date = d))),
               ]),
               const SizedBox(height: 16),
-              const Text('For (tick all it covers)', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+              Text('For (tick all it covers)', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final p in {...o.purposes, ..._purposes})
@@ -216,7 +216,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                   ),
               ]),
               const SizedBox(height: 16),
-              const Text('Paid by', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+              Text('Paid by', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final m in {...o.methods, _method})
@@ -231,7 +231,7 @@ class _PaymentFormScreenState extends State<PaymentFormScreen> {
                 minLines: 1,
                 decoration: const InputDecoration(labelText: 'Note (optional)', hintText: 'For several things, the split: licence 300, Online 120...'),
               ),
-              if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
+              if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
               const SizedBox(height: 20),
               FilledButton(onPressed: _busy ? null : _save, child: Text(_editing ? 'Save payment' : 'Record payment')),
             ]),
@@ -331,7 +331,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? 'Expense' : 'Record an expense'),
-        actions: [if (_editing) IconButton(tooltip: 'Delete', onPressed: _delete, icon: const Icon(Icons.delete_outline, color: Tokens.bad))],
+        actions: [if (_editing) IconButton(tooltip: 'Delete', onPressed: _delete, icon: Icon(Icons.delete_outline, color: Tokens.bad))],
       ),
       body: o == null
           ? Center(child: _loadError == null ? const CircularProgressIndicator() : Text('$_loadError'))
@@ -348,7 +348,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
                 Expanded(child: DayField(label: 'Paid on', value: _date, onChanged: (d) => setState(() => _date = d))),
               ]),
               const SizedBox(height: 16),
-              const Text('Spent on', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+              Text('Spent on', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final c in o.expenseCategories)
@@ -360,7 +360,7 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
               TextField(controller: _payee, decoration: const InputDecoration(labelText: 'Paid to (optional)')),
               const SizedBox(height: 12),
               TextField(controller: _note, maxLines: 3, minLines: 1, decoration: const InputDecoration(labelText: 'Note (optional)')),
-              if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
+              if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
               const SizedBox(height: 20),
               FilledButton(onPressed: _busy ? null : _save, child: Text(_editing ? 'Save expense' : 'Record expense')),
             ]),

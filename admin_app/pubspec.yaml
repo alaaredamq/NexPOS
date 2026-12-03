@@ -1,7 +1,7 @@
 name: coduo_admin
 description: "Coduo Admin: see and manage every client, branch, licence and payment from your phone"
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.1.0+2
 
 environment:
   sdk: ^3.13.7
@@ -29,3 +29,23 @@ flutter:
   assets:
     - assets/brand/coduo-cloud-logo-for-dark.png
     - assets/brand/coduo-cloud-mark.png
+
+  # The console's type: Geist for everything, Geist Mono for the small capitals (HUD, card headings). SIL Open Font License,
+  # see assets/fonts/OFL.txt. Static weights from Google Fonts, so FontWeight picks the right file.
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-Regular.ttf
+        - asset: assets/fonts/GeistMono-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600

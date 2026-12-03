@@ -58,8 +58,8 @@ class LoginsCard extends StatelessWidget {
             onTap: () => Navigator.pop(context, 'toggle'),
           ),
           ListTile(
-            leading: const Icon(Icons.delete_outline, color: Tokens.bad),
-            title: const Text('Remove', style: TextStyle(color: Tokens.bad)),
+            leading: Icon(Icons.delete_outline, color: Tokens.bad),
+            title: Text('Remove', style: TextStyle(color: Tokens.bad)),
             onTap: () => Navigator.pop(context, 'remove'),
           ),
         ]),
@@ -201,7 +201,7 @@ class _AddLoginScreenState extends State<AddLoginScreen> {
         const SizedBox(height: 12),
         TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name (shown in the app, optional)')),
         const SizedBox(height: 16),
-        const Text('What can they do?', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
+        Text('What can they do?', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
         RadioGroup<String>(
           groupValue: _role,
           onChanged: (r) => setState(() => _role = r!),
@@ -216,7 +216,7 @@ class _AddLoginScreenState extends State<AddLoginScreen> {
           autocorrect: false,
           decoration: const InputDecoration(labelText: 'Password (optional)', helperText: 'Leave empty to make a strong one. At least 8 characters.'),
         ),
-        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
+        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600))],
         const SizedBox(height: 20),
         FilledButton(onPressed: _busy ? null : _save, child: const Text('Add phone login')),
       ]),

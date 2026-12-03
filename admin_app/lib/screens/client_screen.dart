@@ -135,7 +135,7 @@ class _ClientScreenState extends State<ClientScreen> {
                 if (c.type == ClientType.online) const PopupMenuItem(value: 'online-off', child: Text('Make POS only (no Online)')),
                 if (c.type == ClientType.menu) const PopupMenuItem(value: 'add-pos', child: Text('They bought the POS')),
                 PopupMenuItem(value: 'active', child: Text(c.isActive ? 'Deactivate client' : 'Reactivate client')),
-                const PopupMenuItem(value: 'remove', child: Text('Remove client', style: TextStyle(color: Tokens.bad))),
+                PopupMenuItem(value: 'remove', child: Text('Remove client', style: TextStyle(color: Tokens.bad))),
               ],
             );
           }),
@@ -194,8 +194,8 @@ class _Header extends StatelessWidget {
         if (!c.isActive) const Pill('inactive', tone: Tone.bad),
       ]),
       const SizedBox(height: 8),
-      Text(contact.isEmpty ? 'No contact details' : contact, style: const TextStyle(color: Tokens.muted)),
-      if ((c.notes ?? '').trim().isNotEmpty) ...[const SizedBox(height: 4), Text(c.notes!, style: const TextStyle(color: Tokens.ink2))],
+      Text(contact.isEmpty ? 'No contact details' : contact, style: TextStyle(color: Tokens.muted)),
+      if ((c.notes ?? '').trim().isNotEmpty) ...[const SizedBox(height: 4), Text(c.notes!, style: TextStyle(color: Tokens.ink2))],
       if (c.phone != null && c.phone!.trim().isNotEmpty) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
@@ -282,7 +282,7 @@ class _OnlineCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 10),
-        const Text('Add time', style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.ink2, fontSize: 13)),
+        Text('Add time', style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.ink2, fontSize: 13)),
         const SizedBox(height: 6),
         Row(children: [
           for (final m in const [1, 3, 6, 12]) ...[
@@ -353,11 +353,11 @@ class _BranchesCard extends StatelessWidget {
                   Expanded(child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700))),
                   if (s.isDisabled) const Padding(padding: EdgeInsetsDirectional.only(end: 6), child: Pill('disabled', tone: Tone.bad)),
                   Pill(s.connectionLabel, tone: connectionTone(s.connection)),
-                  const Icon(Icons.chevron_right, color: Tokens.muted),
+                  Icon(Icons.chevron_right, color: Tokens.muted),
                 ]),
                 const SizedBox(height: 2),
                 Text([s.lastSeenAt == null ? 'Never in contact' : 'Last contact ${ago(s.lastSeenAt)}', ?s.machineId].join(' · '),
-                    style: const TextStyle(color: Tokens.muted, fontSize: 13)),
+                    style: TextStyle(color: Tokens.muted, fontSize: 13)),
                 const SizedBox(height: 6),
                 PulseStrip(s.pulse, height: 14),
               ]),
@@ -504,7 +504,7 @@ class _Figure extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        Text(label, style: const TextStyle(color: Tokens.muted, fontSize: 12.5)),
+        Text(label, style: TextStyle(color: Tokens.muted, fontSize: 12.5)),
       ]);
 }
 
@@ -530,7 +530,7 @@ class _HistoryCardState extends State<_HistoryCard> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: 92, child: Text(formatDay(e.at), style: const TextStyle(color: Tokens.muted, fontSize: 12.5))),
+              SizedBox(width: 92, child: Text(formatDay(e.at), style: TextStyle(color: Tokens.muted, fontSize: 12.5))),
               Expanded(child: Text(e.text, style: const TextStyle(fontSize: 13.5))),
             ]),
           ),

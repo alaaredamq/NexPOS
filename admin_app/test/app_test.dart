@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'package:coduo_admin/main.dart';
+import 'package:coduo_admin/state/appearance.dart';
 import 'package:coduo_admin/state/session.dart';
+import 'package:coduo_admin/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,7 +47,7 @@ void main() {
     expect(find.text('The username or password is not right.'), findsOneWidget);
 
     await signIn(tester);
-    expect(find.text('Needs you'), findsOneWidget);
+    expect(find.text('NEEDS YOU'), findsOneWidget); // card headings are in capitals, like the console's
     expect(find.text('Collected this month'), findsOneWidget);
     expect(await session.store.read('admin_token'), 'nxa_test');
   });
@@ -68,9 +70,9 @@ void main() {
 
     await tester.tap(find.text('Cedar Bakery'));
     await tester.pumpAndSettle();
-    expect(find.text('Online subscription'), findsWidgets);
+    expect(find.text('ONLINE SUBSCRIPTION'), findsWidgets);
     expect(find.text('+12 mo'), findsOneWidget);
-    for (final section in ['Branches', 'POS licences', 'Payments', 'Phone logins', 'History']) {
+    for (final section in ['BRANCHES', 'POS LICENCES', 'PAYMENTS', 'PHONE LOGINS', 'HISTORY']) {
       await tester.scrollUntilVisible(find.text(section), 200, scrollable: page);
       expect(find.text(section), findsOneWidget, reason: section);
     }
@@ -202,6 +204,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('You were signed out. Sign in again.'), findsOneWidget);
     expect(await session.store.read('admin_token'), isNull);
+  });
+
+  testWidgets('Light under More turns the whole app light, keeps the page, and is kept on the phone', (tester) async {
+    final store = MemoryTokenStore();
+    final appearance = Appearance(store: store);
+    addTearDown(() => Tokens.use(Palette.dark));
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(AdminApp(session: session, appearance: appearance));
+    await tester.pumpAndSettle();
+    await signIn(tester);
+    await tester.tap(find.text('More').last);
+    await tester.pumpAndSettle();
+    expect(Tokens.isLight, isFalse);
+
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(Tokens.isLight, isTrue);
+    expect(Theme.of(tester.element(find.text('APPEARANCE'))).brightness, Brightness.light);
+    expect(find.text('Kept on this phone.'), findsOneWidget); // still on More: the change did not restart the app
+    expect(await store.read('appearance'), 'light');
+
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(Tokens.isLight, isFalse);
+    expect(await store.read('appearance'), 'dark');
   });
 }
 

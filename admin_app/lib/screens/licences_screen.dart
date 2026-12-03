@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../api/models.dart';
 import '../widgets/common.dart';
+import '../widgets/console.dart';
+import '../widgets/fx.dart';
 import 'licence_screens.dart';
 
 /// Every POS licence key the cloud knows about, like the portal's Licences page.
@@ -50,8 +52,8 @@ class _LicencesScreenState extends State<LicencesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Licences')),
-      floatingActionButton: FloatingActionButton.extended(heroTag: 'add-key', onPressed: _add, icon: const Icon(Icons.add), label: const Text('Key')),
+      appBar: const ConsoleAppBar(title: 'Licences'),
+      floatingActionButton: GlowFab(onPressed: _add, icon: Icons.add, label: 'Key'),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -93,9 +95,12 @@ class _LicencesScreenState extends State<LicencesScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     itemCount: list.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, i) => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    itemBuilder: (context, i) => Rise(
+                      index: i,
+                      sideways: true,
+                      child: Glass(
+                        radius: 18,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         child: LicenceTile(list[i], showClient: true, onTap: () async {
                           await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => LicenceScreen(licenceId: list[i].id)));
                           await reload();
