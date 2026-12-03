@@ -1,4 +1,4 @@
-using Application.Services.Products.Cutout;
+using Imaging.BackgroundRemoval;
 using Xunit;
 
 namespace Tests.Services;

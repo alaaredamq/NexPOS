@@ -1,5 +1,5 @@
 using Application.Services.Products;
-using Application.Services.Products.Cutout;
+using Imaging.BackgroundRemoval;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Web.Api.Infrastructure;
