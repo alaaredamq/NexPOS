@@ -14,6 +14,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sync;
+using Xunit;
 
 namespace Cloud.Tests.Support;
 
@@ -21,6 +22,30 @@ public sealed class TestClock : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = new(2026, 11, 5, 12, 0, 0, TimeSpan.Zero);
     public override DateTimeOffset GetUtcNow() => Now;
+}
+
+/// <summary>Keeps the emails the cloud sends. <see cref="Fail"/> makes the next ones throw, as a mail server that refuses would.</summary>
+public sealed class TestMailbox : IMailSender
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<OutgoingMail> _sent = new();
+    private readonly SemaphoreSlim _arrived = new(0);
+    public string? Fail { get; set; }
+    public IReadOnlyList<OutgoingMail> Sent => _sent.ToList();
+
+    public Task SendAsync(OutgoingMail mail, CancellationToken cancel = default)
+    {
+        if (Fail is not null) throw new System.Net.Mail.SmtpException(Fail);
+        _sent.Enqueue(mail);
+        _arrived.Release();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Waits for the next email (they are sent in the background) and returns it.</summary>
+    public async Task<OutgoingMail> NextAsync(int seconds = 5)
+    {
+        Assert.True(await _arrived.WaitAsync(TimeSpan.FromSeconds(seconds)), "No email was sent.");
+        return _sent.Last();
+    }
 }
 
 /// <summary>The cloud app on an in-memory test server, with its own data folder and a clock the test controls.</summary>
@@ -57,8 +82,19 @@ public sealed class CloudFactory : WebApplicationFactory<Program>
         builder.UseSetting("Cloud:DataRoot", DataRoot);
         builder.UseSetting("Cloud:AdminUser", AdminUser);
         builder.UseSetting("Cloud:AdminPassword", AdminPassword);
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        foreach (var (key, value) in Settings) builder.UseSetting(key, value);
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IMailSender>(Mailbox);
+        });
     }
+
+    /// <summary>More settings for this test's cloud (e.g. "Cloud:Mail:Host"). Fill before the first request.</summary>
+    public Dictionary<string, string?> Settings { get; } = new();
+
+    /// <summary>Every email the cloud under test sent; nothing ever reaches a real mail server.</summary>
+    public TestMailbox Mailbox { get; } = new();
 
     public MirrorStore Mirrors => Services.GetRequiredService<MirrorStore>();
 

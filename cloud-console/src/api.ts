@@ -168,6 +168,13 @@ export interface MenuImportResult {
   currency: string; sections: string[]; orderTypes: { id: number; name: string }[]; items: MenuImportItem[]
 }
 
+/** A shop that sent the demo slip on the landing page. */
+export interface DemoRequest {
+  id: number; name?: string | null; phone: string; business: string; plan?: string | null
+  phoneLink?: string | null; whatsAppLink?: string | null; createdAtUtc: string; seenAtUtc?: string | null; doneAtUtc?: string | null
+}
+export interface DemoRequests { unseen: number; latestId: number; email: { on: boolean; to: string[] }; items: DemoRequest[] }
+
 /** A file the API hands out behind the token: fetched, then given to the browser as a download. */
 async function download(path: string, fallbackName: string) {
   const res = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + (auth.token ?? '') } })
@@ -252,6 +259,14 @@ export const api = {
   importLicences: (csv: string) => send<{ added: number; alreadyKnown: number; linked: number; problems: string[] }>('POST', '/licenses/import', undefined, undefined, { body: csv, type: 'text/csv' }),
   linkLicence: (id: number, clientId: number | null, note?: string | null) => put<Licence>(`/licenses/${id}`, { clientId, note: note ?? null }),
   deleteLicence: (id: number) => del(`/licenses/${id}`),
+
+  demoRequests: (show: 'open' | 'done' | 'all' = 'open') => get<DemoRequests>('/demo-requests', { show }),
+  /** Clears the rail badge: every request counts as seen. */
+  seeDemoRequests: () => post<{ seen: number }>('/demo-requests/seen'),
+  setDemoDone: (id: number, done: boolean) => put<DemoRequest>(`/demo-requests/${id}`, { done }),
+  deleteDemoRequest: (id: number) => del(`/demo-requests/${id}`),
+  /** Sends a sample alert now; fails with the mail server's own words when the settings are wrong. */
+  sendDemoTestEmail: () => post<{ sentTo: string[] }>('/demo-requests/test-email'),
 
   menus: () => get<MenuRow[]>('/menus'),
   menuTemplate: (clientId: number) => download(`/clients/${clientId}/menu/template`, 'menu-items.xlsx'),

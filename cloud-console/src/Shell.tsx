@@ -8,11 +8,12 @@ import { api, auth } from './api'
 import { setCurrency } from './format'
 import { Background, CloudMark, EASE, GateProvider, ThemeToggle, reducedMotion, useGlassLight } from './fx'
 import { Intro } from './Intro'
-import { Icon } from './ui'
+import { Icon, useToast } from './ui'
 
 const NAV = [
   { to: '/', label: 'Clients', icon: 'store', end: true },
   { to: '/menus', label: 'Online menus', icon: 'book' },
+  { to: '/demos', label: 'Demo requests', icon: 'bell' },
   { to: '/licences', label: 'Licences', icon: 'key' },
   { to: '/finance', label: 'Finance', icon: 'chart' },
   { to: '/new', label: 'New client', icon: 'plus' },
@@ -39,14 +40,15 @@ export function Shell() {
   // A new page starts at the top, after the old one has faded out.
   useEffect(() => { const t = setTimeout(() => window.scrollTo({ top: 0 }), 200); return () => clearTimeout(t) }, [location.pathname])
   const title = pageTitle(location.pathname)
-  useEffect(() => { document.title = title + ' · Coduo Cloud' }, [title])
+  const unseen = useDemoAlerts()
+  useEffect(() => { document.title = (unseen > 0 ? `(${unseen}) ` : '') + title + ' · Coduo Cloud' }, [title, unseen])
 
   return (
     <>
       <Background />
       {intro && <Intro shell={shell} onOpen={() => setGo(true)} onDone={() => setIntro(false)} />}
       <div className="shell" ref={shell}>
-        <Rail username={me.data?.username ?? ''} />
+        <Rail username={me.data?.username ?? ''} badges={{ '/demos': unseen }} />
         <main id="main">
           <div className="hud" aria-hidden="true">
             <span className="live"><i />Provider console</span>
@@ -97,7 +99,36 @@ function useNewVersion(path: string) {
   }, [path])
 }
 
+/** Asks the cloud for demo requests every 30 s, even while the tab is in the background. When a new one arrives it says so in a
+ *  toast and, if the browser allows it (the Demo requests page asks), in a desktop notification. Returns how many no one has opened. */
+function useDemoAlerts() {
+  const toast = useToast()
+  const navigate = useNavigate()
+  const demos = useQuery({ queryKey: ['demos', 'open'], queryFn: () => api.demoRequests('open'), refetchInterval: 30_000, refetchIntervalInBackground: true })
+  const known = useRef<number | null>(null)
+  const latest = demos.data?.latestId
+  useEffect(() => {
+    if (latest === undefined || !demos.data) return
+    const before = known.current
+    known.current = latest
+    if (before === null || latest <= before) return // the first answer, or nothing new
+    const fresh = demos.data.items.filter((d) => d.id > before && !d.seenAtUtc)
+    if (fresh.length === 0) return
+    const first = fresh[0]
+    const text = fresh.length === 1 ? `New demo request: ${first.name ? first.name + ', ' : ''}${first.business}` : `${fresh.length} new demo requests`
+    toast(text)
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        const n = new Notification('Demo request', { body: fresh.length === 1 ? `${first.business}\n${first.phone}` : text, tag: 'coduo-demo', icon: '/cloud-icon.svg' })
+        n.onclick = () => { window.focus(); navigate('/demos'); n.close() }
+      } catch { /* some browsers only notify from a service worker */ }
+    }
+  }, [latest]) // eslint-disable-line react-hooks/exhaustive-deps
+  return demos.data?.unseen ?? 0
+}
+
 function pageTitle(path: string) {
+  if (path.startsWith('/demos')) return 'Demo requests'
   if (path.startsWith('/menus')) return 'Online menus'
   if (path.startsWith('/licences')) return 'Licences'
   if (path.startsWith('/finance')) return 'Finance'
@@ -107,7 +138,7 @@ function pageTitle(path: string) {
   return 'Clients'
 }
 
-function Rail({ username }: { username: string }) {
+function Rail({ username, badges }: { username: string; badges: Record<string, number> }) {
   const [hover, setHover] = useState<string | null>(null)
   const location = useLocation()
   const navigate = useNavigate()
@@ -132,6 +163,7 @@ function Rail({ username }: { username: string }) {
             aria-current={activeTo === n.to ? 'page' : undefined}>
             {glowAt === n.to && <motion.span layoutId="nav-glow" className="nav-glow on" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
             <Icon id={n.icon} /><span className="t">{n.label}</span>
+            {(badges[n.to] ?? 0) > 0 && <span className="nav-badge" aria-label={`${badges[n.to]} new`}>{badges[n.to]}</span>}
           </NavLink>
         ))}
       </nav>

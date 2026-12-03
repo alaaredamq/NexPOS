@@ -69,6 +69,7 @@ public static partial class AdminEndpoints
         MapFinance(g);
         MapLicenses(g);
         MapMenus(g);
+        MapDemoRequests(app, g);
     }
 
     // ---- replies ----

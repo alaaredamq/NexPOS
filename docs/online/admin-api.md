@@ -235,3 +235,38 @@ row adds an item (Name and Price needed). A section not on the menu is made. An 
 says so). A row with a problem is left out; the others go in, in one transaction. A client with no menu gets one on the first apply.
 Applying writes a line on the client's history. Errors: `bad_file` (400) when the file cannot be read, has no Name column, names an
 order type the menu does not have, or there are no rows.
+
+## Demo requests (the landing page's slip)
+
+The slip at the bottom of the landing page posts to `POST /api/demo-requests` (outside `/api/admin/v1`, no sign-in). Body (JSON, or
+a plain form post when scripting is off): `business` (what they sell and where, needed, up to 300), `phone` (needed, phone shape),
+`name` (optional, up to 80), `plan` (`Basic`, `Pro` or `Online`, from the coupon they tore; anything else is dropped), `website` (a
+hidden field: when filled the answer is still 201 and nothing is kept). Answers 201 `{ ok: true }`; a form post is sent back to
+`/?demo=sent#contact` or `/?demo=failed#contact`. Errors: `business_required`, `phone_required`, `bad_phone` (400), `rate_limited`
+(429, after 6 slips from one address in 10 minutes).
+
+| Call | What it does |
+|---|---|
+| `GET /demo-requests` | `?show=open` (default: not done), `done` or `all`. Answers `unseen` (no one has opened them, whatever `show` says), `latestId` (the newest request's id, so a poller can tell when one arrives) and `items`, newest first, at most 500: `id`, `name`, `phone`, `business`, `plan`, `phoneLink` (tel:), `whatsAppLink` (wa.me with a greeting filled in), `createdAtUtc`, `seenAtUtc`, `doneAtUtc`. |
+| `POST /demo-requests/seen` | Marks every request seen (`{ seen: n }`). The console calls it when its Demo requests page opens, which clears the rail badge. |
+| `PUT /demo-requests/{id}` | Body `{ done: true \| false }`: handled (called back, demo given), or open again. Answers the request. |
+| `DELETE /demo-requests/{id}` | Deletes it for good (204). |
+| `POST /demo-requests/test-email` | Sends a sample alert now (`{ sentTo: [...] }`). `email_off` (409) while email is not set up; `email_failed` (502) with the mail server's own words when it refuses. |
+
+The console polls `GET /demo-requests` every 30 seconds, even in a background tab: the rail shows the `unseen` count, the tab title
+starts with it, and a new request brings a toast and, once the provider allows it on the Demo requests page, a desktop notification.
+With no console open, email covers it; `GET /demo-requests` also answers `email` (`on`, `to`).
+
+**Email alerts.** Each new request is emailed once both settings below are in the server's `cloud.settings.json` (site root; the
+publish never overwrites it). The email is plain text: name, what they sell, phone, plan, the time in the provider's zone, WhatsApp and
+call links, and a link to `/console/demos` when `PublicUrl` is set.
+
+```json
+"Mail": { "Host": "smtp.gmail.com", "Port": 587, "UseSsl": true, "UserName": "you@gmail.com", "Password": "app password", "From": "", "FromName": "Coduo POS" },
+"DemoAlertEmails": "you@gmail.com, partner@example.com"
+```
+
+Use port 587 (STARTTLS); port 465 does not work with the .NET mail client. A Gmail account needs 2-step verification and an app
+password (Google account, Security, App passwords), not the account password. `From` defaults to `UserName`. The visitor never waits
+for the mail: it is queued and sent in the background, and a failure is only logged (the request is on the console either way).
+Restart the site after changing the file, then press "Send a test email" on the console's Demo requests page.

@@ -7,6 +7,16 @@
     "DataRoot": "data",
     "ControlConnectionString": "",
     "CurrencySymbol": "$",
-    "LicenseSigningKeyPath": ""
+    "LicenseSigningKeyPath": "",
+    "Mail": {
+      "Host": "smtp.gmail.com",
+      "Port": 587,
+      "UseSsl": true,
+      "UserName": "you@gmail.com",
+      "Password": "REPLACE-with-the-account's-app-password",
+      "From": "",
+      "FromName": "Coduo POS"
+    },
+    "DemoAlertEmails": "you@gmail.com"
   }
 }

@@ -40,6 +40,7 @@ public class ControlDbContext : DbContext
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<FinanceBudget> FinanceBudgets => Set<FinanceBudget>();
     public DbSet<License> Licenses => Set<License>();
+    public DbSet<DemoRequest> DemoRequests => Set<DemoRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -189,6 +190,17 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Adjust).HasMaxLength(10).HasDefaultValue(MenuPriceAdjust.None);
             e.Property(x => x.AdjustValue).HasPrecision(18, 4);
             e.HasIndex(x => new { x.MenuId, x.SortOrder });
+        });
+
+        b.Entity<DemoRequest>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.SeenAt);
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Phone).HasMaxLength(30);
+            e.Property(x => x.Business).HasMaxLength(300);
+            e.Property(x => x.Plan).HasMaxLength(20);
         });
 
         b.Entity<MenuOrder>(e =>

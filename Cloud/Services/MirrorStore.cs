@@ -41,6 +41,30 @@ public sealed class CloudOptions
     /// each issue and never stored, so the server's files alone cannot make a key. Keep the file outside the site folder.
     /// </summary>
     public string LicenseSigningKeyPath { get; set; } = "";
+    /// <summary>The mail account the cloud sends from (an SMTP server). Empty Host turns every email off.</summary>
+    public MailSettings Mail { get; set; } = new();
+    /// <summary>Who gets an email when a shop sends the demo slip on the landing page: addresses separated by commas. Empty: no email.</summary>
+    public string DemoAlertEmails { get; set; } = "";
+}
+
+/// <summary>
+/// An SMTP account (Gmail with an app password, the host's own mail, Zoho, Brevo...). Port 587 with STARTTLS is what works:
+/// the .NET mail client cannot do port 465 (TLS from the first byte).
+/// </summary>
+public sealed class MailSettings
+{
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 587;
+    /// <summary>Encrypt the connection (STARTTLS). Leave on; only a local test server goes without.</summary>
+    public bool UseSsl { get; set; } = true;
+    public string UserName { get; set; } = "";
+    public string Password { get; set; } = "";
+    /// <summary>The sender's address; the account's own address when empty.</summary>
+    public string From { get; set; } = "";
+    public string FromName { get; set; } = "Coduo POS";
+
+    public bool IsSet => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(string.IsNullOrWhiteSpace(From) ? UserName : From);
+    public string Sender => string.IsNullOrWhiteSpace(From) ? UserName : From;
 }
 
 /// <summary>

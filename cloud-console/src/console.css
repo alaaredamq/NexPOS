@@ -68,6 +68,38 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
   .item.mrow .mrow-acts { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
+/* Demo requests: the same kind of row, with the shop's own words in the middle. */
+.list-head.drow, .item.drow { grid-template-columns: minmax(0, .9fr) minmax(0, 1.6fr) 150px 92px 330px; }
+.item.drow { cursor: default; }
+.item.drow .sub { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.item.drow.is-done { opacity: .62; }
+.demo-biz { line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
+.demo-phone a { font-variant-numeric: tabular-nums; color: var(--hi); text-decoration: none; white-space: nowrap; }
+.demo-phone a:hover { color: var(--tag); }
+.demo-alerts { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.demo-alerts .icon { width: 16px; height: 16px; color: var(--tag); }
+.demo-email { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: -4px 0 16px; }
+.demo-email .sub { display: flex; gap: 8px; align-items: flex-start; margin: 0; max-width: 760px; line-height: 1.5; }
+.demo-email .sub .icon { flex: none; width: 16px; height: 16px; margin-top: 3px; color: var(--tag); }
+.demo-email .sub b { color: var(--hi); font-weight: 600; overflow-wrap: anywhere; }
+.demo-email code { font-size: .92em; color: var(--hi); }
+@media (max-width: 1180px) {
+  .item.drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 140px; }
+  .list-head.drow { display: none; }
+  .item.drow .seen { grid-column: auto; }
+  .item.drow .mrow-acts { grid-column: 1 / -1; flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  .item.drow { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The rail's count of new demo requests; on the narrow rail (labels hidden) it sits on the icon's corner. */
+.nav-badge { margin-inline-start: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: inline-grid; place-items: center;
+  background: var(--bad); color: #fff; font: 700 12px/1 var(--display); font-variant-numeric: tabular-nums; box-shadow: 0 0 0 3px rgb(255 107 133 / .18); }
+@media (max-width: 860px) {
+  .nav-badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; margin: 0; }
+}
+
 /* Import items from Excel: the confirm dialog's glass, wider, with two numbered steps and the check's findings. */
 .c-dialog.mi { max-width: 620px; max-height: calc(100dvh - 32px); overflow-y: auto; outline: none; }
 .mi-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }

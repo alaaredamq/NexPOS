@@ -56,6 +56,9 @@ builder.Services.AddScoped<LicenseBook>();
 builder.Services.AddSingleton<MenuImages>();
 builder.Services.AddScoped<MenuCatalogMerge>();
 builder.Services.AddScoped<MenuSpreadsheet>();
+builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+builder.Services.AddSingleton<DemoAlerts>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<DemoAlerts>());
 
 // Keep the cookie/TempData encryption keys on the data volume, or every redeploy would sign the admin out.
 builder.Services.AddDataProtection().SetApplicationName("NexPOS.Cloud");
