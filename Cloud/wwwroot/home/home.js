@@ -247,33 +247,65 @@
   if (CONTACT.instagram) rows.push(row('Instagram', `https://www.instagram.com/${CONTACT.instagram}/`, `@${CONTACT.instagram}`));
   rows.push(row('Already a client', '/owner', 'Owner sign-in'));
   reach.innerHTML = rows.join('');
-  const via = CONTACT.whatsapp ? 'WhatsApp' : CONTACT.email ? 'your email' : 'Instagram';
-  note.textContent = `Sending opens ${via} with your message ready.`;
+
+  // the slip posts to the cloud, which puts it on the provider console's Demo requests page and lights its badge
+  const slip = $('[data-slip]'), phoneIn = $('[data-ask-phone]'), nameIn = $('[data-ask-name]'), hp = $('[data-ask-hp]');
+  const send = $('[data-ask-send]'), planRow = $('[data-ask-plan]'), done = $('[data-ask-done]');
+  const fields = [input, phoneIn, nameIn];
+  const noteText = note.textContent;
+  const say = (text, bad) => { note.textContent = text; note.classList.toggle('bad', !!bad); };
 
   // the logo shuts its eyes while you type, like the Cloud logo does for a password
-  input.addEventListener('focus', () => { brand.classList.add('shut'); aim(); });
-  input.addEventListener('blur', () => { brand.classList.remove('shut'); aim(); });
+  fields.forEach(f => {
+    f.addEventListener('focus', () => { brand.classList.add('shut'); aim(); });
+    f.addEventListener('blur', () => { brand.classList.remove('shut'); aim(); });
+    f.addEventListener('input', () => { f.removeAttribute('aria-invalid'); if (note.classList.contains('bad')) say(noteText); });
+  });
 
   let plan = '';
   $$('[data-plan]').forEach(a => a.addEventListener('click', async e => {
     e.preventDefault();
     plan = a.dataset.plan;
+    planRow.lastElementChild.textContent = plan;
+    planRow.hidden = false;
     if (!reduce) { a.classList.add('torn'); mood('happy', 720); await wait(560); }
     $('#contact').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
-    input.placeholder = `${plan}: what do you sell, and where?`;
     setTimeout(() => { input.focus({ preventScroll: true }); a.classList.remove('torn'); }, reduce ? 0 : 900);
   }));
 
+  const showDone = phone => {
+    $('[data-ask-done-phone]').textContent = phone;
+    form.hidden = true; note.hidden = true; done.hidden = false;
+    slip.classList.add('sent');
+    mood('happy', 900);
+  };
+  // with scripting off the form posts by itself and the cloud sends the browser back here
+  const back = new URLSearchParams(location.search).get('demo');
+  if (back === 'sent') { showDone('the number you gave'); }
+  else if (back === 'failed') say('That did not go through. Check the phone number and send the slip again.', true);
+  if (back) history.replaceState(null, '', location.pathname + location.hash);
+
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const what = input.value.trim();
-    if (!what) { input.focus(); return; }
-    const text = `Hello Coduo POS. ${plan ? `I'm asking about ${plan}. ` : ''}We are ${what}. Can you show us a demo?`;
-    if (CONTACT.whatsapp) { open(`https://wa.me/${CONTACT.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`, '_blank', 'noopener'); return; }
-    if (CONTACT.email) { location.href = `mailto:${CONTACT.email}?subject=${encodeURIComponent(`Coduo POS ${plan || 'demo'}`)}&body=${encodeURIComponent(text)}`; return; }
-    try { await navigator.clipboard.writeText(text); note.textContent = 'Your message is copied. Paste it in the Instagram chat that just opened.'; }
-    catch { note.textContent = `Send us this on Instagram: "${text}"`; }
-    open(`https://ig.me/m/${CONTACT.instagram}`, '_blank', 'noopener');
+    const business = input.value.trim(), phone = phoneIn.value.trim();
+    if (!business) { input.focus(); return; }
+    if (!phone) { phoneIn.focus(); return; }
+    send.disabled = true; slip.setAttribute('aria-busy', 'true');
+    say('Sending…');
+    try {
+      const res = await fetch('/api/demo-requests', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ business, phone, name: nameIn.value.trim() || null, plan: plan || null, website: hp.value }),
+      });
+      if (res.ok) { showDone(phone); return; }
+      let msg = 'That did not go through. Try again in a minute.';
+      try { const err = await res.json(); if (err.message) msg = err.message; if (err.code === 'bad_phone' || err.code === 'phone_required') phoneIn.setAttribute('aria-invalid', 'true'); } catch { /* not JSON */ }
+      say(msg, true);
+    } catch {
+      say('No connection. Check the internet and send the slip again.', true);
+    } finally {
+      send.disabled = false; slip.removeAttribute('aria-busy');
+    }
   });
 
   // pointer for the modules' parallax

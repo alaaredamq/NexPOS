@@ -351,14 +351,52 @@ h1 span{color:var(--teal-hi)}
 
 /* ---------------- after the cut ---------------- */
 .contact{position:relative;padding:clamp(100px,16svh,180px) 20px clamp(80px,12svh,140px);text-align:center}
-.contact h2{font:900 clamp(38px,5.6vw,80px)/.98 var(--sans);letter-spacing:-.045em;overflow-wrap:break-word;min-width:0}
-.contact h2 span{color:inherit}
+.contact h2{font:900 clamp(38px,5.6vw,80px)/.98 var(--sans);letter-spacing:-.045em;text-wrap:balance;overflow-wrap:break-word;min-width:0}
+.contact h2 span{color:var(--teal-hi)}
 .c-lede{max-width:34em;margin:22px auto 0;color:var(--text);font-size:18px}
 .ask{display:flex;gap:10px;max-width:620px;margin:34px auto 0;padding:8px;border-radius:999px;background:var(--navy-2);box-shadow:inset 0 0 0 1px var(--dim);transition:box-shadow .2s}
 .ask:focus-within{box-shadow:inset 0 0 0 2px var(--teal-hi)}
 .ask input{flex:1;min-width:0;border:0;background:transparent;padding:0 18px;font-size:16px;outline:0}
 .ask input::placeholder{color:var(--soft)}
 .c-note{margin-top:14px;font-size:15px;color:var(--soft)}
+/* the demo request: the last slip the printer cut, torn at both ends */
+.slip{position:relative;width:min(460px,100%);margin:44px auto 0;padding:30px 28px 28px;background:var(--paper);color:var(--print);font:500 15px/1.6 var(--mono);text-align:left;
+  transform:rotate(-1.4deg);box-shadow:0 40px 90px -30px var(--shade-85)} /* taste-skill-ignore: a cut receipt slip prints in a fixed-width face */
+.slip::before,.slip::after{content:"";position:absolute;left:0;right:0;height:10px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M0 0h14L7 10z' fill='%23FBFBF8'/%3E%3C/svg%3E") repeat-x 0 0/14px 10px}
+.slip::before{top:-9px;transform:scaleY(-1)}
+.slip::after{bottom:-9px}
+.slip-h{margin-bottom:14px;padding:7px 10px;background:var(--print);color:var(--paper);font-weight:700;text-align:center}
+.slip .ask{display:grid;gap:8px;max-width:none;margin:16px 0 0;padding:0;border-radius:0;background:none;box-shadow:none}
+.slip .ask:focus-within{box-shadow:none}
+.slip label{font-weight:700;text-transform:uppercase;font-size:14px}
+.slip .ask input{height:48px;padding:0 2px;border:0;border-bottom:2px dashed var(--print);background:transparent;color:var(--print);font:500 16px var(--mono);outline:0;transition:border-color .15s}
+.slip .ask input:focus-visible{border-bottom-style:solid;border-bottom-color:var(--navy)}
+.slip .ask input::placeholder{color:var(--print-mute)}
+.slip .btn{margin-top:12px;border-radius:6px;background:var(--navy);color:var(--white)}
+.slip .btn:hover{background:var(--navy-2)}
+.slip .btn:focus-visible{outline-color:var(--navy)}
+.slip .c-note{margin-top:12px;color:var(--print-2);font-size:13.5px;line-height:1.5}
+.slip .ask input + label{margin-top:10px}
+.slip label .opt{font-weight:500;text-transform:none;color:var(--print-mute)}
+.slip .ask input[aria-invalid="true"]{border-bottom-color:var(--bad);border-bottom-style:solid}
+.slip .ask .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.slip .btn:disabled{opacity:.6;cursor:progress}
+.slip .c-note.bad{color:var(--bad);font-weight:700}
+.slip[aria-busy="true"] .btn .ic{animation:slip-go .7s ease-in-out infinite alternate}
+@keyframes slip-go{to{transform:translateX(4px)}}
+/* sent: the slip prints its own answer */
+.slip-done{margin-top:6px;text-align:center}
+.slip-done[hidden]{display:none}
+.sd-big{font:800 40px/1 var(--sans);letter-spacing:-.04em;color:var(--ok);text-transform:uppercase;margin-top:8px}
+.sd-ar{font:600 17px/1.5 var(--arabic);margin-top:6px}
+.slip-done .kv{text-align:left}
+.slip-done .kv span:last-child{font-weight:700}
+.sd-note{margin-top:10px;color:var(--print-2);font-size:13.5px;line-height:1.5;text-align:left}
+.sd-thanks{margin-top:16px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:13px}
+.slip.sent .slip-done{animation:slip-print .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes slip-print{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@media (prefers-reduced-motion:reduce){.slip.sent .slip-done,.slip[aria-busy="true"] .btn .ic{animation:none}}
 .reach{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px;margin-top:36px;font-size:14.5px}
 .reach li span{color:var(--soft);margin-right:8px}
 .reach a{color:var(--white);font-weight:600;text-underline-offset:4px}

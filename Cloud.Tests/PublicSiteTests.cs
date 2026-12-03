@@ -21,7 +21,7 @@ public class PublicSiteTests : IClassFixture<CloudFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("The till that keeps selling", html);
+        Assert.Contains("Sell in dollars.", html);
         Assert.Contains("id=\"plans\"", html);
         Assert.DoesNotContain("__ORIGIN__", html);
         Assert.Contains("<link rel=\"canonical\" href=\"http://localhost/\">", html);
@@ -34,9 +34,9 @@ public class PublicSiteTests : IClassFixture<CloudFactory>
         var login = await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login", ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
         Assert.Equal("/admin", login.Headers.Location?.OriginalString);
 
-        Assert.Contains("The till that keeps selling", await c.GetStringAsync("/"));
+        Assert.Contains("Sell in dollars.", await c.GetStringAsync("/"));
         var portal = await c.GetStringAsync("/admin");
-        Assert.DoesNotContain("The till that keeps selling", portal);
+        Assert.DoesNotContain("Sell in dollars.", portal);
         Assert.Contains("Coduo POS Cloud", portal);
     }
 
