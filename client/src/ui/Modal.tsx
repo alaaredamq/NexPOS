@@ -12,6 +12,8 @@ interface ModalProps {
   'aria-label'?: string
   /** Hides the header close button (confirm dialogs and PIN pads have their own Cancel). */
   hideClose?: boolean
+  /** Covers the whole window (side menu and top bar included) instead of a centred card: for a whole page, such as a new product. */
+  fullScreen?: boolean
   children: ReactNode
 }
 
@@ -23,7 +25,7 @@ const FOCUSABLE =
  * mounted in place, an overlay opened from inside a clipped/transformed ancestor would take that
  * ancestor as its containing block and get clipped to it instead of the viewport.
  */
-export function Modal({ onClose, width = 680, title, 'aria-label': ariaLabel, hideClose, children }: ModalProps) {
+export function Modal({ onClose, width = 680, title, 'aria-label': ariaLabel, hideClose, fullScreen, children }: ModalProps) {
   const { t } = useTranslation()
   const titleId = useId()
   const cardRef = useRef<HTMLDivElement>(null)
@@ -45,6 +47,9 @@ export function Modal({ onClose, width = 680, title, 'aria-label': ariaLabel, hi
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // A dialog opened on top of this one (a page shown full screen has its own) handles its own keys.
+      const focused = document.activeElement
+      if (card && focused && !card.contains(focused) && focused.closest('[role="dialog"][aria-modal="true"]')) return
       if (e.key === 'Escape') {
         // A nested popup (select list, context menu) closes itself first.
         if (e.defaultPrevented) return
@@ -109,16 +114,16 @@ export function Modal({ onClose, width = 680, title, 'aria-label': ariaLabel, hi
   }
 
   const handleMouseUp = (e: MouseEvent<HTMLDivElement>) => {
-    if (pressedOnOverlay.current && e.target === e.currentTarget) onClose()
+    if (pressedOnOverlay.current && e.target === e.currentTarget && !fullScreen) onClose()
     pressedOnOverlay.current = false
   }
 
   return createPortal(
-    <div className={styles.overlay} onMouseDown={handleMouseDown} onMouseUp={handleMouseUp}>
+    <div className={fullScreen ? `${styles.overlay} ${styles.fullScreen}` : styles.overlay} onMouseDown={handleMouseDown} onMouseUp={handleMouseUp}>
       <div
         ref={cardRef}
         className={styles.card}
-        style={{ inlineSize: width, transform: offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px)` : undefined }}
+        style={fullScreen ? undefined : { inlineSize: width, transform: offset.x || offset.y ? `translate(${offset.x}px, ${offset.y}px)` : undefined }}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

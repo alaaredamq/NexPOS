@@ -39,7 +39,12 @@ export const ICON_PATHS = {
   bell: 'M6 16v-5a6 6 0 0112 0v5l1.5 2h-15z M10 20.5a2.2 2.2 0 004 0',
   image: 'M4 5h16v14H4z M4 16.5l4.5-4.5 3.5 3.5 2.5-2.5 5.5 5.5 M15.5 9.5h.01',
   keys: 'M4 5h7v6H4z M13 5h7v6h-7z M4 13h7v6H4z M13 13h7v6h-7z',
-  wand: 'M4.5 19.5L15 9 M13 7l4 4 M18 3v3.5 M16.25 4.75h3.5 M20.5 9.5v2.5 M19.25 10.75h2.5 M9 3.5v2 M8 4.5h2',
+  copy: 'M8.5 8.5h11v11h-11z M15.5 8.5v-4h-11v11h4',
+  paste: 'M9 4h6v3H9z M7 5.5H5v15h14v-15h-2 M9 12h6 M9 16h4',
+  cut: 'M6.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M17.5 20a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M8.3 15.6L17 4 M15.7 15.6L7 4',
+  refresh: 'M19.5 12a7.5 7.5 0 11-2.2-5.3 M19.5 4v4.5H15',
+  'select-all': 'M4 4h3 M10.5 4h3 M17 4h3v3 M20 10.5v3 M20 17v3h-3 M13.5 20h-3 M7 20H4v-3 M4 13.5v-3 M4 7V4 M8 8h8v8H8z',
+  wand:'M4.5 19.5L15 9 M13 7l4 4 M18 3v3.5 M16.25 4.75h3.5 M20.5 9.5v2.5 M19.25 10.75h2.5 M9 3.5v2 M8 4.5h2',
 } as const
 
 export type IconName = keyof typeof ICON_PATHS

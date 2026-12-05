@@ -27,7 +27,7 @@ export function PageHeader({
   children,
 }: PageHeaderProps) {
   return (
-    <div className={styles.header}>
+    <div className={styles.header} data-page-actions="">
       {back ? (
         <div className={styles.heading}>
           <BackLink to={back.to}>{back.label}</BackLink>

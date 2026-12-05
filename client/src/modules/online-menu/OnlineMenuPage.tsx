@@ -104,7 +104,7 @@ export default function OnlineMenuPage() {
           <nav className={`${styles.card} ${styles.sections}`} aria-label={t('Sections')}>
             <ol className={styles.sectionList}>
               {sections.map((s, i) => (
-                <li key={s.id} className={styles.sectionRow} data-selected={s.id === selected?.id || undefined}>
+                <li key={s.id} className={styles.sectionRow} data-selected={s.id === selected?.id || undefined} data-context-actions={s.name}>
                   <button type="button" className={styles.sectionPick} aria-current={s.id === selected?.id || undefined} onClick={() => setSelectedId(s.id)}>
                     <span className={styles.sectionNo}>{i + 1}</span>
                     <span className={styles.sectionName}>
@@ -320,7 +320,7 @@ function SectionDetail({ section, onRename, onAdd, onDeleted }: DetailProps) {
       ) : (
         <ol className={styles.entries}>
           {entries.map((e, i) => (
-            <li key={e.id} className={styles.entry} data-off={!e.isActive || undefined}>
+            <li key={e.id} className={styles.entry} data-off={!e.isActive || undefined} data-context-actions={e.name}>
               <EntryThumb entry={e} />
               <div className={styles.entryText}>
                 <strong className={styles.clip}>

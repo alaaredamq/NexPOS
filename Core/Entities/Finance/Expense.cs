@@ -60,6 +60,9 @@ public class Expense : BaseEntity, IEntityBase<int>
     /// <summary><see cref="VatAmount"/> in Lebanese pounds at the rate of the day it was entered; null when none or no LBP currency.</summary>
     public decimal? VatAmountLbp { get; set; }
 
+    /// <summary>Lebanese pounds for one unit of the expense's currency on the day it was entered, for the VAT return's amounts in LBP; null when unknown.</summary>
+    public decimal? LbpRate { get; set; }
+
     /// <summary>The VAT number on the bill, so the VAT can be claimed back.</summary>
     public string? PayeeVatNumber { get; set; }
 

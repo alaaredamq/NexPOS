@@ -8,8 +8,10 @@ import { BackLink } from '@/ui/BackLink'
 import { Button } from '@/ui/Button'
 import { Loader } from '@/ui/Loader'
 import { StatusBadge } from '@/ui/StatusBadge'
-import { formatDateTime, formatMoney, formatNumber, formatPercent, formatQty } from '@/ui/format'
+import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatQty } from '@/ui/format'
 import { ChangeCustomerDialog } from '../_shared/ChangeCustomerDialog'
+import { useReceiptReturns } from '../credit-notes/api'
+import { ReturnItemsDialog } from '../credit-notes/ReturnItemsDialog'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import sales from '../_shared/sales.module.css'
 import { ReceiptFiles } from './ReceiptFiles'
@@ -50,8 +52,14 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
   const { t } = useTranslation('receipts')
   const printing = useReceiptPrinting()
   const { t: tc } = useTranslation('common')
+  const { t: tr } = useTranslation('creditNotes')
   const [voiding, setVoiding] = useState(false)
+  const [returning, setReturning] = useState(false)
   const [changingCustomer, setChangingCustomer] = useState(false)
+  const returns = useReceiptReturns(r.id).data
+  // A sale in a filed VAT period, or one with returns, is returned instead of voided (the server refuses the void too).
+  const canVoid = !r.isVoid && returns !== undefined && returns.voidBlocker == null
+  const canReturn = returns !== undefined && returns.returnBlocker == null
   const money = (amount: number) => formatMoney(amount, r.currencyNotation)
   const statusBadge = r.isVoid ? (
     <StatusBadge tone="danger" label={t('Void')} />
@@ -63,7 +71,7 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
 
   return (
     <div className={`${sales.page} ${sales.narrow}`}>
-      <div className={sales.top}>
+      <div className={sales.top} data-page-actions="">
         <div className={sales.heading}>
           <BackLink to="/receipts">{t('BackToReceipts')}</BackLink>
           <h1 className={sales.title}>
@@ -88,16 +96,29 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
           <Button onClick={() => void printing.downloadPdf(`/receipts/${r.id}/delivery-note/pdf`, `Delivery-${r.receiptNumber}.pdf`)}>
             {t('DeliveryNotePdf')}
           </Button>
+          {canReturn && (
+            <Can permission={Permissions.Sales_Edit}>
+              <Button onClick={() => setReturning(true)}>{tr('ReturnItems')}</Button>
+            </Can>
+          )}
           {!r.isVoid && (
             <Can permission={Permissions.Sales_ChangeCustomer}>
               <Button onClick={() => setChangingCustomer(true)}>{tc('SaleCustomer_Change')}</Button>
-              <Button variant="danger" onClick={() => setVoiding(true)}>
-                {t('VoidReceipt')}
-              </Button>
+              {canVoid && (
+                <Button variant="danger" onClick={() => setVoiding(true)}>
+                  {t('VoidReceipt')}
+                </Button>
+              )}
             </Can>
           )}
         </div>
       </div>
+
+      {returns?.voidBlocker === 'period_filed' && (
+        <div className={sales.notice} data-tone="warning" role="status">
+          {tr('FiledNotice', { date: returns.filedThrough ? formatDate(returns.filedThrough) : '' })}
+        </div>
+      )}
 
       {r.isVoid && (
         <div className={sales.notice} data-tone="danger" role="status">
@@ -326,6 +347,27 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
             </dl>
           </section>
 
+          {returns && returns.creditNotes.length > 0 && (
+            <section className={sales.card} aria-label={tr('Returns')}>
+              <h2 className={sales.cardTitle}>{tr('Returns')}</h2>
+              <ul className={sales.timeline}>
+                {returns.creditNotes.map((n) => (
+                  <li key={n.id}>
+                    <strong>
+                      <Link className={sales.link} to={`/credit-notes/${n.id}`}>
+                        <bdi>{n.number}</bdi>
+                      </Link>{' '}
+                      · <span className="tabular-nums">{money(n.total)}</span>
+                    </strong>
+                    <small>
+                      {formatDateTime(n.date)} · {tr(`Method_${n.refundMethod}`)} · <bdi>{n.reason}</bdi>
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <ReceiptFiles receiptId={r.id} />
 
           <section className={sales.card} aria-label={t('ReceiptHistory')}>
@@ -375,6 +417,7 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
           onClose={() => setChangingCustomer(false)}
         />
       )}
+      {returning && returns && <ReturnItemsDialog returns={returns} onClose={() => setReturning(false)} />}
       {voiding && <VoidReceiptDialog receipt={{ id: r.id, receiptNumber: r.receiptNumber }} onClose={() => setVoiding(false)} />}
     </div>
   )

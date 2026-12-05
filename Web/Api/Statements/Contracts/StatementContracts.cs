@@ -56,7 +56,7 @@ public sealed record StatementEntryDto
     /// <summary>When it was recorded (UTC).</summary>
     public required DateTime Date { get; init; }
 
-    /// <summary>Customers: <c>Sale</c>, <c>Payment</c>, <c>ManualAdjustment</c>, <c>SaleReversal</c>, <c>SaleTransfer</c>. Suppliers:
+    /// <summary>Customers: <c>Sale</c>, <c>Payment</c>, <c>ManualAdjustment</c>, <c>SaleReversal</c>, <c>SaleTransfer</c>, <c>SaleReturn</c>. Suppliers:
     /// <c>Purchase</c>, <c>Payment</c>, <c>ManualAdjustment</c>.</summary>
     public required string Kind { get; init; }
 

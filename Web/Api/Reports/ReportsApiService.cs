@@ -5,6 +5,7 @@ using Application.IServices.Base;
 using Application.IServices.Reports;
 using Application.IServices.Sales;
 using Application.Services.Printing;
+using Application.Services.Sales;
 using Core.Auditing;
 using Core.Printing;
 using Core.Time;
@@ -39,7 +40,10 @@ public interface IReportsApiService
 /// <summary>
 /// The sales figures of the old Reports pages, through the same <see cref="ISalesReportService"/> (same order filter: not deleted, not cancelled,
 /// not returned; same local-day to UTC conversion). Two things are new: the payment-method split comes from the receipts (the old service
-/// answered "100% Cash" for everything), and days without sales are listed with zero so a chart has no gaps.
+/// answered "100% Cash" for everything), and days without sales are listed with zero so a chart has no gaps. Returns (credit notes) are taken
+/// off on the day they are made, like the VAT return and the profit and loss: sales, profit, items, products and categories. The payment
+/// methods stay what came in. Every amount is in the main currency (the default one): sales, returns and payments are converted from their own
+/// currency through USD at today's rates, as the profit and loss does.
 /// </summary>
 public sealed class ReportsApiService : IReportsApiService
 {
@@ -50,9 +54,12 @@ public sealed class ReportsApiService : IReportsApiService
     private readonly ICurrencyService _currencies;
     private readonly IThermalPrinterService _printer;
     private readonly IAuditTrail _audit;
+    private readonly ICreditNoteService _returns;
 
-    public ReportsApiService(ISalesReportService report, IReceiptService receipts, ICurrencyService currencies, IThermalPrinterService printer, IAuditTrail audit)
+    public ReportsApiService(ISalesReportService report, IReceiptService receipts, ICurrencyService currencies, IThermalPrinterService printer, IAuditTrail audit,
+        ICreditNoteService returns)
     {
+        _returns = returns;
         _report = report;
         _receipts = receipts;
         _currencies = currencies;
@@ -85,10 +92,11 @@ public sealed class ReportsApiService : IReportsApiService
     {
         var start = startLocal.LocalToUtc();
         var end = endLocalExclusive.LocalToUtc().AddTicks(-1);
+        var returned = await _returns.ReturnedLinesAsync(start, end);
         return new SalesPeriodDto
         {
-            Sales = await _report.GetTotalSalesAsync(start, end),
-            Profit = await _report.GetTotalProfitAsync(start, end),
+            Sales = await _report.GetTotalSalesAsync(start, end) - returned.Sum(l => l.Amount),
+            Profit = await _report.GetTotalProfitAsync(start, end) - returned.Sum(l => l.ProfitTakenBack ?? 0),
             Orders = await _report.GetTotalOrdersAsync(start, end),
         };
     }
@@ -105,41 +113,81 @@ public sealed class ReportsApiService : IReportsApiService
             IncludePaymentMethodBreakdown = false, // computed below from the receipts
         };
         var report = await _report.GetSalesReportAsync(request);
+        var (fromUtc, toUtc) = AppTime.LocalDayRangeToUtc(request.StartDate, request.EndDate);
+        var returned = await _returns.ReturnedLinesAsync(fromUtc, toUtc);
+
+        // A return counts on the day it was made; pieces only for lines sold by the piece (a weighed line's quantity is its weight).
+        static decimal Pieces(ReturnedLine l) => l.ByMeasure ? 0 : l.Quantity;
+        var returnsByDay = returned.GroupBy(l => DateOnly.FromDateTime(l.CreditDateUtc.UtcToLocal())).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount));
+        var returnsByProduct = returned.GroupBy(l => l.ProductId).ToDictionary(g => g.Key, g => (Amount: g.Sum(l => l.Amount), Pieces: g.Sum(Pieces)));
+        var returnsByCategory = returned.Where(l => l.CategoryId is not null).GroupBy(l => l.CategoryId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Amount));
 
         var salesByDay = report.DailySales.ToDictionary(d => DateOnly.FromDateTime(d.Date), d => d);
         var daily = new List<SalesReportDayDto>();
         for (var day = from; day <= to; day = day.AddDays(1))
         {
             salesByDay.TryGetValue(day, out var found);
-            daily.Add(new SalesReportDayDto { Date = Iso(day), Sales = found?.Sales ?? 0, Orders = found?.Orders ?? 0 });
+            var back = returnsByDay.GetValueOrDefault(day);
+            daily.Add(new SalesReportDayDto { Date = Iso(day), Sales = (found?.Sales ?? 0) - back, Returns = back, Orders = found?.Orders ?? 0 });
         }
+
+        var gross = report.TotalSales;
+        var returns = returned.Sum(l => l.Amount);
+        var net = gross - returns;
+
+        var products = report.TopProducts
+            .Select(p =>
+            {
+                var back = returnsByProduct.GetValueOrDefault(p.ProductId);
+                return new SalesReportProductDto
+                {
+                    ProductId = p.ProductId, Name = p.ProductName, QuantitySold = p.QuantitySold - back.Pieces, Revenue = p.TotalRevenue - back.Amount, AveragePrice = p.AveragePrice,
+                };
+            })
+            .Where(p => p.QuantitySold > 0 || p.Revenue > 0)
+            .OrderByDescending(p => p.QuantitySold)
+            .ToList();
+
+        var categories = report.CategorySales
+            .Select(c => (c.CategoryId, Name: c.CategoryName, Sales: c.TotalSales - returnsByCategory.GetValueOrDefault(c.CategoryId)))
+            .Where(c => c.Sales > 0)
+            .OrderByDescending(c => c.Sales)
+            .ToList();
+        var categorised = categories.Sum(c => c.Sales);
 
         return new SalesReportDto
         {
             From = Iso(from),
             To = Iso(to),
             CurrencyNotation = await NotationAsync(),
-            TotalSales = report.TotalSales,
-            TotalProfit = report.TotalProfit,
+            GrossSales = gross,
+            Returns = returns,
+            TotalSales = net,
+            TotalProfit = report.TotalProfit - returned.Sum(l => l.ProfitTakenBack ?? 0),
             TotalOrders = report.TotalOrders,
-            AverageOrderValue = report.AverageOrderValue,
-            TotalItemsSold = report.TotalItemsSold,
+            AverageOrderValue = report.TotalOrders > 0 ? net / report.TotalOrders : 0,
+            TotalItemsSold = report.TotalItemsSold - returned.Sum(Pieces),
             Daily = daily,
-            TopProducts = report.TopProducts
-                .Select(p => new SalesReportProductDto { ProductId = p.ProductId, Name = p.ProductName, QuantitySold = p.QuantitySold, Revenue = p.TotalRevenue, AveragePrice = p.AveragePrice })
-                .ToList(),
-            Categories = report.CategorySales
-                .Select(c => new SalesReportCategoryDto { CategoryId = c.CategoryId, Name = c.CategoryName, Sales = c.TotalSales, Percentage = c.Percentage })
+            TopProducts = products,
+            Categories = categories
+                .Select(c => new SalesReportCategoryDto { CategoryId = c.CategoryId, Name = c.Name, Sales = c.Sales, Percentage = categorised > 0 ? c.Sales / categorised * 100 : 0 })
                 .ToList(),
             PaymentMethods = await PaymentMethodsAsync(from, to),
         };
     }
 
-    /// <summary>Receipt totals per payment method over the range (void receipts - a cancelled sale's - are left out).</summary>
+    /// <summary>Receipt totals per payment method over the range (void receipts - a cancelled sale's - are left out), in the main currency.</summary>
     private async Task<IReadOnlyList<SalesReportPaymentDto>> PaymentMethodsAsync(DateOnly from, DateOnly to)
     {
         var (fromUtc, toUtc) = AppTime.LocalDayRangeToUtc(from.ToDateTime(TimeOnly.MinValue), to.ToDateTime(TimeOnly.MinValue));
         var receipts = (await _receipts.GetReceiptsByDateRangeAsync(fromUtc, toUtc)).Where(r => !r.IsVoid).ToList();
+
+        var currencies = await _currencies.GetAllAsync();
+        var main = currencies.FirstOrDefault(c => c.IsDefault) ?? currencies.OrderBy(c => c.Id).FirstOrDefault();
+        decimal ToMain(decimal amount, int currencyId)
+            => main is not null && currencies.FirstOrDefault(c => c.Id == currencyId) is { RateToUSD: > 0 } currency
+                ? Application.Services.Products.PriceRules.ConvertViaUsd(amount, currency, main)
+                : amount;
 
         // A receipt settled more than one way (part paid now, the rest on the customer's account) counts each payment line under its
         // own method, and once under each; any other receipt counts its whole total under its method.
@@ -147,8 +195,8 @@ public sealed class ReportsApiService : IReportsApiService
         {
             var payments = (r.ReceiptPayments ?? []).Where(p => !p.IsDeleted).ToList();
             return payments.Count > 1
-                ? payments.Select(p => (p.PaymentMethodId, Name: p.PaymentMethod?.Name ?? string.Empty, Amount: p.Amount, ReceiptId: r.Id))
-                : [(r.PaymentMethodId, Name: r.PaymentMethod?.Name ?? string.Empty, Amount: r.TotalAmount, ReceiptId: r.Id)];
+                ? payments.Select(p => (p.PaymentMethodId, Name: p.PaymentMethod?.Name ?? string.Empty, Amount: ToMain(p.Amount, r.CurrencyId), ReceiptId: r.Id))
+                : [(r.PaymentMethodId, Name: r.PaymentMethod?.Name ?? string.Empty, Amount: ToMain(r.TotalAmount, r.CurrencyId), ReceiptId: r.Id)];
         });
 
         var groups = parts
@@ -182,6 +230,8 @@ public sealed class ReportsApiService : IReportsApiService
 
         Row("Sales report", report.From, report.To);
         Row("Currency", report.CurrencyNotation);
+        Row("Sales before returns", Number(report.GrossSales));
+        Row("Returns", Number(report.Returns));
         Row("Total sales", Number(report.TotalSales));
         Row("Total profit", Number(report.TotalProfit));
         Row("Orders", report.TotalOrders.ToString(Inv));
@@ -189,8 +239,8 @@ public sealed class ReportsApiService : IReportsApiService
         Row("Items sold", Number(report.TotalItemsSold));
 
         csv.Append("\r\n");
-        Row("Date", "Sales", "Orders");
-        foreach (var d in report.Daily) Row(d.Date, Number(d.Sales), d.Orders.ToString(Inv));
+        Row("Date", "Sales", "Returns", "Orders");
+        foreach (var d in report.Daily) Row(d.Date, Number(d.Sales), Number(d.Returns), d.Orders.ToString(Inv));
 
         csv.Append("\r\n");
         Row("Product", "Quantity sold", "Revenue", "Average price");
@@ -217,6 +267,8 @@ public sealed class ReportsApiService : IReportsApiService
             report.To,
             new (string, string)[]
             {
+                ("Sales before returns", Money(report.GrossSales)),
+                ("Returns", Money(report.Returns)),
                 ("Total sales", Money(report.TotalSales)),
                 ("Total profit", Money(report.TotalProfit)),
                 ("Orders", report.TotalOrders.ToString(Inv)),
@@ -228,7 +280,7 @@ public sealed class ReportsApiService : IReportsApiService
                 new ReportSection("TOP PRODUCTS", report.TopProducts.Select(p => (p.Name, $"{p.QuantitySold.ToString("0.###", Inv)} x = {Money(p.Revenue)}")).ToList()),
                 new ReportSection("CATEGORIES", report.Categories.Select(c => (c.Name, $"{Money(c.Sales)} ({c.Percentage.ToString("0.#", Inv)}%)")).ToList()),
                 new ReportSection("PAYMENT METHODS", report.PaymentMethods.Select(m => (m.Name, $"{Money(m.Sales)} ({m.Percentage.ToString("0.#", Inv)}%)")).ToList()),
-                new ReportSection("DAILY", report.Daily.Where(d => d.Orders > 0).Select(d => (d.Date, $"{d.Orders.ToString(Inv)} / {Money(d.Sales)}")).ToList()),
+                new ReportSection("DAILY", report.Daily.Where(d => d.Orders > 0 || d.Returns != 0).Select(d => (d.Date, $"{d.Orders.ToString(Inv)} / {Money(d.Sales)}")).ToList()),
             });
 
         var pdf = _printer.GeneratePdf(document, PdfPaper.A4);

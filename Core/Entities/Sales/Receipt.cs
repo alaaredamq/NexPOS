@@ -36,6 +36,9 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
     /// <summary>The VAT in Lebanese pounds at the rate of the day of the sale (Lebanese invoices state it in LBP); null when the shop has no LBP currency.</summary>
     public decimal? TaxAmountLbp { get; set; }
 
+    /// <summary>Lebanese pounds for one unit of the receipt's currency on the day of the sale, for the VAT return's amounts in LBP; null when unknown.</summary>
+    public decimal? LbpRate { get; set; }
+
     public string? Notes { get; set; }
     public string? CustomerName { get; set; }
     public string? CustomerPhone { get; set; }

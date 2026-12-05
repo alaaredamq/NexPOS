@@ -15,7 +15,7 @@ internal static class InsightsTestKit
     internal sealed record Sale(int OrderId, int? ReceiptId, decimal Total);
 
     /// <summary>The first piece-sold product (ids 37-60 are not used by the POS tests) with room for a few more sales.</summary>
-    private static async Task<int> PieceProduct(HttpClient browser)
+    internal static async Task<int> PieceProduct(HttpClient browser)
     {
         for (var id = 37; id <= 60; id++)
         {

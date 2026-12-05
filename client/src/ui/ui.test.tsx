@@ -88,6 +88,9 @@ describe('confirm() and toast', () => {
     expect(await screen.findByText('drawer_not_open')).toBeInTheDocument()
     expect(result).toBeUndefined()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+    // Close it: the confirm lives in module state, so left open it would sit on top of every later test's dialog.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => expect(result).toBe(false))
   })
 
   it('announces toasts; errors use role=alert and are dismissible', () => {
@@ -204,6 +207,44 @@ describe('DataTable', () => {
     fireEvent.click(screen.getByText('edit 1'))
     expect(onEdit).toHaveBeenCalledWith(1)
     expect(onRow).toHaveBeenCalledTimes(2)
+  })
+
+  it('right-click on a row offers Open, the row buttons and copying, and runs the real button', () => {
+    const onRow = vi.fn()
+    const onEdit = vi.fn()
+    const onDelete = vi.fn()
+    wrap(
+      <DataTable
+        columns={cols}
+        rows={rows}
+        rowKey={(r) => r.id}
+        caption="Items"
+        onRowClick={onRow}
+        rowActions={(r) => (
+          <>
+            <button aria-label={`Edit ${r.name}`} onClick={() => onEdit(r.id)}>
+              e
+            </button>
+            <button aria-label="Delete" data-tone="danger" disabled={r.id === 2} onClick={() => onDelete(r.id)}>
+              d
+            </button>
+          </>
+        )}
+      />,
+    )
+    fireEvent.contextMenu(screen.getByText('Beans'))
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Open', 'Edit Beans', 'Delete', 'Copy "Beans"', 'Copy row'])
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Edit Beans' }))
+    expect(onEdit).toHaveBeenCalledWith(1)
+    expect(onRow).not.toHaveBeenCalled()
+    expect(screen.queryByRole('menu')).toBeNull()
+
+    // A disabled row button is offered disabled.
+    fireEvent.contextMenu(screen.getByText('Milk'))
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDisabled()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 
   it('lets the user hide optional columns and remembers it', () => {
@@ -398,5 +439,65 @@ describe('form fields', () => {
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: 'x' } })
     fireEvent.submit(box.closest('form')!)
     await waitFor(() => expect(onValues).toHaveBeenCalledWith(expect.objectContaining({ method: 'cash' })))
+  })
+})
+
+describe('context menu defaults', () => {
+  it('gives a text field Cut / Copy / Paste / Select all / Clear', () => {
+    wrap(<input aria-label="Note" defaultValue="hello" />)
+    const field = screen.getByLabelText('Note') as HTMLInputElement
+    field.setSelectionRange(0, 0)
+    fireEvent.contextMenu(field)
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((b) => b.textContent?.replace(/Ctrl\+\w$/, ''))).toEqual(['Cut', 'Copy', 'Paste', 'Select all', 'Clear'])
+    // Nothing selected: nothing to cut or copy.
+    expect(within(menu).getByRole('menuitem', { name: /Cut/ })).toBeDisabled()
+    expect(within(menu).getByRole('menuitem', { name: /Copy/ })).toBeDisabled()
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Select all/ }))
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 5])
+  })
+
+  it('mirrors the buttons of a marked card under its caption', () => {
+    const onArchive = vi.fn()
+    wrap(
+      <ul>
+        <li data-context-actions="Low stock: Milk">
+          <span>Milk is low</span>
+          <button onClick={onArchive}>Archive</button>
+        </li>
+      </ul>,
+    )
+    fireEvent.contextMenu(screen.getByText('Milk is low'))
+    expect(screen.getByText('Low stock: Milk')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Archive' }))
+    expect(onArchive).toHaveBeenCalled()
+  })
+
+  it('offers the page header buttons and Back / Forward / Refresh on empty space', () => {
+    const onAdd = vi.fn()
+    wrap(
+      <main>
+        <div data-page-actions="">
+          <h1>Products</h1>
+          <button onClick={onAdd}>Add product</button>
+        </div>
+        <p>Some text</p>
+      </main>,
+    )
+    fireEvent.contextMenu(screen.getByText('Some text'))
+    const names = screen.getAllByRole('menuitem').map((b) => b.textContent?.replace(/Alt\+.$/, ''))
+    expect(names).toEqual(['Add product', 'Back', 'Forward', 'Refresh data'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add product' }))
+    expect(onAdd).toHaveBeenCalled()
+  })
+
+  it('stays out of the way inside a dialog with nothing selected', () => {
+    wrap(
+      <div role="dialog">
+        <p>Dialog text</p>
+      </div>,
+    )
+    fireEvent.contextMenu(screen.getByText('Dialog text'))
+    expect(screen.queryByRole('menu')).toBeNull()
   })
 })

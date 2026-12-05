@@ -146,7 +146,7 @@ export default function ReceiptsListPage() {
                 disabled={printing.busy}
                 onClick={() => void printing.print(`/receipts/${r.id}/print`, `/receipts/${r.id}/pdf`, `${r.receiptNumber}.pdf`)}
               />
-              {canVoid && !r.isVoid && <IconButton icon="close" tone="danger" label={t('VoidReceipt')} onClick={() => setVoiding(r)} />}
+              {canVoid && !r.isVoid && !r.voidBlocker && <IconButton icon="close" tone="danger" label={t('VoidReceipt')} onClick={() => setVoiding(r)} />}
             </>
           )}
           footer={

@@ -44,6 +44,9 @@ public sealed class ExpenseService(ErpDbContext db, ICurrencyConversionService c
         var vat = settings is { VatRegistered: true } ? Math.Round(request.VatAmount, MoneyDecimals) : 0m;
         if (vat < 0 || vat >= amount)
             throw new ExpenseRuleException(ExpenseRuleException.BadVat, "The VAT must be part of the amount.");
+        // An expense with VAT belongs in its day's VAT return: a filed one cannot take it any more.
+        if (vat != 0)
+            await FiledPeriod.EnsureDayOpenAsync(db, request.Day, "An expense with VAT");
 
         // Where the money comes from is checked up front, so nothing is half-saved.
         CashDrawerSession? drawer = null;
@@ -72,6 +75,7 @@ public sealed class ExpenseService(ErpDbContext db, ICurrencyConversionService c
             CurrencyId = request.CurrencyId,
             VatAmount = vat,
             VatAmountLbp = vat > 0 ? await VatLbp.ConvertAsync(db, vat, request.CurrencyId) : null,
+            LbpRate = await VatLbp.RateAsync(db, request.CurrencyId),
             PayeeVatNumber = Clean(request.PayeeVatNumber, 50),
             PaidFrom = request.PaidFrom,
             UserId = userId,
@@ -123,6 +127,8 @@ public sealed class ExpenseService(ErpDbContext db, ICurrencyConversionService c
         if (expense is null) return null;
         if (expense.Status == ExpenseStatus.Cancelled)
             throw new ExpenseRuleException(ExpenseRuleException.AlreadyCancelled, "This expense is already cancelled.");
+        if (expense.VatAmount != 0)
+            await FiledPeriod.EnsureOpenAsync(db, expense.ExpenseDate, $"Expense {expense.Number}");
 
         expense.Status = ExpenseStatus.Cancelled;
         expense.CancelledAt = DateTime.UtcNow;

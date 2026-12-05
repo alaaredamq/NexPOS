@@ -56,6 +56,8 @@ export function describeEntry(party: StatementParty, e: StatementEntry, t: (key:
       return t('Stmt_KindSaleCancelled')
     case 'SaleTransfer':
       return e.amount > 0 ? t('Stmt_KindSaleMovedIn') : t('Stmt_KindSaleMovedOut')
+    case 'SaleReturn':
+      return t('Stmt_KindSaleReturn')
     case 'Purchase':
       return t('Stmt_KindPurchase')
     case 'Payment':

@@ -1,0 +1,67 @@
+/* Returns (credit notes): the return dialog, the list and one credit note. Logical properties only (RTL). */
+
+/* The quantity box in a return line: narrow, centred in its cell. */
+.qty {
+  inline-size: 90px;
+  margin-inline: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.total {
+  font-size: 15px;
+}
+
+.method {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.name {
+  font-weight: 700;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+.name:hover {
+  color: var(--color-primary);
+}
+
+.muted {
+  color: var(--color-faint);
+}
+
+/* The returns of one receipt, on the receipt page. */
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.notes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.notes small {
+  color: var(--color-muted);
+}

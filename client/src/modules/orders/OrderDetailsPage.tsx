@@ -61,7 +61,7 @@ function Details({ order: o }: { order: OrderDetail }) {
 
   return (
     <div className={`${sales.page} ${sales.narrow}`}>
-      <div className={sales.top}>
+      <div className={sales.top} data-page-actions="">
         <div className={sales.heading}>
           <BackLink to="/orders">{t('BackToOrders')}</BackLink>
           <h1 className={sales.title}>

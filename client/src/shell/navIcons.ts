@@ -13,6 +13,7 @@ const NAV_ICON_PATHS: Record<string, string> = {
   'fa-shopping-cart': ICON_PATHS.cart,
   'fa-vault': 'M4 5h16v14H4z M12 9a3 3 0 100 6 3 3 0 000-6 M16.5 12h2 M7 19v1.5 M17 19v1.5',
   'fa-receipt': 'M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z M9 8h6 M9 12h6',
+  'fa-undo': 'M9 14L4 9l5-5 M4 9h10.5a5.5 5.5 0 010 11H11',
   'fa-box': 'M4 8l8-4 8 4v8l-8 4-8-4z M4 8l8 4 8-4 M12 12v8',
   'fa-tags': 'M3 12V4h8l9 9-8 8z M7.5 8h.01',
   // Fork and knife: the online menu.

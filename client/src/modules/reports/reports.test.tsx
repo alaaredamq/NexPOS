@@ -18,15 +18,17 @@ const report = {
   from: '2026-10-03',
   to: '2026-10-05',
   currencyNotation: '$',
+  grossSales: 150,
+  returns: 0,
   totalSales: 150,
   totalProfit: 61.5,
   totalOrders: 5,
   averageOrderValue: 30,
   totalItemsSold: 12.5,
   daily: [
-    { date: '2026-10-03', sales: 50, orders: 2 },
-    { date: '2026-10-04', sales: 0, orders: 0 },
-    { date: '2026-10-05', sales: 100, orders: 3 },
+    { date: '2026-10-03', sales: 50, returns: 0, orders: 2 },
+    { date: '2026-10-04', sales: 0, returns: 0, orders: 0 },
+    { date: '2026-10-05', sales: 100, returns: 0, orders: 3 },
   ],
   topProducts: [{ productId: 1, name: 'Cola', quantitySold: 8, revenue: 96, averagePrice: 12 }],
   categories: [{ categoryId: 1, name: 'Drinks', sales: 150, percentage: 100 }],
@@ -65,6 +67,13 @@ describe('reports', () => {
     expect(await screen.findByText('Total Sales')).toBeInTheDocument()
     expect(screen.getAllByText(/150\.00/).length).toBeGreaterThan(0)
     expect(screen.getByText('12.5')).toBeInTheDocument()
+  })
+
+  it('says what was sold and what was returned under the net total, only when something came back', async () => {
+    open()
+    api.routes['GET /api/v1/reports/sales'] = () => json({ ...report, grossSales: 175.5, returns: 25.5, totalSales: 150 })
+
+    expect(await screen.findByText(/175\.50.* sold, less .*25\.50.* returned/)).toBeInTheDocument()
   })
 
   it("shows this year's profit and the profit of the range", async () => {
@@ -180,24 +189,57 @@ describe('VAT return', () => {
     to: '2026-10-31',
     registered: true,
     vatNumber: '123456-601',
+    salesVatLbp: 1_000_000,
+    returnsVatLbp: 0,
     outputVatLbp: 1_000_000,
     inputVatLbp: 400_000,
     vatDueLbp: 600_000,
     sales: [{ currencyCode: 'USD', currencyNotation: '$', count: 12, standard: 90.09, zeroRated: 0, exempt: 25, vat: 9.91, total: 125 }],
     purchases: [{ currencyCode: 'USD', currencyNotation: '$', count: 2, standard: 36, zeroRated: 0, exempt: 10, vat: 3.96, total: 49.96 }],
+    returns: [],
     expenses: [],
+    filedThrough: null,
     salesMissingLbp: 0,
     purchasesMissingLbp: 0,
     purchasesWithoutSupplierVatNumber: 1,
+    form: {
+      box100Amount: 9_090_000,
+      box100Vat: 1_000_000,
+      box130Amount: 0,
+      box140Amount: 2_500_000,
+      box190Amount: 11_590_000,
+      box190Vat: 1_000_000,
+      box200Amount: 4_600_000,
+      box200Vat: 400_000,
+      box210Amount: 0,
+      box210Vat: 0,
+      box250Amount: 4_600_000,
+      box250Vat: 400_000,
+      box300: 1_000_000,
+      box310: 0,
+      box330: 400_000,
+      box340: 600_000,
+      box350: 0,
+      carriedInFrom: null,
+      carriedInTo: null,
+      filed: false,
+      atTodaysRate: 0,
+      withoutLbp: 0,
+    },
+  }
+
+  const openVat = (body: object = vat, ...permissions: string[]) => {
+    open('/reports/vat?from=2026-10-01&to=2026-10-31', ...permissions)
+    api.routes['GET /api/v1/reports/vat'] = () => json(body)
+    api.routes['GET /api/v1/reports/vat/filings'] = () => json([])
   }
 
   it('asks for the period in the URL and shows output, input and due VAT in LBP with the per-currency split', async () => {
-    open('/reports/vat?from=2026-10-01&to=2026-10-31')
-    api.routes['GET /api/v1/reports/vat'] = () => json(vat)
+    openVat()
 
-    expect(await screen.findByText('600,000 LBP')).toBeInTheDocument()
-    expect(screen.getByText('1,000,000 LBP')).toBeInTheDocument()
-    expect(screen.getByText('400,000 LBP')).toBeInTheDocument()
+    expect((await screen.findAllByText('600,000 LBP')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1,000,000 LBP').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('400,000 LBP').length).toBeGreaterThan(0)
     expect(screen.getByText('VAT to pay')).toBeInTheDocument()
     expect(screen.getByText(/VAT No\. 123456-601/)).toBeInTheDocument()
     expect(screen.getByText(/may not be reclaimable/)).toBeInTheDocument()
@@ -206,12 +248,111 @@ describe('VAT return', () => {
   })
 
   it('calls a negative balance a credit and tells an unregistered shop where to turn VAT on', async () => {
-    open('/reports/vat?from=2026-10-01&to=2026-10-31')
-    api.routes['GET /api/v1/reports/vat'] = () => json({ ...vat, registered: false, vatDueLbp: -50_000, purchasesWithoutSupplierVatNumber: 0 })
+    openVat({ ...vat, registered: false, vatDueLbp: -50_000, purchasesWithoutSupplierVatNumber: 0, form: { ...vat.form, box330: 1_050_000, box340: 0, box350: 50_000 } })
 
     expect(await screen.findByText('VAT credit to carry forward')).toBeInTheDocument()
-    expect(screen.getByText('50,000 LBP')).toBeInTheDocument()
+    expect(screen.getAllByText('50,000 LBP').length).toBe(2)
     expect(screen.getByRole('link', { name: 'Open Store settings' })).toHaveAttribute('href', '/settings/store')
+  })
+
+  it('takes returns off the output VAT and lists them on their own', async () => {
+    openVat({
+      ...vat,
+      returnsVatLbp: -100_000,
+      outputVatLbp: 900_000,
+      vatDueLbp: 500_000,
+      returns: [{ currencyCode: 'USD', currencyNotation: '$', count: 1, standard: -9.01, zeroRated: 0, exempt: 0, vat: -0.99, total: -10 }],
+    })
+
+    expect(await screen.findByText('900,000 LBP')).toBeInTheDocument()
+    expect(screen.getByText('VAT on sales 1,000,000 LBP less 100,000 LBP given back on returns')).toBeInTheDocument()
+    expect(screen.getAllByText('Returns (dated the day they were made)').length).toBeGreaterThan(0)
+  })
+
+  it('a viewer sees what is filed but cannot file', async () => {
+    openVat({ ...vat, filedThrough: '2026-09-30' })
+
+    expect(await screen.findByText(/^Filed up to /)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /as filed/ })).not.toBeInTheDocument()
+  })
+
+  it('files a finished period with its reference, and reopens the latest filing only with a reason', async () => {
+    openVat(vat, Permissions.Reports_View, Permissions.Reports_Manage)
+    const filed = { id: 3, from: '2026-10-01', to: '2026-10-31', outputVatLbp: 1_000_000, inputVatLbp: 400_000, vatDueLbp: 600_000, reference: 'D-77', filedAt: '2026-11-15T10:00:00Z', filedBy: 'Layla Admin', reopenedAt: null, reopenReason: null }
+    api.routes['POST /api/v1/reports/vat/filings'] = () => json(filed, 201)
+
+    expect(await screen.findByText(/^No period is marked as filed yet/)).toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Declaration form (Q1-2)' })
+    fireEvent.click(screen.getByRole('button', { name: /^Mark .* as filed$/ }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(/Ministry reference/), { target: { value: ' D-77 ' } })
+    api.routes['GET /api/v1/reports/vat/filings'] = () => json([filed])
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as filed' }))
+
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ from: '2026-10-01', to: '2026-10-31', reference: 'D-77', carriedInLbp: 0 }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Reopen' }))
+    const reopen = await screen.findByRole('dialog')
+    fireEvent.click(within(reopen).getByRole('button', { name: 'Reopen' }))
+    expect(await within(reopen).findByText('Say why the period is reopened.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/reopen'))).toBe(false)
+
+    api.routes['POST /api/v1/reports/vat/filings/3/reopen'] = () => json({ ...filed, reopenedAt: '2026-11-20T10:00:00Z', reopenReason: 'Missed invoice' })
+    fireEvent.change(within(reopen).getByLabelText(/Why is it reopened/), { target: { value: 'Missed invoice' } })
+    fireEvent.click(within(reopen).getByRole('button', { name: 'Reopen' }))
+    await waitFor(() => expect(api.calls.find((c) => c.url.includes('/reopen'))?.body).toEqual({ reason: 'Missed invoice' }))
+  })
+})
+
+describe('VAT declaration form', () => {
+  const base = {
+    from: '2026-07-01', to: '2026-09-30', registered: true, vatNumber: null, salesVatLbp: 1_000_000, returnsVatLbp: 0, outputVatLbp: 1_000_000,
+    inputVatLbp: 400_000, vatDueLbp: 600_000, sales: [], purchases: [], returns: [], expenses: [], filedThrough: '2026-06-30',
+    salesMissingLbp: 0, purchasesMissingLbp: 0, purchasesWithoutSupplierVatNumber: 0,
+    form: {
+      box100Amount: 9_090_000, box100Vat: 1_000_000, box130Amount: 1_200_000, box140Amount: 2_500_000, box190Amount: 12_790_000, box190Vat: 1_000_000,
+      box200Amount: 4_600_000, box200Vat: 400_000, box210Amount: 300_000, box210Vat: 0, box250Amount: 4_900_000, box250Vat: 400_000,
+      box300: 1_000_000, box310: 200_000, box330: 400_000, box340: 400_000, box350: 0,
+      carriedInFrom: '2026-04-01', carriedInTo: '2026-06-30', filed: false, atTodaysRate: 3, withoutLbp: 0,
+    },
+  }
+  const rowOf = (box: string) =>
+    within(screen.getByRole('region', { name: 'Declaration form (Q1-2)' })).getAllByRole('row').find((r) => r.firstElementChild?.textContent === box) as HTMLElement
+
+  const openForm = (...permissions: string[]) => {
+    open('/reports/vat?from=2026-07-01&to=2026-09-30', ...permissions)
+    api.routes['GET /api/v1/reports/vat'] = () => json(base)
+    api.routes['GET /api/v1/reports/vat/filings'] = () => json([])
+  }
+
+  it('lays the figures out box by box, takes off the credit carried over from the last filing and says where it came from', async () => {
+    openForm()
+
+    expect(await screen.findByRole('region', { name: 'Declaration form (Q1-2)' })).toBeInTheDocument()
+    expect(within(rowOf('100')).getByText('9,090,000 LBP')).toBeInTheDocument()
+    expect(within(rowOf('100')).getByText('1,000,000 LBP')).toBeInTheDocument()
+    expect(within(rowOf('130')).getByText('1,200,000 LBP')).toBeInTheDocument()
+    expect(within(rowOf('200')).getByText('400,000 LBP')).toBeInTheDocument()
+    expect(within(rowOf('310')).getByText('200,000 LBP')).toBeInTheDocument()
+    expect(within(rowOf('310')).getByText(/^From the period filed /)).toBeInTheDocument()
+    expect(within(rowOf('340')).getByText('400,000 LBP')).toBeInTheDocument()
+    expect(rowOf('350')).toBeUndefined()
+    expect(screen.getByText('After 200,000 LBP credit carried over')).toBeInTheDocument()
+    expect(screen.getByText(/^3 document.s. saved no rate of their day/)).toBeInTheDocument()
+  })
+
+  it('files the period with the carried credit filled in, and sends the figure the owner typed instead', async () => {
+    openForm(Permissions.Reports_View, Permissions.Reports_Manage)
+    api.routes['POST /api/v1/reports/vat/filings'] = () => json({ id: 4, from: '2026-07-01', to: '2026-09-30', outputVatLbp: 1_000_000, inputVatLbp: 400_000, carriedInLbp: 250_000, vatDueLbp: 350_000, reference: null, filedAt: '2027-01-10T10:00:00Z', filedBy: null, reopenedAt: null, reopenReason: null }, 201)
+
+    await screen.findByRole('region', { name: 'Declaration form (Q1-2)' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Mark .* as filed$/ }))
+    const dialog = await screen.findByRole('dialog')
+    const credit = within(dialog).getByLabelText(/Credit carried over/)
+    expect(credit).toHaveValue('200000')
+    fireEvent.change(credit, { target: { value: '250,000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as filed' }))
+
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ from: '2026-07-01', to: '2026-09-30', reference: null, carriedInLbp: 250_000 }))
   })
 })
 

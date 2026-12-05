@@ -36,6 +36,12 @@ public sealed record ReceiptListItemDto
 
     /// <summary>Who voided it (falls back to the cashier, as the old list did, for receipts voided before the user was recorded).</summary>
     public string? VoidedBy { get; init; }
+
+    /// <summary>
+    /// Why this live receipt cannot be voided: <c>period_filed</c> (its day is in a filed VAT period: return its items instead) or
+    /// <c>sale_has_returns</c>; null when it can (and on a void receipt).
+    /// </summary>
+    public string? VoidBlocker { get; init; }
 }
 
 /// <summary>Sales of one currency in the stats period.</summary>

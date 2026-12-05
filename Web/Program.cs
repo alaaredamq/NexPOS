@@ -65,6 +65,8 @@ builder.Services
     {
         // A migrated screen's old Razor URL opens the React page instead (Web/Helpers/SpaRedirectFilter.cs; removed at the cutover).
         options.Filters.Add<Web.Helpers.SpaRedirectFilter>();
+        // A change that would touch a filed VAT period, and the rules of a return, answered as problem JSON from any API controller.
+        options.Filters.Add<Web.Api.Infrastructure.BooksRuleExceptionFilter>();
     })
     .AddViewLocalization(LanguageViewLocationExpanderFormat.Suffix)
     .AddDataAnnotationsLocalization(options =>
@@ -378,6 +380,8 @@ else
     builder.Services.AddHttpClient<Application.Services.Sales.Whish.IWhishClient, Application.Services.Sales.Whish.WhishHttpClient>();
 builder.Services.AddScoped<Application.IServices.Purchasing.IPurchaseService, Application.Services.Purchasing.PurchaseService>();
 builder.Services.AddScoped<Application.Services.Reports.IVatReturnService, Application.Services.Reports.VatReturnService>();
+builder.Services.AddScoped<Application.Services.Reports.IVatFilingService, Application.Services.Reports.VatFilingService>();
+builder.Services.AddScoped<Application.Services.Sales.ICreditNoteService, Application.Services.Sales.CreditNoteService>();
 builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Application.Services.Finance.ExpenseService>();
 builder.Services.AddScoped<Application.Services.Reports.IProfitLossService, Application.Services.Reports.ProfitLossService>();
 builder.Services.AddScoped<Application.Services.Finance.IEmployeeService, Application.Services.Finance.EmployeeService>();

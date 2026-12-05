@@ -69,12 +69,14 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     private readonly IAuditTrail _audit;
     private readonly IStringLocalizer<SharedResource> _text;
     private readonly Application.IServices.Settings.IStoreSettingsService _store;
+    private readonly Application.Services.Sales.ICreditNoteService _creditNotes;
 
     public ReceiptQueryService(
         IReceiptRepository receiptRepo, IReceiptService receipts, ISaleReversalService reversal, ISaleCustomerService saleCustomer,
         IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text,
-        Application.IServices.Settings.IStoreSettingsService store)
+        Application.IServices.Settings.IStoreSettingsService store, Application.Services.Sales.ICreditNoteService creditNotes)
     {
+        _creditNotes = creditNotes;
         _receiptRepo = receiptRepo;
         _receipts = receipts;
         _reversal = reversal;
@@ -116,7 +118,9 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         };
 
         var ordered = sorted.ToList();
-        var page = ordered.Skip(query.Skip).Take(query.PageSize).Select(ToItem).ToList();
+        var rowsOnPage = ordered.Skip(query.Skip).Take(query.PageSize).ToList();
+        var locks = await _creditNotes.VoidLocksAsync(rowsOnPage.Where(r => !r.IsVoid).Select(r => r.OrderId).Distinct().ToList());
+        var page = rowsOnPage.Select(r => ToItem(r) with { VoidBlocker = r.IsVoid ? null : locks.BlockerFor(r.OrderId, Utc(r.ReceiptDate)) }).ToList();
         return PagedResult<ReceiptListItemDto>.Of(page, ordered.Count, query);
     }
 

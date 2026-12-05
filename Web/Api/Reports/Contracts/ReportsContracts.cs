@@ -18,12 +18,13 @@ public sealed record ReportsSummaryDto
     public required decimal AverageOrderValue { get; init; }
 }
 
-/// <summary>Sales, profit and order count of one period (cancelled and returned orders are not counted).</summary>
+/// <summary>Sales, profit and order count of one period (cancelled and returned orders are not counted; returns made in the period are taken off).</summary>
 public sealed record SalesPeriodDto
 {
+    /// <summary>Sales less what went back on returns made in the period.</summary>
     public required decimal Sales { get; init; }
 
-    /// <summary>Selling price minus cost price of the lines sold; products without a cost price are left out.</summary>
+    /// <summary>Selling price minus cost price of the lines sold, less the profit taken back by returns; products without a cost price are left out.</summary>
     public required decimal Profit { get; init; }
 
     public required int Orders { get; init; }
@@ -40,16 +41,27 @@ public sealed record SalesReportDto
 
     public required string CurrencyNotation { get; init; }
 
+    /// <summary>What the orders of the range came to, before returns.</summary>
+    public required decimal GrossSales { get; init; }
+
+    /// <summary>What went back to customers on returns made in the range (on the day of the return, whatever the day of the sale).</summary>
+    public required decimal Returns { get; init; }
+
+    /// <summary>Net sales: <see cref="GrossSales"/> less <see cref="Returns"/>.</summary>
     public required decimal TotalSales { get; init; }
 
-    /// <summary>Selling price minus cost price of the lines sold in the range; products without a cost price are left out (as on the dashboard).</summary>
+    /// <summary>
+    /// Selling price minus cost price of the lines sold in the range, less the profit taken back by returns made in it (all of a refund when
+    /// the goods were thrown away); products without a cost price are left out (as on the dashboard).
+    /// </summary>
     public required decimal TotalProfit { get; init; }
 
     public required int TotalOrders { get; init; }
 
+    /// <summary>Net sales per order.</summary>
     public required decimal AverageOrderValue { get; init; }
 
-    /// <summary>Sum of the line quantities (a weighed line counts its piece quantity, as before).</summary>
+    /// <summary>Sum of the line quantities (a weighed line counts its piece quantity, as before), less the pieces returned.</summary>
     public required decimal TotalItemsSold { get; init; }
 
     /// <summary>One entry per local day that has sales, oldest first.</summary>
@@ -71,7 +83,11 @@ public sealed record SalesReportDayDto
     /// <summary>The local day, <c>yyyy-MM-dd</c>.</summary>
     public required string Date { get; init; }
 
+    /// <summary>The day's sales less the day's returns.</summary>
     public required decimal Sales { get; init; }
+
+    /// <summary>What went back on returns made that day.</summary>
+    public required decimal Returns { get; init; }
 
     public required int Orders { get; init; }
 }

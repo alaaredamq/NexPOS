@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/ui/Button'
 import { confirm } from '@/ui/confirm'
+import { openContextMenu, separator } from '@/ui/ContextMenu'
 import { Icon } from '@/ui/Icon'
 import { IconButton } from '@/ui/IconButton'
 import { toast } from '@/ui/toast'
@@ -72,8 +73,21 @@ export function CartPanel({ onCheckout, checkoutLabel }: Props) {
 
   const priceDialogLine = dialog?.kind === 'price' ? lines.find((l) => l.productId === dialog.productId) : undefined
 
+  // Right-click anywhere on the cart (a line has its own menu): the cart's buttons, in one list.
+  const cartMenu = (event: MouseEvent) =>
+    openContextMenu(event, [
+      { key: 'discount', label: t('Discount'), disabled: empty, onSelect: () => open({ kind: 'discount' }) },
+      { key: 'hold', label: t('Hold'), disabled: empty || totals.input === null, onSelect: () => open({ kind: 'hold' }) },
+      { key: 'held', label: t('Retrieve'), hint: 'F4', onSelect: () => open({ kind: 'held' }) },
+      { key: 'proforma', label: t('proformaButton'), icon: 'print', disabled: empty || totals.input === null, onSelect: () => open({ kind: 'proforma' }) },
+      ...(currencies.length > 1 ? [{ key: 'currency', label: t('Menu_SwitchCurrency', { ns: 'common', currency: notation }), onSelect: nextCurrency }] : []),
+      separator('edit'),
+      { key: 'undo', label: t('cartUndo'), icon: 'history', disabled: !canUndo, onSelect: undo },
+      { key: 'clear', label: t('clearCart'), icon: 'trash', danger: true, disabled: empty, onSelect: () => void askClear() },
+    ])
+
   return (
-    <section className={styles.panel} aria-label={t('ShoppingCart')}>
+    <section className={styles.panel} aria-label={t('ShoppingCart')} onContextMenu={cartMenu}>
       <header className={styles.head}>
         <h2 className={styles.title}>
           {t('ShoppingCart')} <span className={styles.count}>{lines.length}</span>

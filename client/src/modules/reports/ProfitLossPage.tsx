@@ -132,6 +132,12 @@ function Statement({ report: p }: { report: ProfitLoss }) {
             <dt>{t('Pl_SalesInclVat')}</dt>
             <dd>{money(p.salesInclVat)}</dd>
           </div>
+          {p.returns > 0 && (
+            <div data-kind="less">
+              <dt>{t('Pl_Returns')}</dt>
+              <dd>{minus(p.returns)}</dd>
+            </div>
+          )}
           {p.vat > 0 && (
             <div data-kind="less">
               <dt>{t('Pl_Vat')}</dt>

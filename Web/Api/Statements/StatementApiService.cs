@@ -171,6 +171,7 @@ public sealed class StatementApiService : IStatementApiService
             (true, "Sale") => "Sale",
             (true, "SaleReversal") => "Sale cancelled",
             (true, "SaleTransfer") => e.Amount > 0 ? "Sale moved here" : "Sale moved away",
+            (true, "SaleReturn") => "Items returned",
             (_, "Purchase") => "Purchase",
             (_, "Payment") => "Payment",
             (true, "ManualAdjustment") => e.Amount < 0 ? "Payment received" : "Charge",

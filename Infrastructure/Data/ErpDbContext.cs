@@ -24,6 +24,9 @@ public class ErpDbContext : DbContext
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseItem> PurchaseItems { get; set; }
     public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
+    public DbSet<CreditNote> CreditNotes { get; set; }
+    public DbSet<CreditNoteItem> CreditNoteItems { get; set; }
+    public DbSet<Core.Entities.Finance.VatFiling> VatFilings { get; set; }
     public DbSet<Core.Entities.Finance.Employee> Employees { get; set; }
     public DbSet<Core.Entities.Finance.EmployeePayment> EmployeePayments { get; set; }
     public DbSet<Core.Entities.Finance.Shift> Shifts { get; set; }
@@ -445,6 +448,42 @@ public class ErpDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.ReceiptId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Returns against sales. Restrict everywhere: a credit note keeps its receipt, customer, currency and user readable for ever.
+        modelBuilder.Entity<CreditNote>(entity =>
+        {
+            entity.ToTable("CreditNotes");
+            entity.HasOne(e => e.Receipt).WithMany().HasForeignKey(e => e.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(e => e.Items).WithOne(i => i.CreditNote).HasForeignKey(i => i.CreditNoteId).OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Reason).HasMaxLength(500).IsRequired();
+            entity.HasIndex(e => e.ReceiptId);
+            entity.HasIndex(e => e.CreditDate);
+            entity.Ignore(e => e.Number);
+        });
+
+        modelBuilder.Entity<CreditNoteItem>(entity =>
+        {
+            entity.ToTable("CreditNoteItems");
+            entity.HasOne(e => e.ReceiptItem).WithMany().HasForeignKey(e => e.ReceiptItemId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.ProductName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Quantity).HasPrecision(18, 3);
+            entity.HasIndex(e => e.ReceiptItemId);
+        });
+
+        // Filed VAT returns: the latest one not reopened says up to which day the books are locked.
+        modelBuilder.Entity<Core.Entities.Finance.VatFiling>(entity =>
+        {
+            entity.ToTable("VatFilings");
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(e => e.Reference).HasMaxLength(100);
+            entity.Property(e => e.ReopenReason).HasMaxLength(500);
+            entity.HasIndex(e => e.PeriodTo);
+            entity.Ignore(e => e.VatDueLbp);
+            entity.Ignore(e => e.CarriedOutLbp);
         });
 
         // A product's picture. Own table so the product list and the till's cache never read the bytes; one row per product.

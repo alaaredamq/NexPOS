@@ -44,6 +44,9 @@ public static class AuditActions
     public const string PurchaseCancelled = "PurchaseCancelled";
     public const string ExpenseRecorded = "ExpenseRecorded";
     public const string ExpenseCancelled = "ExpenseCancelled";
+    public const string CreditNoteCreated = "CreditNoteCreated";
+    public const string VatPeriodFiled = "VatPeriodFiled";
+    public const string VatPeriodReopened = "VatPeriodReopened";
     public const string WalletCreated = "WalletCreated";
     public const string WalletMovement = "WalletMovement";
     public const string WalletChecked = "WalletChecked";

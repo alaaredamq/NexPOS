@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Permissions } from '@/api/permissions'
 import { useCan } from '@/core/permissions/permissions'
+import { usePageContextMenu } from '@/ui/ContextMenu'
 import { posBus, type PosCommand } from '../slots'
 import styles from './layout.module.css'
 
@@ -28,6 +29,9 @@ export function QuickActions({ onPriceCheck }: QuickActionsProps) {
     { id: 'price-check', label: t('PriceCheck'), hint: t('Check'), keys: 'F3', run: onPriceCheck },
     ...(canSeeSales ? [{ id: 'recent', label: t('LastSales'), hint: t('Reprint'), keys: 'F7', run: command('recentSales') }] : []),
   ]
+
+  // The same commands on a right-click anywhere on the till that has no menu of its own.
+  usePageContextMenu(() => actions.map((a) => ({ key: a.id, label: a.label, hint: a.keys, onSelect: a.run })))
 
   return (
     <div className={styles.quickActions}>

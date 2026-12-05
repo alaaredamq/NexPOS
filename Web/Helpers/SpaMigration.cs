@@ -52,6 +52,7 @@ public static class SpaMigration
             ["ExpiryDates"] = "/app/expiry",
             ["Employees"] = "/app/employees",
             ["Donations"] = "/app/donations",
+            ["CreditNotes"] = "/app/credit-notes",
         };
 
     public static bool IsMigrated(string controller) => Migrated.ContainsKey(controller);

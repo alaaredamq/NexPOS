@@ -19,9 +19,11 @@ public sealed record ProfitLossMonth(string Month, decimal NetSales, decimal Cos
 /// Profit and loss of a period, in the shop's main currency (other currencies converted at today's rates).
 /// </summary>
 /// <param name="SalesInclVat">What customers paid (after discounts), VAT included.</param>
-/// <param name="Vat">The VAT inside the sales: the state's money, not the shop's.</param>
+/// <param name="Returns">What went back to customers on returns made in the period (credit notes), VAT included.</param>
+/// <param name="Vat">The VAT inside the sales less the VAT given back on returns: the state's money, not the shop's.</param>
 /// <param name="Discounts">Discounts given on those sales (already taken off <paramref name="SalesInclVat"/>; shown for information).</param>
-/// <param name="CostOfGoods">What the goods sold cost: each line's cost saved at the sale, or the product's cost price today for older sales.</param>
+/// <param name="CostOfGoods">What the goods sold cost: each line's cost saved at the sale, or the product's cost price today for older sales;
+/// less the cost of returned goods that went back on the shelf (thrown-away returns stay a cost).</param>
 /// <param name="Expenses">Recorded expenses, before their VAT when the shop could claim it back.</param>
 /// <param name="EstimatedCostLines">Sale lines from before costs were saved with the sale: their cost is today's cost price.</param>
 /// <param name="MissingCostLines">Sale lines whose product has no cost price at all: counted at no cost, so profit is overstated.</param>
@@ -30,6 +32,7 @@ public sealed record ProfitLoss(
     string CurrencyNotation,
     int SalesCount,
     decimal SalesInclVat,
+    decimal Returns,
     decimal Vat,
     decimal Discounts,
     decimal CostOfGoods,
@@ -39,7 +42,7 @@ public sealed record ProfitLoss(
     int EstimatedCostLines,
     int MissingCostLines)
 {
-    public decimal NetSales => SalesInclVat - Vat;
+    public decimal NetSales => SalesInclVat - Returns - Vat;
     public decimal GrossProfit => NetSales - CostOfGoods;
     public decimal NetProfit => GrossProfit - Expenses;
 }
@@ -116,11 +119,28 @@ public sealed class ProfitLossService(ErpDbContext db) : IProfitLossService
         var expenseRows = expenses.Select(e => (e.Category, e.ExpenseDate, Amount: ToMain(e.Amount - e.VatAmount, e.CurrencyId))).ToList();
         foreach (var e in expenseRows) AddMonth(e.ExpenseDate, expense: e.Amount);
 
+        // Returns count on the day they were made, like the VAT return. Goods put back on the shelf are stock again, not a cost.
+        var returns = await db.CreditNotes.AsNoTracking().Include(n => n.Items).Include(n => n.Receipt)
+            .Where(n => n.CreditDate >= fromUtc && n.CreditDate <= toUtc)
+            .ToListAsync();
+        decimal returned = 0;
+        foreach (var n in returns)
+        {
+            var back = ToMain(n.Total, n.CurrencyId);
+            var tax = n.Receipt.TaxIncluded ? ToMain(n.TaxAmount, n.CurrencyId) : 0;
+            var restockedCost = ToMain(n.Items.Where(i => i.Restocked).Sum(i => i.Cost ?? 0), n.CurrencyId);
+            returned += back;
+            vat -= tax;
+            costOfGoods -= restockedCost;
+            AddMonth(n.CreditDate, net: -(back - tax), cost: -restockedCost);
+        }
+
         return new ProfitLoss(
             main.Code,
             main.Notation,
             receipts.Count,
             Round(salesInclVat),
+            Round(returned),
             Round(vat),
             Round(discounts),
             Round(costOfGoods),

@@ -2,6 +2,7 @@ using Application.IServices.Base;
 using Application.IServices.Products;
 using Application.IServices.Purchasing;
 using Application.Services.Products;
+using Application.Services.Vat;
 using Core.Auditing;
 using Core.Entities.Products;
 using Core.Entities.Purchasing;
@@ -95,6 +96,9 @@ public class PurchaseService : IPurchaseService
         var subtotal = items.Sum(i => i.LineTotal);
         var discount = Math.Round(subtotal * request.DiscountPercent / 100m, MoneyDecimals);
         var (vatMode, vatAmount) = await ApplyVatAsync(request.VatMode, items, products, discount);
+        // A purchase with VAT belongs in its day's VAT return: a filed one cannot take it any more.
+        if (vatMode != PurchaseVatMode.None && vatAmount != 0)
+            await FiledPeriod.EnsureDayOpenAsync(_db, request.PurchaseDay, "A purchase with VAT");
         var total = subtotal - discount + (vatMode == PurchaseVatMode.Added ? vatAmount : 0m);
         if (request.AmountPaid > total)
             throw new PurchaseRuleException(PurchaseRuleException.PaidTooMuch, "The amount paid is more than the purchase total.");
@@ -124,6 +128,7 @@ public class PurchaseService : IPurchaseService
             VatMode = vatMode,
             VatAmount = vatAmount,
             VatAmountLbp = vatMode == PurchaseVatMode.None ? null : await Application.Services.Vat.VatLbp.ConvertAsync(_db, vatAmount, supplier.CurrencyId),
+            LbpRate = await Application.Services.Vat.VatLbp.RateAsync(_db, supplier.CurrencyId),
             Total = total,
             AmountPaid = request.AmountPaid,
             Status = PurchaseStatus.Received,
@@ -286,6 +291,8 @@ public class PurchaseService : IPurchaseService
             supplierName = purchase.Supplier.Name;
             if (purchase.Status == PurchaseStatus.Cancelled)
                 throw new PurchaseRuleException(PurchaseRuleException.AlreadyCancelled, "That purchase is already cancelled.", number);
+            if (purchase.VatMode != PurchaseVatMode.None && purchase.VatAmount != 0)
+                await FiledPeriod.EnsureOpenAsync(_db, purchase.PurchaseDate, $"Purchase {number}");
 
             foreach (var item in purchase.Items)
             {

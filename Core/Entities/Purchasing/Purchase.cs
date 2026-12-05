@@ -43,6 +43,9 @@ public class Purchase : BaseEntity, IEntityBase<int>
     /// <summary><see cref="VatAmount"/> in Lebanese pounds at the rate of the day the purchase was entered; null when the shop had no LBP currency.</summary>
     public decimal? VatAmountLbp { get; set; }
 
+    /// <summary>Lebanese pounds for one unit of the purchase's currency on the day it was entered, for the VAT return's amounts in LBP; null when unknown.</summary>
+    public decimal? LbpRate { get; set; }
+
     /// <summary>What the purchase costs the shop: subtotal minus discount, plus VAT when the invoice adds it on top.</summary>
     public decimal Total { get; set; }
 

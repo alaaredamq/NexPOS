@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { FormProvider, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link, useHref, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { isApiError } from '@/api/http'
 import { useIsPro } from '@/core/license/license'
 import { Button } from '@/ui/Button'
+import { IconButton } from '@/ui/IconButton'
 import { Loader } from '@/ui/Loader'
+import { Modal } from '@/ui/Modal'
 import { PageHeader } from '@/ui/PageHeader'
 import { formatMoney, ltrIsolate } from '@/ui/format'
 import { FormError } from '@/ui/form/FormError'
@@ -60,7 +62,15 @@ export default function ProductFormPage() {
   return <ProductForm key={id ?? 'new'} lookups={lookups.data} product={product.data} />
 }
 
-function ProductForm({ lookups, product }: { lookups: ProductLookups; product: ProductDetail | undefined }) {
+/** The form shown over another page (see NewProductScreen) instead of as its own route. */
+export interface EmbeddedProductForm {
+  /** Starts the new product with this supplier chosen. */
+  supplierId?: number | null
+  onCreated: (product: ProductDetail) => void
+  onCancel: () => void
+}
+
+export function ProductForm({ lookups, product, embedded }: { lookups: ProductLookups; product: ProductDetail | undefined; embedded?: EmbeddedProductForm }) {
   const { t } = useTranslation('products')
   // Basic has no suppliers: the supplier stays the default one (a product must have one) and its field is left out.
   const pro = useIsPro()
@@ -68,10 +78,12 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
   const editing = product !== undefined
   const save = useSaveProduct(product?.id ?? null)
   const label = useStickerLabel()
-  const newProductHref = useHref('/products/new')
-  // `?supplier=ID` (the purchase form's "Add product" window) starts a new product with that supplier chosen.
+  // `?supplier=ID` (an old link) or the opener's supplier starts a new product with that supplier chosen.
   const [search] = useSearchParams()
-  const presetSupplier = Number(search.get('supplier'))
+  const presetSupplier = embedded ? Number(embedded.supplierId) : Number(search.get('supplier'))
+  // A pack's single product can be created on the spot, full screen, and is then picked here.
+  const [creatingSingle, setCreatingSingle] = useState(false)
+  const [singleLabel, setSingleLabel] = useState<string | undefined>(undefined)
   const [formErrors, setFormErrors] = useState<string[]>([])
   const [generating, setGenerating] = useState(false)
   // The picture is applied with the rest of the form on Save (a new product has no id to attach it to before that).
@@ -177,7 +189,8 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
       const saved = await save.mutateAsync(toSaveRequest(values))
       await savePicture(saved.id)
       toast.success(editing ? t('form.updated') : t('form.created'))
-      navigate(editing ? `/products/${saved.id}` : '/products')
+      if (embedded) embedded.onCreated(saved)
+      else navigate(editing ? `/products/${saved.id}` : '/products')
     } catch (error) {
       if (!isApiError(error)) throw error
       const unmatched = applyServerErrors(form, { errors: error.errors, detail: error.message, code: error.code })
@@ -215,8 +228,10 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
     <div className={styles.page}>
       <PageHeader
         title={editing ? t('form.editTitle') : t('Prod_CreateTitle', { ns: 'common' })}
-        back={{ to: '/products', label: t('Prod_BackToProducts', { ns: 'common' }) }}
-      />
+        back={embedded ? undefined : { to: '/products', label: t('Prod_BackToProducts', { ns: 'common' }) }}
+      >
+        {embedded && <IconButton icon="close" label={t('Close', { ns: 'common' })} onClick={embedded.onCancel} />}
+      </PageHeader>
 
       <FormProvider {...form}>
         <form className={styles.layout} onSubmit={onSubmit} noValidate>
@@ -301,24 +316,27 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
                         loadOptions={loadSingleProducts}
                         placeholder={t('Prod_SearchPlaceholder', { ns: 'common' })}
                         hint={t('Prod_SingleProductHelp', { ns: 'common' })}
+                        initialLabel={singleLabel}
                         required
                         clearable
                       />
                     </div>
-                    {/* The old page opened product creation in a pop-up window so the single product could be added first. */}
-                    <div>
-                      <a className={styles.link} href={newProductHref} target="_blank" rel="noopener">
-                        {t('Prod_AddProduct', { ns: 'common' })}
-                      </a>
-                      <p className={styles.muted}>{t('Prod_AddProductHelp', { ns: 'common' })}</p>
-                    </div>
+                    {/* The single product may not exist yet: make it here, full screen, and it is picked when saved. Not inside itself. */}
+                    {!embedded && (
+                      <div>
+                        <button type="button" className={styles.link} onClick={() => setCreatingSingle(true)}>
+                          {t('Prod_AddProduct', { ns: 'common' })}
+                        </button>
+                        <p className={styles.muted}>{t('Prod_AddProductHelp', { ns: 'common' })}</p>
+                      </div>
+                    )}
                   </div>
                 )}
               </>
             )}
 
             <div className={styles.actions}>
-              <Button onClick={() => navigate(editing ? `/products/${product.id}` : '/products')}>{t('Cancel', { ns: 'common' })}</Button>
+              <Button onClick={() => (embedded ? embedded.onCancel() : navigate(editing ? `/products/${product.id}` : '/products'))}>{t('Cancel', { ns: 'common' })}</Button>
               <Button type="submit" variant="primary" loading={save.isPending}>
                 {editing ? t('form.save') : t('Prod_CreateButton', { ns: 'common' })}
               </Button>
@@ -385,6 +403,36 @@ function ProductForm({ lookups, product }: { lookups: ProductLookups; product: P
           }}
         />
       )}
+      {/* Outside the <form>: React passes events up through portals, and the new product's submit must not submit this one. */}
+      {creatingSingle && (
+        <NewProductScreen
+          onClose={() => setCreatingSingle(false)}
+          onCreated={(created) => {
+            setSingleLabel(created.name)
+            setValue('singleProductId', created.id, { shouldDirty: true })
+            clearErrors('singleProductId')
+            setCreatingSingle(false)
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+/**
+ * Product creation over the page that needs a new product (a pack's single product, a purchase), covering the whole window with no
+ * side menu. It closes on Save or Cancel and hands the new product back, instead of opening a second window of the app.
+ */
+export function NewProductScreen({ supplierId, onCreated, onClose }: { supplierId?: number | null; onCreated: (product: ProductDetail) => void; onClose: () => void }) {
+  const { t } = useTranslation('products')
+  const lookups = useProductLookups()
+  let body
+  if (lookups.data) body = <ProductForm lookups={lookups.data} product={undefined} embedded={{ supplierId, onCreated, onCancel: onClose }} />
+  else if (lookups.error) body = <NotFoundCard error={lookups.error} />
+  else body = <Loader fullSection size="lg" />
+  return (
+    <Modal fullScreen onClose={onClose} aria-label={t('Prod_CreateTitle', { ns: 'common' })}>
+      {body}
+    </Modal>
   )
 }

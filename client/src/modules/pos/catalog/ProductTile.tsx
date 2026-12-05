@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { categoryColor } from '../../_shared/categoryPalette'
 import { Icon } from '@/ui/Icon'
@@ -11,6 +11,8 @@ import styles from './catalog.module.css'
 interface ProductTileProps {
   product: PosProduct
   onPress: (product: PosProduct) => void
+  /** Right-click (or the Menu key) on the key. */
+  onMenu?: (product: PosProduct, event: MouseEvent) => void
   /** `compact` (default): name and price only. `pictures`: a picture (or lettered tile) on top of the same name and price. */
   layout?: TileLayout
   /** The product form's preview: the picture is shown as is, even for a product with no stock yet (it is there to judge the picture). */
@@ -24,7 +26,7 @@ interface ProductTileProps {
  * height and lines up with its neighbours. The name always reserves two lines for the same reason.
  * A sold-out key stays pressable: the cashier may still sell it, and the cart/checkout ask before selling past zero.
  */
-export const ProductTile = memo(function ProductTile({ product, onPress, layout = 'compact', preview = false }: ProductTileProps) {
+export const ProductTile = memo(function ProductTile({ product, onPress, onMenu, layout = 'compact', preview = false }: ProductTileProps) {
   const { t } = useTranslation(['pos', 'common'])
   const level = stockLevel(product)
   const style = { '--tile-accent': categoryColor(product.categoryName) } as CSSProperties
@@ -40,6 +42,7 @@ export const ProductTile = memo(function ProductTile({ product, onPress, layout 
       data-layout={layout}
       data-preview={preview || undefined}
       onClick={() => onPress(product)}
+      onContextMenu={onMenu ? (e) => onMenu(product, e) : undefined}
     >
       {layout === 'pictures' && <TileMedia key={product.imageUrl ?? ''} name={product.name} imageUrl={product.imageUrl}>{pack}</TileMedia>}
       <span className={styles.tileName}>

@@ -76,6 +76,8 @@ public static class NavCatalog
         // Sales
         new NavPage("Orders", "Orders", "fa-shopping-cart", SalesGroup, P(PermissionHelper.Permissions.Orders_View)),
         new NavPage("Receipts", "Receipts", "fa-receipt", SalesGroup, P(PermissionHelper.Permissions.Sales_View)),
+        // React-only page: returns against sales (credit notes).
+        new NavPage("CreditNotes", "Nav_CreditNotes", "fa-undo", SalesGroup, P(PermissionHelper.Permissions.Sales_View)),
         // Sales.Manage: a cashier opens their own drawer (the API shows them only their own sessions).
         new NavPage("CashDrawer", "CashDrawer", "fa-vault", SalesGroup, P(PermissionHelper.Permissions.Sales_View, PermissionHelper.Permissions.Sales_Manage)),
         // React-only page: the shop's Whish Money account (balance, movements, ticking off). Every plan.

@@ -136,6 +136,49 @@ public sealed class ReportsApiTests
     }
 
     [Fact]
+    public async Task A_sale_and_a_return_in_lira_count_in_the_main_currency()
+    {
+        const int Lbp = 3;
+        const decimal LbpPerUsd = 89500m; // the seeded rate
+        var (admin, _) = await Admin();
+        var before = await TodayReport(admin);
+        var beforeSummary = await Ok(await admin.GetAsync("/api/v1/reports/summary"));
+
+        var cart = Cart(Lbp, [Line(await PieceProduct(admin), 2)]);
+        var total = (await Price(admin, cart)).GetProperty("total").GetDecimal();
+        var sold = await Ok(await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash))));
+        Assert.True(total > 1000m, "the sale is in lira");
+        var inDollars = total / LbpPerUsd;
+
+        // The sale adds its dollar value, not 89,500 times it: totals, the day, the period tiles and the payment methods.
+        var after = await TodayReport(admin);
+        Assert.Equal(before.GetProperty("totalSales").GetDecimal() + inDollars, after.GetProperty("totalSales").GetDecimal(), 6);
+        Assert.Equal(after.GetProperty("totalSales").GetDecimal(), after.GetProperty("daily")[0].GetProperty("sales").GetDecimal(), 6);
+        Assert.Equal(before.GetProperty("paymentMethods").EnumerateArray().Sum(m => m.GetProperty("sales").GetDecimal()) + inDollars,
+            after.GetProperty("paymentMethods").EnumerateArray().Sum(m => m.GetProperty("sales").GetDecimal()), 6);
+        var profitGain = after.GetProperty("totalProfit").GetDecimal() - before.GetProperty("totalProfit").GetDecimal();
+        Assert.InRange(profitGain, 0, inDollars);
+        var summary = await Ok(await admin.GetAsync("/api/v1/reports/summary"));
+        Assert.Equal(beforeSummary.GetProperty("today").GetProperty("sales").GetDecimal() + inDollars, summary.GetProperty("today").GetProperty("sales").GetDecimal(), 6);
+
+        // Everything comes back: the return is in lira too, and takes off exactly what the sale added.
+        var receiptId = sold.GetProperty("receiptId").GetInt32();
+        var line = (await Ok(await admin.GetAsync($"/api/v1/credit-notes/receipt/{receiptId}"))).GetProperty("lines")[0];
+        var returned = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/credit-notes", new
+        {
+            receiptId,
+            refundMethod = "other",
+            reason = "Wrong item",
+            lines = new[] { new { receiptItemId = line.GetProperty("receiptItemId").GetInt32(), quantity = 2m, restock = true } },
+        }));
+        Assert.True(returned.StatusCode == HttpStatusCode.Created, await returned.Content.ReadAsStringAsync());
+
+        var net = await TodayReport(admin);
+        Assert.Equal(before.GetProperty("returns").GetDecimal() + inDollars, net.GetProperty("returns").GetDecimal(), 6);
+        Assert.Equal(before.GetProperty("totalSales").GetDecimal(), net.GetProperty("totalSales").GetDecimal(), 6);
+    }
+
+    [Fact]
     public async Task Payment_methods_come_from_the_receipts_and_a_voided_receipt_leaves_them()
     {
         var (admin, _) = await Admin();
@@ -197,7 +240,7 @@ public sealed class ReportsApiTests
         Assert.Equal([0xEF, 0xBB, 0xBF], bytes.Take(3));
         var text = Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
         Assert.StartsWith($"\"Sales report\",\"{Today}\",\"{Today}\"", text);
-        foreach (var heading in new[] { "\"Total sales\"", "\"Total profit\"", "\"Date\",\"Sales\",\"Orders\"", "\"Product\",\"Quantity sold\"", "\"Category\",\"Sales\"", "\"Payment method\",\"Sales\"" })
+        foreach (var heading in new[] { "\"Sales before returns\"", "\"Returns\"", "\"Total sales\"", "\"Total profit\"", "\"Date\",\"Sales\",\"Returns\",\"Orders\"", "\"Product\",\"Quantity sold\"", "\"Category\",\"Sales\"", "\"Payment method\",\"Sales\"" })
             Assert.Contains(heading, text);
     }
 

@@ -86,6 +86,33 @@ public class PrintDocumentTests
     }
 
     [Fact]
+    public void CreditNote_NamesTheReceiptItReversesTheVatGivenBackAndTheReason()
+    {
+        var doc = ReportDocuments.CreditNote(
+            "Corner Shop", ["Hamra St", "", "01 234 567"], "123456-601", "CN-000042", "2027-01-04 09:30",
+            [("Receipt", "RCP-20261230-004"), ("Sale date", "2026-12-30"), ("Customer", "Elias Sfeir"), ("Phone", "")],
+            [new CreditNoteLine("Olive oil 1L", "2", "$22.20", null), new CreditNoteLine("Bread", "1.5 kg", "$3.00", "exempt")],
+            [("Excl. VAT", "$22.98"), ("VAT 11%", "$2.22"), ("VAT in LBP", "198,690 LBP"), ("TOTAL GIVEN BACK", "$25.20")],
+            [("Given back by", "Cash"), ("Made by", "")],
+            "Leaking bottle");
+        var text = string.Join("\n", doc.Lines.Select(l => $"{l.Text} {l.Right}"));
+
+        Assert.Equal("CreditNote-CN-000042", doc.FileName);
+        Assert.Contains("CREDIT NOTE", text);
+        Assert.Contains("VAT No. 123456-601", text);
+        Assert.Contains("Receipt: RCP-20261230-004", text);
+        Assert.Contains("Bread (exempt)", text);
+        Assert.Contains("x 1.5 kg $3.00", text);
+        Assert.Contains("VAT in LBP: 198,690 LBP", text);
+        Assert.Contains("Given back by: Cash", text);
+        Assert.Contains("Leaking bottle", text);
+        Assert.DoesNotContain("Phone:", text); // empty rows are left out
+        Assert.DoesNotContain("Made by:", text);
+        Assert.True(doc.Lines.Single(l => l.Text == "TOTAL GIVEN BACK:").Kind == PrintLineKind.Bold);
+        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(_builder.BuildPdf(doc, PdfPaper.A4)[..4]));
+    }
+
+    [Fact]
     public void ZReport_DocumentCoversEverySection()
     {
         var report = new ZReport

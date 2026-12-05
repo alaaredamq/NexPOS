@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useHref, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { http, isApiError } from '@/api/http'
 import { Permissions } from '@/api/permissions'
 import { useCan } from '@/core/permissions/permissions'
@@ -18,6 +18,7 @@ import { toast } from '@/ui/toast'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import { useDrawerStatus } from '../cash-drawer/useDrawerStatus'
 import { productsApi, type ProductListItem } from '../products/api'
+import { NewProductScreen } from '../products/ProductFormPage'
 import { useSupplier, type SupplierList } from '../suppliers/api'
 import { purchaseTotals, useCreatePurchase, type PurchaseVatMode } from './api'
 import styles from './purchases.module.css'
@@ -63,8 +64,8 @@ export default function PurchaseFormPage() {
   const [supplierId, setSupplierId] = useState<number | null>(Number.isInteger(preset) && preset > 0 ? preset : null)
   const supplierQuery = useSupplier(supplierId ?? 0, supplierId !== null)
   const supplier = supplierQuery.data
-  // The new product opens in its own window (like "Add product" under a pack) with this supplier already chosen.
-  const newProductHref = useHref(supplierId ? `/products/new?supplier=${supplierId}` : '/products/new')
+  // A new product is made full screen over this page (like "Add product" under a pack) with this supplier chosen, then added below.
+  const [creatingProduct, setCreatingProduct] = useState(false)
   const [date, setDate] = useState(today)
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
@@ -120,7 +121,21 @@ export default function PurchaseFormPage() {
 
   const addProduct = (option: SelectOption<number> | null) => {
     const product = option ? found.current.get(option.value) : undefined
-    if (!product) return
+    if (product) addLine(product)
+  }
+
+  // The product just made on the new-product screen: looked up as the list sees it (its VAT is worked out there), then added.
+  const addCreatedProduct = async (productId: number, barcode: string) => {
+    try {
+      const page = await productsApi.list({ q: barcode, page: 1, pageSize: 5, sort: 'name', dir: 'asc', categoryId: null, status: 'all', stock: 'all', supplierId })
+      const product = page.items.find((p) => p.id === productId)
+      if (product) addLine(product)
+    } catch {
+      // It is saved all the same: the search above finds it.
+    }
+  }
+
+  const addLine = (product: ProductListItem) => {
     setErrors([])
     setLines((current) => {
       // The same product again adds to its row instead of making a second one.
@@ -240,7 +255,7 @@ export default function PurchaseFormPage() {
                 </Field>
               </div>
               {canAddProduct && (
-                <Button disabled={supplierId === null} onClick={() => window.open(newProductHref, '_blank')}>
+                <Button disabled={supplierId === null} onClick={() => setCreatingProduct(true)}>
                   {t('NewProduct')}
                 </Button>
               )}
@@ -416,6 +431,16 @@ export default function PurchaseFormPage() {
           </section>
         </div>
       </div>
+      {creatingProduct && (
+        <NewProductScreen
+          supplierId={supplierId}
+          onClose={() => setCreatingProduct(false)}
+          onCreated={(created) => {
+            setCreatingProduct(false)
+            void addCreatedProduct(created.id, created.barcode)
+          }}
+        />
+      )}
     </div>
   )
 }

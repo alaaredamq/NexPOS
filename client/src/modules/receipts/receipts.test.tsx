@@ -74,11 +74,28 @@ const detail = {
   payments: [{ paymentMethod: 'Cash', referenceNumber: null, amount: 20, paymentDate: '2026-10-31T10:00:00Z' }],
 }
 
+/** What the receipt's returns check answers: four batteries left to return, nothing blocking. */
+const returnsOf = (overrides = {}) => ({
+  receiptId: 1,
+  receiptNumber: 'RCP-20261031-001',
+  hasCustomer: true,
+  currencyCode: 'USD',
+  currencyNotation: '$',
+  returnBlocker: null,
+  voidBlocker: null,
+  filedThrough: null,
+  drawerOpen: true,
+  hasWhishWallet: false,
+  lines: [{ receiptItemId: 7, productId: 3, productName: 'Batteries AA', unit: 'piece', byMeasure: false, sold: 4, returned: 0, left: 4, paid: 18, amountLeft: 18 }],
+  creditNotes: [],
+  ...overrides,
+})
+
 let api: FakeApi
 
 beforeAll(async () => {
   stubMatchMedia()
-  await loadNamespaces('common', 'receipts', 'print')
+  await loadNamespaces('common', 'receipts', 'print', 'creditNotes')
 })
 
 beforeEach(async () => {
@@ -94,6 +111,7 @@ function open(path: string, ...permissions: string[]) {
   api.routes['GET /api/v1/receipts/stats'] = () => json(stats)
   api.routes['GET /api/v1/receipts/1'] = () => json(detail)
   api.routes['GET /api/v1/receipts/1/attachments'] = () => json([])
+  api.routes['GET /api/v1/credit-notes/receipt/1'] = () => json(returnsOf())
   return mountModule(path, routes)
 }
 
@@ -143,6 +161,17 @@ describe('receipts list', () => {
 
     expect(screen.queryByRole('button', { name: 'Void Receipt' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Print Receipt' }).length).toBeGreaterThan(0)
+  })
+
+  it('offers no void on a sale in a filed VAT period or one with returns: those are returned instead', async () => {
+    open('/receipts', ...ADMIN)
+    const rows = [receipt(1, { voidBlocker: 'period_filed' }), receipt(3, { receiptNumber: 'RCP-20261031-003', voidBlocker: 'sale_has_returns' }), receipt(4, { receiptNumber: 'RCP-20261031-004' })]
+    api.routes['GET /api/v1/receipts'] = () => json(page(rows))
+
+    await screen.findByText('RCP-20261031-004')
+
+    expect(screen.getAllByRole('button', { name: 'Print Receipt' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: 'Void Receipt' })).toHaveLength(1)
   })
 
   it('the cashier\'s Orders.View alone does not open the receipts', async () => {
@@ -224,7 +253,53 @@ describe('receipt details', () => {
     expect(screen.getByText('Payment Details')).toBeInTheDocument()
     expect(screen.getByText('Paid')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'ORD-000041' })).toHaveAttribute('href', '/orders/41')
-    expect(screen.getByRole('button', { name: 'Void Receipt' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Void Receipt' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Return items' })).toBeInTheDocument()
+  })
+
+  it('a sale in a filed VAT period cannot be voided, only returned, and lists its returns', async () => {
+    open('/receipts/1', ...ADMIN)
+    api.routes['GET /api/v1/credit-notes/receipt/1'] = () =>
+      json(
+        returnsOf({
+          voidBlocker: 'period_filed',
+          filedThrough: '2026-12-31',
+          creditNotes: [{ id: 5, number: 'CN-000005', date: '2027-01-04T09:00:00Z', receiptId: 1, receiptNumber: 'RCP-20261031-001', currencyCode: 'USD', currencyNotation: '$', total: 4.5, taxAmount: 0, refundMethod: 'cash', reason: 'Faulty', items: [] }],
+        }),
+      )
+
+    expect(await screen.findByText(/already filed/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Return items' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Void Receipt' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CN-000005' })).toHaveAttribute('href', '/credit-notes/5')
+  })
+
+  it('returns two batteries back on the shelf, refunded in cash from the drawer', async () => {
+    open('/receipts/1', ...ADMIN)
+    api.routes['POST /api/v1/credit-notes'] = () => json({ id: 6, number: 'CN-000006', total: 9 }, 201)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Return items' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('button', { name: /Return and give back/ })).toBeDisabled() // nothing picked yet
+
+    fireEvent.change(within(dialog).getByLabelText('How many Batteries AA came back'), { target: { value: '2' } })
+    expect(within(dialog).getByText(/To give back: .\$ 9\.00/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: /Return and give back .\$ 9\.00/ }))
+    expect(await within(dialog).findByText('Say why the items came back.')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: ' Faulty ' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /Return and give back .\$ 9\.00/ }))
+
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({
+        receiptId: 1,
+        refundMethod: 'cash',
+        reason: 'Faulty',
+        lines: [{ receiptItemId: 7, quantity: 2, restock: true }],
+      }),
+    )
+    expect(await screen.findByText(/Return CN-000006 made: .\$ 9\.00. given back/)).toBeInTheDocument()
   })
 
   it('a VAT receipt shows the VAT inside the total, in LBP too, with the exempt mark and no tax added on top', async () => {

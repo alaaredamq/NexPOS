@@ -46,6 +46,8 @@ public class CreateReceiptRequest
     /// <summary><see cref="TaxAmount"/> is VAT inside the prices; each item then carries its own <see cref="ReceiptItemRequest.TaxAmount"/>.</summary>
     public bool TaxIncluded { get; set; }
     public decimal? TaxAmountLbp { get; set; }
+    /// <summary>Lebanese pounds for one unit of <see cref="CurrencyId"/> on the day of the sale (see <c>Receipt.LbpRate</c>).</summary>
+    public decimal? LbpRate { get; set; }
     public string? Notes { get; set; }
     public string? CustomerName { get; set; }
     public string? CustomerPhone { get; set; }

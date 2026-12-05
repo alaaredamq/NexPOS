@@ -1,4 +1,5 @@
 using Application.IServices.Sales;
+using Application.Services.Vat;
 using Application.IServices.Users;
 using Core.Auditing;
 using Application.IServices.Products;
@@ -113,6 +114,16 @@ public class SaleReversalService : ISaleReversalService
             var receipts = await _dbContext.Receipts
                 .Where(r => r.OrderId == orderId && !r.IsDeleted && !r.IsVoid)
                 .ToListAsync();
+
+            // A sale in a filed VAT period stays as declared: it is returned (a credit note dated today) instead of voided.
+            var filedThrough = await FiledPeriod.ThroughAsync(_dbContext);
+            var filed = receipts.FirstOrDefault(r => FiledPeriod.Covers(filedThrough, r.ReceiptDate));
+            if (filed != null)
+                throw new FiledPeriodException(filedThrough!.Value, $"Receipt {filed.ReceiptNumber}");
+            // Items already returned were paid back once: voiding would pay them back again.
+            if (await _dbContext.CreditNotes.AnyAsync(n => n.OrderId == orderId))
+                throw new CreditNoteRuleException(CreditNoteRuleException.HasReturns, $"Order {orderNumber} has returns: return the rest instead of voiding.");
+
             foreach (var receipt in receipts)
                 receipt.VoidReceipt(userId, reason);
 

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Application.Services.Reports;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using Swashbuckle.AspNetCore.Annotations;
@@ -90,6 +91,63 @@ public sealed class ReportsController : ApiControllerBase
     [SwaggerOperation(OperationId = "downloadVatReportCsv")]
     public async Task<IActionResult> VatCsv([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
         => Range(from, to) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
+
+    /// <summary>The VAT periods the shop filed, the latest first (reopened ones included). The latest one not reopened locks every day up to its end.</summary>
+    [HttpGet("vat/filings")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [ProducesResponseType<IReadOnlyList<VatFilingDto>>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "listVatFilings")]
+    public async Task<IReadOnlyList<VatFilingDto>> VatFilings([FromServices] IVatReportApiService vat) => await vat.FilingsAsync();
+
+    /// <summary>Marks a period as filed with the Ministry and locks it: a sale in it can no longer be voided (make a return instead), and no
+    /// purchase or expense can be added to it or cancelled in it. 400 <c>bad_period</c> / <c>period_not_over</c> (it must end before today);
+    /// 409 <c>overlaps_filed</c>.</summary>
+    [HttpPost("vat/filings")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_Manage)]
+    [ProducesResponseType<VatFilingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status409Conflict, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "fileVatPeriod")]
+    public async Task<ActionResult<VatFilingDto>> FileVat([FromServices] IVatReportApiService vat, VatFilingRequest request)
+    {
+        if (CurrentUserId == 0) return Unauthorized();
+        try
+        {
+            return await vat.FileAsync(request, CurrentUserId);
+        }
+        catch (VatFilingRuleException ex)
+        {
+            return VatRule(ex);
+        }
+    }
+
+    /// <summary>Reopens the latest filed period (kept, with the reason), unlocking its days. 409 <c>not_latest</c> / <c>already_reopened</c>.</summary>
+    [HttpPost("vat/filings/{id:int}/reopen")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_Manage)]
+    [ProducesResponseType<VatFilingDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status409Conflict, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "reopenVatPeriod")]
+    public async Task<ActionResult<VatFilingDto>> ReopenVat([FromServices] IVatReportApiService vat, int id, VatReopenRequest request)
+    {
+        if (CurrentUserId == 0) return Unauthorized();
+        try
+        {
+            return await vat.ReopenAsync(id, request.Reason, CurrentUserId) is { } filing ? filing : NotFound();
+        }
+        catch (VatFilingRuleException ex)
+        {
+            return VatRule(ex);
+        }
+    }
+
+    private ObjectResult VatRule(VatFilingRuleException ex)
+    {
+        var message = _text["VatFiling_" + ex.Code].Value;
+        return ex.Code is VatFilingRuleException.BadPeriod or VatFilingRuleException.PeriodNotOver or VatFilingRuleException.ReasonRequired
+            ? Failure(StatusCodes.Status400BadRequest, ex.Code, message)
+            : ConflictFailure(ex.Code, message);
+    }
 
     /// <summary>Profit and loss of the local days <c>from</c> to <c>to</c> in the main currency: sales less VAT, less cost of goods, less expenses.
     /// Every plan, any period, like every report.</summary>

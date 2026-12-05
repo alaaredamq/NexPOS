@@ -15,6 +15,11 @@ public record StockValueItem(string Name, string Category, decimal Quantity, str
 /// <summary>One product line of a purchase receipt; everything already formatted.</summary>
 public record PurchaseReceiptLine(string Name, string Quantity, string UnitCost, string Total);
 
+/// <summary>One returned line of a credit note; everything already formatted.</summary>
+/// <param name="Quantity">The quantity with its unit when it is not pieces (<c>1.5 kg</c>).</param>
+/// <param name="Mark">A VAT mark after the name (<c>exempt</c>, <c>zero-rated</c>), or null.</param>
+public record CreditNoteLine(string Name, string Quantity, string Amount, string? Mark);
+
 /// <summary>
 /// Report pages as printable lines, so a report can go to the receipt printer or be saved as a
 /// PDF from one definition. Receipt-paper reports are laid out as lists (a name line followed by
@@ -255,6 +260,70 @@ public static class ReportDocuments
         lines.Add(PrintLine.Spacer());
         lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
         return new PrintDocument($"{filePrefix}-{number}", lines);
+    }
+
+    /// <summary>
+    /// A credit note: what came back from a sale and the money given back, with the original receipt it reverses, the VAT given back
+    /// (in LBP too) and a line for the customer to sign. Everything already formatted.
+    /// </summary>
+    /// <param name="sale">Label / value rows about the original sale and the customer; empty values are left out.</param>
+    /// <param name="totals">Label / value rows; the last one (what was given back) is bold.</param>
+    /// <param name="details">How the money went back and who made the return; empty values are left out.</param>
+    /// <param name="reason">Why the items came back (free text, so a block of its own rather than a row).</param>
+    public static PrintDocument CreditNote(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string? vatNumber,
+        string number,
+        string date,
+        IReadOnlyList<(string Label, string Value)> sale,
+        IReadOnlyList<CreditNoteLine> items,
+        IReadOnlyList<(string Label, string Value)> totals,
+        IReadOnlyList<(string Label, string Value)> details,
+        string? reason)
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        if (!string.IsNullOrWhiteSpace(vatNumber))
+            lines.Add(PrintLine.Centered($"VAT No. {vatNumber}"));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header("CREDIT NOTE"));
+        lines.Add(PrintLine.Row("No:", number, bold: true));
+        lines.Add(PrintLine.Row("Date:", date));
+        lines.AddRange(sale.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => PrintLine.Row($"{r.Label}:", r.Value)));
+        lines.Add(PrintLine.Separator());
+
+        lines.Add(PrintLine.Bold("RETURNED ITEMS"));
+        foreach (var item in items)
+        {
+            lines.Add(PrintLine.Bold(item.Mark is null ? item.Name : $"{item.Name} ({item.Mark})"));
+            lines.Add(PrintLine.Row($"  x {item.Quantity}", item.Amount));
+        }
+
+        lines.Add(PrintLine.Separator());
+        lines.AddRange(totals.Select((t, i) => PrintLine.Row(t.Label + ":", t.Value, bold: i == totals.Count - 1)));
+
+        var filled = details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).ToList();
+        if (filled.Count > 0)
+        {
+            lines.Add(PrintLine.Separator());
+            lines.AddRange(filled.Select(d => PrintLine.Row($"{d.Label}:", d.Value)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            lines.Add(PrintLine.Separator());
+            lines.Add(PrintLine.Bold("REASON"));
+            lines.Add(PrintLine.Plain(reason));
+        }
+
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Plain("Customer:  ______________________"));
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Plain("Signature: ______________________"));
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument($"CreditNote-{number}", lines);
     }
 
     /// <summary>

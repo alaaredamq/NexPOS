@@ -43,6 +43,7 @@ public class ReceiptService : IReceiptService
                 AmountPaid = request.AmountPaid,
                 TaxIncluded = request.TaxIncluded,
                 TaxAmountLbp = request.TaxAmountLbp,
+                LbpRate = request.LbpRate,
                 Notes = request.Notes,
                 CustomerName = request.CustomerName,
                 CustomerPhone = request.CustomerPhone

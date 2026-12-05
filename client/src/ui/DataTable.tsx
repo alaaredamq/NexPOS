@@ -1,9 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Icon } from './Icon'
 import { IconButton } from './IconButton'
 import { Skeleton } from './Skeleton'
-import { openContextMenu, type ContextMenuEntry } from './ContextMenu'
+import { mirrorActions, openContextMenu, separator, type ContextMenuEntry } from './ContextMenu'
+import { copyText } from './clipboard'
+import { toast } from './toast'
 import { useVirtualRows } from './hooks/useVirtualRows'
 import { Pagination } from './Pagination'
 import styles from './DataTable.module.css'
@@ -53,7 +55,10 @@ export interface DataTableProps<T> {
   rowActionsLabel?: string
   onRowClick?: (row: T) => void
   selectedKey?: string | number | null
-  /** Right-click menu entries for a row; empty/undefined → no menu. */
+  /**
+   * Extra right-click entries for a row, shown first. Every row already gets a menu without this: Open (when `onRowClick` is set),
+   * the row's own action buttons, and Copy cell / Copy row.
+   */
   rowMenu?: (row: T) => ContextMenuEntry[]
 
   /** Persist hidden columns under this localStorage key and show the column chooser button. */
@@ -77,6 +82,11 @@ export interface DataTableProps<T> {
 }
 
 const PAGE_SIZES = [10, 25, 50, 100]
+
+/** A cell as the person sees it: rendered text only, whitespace folded. */
+const textOf = (el: HTMLElement) => (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
+/** Keeps a menu label short: long cell text is cut with an ellipsis (the full text is still what gets copied). */
+const clip = (text: string) => (text.length > 28 ? `${text.slice(0, 27)}…` : text)
 
 function useHiddenColumns(storageKey: string | undefined) {
   const [hidden, setHidden] = useState<string[]>(() => {
@@ -198,7 +208,7 @@ export function DataTable<T>({
               }
             : undefined
         }
-        onContextMenu={rowMenu ? (e) => openContextMenu(e, rowMenu(row)) : undefined}
+        onContextMenu={(e) => openContextMenu(e, rowEntries(row, e))}
       >
         {visible.map((col) => (
           <td key={col.key} className={col.mono ? `${styles.cell} mono` : styles.cell} data-align={col.align}>
@@ -212,6 +222,30 @@ export function DataTable<T>({
         )}
       </tr>
     )
+  }
+
+  /** The right-click menu of a row: the caller's entries, Open, the row's own buttons (mirrored), then copying. */
+  const rowEntries = (row: T, e: ReactMouseEvent<HTMLTableRowElement>): ContextMenuEntry[] => {
+    const tr = e.currentTarget
+    const actionsCell = tr.querySelector<HTMLElement>(`.${styles.actions}`)
+    const cell = (e.target as Element).closest('td')
+    const cells = Array.from(tr.cells).filter((c) => c !== actionsCell)
+    const cellText = cell && cell !== actionsCell ? textOf(cell) : ''
+    const rowText = cells.map(textOf).filter(Boolean).join('\t')
+    const selected = window.getSelection()?.toString().trim() ?? ''
+    const copy = (text: string) => void copyText(text).then((ok) => ok && toast.success(t('Menu_Copied', 'Copied')))
+    return [
+      ...(rowMenu?.(row) ?? []),
+      ...(onRowClick ? [{ key: 'open', label: t('Menu_Open', 'Open'), icon: 'arrow-end' as const, onSelect: () => onRowClick(row) }] : []),
+      separator('actions'),
+      ...(actionsCell ? mirrorActions(actionsCell, 'a') : []),
+      separator('copy'),
+      ...(selected ? [{ key: 'copy-selection', label: t('Menu_Copy', 'Copy'), icon: 'copy' as const, hint: 'Ctrl+C', onSelect: () => copy(selected) }] : []),
+      ...(cellText && cellText !== rowText
+        ? [{ key: 'copy-cell', label: t('Menu_CopyValue', { value: clip(cellText), defaultValue: 'Copy "{{value}}"' }), icon: 'copy' as const, onSelect: () => copy(cellText) }]
+        : []),
+      ...(rowText ? [{ key: 'copy-row', label: t('Menu_CopyRow', 'Copy row'), icon: 'copy' as const, onSelect: () => copy(rowText) }] : []),
+    ]
   }
 
   const toolbarVisible = !!toolbar || !!columnChooserKey

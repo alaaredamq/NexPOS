@@ -18,10 +18,13 @@ public sealed record ProfitLossDto
     /// <summary>What customers paid, after discounts, VAT included.</summary>
     public required decimal SalesInclVat { get; init; }
 
-    /// <summary>The VAT inside the sales (owed to the state).</summary>
+    /// <summary>Given back on returns made in the period (credit notes), VAT included.</summary>
+    public required decimal Returns { get; init; }
+
+    /// <summary>The VAT inside the sales less the VAT given back on returns (owed to the state).</summary>
     public required decimal Vat { get; init; }
 
-    /// <summary>Sales less their VAT.</summary>
+    /// <summary>Sales less returns and VAT.</summary>
     public required decimal NetSales { get; init; }
 
     /// <summary>Discounts given (already taken off the sales).</summary>

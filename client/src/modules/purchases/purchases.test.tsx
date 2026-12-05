@@ -99,7 +99,7 @@ let api: FakeApi
 
 beforeAll(async () => {
   stubMatchMedia()
-  await loadNamespaces('common', 'purchases', 'print')
+  await loadNamespaces('common', 'purchases', 'print', 'products')
 })
 
 beforeEach(async () => {
@@ -291,14 +291,30 @@ describe('new purchase', () => {
     expect(productPages()).toBe(2)
   })
 
-  it('opens the new-product window for this supplier, and only for someone who may create products', async () => {
+  it('makes a new product full screen over the purchase, for this supplier, and only for someone who may create products', async () => {
     open('/purchases/new?supplier=1', ...ALL, Permissions.Products_Create)
+    api.routes['GET /api/v1/products/lookups'] = () =>
+      json({
+        categories: [{ id: 1, name: 'Pantry' }],
+        suppliers: [{ id: 1, name: 'Acme', discountRate: 0 }, { id: 2, name: 'Other', discountRate: 0 }],
+        currencies: [{ id: 1, code: 'USD', notation: '$', isDefault: true }],
+        defaultSupplierId: 2,
+        defaultCurrencyId: 1,
+      })
     await screen.findByRole('heading', { name: 'New purchase' })
-    const opener = vi.spyOn(window, 'open').mockReturnValue(null)
+    const opener = vi.spyOn(window, 'open')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add new product' }))
 
-    expect(opener).toHaveBeenCalledWith(expect.stringContaining('/products/new?supplier=1'), '_blank')
+    // No second window: the form covers this page, with no side menu or way back, and starts on this purchase's supplier.
+    const screenDialog = await screen.findByRole('dialog', { name: 'Create Product' })
+    expect(opener).not.toHaveBeenCalled()
+    expect(await within(screenDialog).findByRole('combobox', { name: /Supplier/ })).toHaveValue('Acme')
+    expect(within(screenDialog).queryByRole('link', { name: /Back to Products/ })).toBeNull()
+
+    fireEvent.click(within(screenDialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create Product' })).toBeNull())
+    expect(screen.getByRole('heading', { name: 'New purchase' })).toBeInTheDocument()
     opener.mockRestore()
   })
 

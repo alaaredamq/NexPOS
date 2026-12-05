@@ -169,6 +169,37 @@ describe('product form', () => {
     expect(screen.getByRole('combobox', { name: /Supplier/ })).toHaveValue('Acme')
   })
 
+  it("makes a pack's single product full screen, closes on create and picks it for the pack", async () => {
+    handlers['/api/v1/products'] = (init) =>
+      init?.method === 'POST' ? json(item(42, { name: 'Water 500ml', barcode: '111' })) : json({ items: [], total: 0, page: 1, pageSize: 25 })
+    mount('/products/new', admin)
+    await screen.findByText('Product Information')
+    const opener = vi.spyOn(window, 'open')
+    fireEvent.click(screen.getByRole('switch', { name: /pack product/i }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Product' }))
+
+    const full = await screen.findByRole('dialog', { name: 'Create Product' })
+    expect(opener).not.toHaveBeenCalled()
+    expect(within(full).queryByRole('link', { name: /Back to Products/ })).toBeNull()
+    expect(within(full).queryByRole('switch', { name: /pack product/i })).not.toBeNull()
+
+    fireEvent.change(within(full).getByLabelText(/Product Name/), { target: { value: 'Water 500ml' } })
+    fireEvent.change(within(full).getByLabelText(/^Barcode/), { target: { value: '111' } })
+    fireEvent.change(within(full).getByLabelText(/Purchase Price/), { target: { value: '1' } })
+    fireEvent.change(within(full).getByLabelText(/Selling Price/), { target: { value: '2' } })
+    fireEvent.focus(within(full).getByRole('combobox', { name: /^Category/ }))
+    fireEvent.click(within(full).getByRole('combobox', { name: /^Category/ }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Drinks' }))
+    fireEvent.click(within(full).getByRole('button', { name: 'Create Product' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create Product' })).toBeNull())
+    expect(screen.getByRole('combobox', { name: /Single Product/ })).toHaveValue('Water 500ml')
+    // Only the new product was saved: the pack itself is still being filled in.
+    expect(calls.filter((c) => c.init?.method === 'POST')).toHaveLength(1)
+    expect(screen.getByText('Product Information')).toBeInTheDocument()
+    opener.mockRestore()
+  })
+
   it("puts the server's barcode error on the barcode field", async () => {
     handlers['/api/v1/products'] = (init) =>
       init?.method === 'POST'

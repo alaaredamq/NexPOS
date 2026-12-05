@@ -150,7 +150,7 @@ export default function NotificationsPage() {
     const target: ItemTarget = isAlert ? targetOf(alert) : {}
     const title = isAlert ? copy.title(alert) : note.title
     return (
-      <li key={`${kind}-${item.id}`} className={styles.row} data-unread={unread} data-kind={item.kind}>
+      <li key={`${kind}-${item.id}`} className={styles.row} data-unread={unread} data-kind={item.kind} data-context-actions={title}>
         <span className={styles.dot} aria-hidden="true" />
         <div className={styles.body}>
           <div className={styles.title}>

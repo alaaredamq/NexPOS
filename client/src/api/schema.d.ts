@@ -776,6 +776,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credit-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One page of returns, newest first, filtered by local days and a search (number, receipt, customer, reason). */
+        get: operations["listCreditNotes"];
+        put?: never;
+        /**
+         * Makes a return dated now, all in one transaction. 400 `no_lines` / `bad_quantity` / `unknown_line` /
+         *                 `reason_required` / `account_needs_customer`; 404 `receipt_not_found`; 409 `receipt_void` / `quantity_exceeds_left` /
+         *                 `drawer_not_open` / `no_whish_wallet` / `period_filed`.
+         */
+        post: operations["createCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit-notes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCreditNote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit-notes/{id}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prints the credit note on the receipt printer. `printed: false` (with the PDF link) when the printer is unavailable. */
+        post: operations["printCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit-notes/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The credit note as an A4 PDF, to hand or send to the customer or the accountant. */
+        get: operations["getCreditNotePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credit-notes/receipt/{receiptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A receipt seen for a return: what is left on each line, its returns, whether it can still be voided, and how the money can go back. */
+        get: operations["getReceiptReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/currencies": {
         parameters: {
             query?: never;
@@ -4014,6 +4103,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/vat/filings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The VAT periods the shop filed, the latest first (reopened ones included). The latest one not reopened locks every day up to its end. */
+        get: operations["listVatFilings"];
+        put?: never;
+        /**
+         * Marks a period as filed with the Ministry and locks it: a sale in it can no longer be voided (make a return instead), and no
+         *                 purchase or expense can be added to it or cancelled in it. 400 `bad_period` / `period_not_over` (it must end before today);
+         *                 409 `overlaps_filed`.
+         */
+        post: operations["fileVatPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat/filings/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopens the latest filed period (kept, with the reason), unlocking its days. 409 `not_latest` / `already_reopened`. */
+        post: operations["reopenVatPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/profit-loss": {
         parameters: {
             query?: never;
@@ -5561,6 +5689,97 @@ export interface components {
             name?: string | null;
             /** @description The shop's Whish number (phone), shown to the cashier at checkout. */
             accountNumber?: string | null;
+        };
+        /** @description A return against a sale (credit note). Money is in the receipt's currency. */
+        CreditNoteDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `CN-000001`. */
+            number: string;
+            /** Format: date-time */
+            date: string;
+            /** Format: int32 */
+            receiptId: number;
+            receiptNumber: string;
+            /** Format: int32 */
+            customerId?: number | null;
+            customerName?: string | null;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: double
+             * @description Given back, VAT included.
+             */
+            total: number;
+            /**
+             * Format: double
+             * @description The VAT inside Web.Api.CreditNotes.Contracts.CreditNoteDto.Total.
+             */
+            taxAmount: number;
+            /**
+             * Format: double
+             * @description That VAT in LBP (the same share of the receipt's own LBP VAT).
+             */
+            taxAmountLbp?: number | null;
+            /** @description `cash` (out of the drawer), `account` (credit on the customer's account), `whish`, `other`. */
+            refundMethod: string;
+            reason: string;
+            userName?: string | null;
+            /** @description The returned lines (empty in a list). */
+            items: components["schemas"]["CreditNoteItemDto"][];
+        };
+        /** @description What every list endpoint returns. */
+        CreditNoteDtoPagedResult: {
+            items: components["schemas"]["CreditNoteDto"][];
+            /**
+             * Format: int32
+             * @description Rows matching the filter across all pages.
+             */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        CreditNoteItemDto: {
+            /** Format: int32 */
+            receiptItemId: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            /**
+             * Format: double
+             * @description Pieces, or the weight/volume for a product sold by weight.
+             */
+            quantity: number;
+            /** Format: double */
+            amount: number;
+            /** @description `Standard`, `ZeroRated`, `Exempt`; null on a receipt without VAT. */
+            vatTreatment?: string | null;
+            /** Format: double */
+            taxAmount: number;
+            /** @description Went back on the shelf. */
+            restocked: boolean;
+        };
+        CreditNoteLineRequest: {
+            /** Format: int32 */
+            receiptItemId: number;
+            /**
+             * Format: double
+             * @description Pieces, or the weight/volume for a product sold by weight.
+             */
+            quantity: number;
+            /** @description Put the units back on the shelf. */
+            restock?: boolean;
+        };
+        /** @description Makes a return dated now. */
+        CreditNoteRequest: {
+            /** Format: int32 */
+            receiptId: number;
+            lines: components["schemas"]["CreditNoteLineRequest"][];
+            /** @description `cash`, `account`, `whish`, `other`. */
+            refundMethod: string;
+            reason: string;
         };
         /** @description The converted amount, rounded to 2 decimals with banker's rounding exactly like a till price (`PosPricingMath.ToCartCurrency`). */
         CurrencyConversionDto: {
@@ -8496,12 +8715,17 @@ export interface components {
             salesInclVat: number;
             /**
              * Format: double
-             * @description The VAT inside the sales (owed to the state).
+             * @description Given back on returns made in the period (credit notes), VAT included.
+             */
+            returns: number;
+            /**
+             * Format: double
+             * @description The VAT inside the sales less the VAT given back on returns (owed to the state).
              */
             vat: number;
             /**
              * Format: double
-             * @description Sales less their VAT.
+             * @description Sales less returns and VAT.
              */
             netSales: number;
             /**
@@ -8936,6 +9160,11 @@ export interface components {
             voidReason?: string | null;
             /** @description Who voided it (falls back to the cashier, as the old list did, for receipts voided before the user was recorded). */
             voidedBy?: string | null;
+            /**
+             * @description Why this live receipt cannot be voided: `period_filed` (its day is in a filed VAT period: return its items instead) or
+             *     `sale_has_returns`; null when it can (and on a void receipt).
+             */
+            voidBlocker?: string | null;
         };
         /** @description What every list endpoint returns. */
         ReceiptListItemDtoPagedResult: {
@@ -8972,6 +9201,28 @@ export interface components {
             message: string;
             /** @description Where to download the same receipt as a PDF when the printer could not be reached. */
             pdfUrl: string;
+        };
+        /** @description A receipt seen for a return: what is left on each line, the returns already made, and whether it can still be voided. */
+        ReceiptReturnsDto: {
+            /** Format: int32 */
+            receiptId: number;
+            receiptNumber: string;
+            /** @description The sale has a customer, so the money can go back on the account. */
+            hasCustomer: boolean;
+            currencyCode: string;
+            currencyNotation: string;
+            /** @description Why nothing can be returned: `receipt_void`, `nothing_left`; null when something can. */
+            returnBlocker?: string | null;
+            /** @description Why the receipt cannot be voided: `receipt_void`, `period_filed` (make a return instead), `sale_has_returns`; null when it can. */
+            voidBlocker?: string | null;
+            /** @description The last filed day (`yyyy-MM-dd`) when the sale is in a filed VAT period. */
+            filedThrough?: string | null;
+            /** @description The user has an open cash drawer to refund cash from. */
+            drawerOpen: boolean;
+            /** @description The shop has a Whish wallet to refund by Whish. */
+            hasWhishWallet: boolean;
+            lines: components["schemas"]["ReturnableLineDto"][];
+            creditNotes: components["schemas"]["CreditNoteDto"][];
         };
         /** @description The tiles and the analytics of the receipts page. */
         ReceiptStatsDto: {
@@ -9068,6 +9319,32 @@ export interface components {
             unitPrice: number;
             /** Format: int32 */
             currencyId: number;
+        };
+        ReturnableLineDto: {
+            /** Format: int32 */
+            receiptItemId: number;
+            /** Format: int32 */
+            productId: number;
+            productName: string;
+            unit?: string | null;
+            /** @description Sold by weight or volume: the quantities are that measure (decimals allowed), not pieces. */
+            byMeasure: boolean;
+            /** Format: double */
+            sold: number;
+            /** Format: double */
+            returned: number;
+            /** Format: double */
+            left: number;
+            /**
+             * Format: double
+             * @description What the customer really paid for the line (its share of the receipt's discount taken off), VAT included.
+             */
+            paid: number;
+            /**
+             * Format: double
+             * @description What returning everything left gives back.
+             */
+            amountLeft: number;
         };
         /** @description A role with its grants, for the permission matrix. */
         RoleDetailsDto: {
@@ -9194,13 +9471,16 @@ export interface components {
              */
             debtReversed: number;
         };
-        /** @description Sales, profit and order count of one period (cancelled and returned orders are not counted). */
+        /** @description Sales, profit and order count of one period (cancelled and returned orders are not counted; returns made in the period are taken off). */
         SalesPeriodDto: {
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Sales less what went back on returns made in the period.
+             */
             sales: number;
             /**
              * Format: double
-             * @description Selling price minus cost price of the lines sold; products without a cost price are left out.
+             * @description Selling price minus cost price of the lines sold, less the profit taken back by returns; products without a cost price are left out.
              */
             profit: number;
             /** Format: int32 */
@@ -9223,8 +9503,16 @@ export interface components {
         SalesReportDayDto: {
             /** @description The local day, `yyyy-MM-dd`. */
             date: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description The day's sales less the day's returns.
+             */
             sales: number;
+            /**
+             * Format: double
+             * @description What went back on returns made that day.
+             */
+            returns: number;
             /** Format: int32 */
             orders: number;
         };
@@ -9235,20 +9523,37 @@ export interface components {
             /** @description Last day of the range (inclusive), `yyyy-MM-dd`. */
             to: string;
             currencyNotation: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description What the orders of the range came to, before returns.
+             */
+            grossSales: number;
+            /**
+             * Format: double
+             * @description What went back to customers on returns made in the range (on the day of the return, whatever the day of the sale).
+             */
+            returns: number;
+            /**
+             * Format: double
+             * @description Net sales: Web.Api.Reports.Contracts.SalesReportDto.GrossSales less Web.Api.Reports.Contracts.SalesReportDto.Returns.
+             */
             totalSales: number;
             /**
              * Format: double
-             * @description Selling price minus cost price of the lines sold in the range; products without a cost price are left out (as on the dashboard).
+             * @description Selling price minus cost price of the lines sold in the range, less the profit taken back by returns made in it (all of a refund when
+             *     the goods were thrown away); products without a cost price are left out (as on the dashboard).
              */
             totalProfit: number;
             /** Format: int32 */
             totalOrders: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Net sales per order.
+             */
             averageOrderValue: number;
             /**
              * Format: double
-             * @description Sum of the line quantities (a weighed line counts its piece quantity, as before).
+             * @description Sum of the line quantities (a weighed line counts its piece quantity, as before), less the pieces returned.
              */
             totalItemsSold: number;
             /** @description One entry per local day that has sales, oldest first. */
@@ -9441,7 +9746,7 @@ export interface components {
              */
             date: string;
             /**
-             * @description Customers: `Sale`, `Payment`, `ManualAdjustment`, `SaleReversal`, `SaleTransfer`. Suppliers:
+             * @description Customers: `Sale`, `Payment`, `ManualAdjustment`, `SaleReversal`, `SaleTransfer`, `SaleReturn`. Suppliers:
              *                 `Purchase`, `Payment`, `ManualAdjustment`.
              */
             kind: string;
@@ -10077,6 +10382,149 @@ export interface components {
             roleId: number;
             isActive: boolean;
         };
+        /** @description A VAT period the shop filed. The latest one not reopened locks every day up to its Web.Api.Reports.Contracts.VatFilingDto.To. */
+        VatFilingDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `yyyy-MM-dd`, local days, both inclusive. */
+            from: string;
+            to: string;
+            /**
+             * Format: double
+             * @description The report's figures when it was filed, LBP.
+             */
+            outputVatLbp: number;
+            /** Format: double */
+            inputVatLbp: number;
+            /**
+             * Format: double
+             * @description Credit carried over from the previous period (box 310).
+             */
+            carriedInLbp: number;
+            /**
+             * Format: double
+             * @description Output less carried-over credit less input: to pay (box 340), or negative, credit carried to the next period (box 350).
+             */
+            vatDueLbp: number;
+            /** @description The Ministry's declaration or receipt number. */
+            reference?: string | null;
+            /** Format: date-time */
+            filedAt: string;
+            filedBy?: string | null;
+            /**
+             * Format: date-time
+             * @description Set when it was reopened: it locks nothing any more.
+             */
+            reopenedAt?: string | null;
+            reopenReason?: string | null;
+        };
+        /** @description Marks a period as filed. It must be over (end before today) and start after the last filed day. */
+        VatFilingRequest: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            reference?: string | null;
+            /**
+             * Format: double
+             * @description Credit carried over from before (box 310), LBP. Null takes what the last filing handed on.
+             */
+            carriedInLbp?: number | null;
+        };
+        /**
+         * @description Part one of the Ministry's periodic VAT declaration (form ق1-2), whole Lebanese pounds. `Amount` is column 1 (before VAT),
+         *     `Vat` column 2 (due) on sales boxes and column 3 (deductible) on purchase boxes. Boxes the app has nothing for are left out.
+         */
+        VatFormDto: {
+            /**
+             * Format: double
+             * @description Net taxable revenue: standard-rated sales less returns, and its VAT.
+             */
+            box100Amount: number;
+            /** Format: double */
+            box100Vat: number;
+            /**
+             * Format: double
+             * @description Net revenue exempt with the right to deduct (zero-rated: exports and the like).
+             */
+            box130Amount: number;
+            /**
+             * Format: double
+             * @description Net revenue exempt without the right to deduct.
+             */
+            box140Amount: number;
+            /**
+             * Format: double
+             * @description Total of 100 to 180.
+             */
+            box190Amount: number;
+            /** Format: double */
+            box190Vat: number;
+            /**
+             * Format: double
+             * @description Net purchases, taxable or not, and their deductible VAT.
+             */
+            box200Amount: number;
+            /** Format: double */
+            box200Vat: number;
+            /**
+             * Format: double
+             * @description Net expenses, taxable or not, and their deductible VAT.
+             */
+            box210Amount: number;
+            /** Format: double */
+            box210Vat: number;
+            /**
+             * Format: double
+             * @description Total of 200 to 240.
+             */
+            box250Amount: number;
+            /** Format: double */
+            box250Vat: number;
+            /**
+             * Format: double
+             * @description VAT due (190, column 2).
+             */
+            box300: number;
+            /**
+             * Format: double
+             * @description Less: credit carried over from the previous period.
+             */
+            box310: number;
+            /**
+             * Format: double
+             * @description Less: VAT deductible for this period (250, column 3).
+             */
+            box330: number;
+            /**
+             * Format: double
+             * @description Net VAT to pay.
+             */
+            box340: number;
+            /**
+             * Format: double
+             * @description Credit carried over to the next period.
+             */
+            box350: number;
+            /** @description The filed period box 310 comes from (`yyyy-MM-dd`); null when nothing was filed before this period. */
+            carriedInFrom?: string | null;
+            carriedInTo?: string | null;
+            /** @description True when this very period is filed: box 310 is the credit it was filed with. */
+            filed: boolean;
+            /**
+             * Format: int32
+             * @description Documents that saved no rate of their day, converted at today's rate.
+             */
+            atTodaysRate: number;
+            /**
+             * Format: int32
+             * @description Documents left out of the amounts (no rate of their day, no LBP currency now).
+             */
+            withoutLbp: number;
+        };
+        VatReopenRequest: {
+            reason: string;
+        };
         /** @description Sales or purchases of one currency. */
         VatReportCurrencyDto: {
             currencyCode: string;
@@ -10115,7 +10563,20 @@ export interface components {
             registered: boolean;
             /** @description The shop's VAT number now. */
             vatNumber?: string | null;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description VAT collected on the period's sales.
+             */
+            salesVatLbp: number;
+            /**
+             * Format: double
+             * @description VAT given back on the period's returns (credit notes), negative.
+             */
+            returnsVatLbp: number;
+            /**
+             * Format: double
+             * @description Sales VAT plus (negative) returns VAT: what the shop collected for the state.
+             */
             outputVatLbp: number;
             /** Format: double */
             inputVatLbp: number;
@@ -10125,6 +10586,8 @@ export interface components {
              */
             vatDueLbp: number;
             sales: components["schemas"]["VatReportCurrencyDto"][];
+            /** @description Returns made in the period (dated the day of the return), negative figures. */
+            returns: components["schemas"]["VatReportCurrencyDto"][];
             purchases: components["schemas"]["VatReportCurrencyDto"][];
             /** @description Expenses whose bill carried VAT (input VAT too). */
             expenses: components["schemas"]["VatReportCurrencyDto"][];
@@ -10140,6 +10603,9 @@ export interface components {
              * @description Purchases and expenses with VAT but no VAT number of the supplier or payee: their VAT may not be reclaimable.
              */
             purchasesWithoutSupplierVatNumber: number;
+            /** @description The last day of the latest filed period (`yyyy-MM-dd`): nothing on or before it can change any more. Null when nothing is filed. */
+            filedThrough?: string | null;
+            form: components["schemas"]["VatFormDto"];
         };
         WalletBalanceDto: {
             /** Format: int32 */
@@ -13210,6 +13676,327 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listCreditNotes: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+                /** @description Local day, `yyyy-MM-dd`. */
+                From?: string;
+                To?: string;
+                Search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteDtoPagedResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    createCreditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreditNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getCreditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditNoteDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printCreditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptPrintResultDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getCreditNotePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getReceiptReturns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receiptId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptReturnsDto"];
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -24076,6 +24863,166 @@ export interface operations {
                 };
                 content: {
                     "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listVatFilings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatFilingDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    fileVatPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VatFilingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatFilingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    reopenVatPeriod: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VatReopenRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatFilingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };

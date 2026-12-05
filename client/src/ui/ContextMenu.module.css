@@ -8,8 +8,10 @@
 .menu {
   position: fixed;
   z-index: 110;
-  min-inline-size: 190px;
-  max-inline-size: 280px;
+  min-inline-size: 210px;
+  max-inline-size: 320px;
+  max-block-size: calc(100vh - 16px);
+  overflow-y: auto;
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control-lg);
@@ -24,8 +26,8 @@
   align-items: center;
   gap: var(--space-2);
   inline-size: 100%;
-  min-block-size: 40px;
-  padding: 9px 10px;
+  min-block-size: 36px;
+  padding: 7px 10px;
   border: none;
   background: transparent;
   border-radius: var(--radius-control);
@@ -62,4 +64,58 @@
   margin: 5px 4px;
   background: var(--color-border);
   flex: none;
+}
+
+.icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 18px;
+  block-size: 18px;
+  color: var(--color-muted);
+}
+
+.item[data-danger='true'] .icon {
+  color: inherit;
+}
+
+.item:disabled .icon {
+  color: var(--color-faint);
+}
+
+.iconMarkup {
+  display: inline-flex;
+}
+
+.iconMarkup svg {
+  inline-size: 15px;
+  block-size: 15px;
+}
+
+.text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hint {
+  flex: none;
+  margin-inline-start: var(--space-3);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-faint);
+}
+
+.label {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

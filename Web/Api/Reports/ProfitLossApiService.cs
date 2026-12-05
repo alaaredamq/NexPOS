@@ -36,6 +36,7 @@ public sealed class ProfitLossApiService(IProfitLossService profitLoss, IStoreSe
             CurrencyNotation = p.CurrencyNotation,
             SalesCount = p.SalesCount,
             SalesInclVat = p.SalesInclVat,
+            Returns = p.Returns,
             Vat = p.Vat,
             NetSales = p.NetSales,
             Discounts = p.Discounts,
@@ -66,7 +67,8 @@ public sealed class ProfitLossApiService(IProfitLossService profitLoss, IStoreSe
         Row("Currency", p.CurrencyCode);
         Row();
         Row("Sales incl. VAT", Number(p.SalesInclVat));
-        Row("VAT on sales", Number(-p.Vat));
+        Row("Returns incl. VAT", Number(-p.Returns));
+        Row("VAT on sales less returns", Number(-p.Vat));
         Row("Net sales", Number(p.NetSales));
         Row("Cost of goods sold", Number(-p.CostOfGoods));
         Row("Gross profit", Number(p.GrossProfit));

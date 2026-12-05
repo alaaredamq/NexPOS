@@ -241,7 +241,7 @@ export function OnlineOrdersDialog({ onClose }: Props) {
         {data && data.reachable && data.orders.length === 0 && <p className={styles.plain}>{t('onlineNone')}</p>}
         <ul className={styles.list}>
           {data?.orders.map((order) => (
-            <li key={order.id} className={styles.order} data-status={order.status}>
+            <li key={order.id} className={styles.order} data-status={order.status} data-context-actions={`#${order.number}`}>
               <div className={styles.head}>
                 <strong className={styles.number} dir="ltr">#{order.number}</strong>
                 <span className={styles.status} data-status={order.status}>{t(`onlineStatus_${order.status}`)}</span>

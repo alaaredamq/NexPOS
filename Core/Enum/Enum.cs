@@ -54,7 +54,9 @@ public enum CustomerDebtTransactionType
     /// <summary>A sale that was voided/cancelled: cancels out its Sale entry (negative amount).</summary>
     SaleReversal = 3,
     /// <summary>A debt sale moved to another customer: negative on the old customer, positive on the new one.</summary>
-    SaleTransfer = 4
+    SaleTransfer = 4,
+    /// <summary>Items returned (a credit note) and their money given back as credit on the account (negative amount).</summary>
+    SaleReturn = 5
 }
 
 /// <summary>

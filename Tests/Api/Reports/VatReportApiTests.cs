@@ -100,15 +100,84 @@ public sealed class VatReportApiTests
             Assert.Equal(after.GetProperty("outputVatLbp").GetDecimal() - after.GetProperty("inputVatLbp").GetDecimal(), after.GetProperty("vatDueLbp").GetDecimal());
             Assert.Equal(1, after.GetProperty("purchasesWithoutSupplierVatNumber").GetInt32() - before.GetProperty("purchasesWithoutSupplierVatNumber").GetInt32());
 
+            // The Ministry's form, whole LBP at each document's own day's rate (saved with it: 89,500 for USD). Each box is a rounded sum,
+            // so the difference of two boxes may be one pound off the rounded difference.
+            decimal Box(string name) => after.GetProperty("form").GetProperty(name).GetDecimal() - before.GetProperty("form").GetProperty(name).GetDecimal();
+            Assert.Equal(saleLbp, Box("box100Vat"));
+            Assert.InRange(Box("box100Amount"), Math.Round((standardPaid - saleVat) * 89500m) - 1, Math.Round((standardPaid - saleVat) * 89500m) + 1);
+            Assert.InRange(Box("box140Amount"), Math.Round((total - standardPaid) * 89500m) - 1, Math.Round((total - standardPaid) * 89500m) + 1);
+            Assert.InRange(Box("box200Amount"), 3_580_000m - 1, 3_580_000m + 1);
+            Assert.Equal(393800m, Box("box200Vat"));
+            var form = after.GetProperty("form");
+            Assert.Equal(form.GetProperty("box100Amount").GetDecimal() + form.GetProperty("box130Amount").GetDecimal() + form.GetProperty("box140Amount").GetDecimal(),
+                form.GetProperty("box190Amount").GetDecimal());
+            Assert.Equal(form.GetProperty("box190Vat").GetDecimal(), form.GetProperty("box300").GetDecimal());
+            Assert.Equal(form.GetProperty("box250Vat").GetDecimal(), form.GetProperty("box330").GetDecimal());
+            var net = form.GetProperty("box300").GetDecimal() - form.GetProperty("box310").GetDecimal() - form.GetProperty("box330").GetDecimal();
+            Assert.Equal(Math.Max(net, 0), form.GetProperty("box340").GetDecimal());
+            Assert.Equal(Math.Max(-net, 0), form.GetProperty("box350").GetDecimal());
+            Assert.Equal(0, form.GetProperty("withoutLbp").GetInt32());
+
             var csv = await admin.GetAsync($"/api/v1/reports/vat.csv?from={Today}&to={Today}");
             Assert.Equal(HttpStatusCode.OK, csv.StatusCode);
             var text = await csv.Content.ReadAsStringAsync();
             Assert.Contains("\"VAT due, LBP\"", text);
             Assert.Contains("\"Purchase\"", text);
+            Assert.Contains("\"340\",\"Net VAT to pay\"", text);
         }
         finally
         {
             await SetAsync(registered: false, exempt: null);
+        }
+    }
+
+    /// <summary>
+    /// A filed period with more VAT paid than collected hands its credit (box 350) to the next period's box 310, which the next filing
+    /// keeps. The first filing in the app takes the credit the owner types. 2001 holds no documents, so only the credit moves.
+    /// </summary>
+    [Fact]
+    public async Task A_filed_credit_is_carried_into_the_next_period()
+    {
+        var (admin, _) = await SignedIn(Selling(_factory), ApiFactory.AdminUser, ApiFactory.AdminPin);
+        var filed = new List<int>();
+        try
+        {
+            var negative = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/reports/vat/filings", new { from = "2001-01-01", to = "2001-01-31", carriedInLbp = -1m }));
+            Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+
+            var january = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/reports/vat/filings", new { from = "2001-01-01", to = "2001-01-31", carriedInLbp = 500_000m }));
+            Assert.True(january.StatusCode == HttpStatusCode.OK, await january.Content.ReadAsStringAsync());
+            var jan = await Body(january);
+            filed.Add(jan.GetProperty("id").GetInt32());
+            Assert.Equal(500_000m, jan.GetProperty("carriedInLbp").GetDecimal());
+            Assert.Equal(-500_000m, jan.GetProperty("vatDueLbp").GetDecimal());
+
+            var next = (await Body(await admin.GetAsync("/api/v1/reports/vat?from=2001-02-01&to=2001-02-28"))).GetProperty("form");
+            Assert.Equal(500_000m, next.GetProperty("box310").GetDecimal());
+            Assert.Equal(500_000m, next.GetProperty("box350").GetDecimal());
+            Assert.Equal(0m, next.GetProperty("box340").GetDecimal());
+            Assert.Equal("2001-01-01", next.GetProperty("carriedInFrom").GetString());
+            Assert.False(next.GetProperty("filed").GetBoolean());
+
+            // Filed without a figure: it takes what January handed on.
+            var february = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/reports/vat/filings", new { from = "2001-02-01", to = "2001-02-28" }));
+            Assert.True(february.StatusCode == HttpStatusCode.OK, await february.Content.ReadAsStringAsync());
+            var feb = await Body(february);
+            filed.Add(feb.GetProperty("id").GetInt32());
+            Assert.Equal(500_000m, feb.GetProperty("carriedInLbp").GetDecimal());
+
+            var asFiled = (await Body(await admin.GetAsync("/api/v1/reports/vat?from=2001-02-01&to=2001-02-28"))).GetProperty("form");
+            Assert.True(asFiled.GetProperty("filed").GetBoolean());
+            Assert.Equal(500_000m, asFiled.GetProperty("box310").GetDecimal());
+
+            var csv = await (await admin.GetAsync("/api/v1/reports/vat.csv?from=2001-03-01&to=2001-03-31")).Content.ReadAsStringAsync();
+            Assert.Contains("\"310\",\"Less: credit carried over from the previous period\",\"500000\"", csv);
+        }
+        finally
+        {
+            // Only the latest filing can be reopened: newest first.
+            foreach (var id in Enumerable.Reverse(filed))
+                await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/reports/vat/filings/{id}/reopen", new { reason = "test cleanup" }));
         }
     }
 

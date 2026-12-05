@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { isApiError } from '@/api/http'
@@ -25,6 +25,8 @@ interface ProductGridProps {
   /** `null` is the main screen. */
   categoryId: number | null
   onPress: (product: PosProduct) => void
+  /** Right-click on a key. */
+  onMenu?: (product: PosProduct, event: MouseEvent) => void
   /** Told whether the main-screen list is the shop's display order or just every product, so the first chip can say which. */
   onMainScreenKind?: (isMainScreen: boolean) => void
   /** How the keys are drawn; see tileLayout.ts. */
@@ -33,7 +35,7 @@ interface ProductGridProps {
   onHasPictures?: (hasPictures: boolean) => void
 }
 
-export function ProductGrid({ categoryId, onPress, onMainScreenKind, layout = 'compact', onHasPictures }: ProductGridProps) {
+export function ProductGrid({ categoryId, onPress, onMenu, onMainScreenKind, layout = 'compact', onHasPictures }: ProductGridProps) {
   const { t } = useTranslation(['pos', 'common'])
   const scrollRef = useRef<HTMLDivElement>(null)
   const query = usePosProducts(categoryId)
@@ -98,7 +100,7 @@ export function ProductGrid({ categoryId, onPress, onMainScreenKind, layout = 'c
                 style={{ height: tileHeight, transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
               >
                 {products.slice(row.index * columns, row.index * columns + columns).map((product) => (
-                  <ProductTile key={product.id} product={product} onPress={onPress} layout={layout} />
+                  <ProductTile key={product.id} product={product} onPress={onPress} onMenu={onMenu} layout={layout} />
                 ))}
               </li>
             ))}

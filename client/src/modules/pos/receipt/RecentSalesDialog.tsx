@@ -36,7 +36,7 @@ export function RecentSalesDialog({ onClose }: { onClose: () => void }) {
             {recent.data.map((sale) => {
               const paths = salePaths(sale.orderId)
               return (
-                <li key={sale.receiptId} className={styles.saleRow}>
+                <li key={sale.receiptId} className={styles.saleRow} data-context-actions={sale.receiptNumber}>
                   <div className={styles.saleMain}>
                     <strong dir="ltr">{sale.receiptNumber}</strong>
                     <span className={styles.hint}>

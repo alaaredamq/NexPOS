@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { openContextMenu, separator } from '@/ui/ContextMenu'
 import { Icon } from '@/ui/Icon'
 import { formatQty } from '@/ui/format'
 import { useCartStore, type CartLine } from '../store/cartStore'
@@ -67,6 +68,7 @@ function QuantityInput({ line }: { line: CartLine }) {
 export function CartLineRow({ line, view, notation, currencyId, settled }: Props) {
   const { t } = useTranslation('pos')
   const remove = useCartStore((s) => s.remove)
+  const setQty = useCartStore((s) => s.setQty)
   const open = useCartUi((s) => s.open)
 
   const byWeight = line.weightOrVolume !== null
@@ -93,8 +95,35 @@ export function CartLineRow({ line, view, notation, currencyId, settled }: Props
       ? t('priceEach', { price: money(unitPrice, notation) })
       : null
 
+  // Right-click on a line: the same changes the line's own controls make, in one place.
+  const lineMenu = (event: MouseEvent<HTMLLIElement>) => {
+    const row = event.currentTarget
+    const c = (key: string) => t(key, { ns: 'common' })
+    openContextMenu(event, [
+      { type: 'label', key: 'name', label: line.name },
+      ...(byWeight
+        ? [{ key: 'amount', label: c('Menu_ChangeAmount'), icon: 'edit' as const, onSelect: () => void editAmount() }]
+        : [
+            { key: 'plus', label: c('Menu_AddOne'), icon: 'plus' as const, hint: '+', onSelect: () => setQty(line.productId, line.quantity + 1) },
+            { key: 'minus', label: c('Menu_RemoveOne'), icon: 'minus' as const, hint: '-', onSelect: () => setQty(line.productId, line.quantity - 1) },
+            {
+              key: 'qty',
+              label: c('Menu_SetQuantity'),
+              icon: 'edit' as const,
+              // After the menu has closed and given focus back, so the field keeps it.
+              onSelect: () => requestAnimationFrame(() => row.querySelector<HTMLInputElement>('input')?.focus()),
+            },
+          ]),
+      ...(line.canChangePrice
+        ? [{ key: 'price', label: c('Menu_ChangePrice'), icon: 'edit' as const, onSelect: () => open({ kind: 'price', productId: line.productId }) }]
+        : []),
+      separator('sep-remove'),
+      { key: 'remove', label: c('Menu_RemoveFromCart'), icon: 'trash', danger: true, onSelect: () => remove(line.productId) },
+    ])
+  }
+
   return (
-    <li className={styles.row} data-estimate={settled ? undefined : true}>
+    <li className={styles.row} data-estimate={settled ? undefined : true} onContextMenu={lineMenu}>
       <div className={styles.rowName}>
         <span className={styles.name} title={each ? `${line.name} - ${each}` : line.name}>
           {line.name}

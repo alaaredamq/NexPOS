@@ -114,7 +114,12 @@ function Results({ report, refreshing }: { report: SalesReport; refreshing: bool
   return (
     <div className={styles.results} data-refreshing={refreshing || undefined}>
       <div className={styles.tiles}>
-        <StatTile label={t('TotalSales')} value={formatMoney(report.totalSales, notation)} tone="success" />
+        <StatTile
+          label={t('TotalSales')}
+          value={formatMoney(report.totalSales, notation)}
+          tone="success"
+          sub={report.returns > 0 ? t('SalesLessReturns', { gross: formatMoney(report.grossSales, notation), returns: formatMoney(report.returns, notation) }) : undefined}
+        />
         <StatTile label={t('TotalProfit')} value={formatMoney(report.totalProfit, notation)} tone={profitTone(report.totalProfit)} />
         <StatTile label={t('TotalOrders')} value={formatNumber(report.totalOrders, 0)} />
         <StatTile label={t('AverageOrderValue')} value={formatMoney(report.averageOrderValue, notation)} />

@@ -131,7 +131,7 @@ export function HeldCartsDialog({ notation, onClose }: Props) {
         {held.data?.length === 0 && <p className={styles.plain}>{t('noHeldCartsFound')}</p>}
         <ul className={styles.heldList}>
           {held.data?.map((cart) => (
-            <li key={cart.id} className={styles.heldRow}>
+            <li key={cart.id} className={styles.heldRow} data-context-actions={cart.isWalkIn ? t('walkInCustomer') : (cart.customerName ?? '')}>
               <button type="button" className={styles.heldMain} onClick={() => pick(cart)} disabled={busy}>
                 <strong>{cart.isWalkIn ? t('walkInCustomer') : cart.customerName}</strong>
                 <span className={styles.hint}>

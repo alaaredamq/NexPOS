@@ -25,8 +25,14 @@ import styles from './customers.module.css'
 type Tone = 'success' | 'neutral' | 'warning' | 'danger' | 'info'
 
 const ORDER_TONE: Record<string, Tone> = { Pending: 'warning', Processing: 'info', Shipped: 'info', Delivered: 'success', Cancelled: 'danger', Returned: 'neutral' }
-const LEDGER_TONE: Record<string, Tone> = { Sale: 'info', Payment: 'success', SaleReversal: 'warning', ManualAdjustment: 'neutral' }
-const LEDGER_LABEL: Record<string, string> = { Sale: 'Cust_TypeSale', Payment: 'Cust_TypePayment', SaleReversal: 'Cust_TypeReversal', ManualAdjustment: 'Cust_TypeAdjustment' }
+const LEDGER_TONE: Record<string, Tone> = { Sale: 'info', Payment: 'success', SaleReversal: 'warning', SaleReturn: 'warning', ManualAdjustment: 'neutral' }
+const LEDGER_LABEL: Record<string, string> = {
+  Sale: 'Cust_TypeSale',
+  Payment: 'Cust_TypePayment',
+  SaleReversal: 'Cust_TypeReversal',
+  SaleReturn: 'Cust_TypeReturn',
+  ManualAdjustment: 'Cust_TypeAdjustment',
+}
 
 /**
  * Where one order lives: the SPA page once the Orders module is migrated (`/app/orders/:id`), otherwise the Razor details page

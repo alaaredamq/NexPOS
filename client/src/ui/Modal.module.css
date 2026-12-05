@@ -20,6 +20,22 @@
   outline: none;
 }
 
+/* A whole page over the app: no side menu, no top bar, nothing behind it to click. */
+.fullScreen {
+  padding: 0;
+  background: var(--color-canvas);
+}
+
+.fullScreen > .card {
+  inline-size: 100%;
+  block-size: 100%;
+  max-block-size: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--color-canvas);
+  overflow-y: auto;
+}
+
 .head {
   display: flex;
   align-items: center;

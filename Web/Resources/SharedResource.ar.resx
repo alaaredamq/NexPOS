@@ -2548,4 +2548,24 @@
   <data name="Nav_Donations" xml:space="preserve"><value>التبرعات</value></data>
   <data name="Nav_Employees" xml:space="preserve"><value>الموظفون</value></data>
   <data name="Nav_ExpiryDates" xml:space="preserve"><value>تواريخ الصلاحية</value></data>
+  <data name="Nav_CreditNotes" xml:space="preserve"><value>المرتجعات</value></data>
+  <data name="Vat_PeriodFiled" xml:space="preserve"><value>هذا ضمن فترة ضريبة مقدَّم تصريحها (حتى {0})، فلا يمكن تغييره. للمبيعات، سجّل مرتجعاً بدلاً من ذلك: يكون بتاريخ اليوم.</value></data>
+  <data name="Return_receipt_not_found" xml:space="preserve"><value>هذا الإيصال غير موجود.</value></data>
+  <data name="Return_receipt_void" xml:space="preserve"><value>هذا الإيصال ملغى: لم يبقَ شيء لإرجاعه.</value></data>
+  <data name="Return_no_lines" xml:space="preserve"><value>اختر صنفاً واحداً على الأقل لإرجاعه.</value></data>
+  <data name="Return_unknown_line" xml:space="preserve"><value>هذا الصنف ليس على الإيصال.</value></data>
+  <data name="Return_bad_quantity" xml:space="preserve"><value>يجب أن تكون الكميات أكبر من صفر، كمية واحدة لكل صنف.</value></data>
+  <data name="Return_quantity_exceeds_left" xml:space="preserve"><value>هذا أكثر مما تبقى لإرجاعه على الإيصال.</value></data>
+  <data name="Return_reason_required" xml:space="preserve"><value>اذكر سبب إرجاع الأصناف.</value></data>
+  <data name="Return_account_needs_customer" xml:space="preserve"><value>بيع الزبون العابر ليس له حساب: أعد المبلغ بطريقة أخرى.</value></data>
+  <data name="Return_drawer_not_open" xml:space="preserve"><value>افتح درج النقد أولاً لإعادة المبلغ نقداً منه.</value></data>
+  <data name="Return_no_whish_wallet" xml:space="preserve"><value>أعدّ محفظة Whish الخاصة بالمتجر أولاً.</value></data>
+  <data name="Return_sale_has_returns" xml:space="preserve"><value>لهذا البيع مرتجعات، فلا يمكن إلغاؤه: أرجِع ما تبقى منه بدلاً من ذلك.</value></data>
+  <data name="VatFiling_bad_period" xml:space="preserve"><value>تنتهي الفترة قبل أن تبدأ.</value></data>
+  <data name="VatFiling_period_not_over" xml:space="preserve"><value>يمكن تقديم الفترة بعد انتهائها: يجب أن تنتهي قبل اليوم.</value></data>
+  <data name="VatFiling_overlaps_filed" xml:space="preserve"><value>بعض هذه الأيام مقدَّم تصريحها. ابدأ الفترة بعد آخر يوم مقدَّم.</value></data>
+  <data name="VatFiling_not_latest" xml:space="preserve"><value>يمكن إعادة فتح آخر فترة مقدَّمة فقط.</value></data>
+  <data name="VatFiling_already_reopened" xml:space="preserve"><value>أُعيد فتح هذه الفترة من قبل.</value></data>
+  <data name="VatFiling_reason_required" xml:space="preserve"><value>اذكر سبب إعادة فتح الفترة.</value></data>
+  <data name="VatFiling_bad_credit" xml:space="preserve"><value>لا يمكن أن يكون الرصيد المدور سالباً.</value></data>
 </root>

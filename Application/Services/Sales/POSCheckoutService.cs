@@ -94,7 +94,7 @@ namespace Application.Services.Sales
         /// over what the customer finally paid (<paramref name="paidTotal"/>, after discounts and any total edit), and the
         /// sale's VAT in Lebanese pounds at today's rate when the shop has an LBP currency.
         /// </summary>
-        private async Task<(VatBreakdown Vat, decimal? Lbp)?> WorkOutVatAsync(IReadOnlyList<CartItem> items, decimal paidTotal, int currencyId)
+        private async Task<(VatBreakdown Vat, decimal? Lbp, decimal? LbpRate)?> WorkOutVatAsync(IReadOnlyList<CartItem> items, decimal paidTotal, int currencyId)
         {
             var settings = await _dbContext.StoreSettings.AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync();
             if (settings is not { VatRegistered: true }) return null;
@@ -110,7 +110,8 @@ namespace Application.Services.Sales
                 .ToList();
             var vat = VatMath.Included(lines, lines.Sum(l => l.Gross) - paidTotal, settings.VatRatePercent);
 
-            return (vat, await Application.Services.Vat.VatLbp.ConvertAsync(_dbContext, vat.Total, currencyId));
+            return (vat, await Application.Services.Vat.VatLbp.ConvertAsync(_dbContext, vat.Total, currencyId),
+                await Application.Services.Vat.VatLbp.RateAsync(_dbContext, currencyId));
         }
 
         /// <summary>
@@ -464,6 +465,7 @@ namespace Application.Services.Sales
                             ExchangeRate = 1.0m,
                             TaxIncluded = vat is not null,
                             TaxAmountLbp = vat?.Lbp,
+                            LbpRate = vat?.LbpRate,
                             CustomerName = null, // Will use Customer entity
                             CustomerPhone = null,
                             Items = cartItems.Select((ci, index) => {

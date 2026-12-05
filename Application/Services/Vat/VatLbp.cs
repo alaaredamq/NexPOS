@@ -18,4 +18,13 @@ public static class VatLbp
         var lbp = currencies.FirstOrDefault(c => c.Code == "LBP" && c.IsActive);
         return from is null || lbp is null ? null : Math.Round(PriceRules.ConvertViaUsd(amount, from, lbp), 0, MidpointRounding.AwayFromZero);
     }
+
+    /// <summary>Lebanese pounds for one unit of <paramref name="currencyId"/> now (1 for LBP itself); null when the shop has no active LBP currency.</summary>
+    public static async Task<decimal?> RateAsync(ErpDbContext db, int currencyId)
+    {
+        var currencies = await db.Currencies.AsNoTracking().ToListAsync();
+        var from = currencies.FirstOrDefault(c => c.Id == currencyId);
+        var lbp = currencies.FirstOrDefault(c => c.Code == "LBP" && c.IsActive);
+        return from is null || lbp is null ? null : PriceRules.ConvertViaUsd(1m, from, lbp);
+    }
 }
