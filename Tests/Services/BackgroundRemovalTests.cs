@@ -119,8 +119,8 @@ public sealed class BackgroundRemovalTests
             }
         }
 
-        using var session = BackgroundRemovalService.CreateSession(path);
-        var (alpha, _, warning) = BackgroundRemovalService.Cut(session, rgb, w, h);
+        using var session = CutoutEngine.CreateSession(path);
+        var (alpha, _, warning) = CutoutEngine.Cut(session, rgb, w, h);
 
         Assert.Null(warning);
         Assert.True(alpha[235 * w + 300] > 0.9f, "the can's label is kept");

@@ -18,7 +18,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{07C2787E
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LicenseIssuer", "tools\LicenseIssuer\LicenseIssuer.csproj", "{9DEF64F2-0291-4BB0-9939-C4D0841D12F4}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LicenseKeygen", "tools\LicenseKeygen\LicenseKeygen.csproj", "{2FE4159B-CDBA-437C-BA1A-1D47CA5E844E}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoduoStudio", "tools\CoduoStudio\CoduoStudio.csproj", "{2FE4159B-CDBA-437C-BA1A-1D47CA5E844E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Sync", "Sync\Sync.csproj", "{C4630FB6-C030-449E-BF38-AC1B049D8C57}"
 EndProject

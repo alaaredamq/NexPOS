@@ -2,142 +2,151 @@ using System.Security.Cryptography;
 using System.Text;
 using Common.Licensing;
 using Coduo.Tools;
+using CoduoStudio.Ui;
+using static CoduoStudio.Ui.Theme;
 
-namespace LicenseKeygen;
+namespace CoduoStudio;
 
 /// <summary>
-/// The Keys tab: Machine ID + number of days in, signed key out.
+/// The Licence keys page: Machine ID + number of days in, signed key out.
 /// Run it on YOUR machine only; it is never shipped to clients. It signs with the same private key
 /// and the same codec as tools/LicenseIssuer, so keys from either tool are interchangeable.
 /// </summary>
-internal sealed class KeysPage : UserControl
+internal sealed class KeysPage : StudioPage
 {
     private static readonly string SettingsPath = Path.Combine(MainForm.SettingsFolder, "settings.txt");
 
-    private readonly TextBox _machine = new() { CharacterCasing = CharacterCasing.Upper, Font = new Font("Consolas", 12f) };
-    private readonly Label _machineHint = new() { AutoSize = true };
-    private readonly Label _seatsHint = new() { AutoSize = true };
+    private readonly TextBox _machine = new() { CharacterCasing = CharacterCasing.Upper, Font = MonoLarge, PlaceholderText = "XXXXX-XXXXX-XXXXX-XXXXX" };
+    private readonly Label _machineHint = Kit.Hint();
+    private readonly Label _seatsHint = Kit.Hint();
+    private readonly Label _daysCaption = Kit.Caption("Days");
     private readonly NumericUpDown _days = new() { Minimum = 1, Maximum = 3650, Value = 30 };
     private readonly NumericUpDown _seats = new() { Minimum = 1, Maximum = LicenseCodec.MaxSeats, Value = 1 };
-    private readonly ComboBox _kind = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly ComboBox _plan = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly TextBox _customer = new() { PlaceholderText = "Optional - shown on the customer's License page" };
-    private readonly TextBox _keyPath = new() { ReadOnly = true };
+
+    // Order matters: Provisional, Trial, Full (see Generate).
+    private readonly Segmented _kind = new(("Provisional", "Instalment sale"), ("Trial", "Evaluation"), ("Full", "Paid, never expires")) { SelectedIndex = 0 };
+
+    // No default on purpose: a key must never come out as Pro because nobody looked at this choice.
+    private readonly Segmented _plan = new(("Basic", "1 PC, up to 3 users"), ("Pro", "Every feature, more PCs"));
+    private readonly TextBox _customer = new() { PlaceholderText = "Optional: shown on the customer's License page" };
+    private readonly TextBox _keyPath = new() { ReadOnly = true, Font = MonoSmall };
     private readonly TextBox _passphrase = new() { UseSystemPasswordChar = true, Enabled = false };
-    private readonly Label _summary = new() { AutoSize = true };
+    private readonly Label _summary = Kit.Hint();
     private readonly TextBox _output = new()
     {
-        Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
-        Font = new Font("Consolas", 11f), Dock = DockStyle.Fill, BackColor = SystemColors.Window
+        Multiline = true, ReadOnly = true, Font = Mono,
+        PlaceholderText = "The signed key appears here.",
     };
-    private readonly Button _generate = new() { Text = "Generate key", AutoSize = true, Padding = new Padding(14, 4, 14, 4) };
-    private readonly Button _copy = new() { Text = "Copy", AutoSize = true, Enabled = false };
-    private readonly Button _save = new() { Text = "Save to file...", AutoSize = true, Enabled = false };
-    private readonly Label _cloudState = new() { AutoSize = true, Anchor = AnchorStyles.Left };
-    private readonly Button _cloudConnect = new() { AutoSize = true };
-    private readonly Button _cloudImport = new() { Text = "Send issued.csv", AutoSize = true };
-    private readonly Label _cloudResult = new() { AutoSize = true };
+    private readonly PillButton _generate = new("Generate key", ButtonLook.Primary, GlyphKey);
+    private readonly PillButton _copy = new("Copy key", ButtonLook.Secondary, GlyphCopy) { Enabled = false };
+    private readonly PillButton _save = new("Save to file", ButtonLook.Secondary, GlyphSave) { Enabled = false };
+    private readonly Label _cloudState = Kit.Hint();
+    private readonly PillButton _cloudConnect = new("", ButtonLook.Secondary, GlyphCloud);
+    private readonly PillButton _cloudImport = new("Send issued.csv", ButtonLook.Ghost);
+    private readonly Label _cloudResult = Kit.Hint();
 
-    /// <summary>The main action of this tab; the window makes it the Enter key while the tab is open.</summary>
-    public Button DefaultButton => _generate;
+    public override string Glyph => GlyphKey;
+    public override string Title => "Licence keys";
+    public override string Note => "Sign a key for a shop's PC";
+    public override string Subtitle => "Paste the Machine ID from the customer's License page, choose the plan, and sign.";
+    public override IButtonControl DefaultButton => _generate;
 
     public KeysPage()
     {
-        Dock = DockStyle.Fill;
-
-        _kind.Items.AddRange(["Provisional - expires after N days (instalment sale)", "Trial - expires after N days (evaluation)", "Full - perpetual, N days of updates"]);
-        _kind.SelectedIndex = 0;
-
-        // No default on purpose: a key must never come out as Pro because nobody looked at this box.
-        _plan.Items.AddRange(["Basic - 1 PC, up to 3 users, no stock / suppliers / purchases / audit log", "Pro - everything, extra tills, unlimited users"]);
-        _plan.SelectedIndex = -1;
-
         _keyPath.Text = LoadKeyPath();
 
         BuildLayout();
         Wire();
         RefreshMachineHint();
         RefreshSeatsHint();
+        RefreshKind();
         RefreshPassphraseState();
     }
 
     private void BuildLayout()
     {
-        var browse = new Button { Text = "Browse...", AutoSize = true };
+        var browse = new PillButton("Browse", ButtonLook.Secondary, GlyphFolder) { Margin = S(8, 4, 0, 4) };
         browse.Click += (_, _) => BrowseForKey();
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Padding = new Padding(16, 16, 16, 0) };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        // Left: who and what.
+        var licence = new Card("The licence", "Who it is for and what it allows");
+        var daysStack = Kit.Stack(_daysCaption, new Field(_days), Kit.Line(DaysChip(30), DaysChip(90), DaysChip(365)));
+        var seatsStack = Kit.Stack(Kit.Caption("PCs in the package"), new Field(_seats), _seatsHint);
+        var form = Kit.Stack(
+            Kit.Caption("Server Machine ID"), new Field(_machine) { Height = S(46) }, _machineHint,
+            Kit.Caption("Customer"), new Field(_customer),
+            Kit.Caption("Plan"), _plan,
+            Kit.Caption("Type"), _kind,
+            Kit.Columns(16, (daysStack, 50), (seatsStack, 50)));
+        _machineHint.Margin = S(2, 2, 0, 0);
+        var actions = Kit.Line(_generate);
+        actions.Margin = S(0, 18, 0, 0);
+        Kit.Add(form, actions);
+        licence.Controls.Add(form);
 
-        void Row(string label, Control input, Control? extra = null)
-        {
-            var row = grid.RowCount++;
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 12, 8) }, 0, row);
-            input.Dock = DockStyle.Fill;
-            input.Margin = new Padding(0, 6, 0, 6);
-            if (extra is null)
-            {
-                grid.Controls.Add(input, 1, row);
-                grid.SetColumnSpan(input, 2);
-            }
-            else
-            {
-                grid.Controls.Add(input, 1, row);
-                extra.Margin = new Padding(8, 5, 0, 5);
-                grid.Controls.Add(extra, 2, row);
-            }
-        }
+        // Right, top: what it is signed with, and where it is recorded.
+        var signing = new Card("Signing", "Your private key never leaves this PC");
+        var keyRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = Color.Transparent, Margin = Padding.Empty };
+        keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        keyRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var keyField = new Field(_keyPath) { Dock = DockStyle.Fill };
+        keyRow.Controls.Add(keyField, 0, 0);
+        keyRow.Controls.Add(browse, 1, 0);
+        _cloudConnect.Margin = S(0, 4, 8, 4);
+        _cloudImport.Margin = S(0, 4, 0, 4);
+        var signingStack = Kit.Stack(
+            Kit.Caption("Private key"), keyRow,
+            Kit.Caption("Passphrase"), new Field(_passphrase),
+            Kit.Caption("Cloud record"), _cloudState, Kit.Line(_cloudConnect, _cloudImport));
+        signingStack.Controls[0].Margin = S(0, 0, 0, 2);
+        signing.Controls.Add(signingStack);
 
-        Row("Server Machine ID", _machine);
-        grid.RowCount++;
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.Controls.Add(_machineHint, 1, grid.RowCount - 1);
-        grid.SetColumnSpan(_machineHint, 2);
+        // Right, bottom: the key.
+        var result = new Card("Signed key", "Send it to the customer: they paste it on their License page");
+        var outputField = new Field(_output) { Dock = DockStyle.Fill, Margin = S(0, 0, 0, 0), BackColor = Faint };
+        _output.BackColor = Faint;
+        var resultFooter = Kit.Stack(_summary, _cloudResult, Kit.Line(_copy, _save));
+        resultFooter.Dock = DockStyle.Bottom;
+        result.Controls.Add(outputField);
+        result.Controls.Add(resultFooter);
 
-        Row("Days", _days);
-        Row("Plan", _plan);
-        Row("PCs (package)", _seats);
-        grid.RowCount++;
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.Controls.Add(_seatsHint, 1, grid.RowCount - 1);
-        grid.SetColumnSpan(_seatsHint, 2);
-        Row("Type", _kind);
-        Row("Customer", _customer);
-        Row("Private key", _keyPath, browse);
-        Row("Passphrase", _passphrase);
+        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = S(8, 0, 0, 0) };
+        right.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        right.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        signing.Dock = DockStyle.Fill;
+        signing.AutoSize = true;
+        result.Dock = DockStyle.Fill;
+        result.Margin = Padding.Empty;
+        right.Controls.Add(signing, 0, 0);
+        right.Controls.Add(result, 0, 1);
 
-        // The cloud admin portal: each key signed here is recorded there too, linked to its client.
-        var cloud = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
-        _cloudConnect.Margin = new Padding(10, 0, 0, 0);
-        _cloudImport.Margin = new Padding(6, 0, 0, 0);
-        cloud.Controls.AddRange([_cloudState, _cloudConnect, _cloudImport]);
-        Row("Cloud", cloud);
-
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(16, 8, 16, 0) };
-        actions.Controls.AddRange([_generate, _copy, _save]);
-
-        var summaryHost = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16, 10, 16, 0) };
-        summaryHost.Controls.AddRange([_summary, _cloudResult]);
-
-        var outputHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) };
-        outputHost.Controls.Add(_output);
-
-        Controls.Add(outputHost);
-        Controls.Add(summaryHost);
-        Controls.Add(actions);
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Page };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        licence.Dock = DockStyle.Fill;
+        licence.Margin = S(0, 0, 8, 0);
+        grid.Controls.Add(licence, 0, 0);
+        grid.Controls.Add(right, 1, 0);
         Controls.Add(grid);
+    }
+
+    private PillButton DaysChip(int days)
+    {
+        var chip = new PillButton(days == 365 ? "1 year" : $"{days} days", ButtonLook.Ghost) { Compact = true, Margin = S(0, 2, 2, 0) };
+        chip.Click += (_, _) => _days.Value = days;
+        return chip;
     }
 
     private void Wire()
     {
         _machine.TextChanged += (_, _) => RefreshMachineHint();
         _seats.ValueChanged += (_, _) => RefreshSeatsHint();
+        _kind.SelectedIndexChanged += (_, _) => RefreshKind();
         _plan.SelectedIndexChanged += (_, _) =>
         {
-            // Basic is always one PC; extra tills are a Pro feature.
+            // Basic is always one PC; more PCs are a Pro feature.
             var basic = _plan.SelectedIndex == 0;
             if (basic) _seats.Value = PlanRules.BasicSeats;
             _seats.Enabled = !basic;
@@ -147,8 +156,7 @@ internal sealed class KeysPage : UserControl
         _copy.Click += (_, _) =>
         {
             Clipboard.SetText(_output.Text);
-            _summary.ForeColor = Color.SeaGreen;
-            _summary.Text = "Copied to the clipboard.";
+            _summary.Say(Good, "Copied. Paste it in your message to the customer.");
         };
         _save.Click += (_, _) => SaveToFile();
         _cloudConnect.Click += (_, _) => ConnectOrDisconnect();
@@ -156,14 +164,18 @@ internal sealed class KeysPage : UserControl
         RefreshCloudState();
     }
 
+    private void RefreshKind() =>
+        _daysCaption.Text = _kind.SelectedIndex == 2 ? "Days of updates" : "Days until it expires";
+
     // ---- cloud ----------------------------------------------------------------------------
 
     private void RefreshCloudState()
     {
         var link = CloudLicenseLog.Load();
-        _cloudState.Text = link is null ? "Not connected: keys are kept on this PC only." : $"Connected to {link.Url} as {link.Username}";
-        _cloudState.ForeColor = link is null ? SystemColors.GrayText : Color.SeaGreen;
-        _cloudConnect.Text = link is null ? "Connect..." : "Disconnect";
+        if (link is null) _cloudState.Say(Muted, "Not connected: keys are kept on this PC only (issued.csv next to the key).");
+        else _cloudState.Say(Good, $"Connected to {link.Url} as {link.Username}. Each key is recorded there too.");
+        _cloudConnect.Text = link is null ? "Connect" : "Disconnect";
+        _cloudConnect.Look = link is null ? ButtonLook.Secondary : ButtonLook.Danger;
         _cloudImport.Visible = link is not null;
     }
 
@@ -171,7 +183,7 @@ internal sealed class KeysPage : UserControl
     {
         if (CloudLicenseLog.Load() is not null)
         {
-            if (MessageBox.Show(this, "Stop recording new keys in the cloud from this PC?", "Coduo POS Keygen", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            if (MessageBox.Show(this, "Stop recording new keys in the cloud from this PC?", MainForm.AppName, MessageBoxButtons.YesNo) == DialogResult.Yes)
                 CloudLicenseLog.Forget();
             RefreshCloudState();
             return;
@@ -180,7 +192,7 @@ internal sealed class KeysPage : UserControl
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
             RefreshCloudState();
-            if (MessageBox.Show(this, "Connected. Send the keys you issued before (issued.csv) now?", "Coduo POS Keygen", MessageBoxButtons.YesNo) == DialogResult.Yes)
+            if (MessageBox.Show(this, "Connected. Send the keys you issued before (issued.csv) now?", MainForm.AppName, MessageBoxButtons.YesNo) == DialogResult.Yes)
                 _ = SendIssuedCsvAsync();
         }
     }
@@ -205,50 +217,28 @@ internal sealed class KeysPage : UserControl
     {
         var link = CloudLicenseLog.Load();
         if (link is null) { _cloudResult.Text = ""; return; }
-        _cloudResult.ForeColor = SystemColors.GrayText;
-        _cloudResult.Text = "Recording in the cloud...";
+        _cloudResult.Say(Muted, "Recording in the cloud...");
         var (ok, message) = await CloudLicenseLog.RecordAsync(link, keyText);
         ShowCloudResult(ok, message);
     }
 
-    private void ShowCloudResult(bool ok, string message)
-    {
-        _cloudResult.ForeColor = ok ? Color.SeaGreen : Color.DarkOrange;
-        _cloudResult.Text = message;
-    }
+    private void ShowCloudResult(bool ok, string message) => _cloudResult.Say(ok ? Good : Warn, message);
 
     private void RefreshSeatsHint()
     {
         var seats = (int)_seats.Value;
-        if (seats == 1)
-        {
-            _seatsHint.ForeColor = SystemColors.GrayText;
-            _seatsHint.Text = "One PC. Works with every Coduo POS build.";
-        }
-        else
-        {
-            _seatsHint.ForeColor = Color.DarkOrange;
-            _seatsHint.Text = $"The server + {seats - 1} till{(seats == 2 ? "" : "s")}. Needs a Coduo POS build that knows multi-seat keys.";
-        }
+        if (seats == 1) _seatsHint.Say(Muted, "One PC. Works with every Coduo POS build.");
+        else _seatsHint.Say(Warn, $"The main PC + {seats - 1} more. Needs a Coduo POS build that knows multi-PC keys.");
     }
 
     private void RefreshMachineHint()
     {
         if (string.IsNullOrWhiteSpace(_machine.Text))
-        {
-            _machineHint.ForeColor = SystemColors.GrayText;
-            _machineHint.Text = "Paste the ID from the customer's License page (XXXXX-XXXXX-XXXXX-XXXXX).";
-        }
+            _machineHint.Say(Muted, "From the customer's License page: four groups of five letters and digits.");
         else if (MachineId.TryParse(_machine.Text, out var id) && !id.IsEmpty)
-        {
-            _machineHint.ForeColor = Color.SeaGreen;
-            _machineHint.Text = "Valid: " + id.Format();
-        }
+            _machineHint.Say(Good, "Valid: " + id.Format());
         else
-        {
-            _machineHint.ForeColor = Color.Firebrick;
-            _machineHint.Text = "Not a valid Machine ID (20 letters/digits expected).";
-        }
+            _machineHint.Say(Bad, "Not a valid Machine ID (20 letters/digits expected).");
     }
 
     // ---- key file -------------------------------------------------------------------------
@@ -301,9 +291,9 @@ internal sealed class KeysPage : UserControl
         var exists = File.Exists(path);
         var encrypted = exists && File.ReadAllText(path).Contains("ENCRYPTED PRIVATE KEY", StringComparison.Ordinal);
         _passphrase.Enabled = encrypted;
-        _passphrase.PlaceholderText = !exists ? "Key file not found - use Browse..."
+        _passphrase.PlaceholderText = !exists ? "Key file not found: use Browse"
             : encrypted ? "Required for this key"
-            : "Not needed - key is not encrypted";
+            : "Not needed: this key is not encrypted";
         if (!encrypted) _passphrase.Clear();
     }
 
@@ -311,7 +301,7 @@ internal sealed class KeysPage : UserControl
     {
         var path = _keyPath.Text;
         if (!File.Exists(path))
-            throw new UserException($"No private key at:\n{path}\n\nUse Browse... to select it.");
+            throw new UserException($"No private key at:\n{path}\n\nUse Browse to select it.");
 
         var pem = File.ReadAllText(path);
         var key = ECDsa.Create();
@@ -349,7 +339,7 @@ internal sealed class KeysPage : UserControl
             if (!MachineId.TryParse(_machine.Text, out var machine) || machine.IsEmpty)
                 throw new UserException("Enter a valid Machine ID (XXXXX-XXXXX-XXXXX-XXXXX).");
 
-            // Combo order is Provisional, Trial, Full; the enum order is Full, Provisional, Trial.
+            // Choice order is Provisional, Trial, Full; the enum order is Full, Provisional, Trial.
             var kind = _kind.SelectedIndex switch { 0 => LicenseKind.Provisional, 1 => LicenseKind.Trial, _ => LicenseKind.Full };
 
             var today = DateOnly.FromDateTime(DateTime.Now);
@@ -377,17 +367,15 @@ internal sealed class KeysPage : UserControl
 
             _output.Text = keyText;
             _copy.Enabled = _save.Enabled = true;
-            _summary.ForeColor = SystemColors.ControlText;
             var pcs = seats == 1 ? "1 PC" : $"{seats} PCs";
-            _summary.Text = kind == LicenseKind.Full
-                ? $"{machine.Format()}  |  Full {plan}  |  {pcs}  |  updates until {until:yyyy-MM-dd}  |  serial {payload.SerialText}"
-                : $"{machine.Format()}  |  {kind} {plan}  |  {pcs}  |  expires {until:yyyy-MM-dd} ({(int)_days.Value} days)  |  serial {payload.SerialText}";
+            _summary.Say(Ink, kind == LicenseKind.Full
+                ? $"{machine.Format()}  ·  Full {plan}  ·  {pcs}  ·  updates until {until:yyyy-MM-dd}  ·  serial {payload.SerialText}"
+                : $"{machine.Format()}  ·  {kind} {plan}  ·  {pcs}  ·  expires {until:yyyy-MM-dd} ({(int)_days.Value} days)  ·  serial {payload.SerialText}");
         }
         catch (UserException ex)
         {
-            _summary.ForeColor = Color.Firebrick;
             _summary.Text = "";
-            MessageBox.Show(this, ex.Message, "Coduo POS Keygen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, ex.Message, MainForm.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

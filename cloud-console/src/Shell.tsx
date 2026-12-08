@@ -1,12 +1,12 @@
 // The frame that never reloads: background and stars, the glass rail, the console strip. Only the page inside changes, and it
 // changes with a short fade; its cards then enter one after the other (see Stagger in fx.tsx).
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, auth } from './api'
 import { setCurrency } from './format'
-import { Background, CloudMark, EASE, GateProvider, ThemeToggle, reducedMotion, useGlassLight } from './fx'
+import { Background, CloudMark, EASE, GateProvider, ThemeToggle, fx, reducedMotion, useGlassLight, watchFrames } from './fx'
 import { Intro } from './Intro'
 import { Icon, useToast } from './ui'
 
@@ -36,6 +36,8 @@ export function Shell() {
   if (me.data) setCurrency(me.data.currency)
 
   useEffect(() => { if (intro) try { sessionStorage.setItem(INTRO_KEY, '1') } catch { /* private mode */ } }, [intro])
+  // Once the cards start entering, a few seconds of frames tell whether this device needs the lite look (fx.tsx).
+  useEffect(() => { if (go) { const t = setTimeout(watchFrames, 300); return () => clearTimeout(t) } }, [go])
   useNewVersion(location.pathname)
   // A new page starts at the top, after the old one has faded out.
   useEffect(() => { const t = setTimeout(() => window.scrollTo({ top: 0 }), 200); return () => clearTimeout(t) }, [location.pathname])
@@ -60,8 +62,8 @@ export function Shell() {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={location.pathname} className="page"
                 initial={reducedMotion ? false : { opacity: 1 }}
-                exit={reducedMotion ? undefined : { opacity: 0, y: -10, filter: 'blur(6px)', transition: { duration: 0.2, ease: EASE } }}>
-                {outlet}
+                exit={reducedMotion ? undefined : { opacity: 0, y: -10, ...(fx.lite ? {} : { filter: 'blur(6px)' }), transition: { duration: 0.2, ease: EASE } }}>
+                <Suspense fallback={null}>{outlet}</Suspense>
               </motion.div>
             </AnimatePresence>
           </GateProvider>

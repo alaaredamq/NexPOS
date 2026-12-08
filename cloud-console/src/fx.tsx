@@ -7,6 +7,56 @@ const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-m
 export const reducedMotion = calm
 export const EASE = [0.2, 0.8, 0.2, 1] as const
 
+// ---------------------------------------------------------------- full or lite
+/** Frosted glass over a moving sky means every card is blurred again on every frame. A device that cannot keep up gets the lite
+ *  look (html.fx-lite, console.css): the same sky, motion and cards, but the glass is tinted instead of blurred, the cards rise
+ *  without the blur and the star field is lighter. Chosen once: by the device (few cores, little memory, data saver) or, failing
+ *  that, by watching the first seconds of frames (watchFrames). ?fx=lite or ?fx=full in the address sets it for this browser. */
+const FX_KEY = 'coduo.fx'
+const liteSubs = new Set<() => void>()
+export const fx = { lite: false }
+function setLite(on: boolean, remember: boolean) {
+  if (remember) try { localStorage.setItem(FX_KEY, on ? 'lite' : 'full') } catch { /* private mode */ }
+  if (fx.lite === on) return
+  fx.lite = on
+  document.documentElement.classList.toggle('fx-lite', on)
+  liteSubs.forEach((f) => f())
+}
+let measured = false
+if (typeof window !== 'undefined') {
+  let pick: string | null = null
+  try {
+    pick = location.search.match(/[?&]fx=(lite|full)\b/)?.[1] ?? null
+    if (pick) localStorage.setItem(FX_KEY, pick)
+    else pick = localStorage.getItem(FX_KEY)
+  } catch { /* private mode */ }
+  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } }
+  const weak = (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory ?? 8) <= 4 || !!n.connection?.saveData
+  measured = pick !== null || weak
+  setLite(pick ? pick === 'lite' : weak, false)
+}
+
+/** Watches ~2.5 s of frames once (after the opening, while the cards enter): too slow, and the console turns lite for good. */
+export function watchFrames() {
+  if (measured || calm) return
+  measured = true
+  const times: number[] = []
+  let start = 0, last = 0, raf = 0
+  const stop = () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', stop) }
+  document.addEventListener('visibilitychange', stop) // a hidden tab has no frames to judge
+  const tick = (now: number) => {
+    if (!start) start = now
+    else times.push(now - last)
+    last = now
+    if (now - start < 2500) { raf = requestAnimationFrame(tick); return }
+    stop()
+    const sorted = [...times].sort((a, b) => a - b), median = sorted[sorted.length >> 1] ?? 0
+    const slow = times.filter((t) => t > 50).length / Math.max(1, times.length)
+    if (median > 28 || slow > 0.2) setLite(true, true)
+  }
+  raf = requestAnimationFrame(tick)
+}
+
 // ---------------------------------------------------------------- "go" gate: held while the opening plays
 const Gate = createContext(true)
 export const GateProvider = Gate.Provider
@@ -23,6 +73,11 @@ const child: Variants = calm
     hidden: { opacity: 0, y: 26, scale: 0.985, filter: 'blur(6px)' },
     show: { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transition: { duration: 0.75, ease: EASE }, transitionEnd: { filter: 'none', transform: 'none' } },
   }
+// Lite: the same rise, without the blur (a blurred glass card is redrawn whole on every frame of it).
+const childLite: Variants = calm ? child : {
+  hidden: { opacity: 0, y: 26, scale: 0.985 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.75, ease: EASE }, transitionEnd: { transform: 'none' } },
+}
 
 /** Every direct <Item> inside enters in order. Nest a <Stagger as="div" className="g"> for a grid row: it counts as one step. */
 export function Stagger({ children, className, as = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'section' }) {
@@ -36,9 +91,10 @@ type ItemProps = {
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void; 'aria-labelledby'?: string
 }
 export function Item({ children, className, as = 'section', onSubmit, ...rest }: ItemProps) {
-  if (as === 'form') return <motion.form className={className} variants={child} onSubmit={onSubmit} {...rest}>{children}</motion.form>
+  const v = fx.lite ? childLite : child
+  if (as === 'form') return <motion.form className={className} variants={v} onSubmit={onSubmit} {...rest}>{children}</motion.form>
   const M = as === 'div' ? motion.div : motion.section
-  return <M className={className} variants={child} {...rest}>{children}</M>
+  return <M className={className} variants={v} {...rest}>{children}</M>
 }
 
 /** A row in a list: slides in from the start side, a little after the one before. */
@@ -53,23 +109,30 @@ export const rowMotion = (i: number) => calm ? {} : ({
 export function CountUp({ value, format = (n) => Math.round(n).toLocaleString('en-US'), delay = 0.25, duration = 1.5 }:
   { value: number; format?: (n: number) => string; delay?: number; duration?: number }) {
   const go = useGate()
-  const [shown, setShown] = useState(calm ? value : 0)
+  const el = useRef<HTMLDataElement>(null)
   const from = useRef(calm ? value : 0)
+  const fmt = useRef(format)
+  fmt.current = format
+  // The figure is written straight into its element on each frame: a page of counters re-rendering React 60 times a second
+  // was a good part of the stutter while a page enters.
   useEffect(() => {
-    if (calm || !go) return
+    const node = el.current
+    if (calm || !go || !node) return
     const start = performance.now() + delay * 1000, a = from.current, b = value
-    let raf = 0
+    let raf = 0, text = ''
     const tick = (now: number) => {
       const t = Math.max(0, Math.min(1, (now - start) / (duration * 1000)))
       const e = t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)
-      setShown(a + (b - a) * e)
+      const next = fmt.current(a + (b - a) * e)
+      if (next !== text) node.textContent = text = next
       if (t < 1) raf = requestAnimationFrame(tick)
       else from.current = b
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); from.current = b }
   }, [value, go, delay, duration])
-  return <>{format(calm ? value : shown)}</>
+  // A <data> (not a span) so no stylesheet rule for spans inside figures ever catches it.
+  return <data ref={el} value={value}>{format(calm ? value : from.current)}</data>
 }
 
 // ---------------------------------------------------------------- the pointer, shared
@@ -87,14 +150,26 @@ export const onPointer = (f: () => void) => { pointerSubs.add(f); return () => {
 
 /** Glass edges light up near the pointer (cloud.css reads --mx/--my). */
 export function useGlassLight() {
-  useEffect(() => onPointer(() => {
-    for (const el of document.querySelectorAll<HTMLElement>('.card, .list, .auth .form .box')) {
-      const r = el.getBoundingClientRect()
-      if (r.bottom < -300 || r.top > innerHeight + 300) continue
-      el.style.setProperty('--mx', (pointer.x - r.left).toFixed(0) + 'px')
-      el.style.setProperty('--my', (pointer.y - r.top).toFixed(0) + 'px')
-    }
-  }), [])
+  useEffect(() => {
+    // The light is 240px wide: only a card the pointer is near needs it, and one it has left needs it put out once. Every rect is
+    // read before anything is written, so the page is laid out once per move instead of once per card.
+    const lit = new WeakSet<HTMLElement>()
+    const R = 260
+    return onPointer(() => {
+      const cards = [...document.querySelectorAll<HTMLElement>('.card, .list, .auth .form .box')]
+      const rects = cards.map((el) => el.getBoundingClientRect())
+      cards.forEach((el, i) => {
+        const r = rects[i]
+        if (pointer.x > r.left - R && pointer.x < r.right + R && pointer.y > r.top - R && pointer.y < r.bottom + R) {
+          el.style.setProperty('--mx', (pointer.x - r.left).toFixed(0) + 'px')
+          el.style.setProperty('--my', (pointer.y - r.top).toFixed(0) + 'px')
+          lit.add(el)
+        } else if (lit.delete(el)) {
+          el.style.removeProperty('--mx'); el.style.removeProperty('--my')
+        }
+      })
+    })
+  }, [])
 }
 
 // ---------------------------------------------------------------- the cloud mark, with a face that follows the pointer
@@ -164,8 +239,26 @@ export function Stars() {
     const make = (): P => ({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.14, vy: (Math.random() - 0.5) * 0.14,
       r: Math.random() * 1.2 + 0.35, ph: Math.random() * 6.283, sp: 0.5 + Math.random() * 1.5, teal: Math.random() < 0.42 })
     const LINK = 135, REACH = 190
+    // Lines are sorted into a few brightness steps and each step is stroked once: a handful of strokes a frame instead of one
+    // per line, and no colour string to build and parse for each. Ten steps look the same as a smooth fade at these strengths.
+    const STEPS = 10
+    const links: number[][] = Array.from({ length: STEPS }, () => [])
+    const reach: number[][] = Array.from({ length: STEPS }, () => [])
+    const strokeAll = (sets: number[][], rgb: string, peak: number) => {
+      ctx.strokeStyle = `rgb(${rgb})`
+      for (let s = 0; s < STEPS; s++) {
+        const l = sets[s]
+        if (!l.length) continue
+        ctx.globalAlpha = ((s + 0.5) / STEPS) * peak
+        ctx.beginPath()
+        for (let i = 0; i < l.length; i += 4) { ctx.moveTo(l[i], l[i + 1]); ctx.lineTo(l[i + 2], l[i + 3]) }
+        ctx.stroke()
+        l.length = 0
+      }
+    }
     const draw = (now: number) => {
       const c = document.documentElement.dataset.theme === 'light' ? LIGHT : DARK
+      ctx.globalAlpha = 1
       ctx.clearRect(0, 0, w, h)
       ctx.lineWidth = 0.6
       for (let i = 0; i < pts.length; i++) {
@@ -173,37 +266,49 @@ export function Stars() {
         for (let j = i + 1; j < pts.length; j++) {
           const b = pts[j], dx = a.x - b.x, dy = a.y - b.y
           if (dx > LINK || dx < -LINK || dy > LINK || dy < -LINK) continue
-          const d = Math.sqrt(dx * dx + dy * dy)
-          if (d >= LINK) continue
-          ctx.strokeStyle = `rgba(${c.link},${((1 - d / LINK) * 0.2 * c.k).toFixed(3)})`
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+          const d2 = dx * dx + dy * dy
+          if (d2 >= LINK * LINK) continue
+          links[Math.min(STEPS - 1, ((1 - Math.sqrt(d2) / LINK) * STEPS) | 0)].push(a.x, a.y, b.x, b.y)
         }
-        const mx = a.x - pointer.x, my = a.y - pointer.y, md = Math.sqrt(mx * mx + my * my)
-        if (md < REACH) {
-          ctx.strokeStyle = `rgba(${c.reach},${((1 - md / REACH) * 0.45 * c.k).toFixed(3)})`
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(pointer.x, pointer.y); ctx.stroke()
+        const mx = a.x - pointer.x, my = a.y - pointer.y, md2 = mx * mx + my * my
+        if (md2 < REACH * REACH) reach[Math.min(STEPS - 1, ((1 - Math.sqrt(md2) / REACH) * STEPS) | 0)].push(a.x, a.y, pointer.x, pointer.y)
+      }
+      strokeAll(links, c.link, 0.2 * c.k)
+      strokeAll(reach, c.reach, 0.45 * c.k)
+      const t = now / 1000
+      for (const teal of [true, false]) {
+        ctx.fillStyle = `rgb(${teal ? c.teal : c.star})`
+        for (const p of pts) {
+          if (p.teal !== teal) continue
+          const tw = 0.5 + 0.5 * Math.sin(t * p.sp + p.ph)
+          ctx.globalAlpha = (teal ? 0.3 + 0.55 * tw : 0.25 + 0.5 * tw) * c.k
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill()
         }
       }
-      for (const p of pts) {
-        const tw = 0.5 + 0.5 * Math.sin((now / 1000) * p.sp + p.ph)
-        ctx.fillStyle = p.teal ? `rgba(${c.teal},${((0.3 + 0.55 * tw) * c.k).toFixed(3)})` : `rgba(${c.star},${((0.25 + 0.5 * tw) * c.k).toFixed(3)})`
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill()
-      }
+      ctx.globalAlpha = 1
     }
-    const size = () => {
-      const dpr = Math.min(devicePixelRatio || 1, 1.5)
-      w = innerWidth; h = innerHeight
+    const size = (force: boolean) => {
+      // A phone's toolbars sliding in and out resize the window while it scrolls: only a wider window, or a taller one than any
+      // seen so far, needs a new canvas (it is stretched over the tallest view, so a shorter view just shows less of it).
+      if (!force && innerWidth === w && innerHeight <= h) return
+      // Lite: plain pixels and fewer stars (the lines between them grow with the square of their number).
+      const dpr = fx.lite ? 1 : Math.min(devicePixelRatio || 1, 1.5)
+      h = force || innerWidth !== w ? innerHeight : Math.max(h, innerHeight); w = innerWidth
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const n = Math.round(Math.max(34, Math.min(95, (w * h) / 19000)))
+      const n = Math.round(Math.max(fx.lite ? 26 : 34, Math.min(fx.lite ? 55 : 95, (w * h) / (fx.lite ? 26000 : 19000))))
       while (pts.length < n) pts.push(make())
       pts = pts.slice(0, n)
       draw(performance.now())
     }
+    const resize = () => size(false), relook = () => size(true)
+    liteSubs.add(relook)
+    const html = document.documentElement
     const step = (now: number) => {
       if (!running) return
       raf = requestAnimationFrame(step)
-      if (now - last < 33) return
+      // Nothing to draw while the opening covers the screen; lite draws 25 times a second, full 30.
+      if (now - last < (fx.lite ? 40 : 33) || html.classList.contains('fx-intro')) return
       const dt = Math.min(3, (now - last) / 16.7)
       last = now
       for (const p of pts) {
@@ -215,14 +320,14 @@ export function Stars() {
       }
       draw(now)
     }
-    size()
-    addEventListener('resize', size)
+    size(true)
+    addEventListener('resize', resize)
     const vis = () => { running = !document.hidden; if (running && !calm) raf = requestAnimationFrame(step) }
     document.addEventListener('visibilitychange', vis)
     const themeWatch = new MutationObserver(() => draw(performance.now()))
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     if (!calm) raf = requestAnimationFrame(step)
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', vis); themeWatch.disconnect() }
+    return () => { cancelAnimationFrame(raf); liteSubs.delete(relook); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', vis); themeWatch.disconnect() }
   }, [])
   return <canvas ref={ref} className="fx-stars" />
 }

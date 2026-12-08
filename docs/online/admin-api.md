@@ -178,7 +178,7 @@ A budget applies from its month onward, until a later one replaces it. A year ad
 ## Licences (POS licence keys)
 
 Every Coduo POS licence key the cloud knows about, linked to its client and to the branch whose shop PC has the same Machine ID.
-Keys get here five ways (`source`): **Cloud** (issued here), **Keygen** (the desktop keygen or LicenseIssuer reports each key it
+Keys get here five ways (`source`): **Cloud** (issued here), **Keygen** (Coduo Studio, the desktop keygen, or LicenseIssuer reports each key it
 signs), **Pasted**, **Imported** (from `issued.csv`, details only), **Till** (a connected shop PC showed its key at check-in; the key
 text is not kept). The same key reported twice is one record.
 

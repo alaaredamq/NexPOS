@@ -186,3 +186,12 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
   .c-dialog.mi .row { flex-wrap: wrap; }
   .c-dialog.mi .row .mi-sp { display: none; }
 }
+
+/* Lite (html.fx-lite, chosen in fx.tsx for a device that cannot keep up): the glass is tinted instead of frosted. Frosting means
+   blurring whatever is behind a card again on every frame the sky moves, which is what made weak devices stutter. The sky, the
+   stars, the pointer light and every motion stay; the panels are just a little more opaque so they read the same. */
+html.fx-lite .card, html.fx-lite .list, html.fx-lite .rail, html.fx-lite .auth .form .box { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.fx-lite { --glass-base: rgb(var(--well-rgb) / .86); }
+html.fx-lite .rail { background-color: rgb(var(--well-rgb) / .9); }
+html.fx-lite[data-theme="light"] { --glass-base: rgb(255 255 255 / .88); }
+html.fx-lite[data-theme="light"] .rail { background-color: rgb(255 255 255 / .82); }

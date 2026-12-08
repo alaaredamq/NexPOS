@@ -1,14 +1,16 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
+using CoduoStudio.Ui;
+using static CoduoStudio.Ui.Theme;
 
-namespace LicenseKeygen;
+namespace CoduoStudio;
 
 /// <summary>
-/// The Installer tab: set the version, choose live or test, and build a new Coduo POS installer.
+/// The Installer page: set the version, choose live or test, and build a new Coduo POS installer.
 /// It writes the version into package.json and runs build-electron.ps1 in the repository, showing its output as it goes.
 /// </summary>
-internal sealed class InstallerPage : UserControl
+internal sealed class InstallerPage : StudioPage
 {
     private const string LiveServer = "coduos.com";
     private const string TestServer = "nexpos.tryasp.net";
@@ -17,47 +19,55 @@ internal sealed class InstallerPage : UserControl
     private static readonly Regex ThreeNumbers = new(@"^\d+\.\d+\.\d+$", RegexOptions.Compiled);
     private static readonly Regex AnsiCodes = new(@"\x1B\[[0-9;?]*[A-Za-z]", RegexOptions.Compiled);
 
-    private readonly TextBox _repo = new() { ReadOnly = true };
-    private readonly Label _repoHint = new() { AutoSize = true };
-    private readonly TextBox _version = new() { Width = 110, Font = new Font("Consolas", 12f) };
-    private readonly Button _nextPatch = new() { AutoSize = true };
-    private readonly Button _nextMinor = new() { AutoSize = true };
-    private readonly Button _nextMajor = new() { AutoSize = true };
-    private readonly Label _versionHint = new() { AutoSize = true, MaximumSize = new Size(560, 0) };
-    private readonly RadioButton _live = new() { Text = $"Live ({LiveServer})", AutoSize = true, Checked = true };
-    private readonly RadioButton _test = new() { Text = $"Test ({TestServer})", AutoSize = true };
-    private readonly Label _serverHint = new() { AutoSize = true, MaximumSize = new Size(560, 0) };
-    private readonly ComboBox _package = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly Button _build = new() { Text = "Build installer", AutoSize = true, Padding = new Padding(14, 4, 14, 4) };
-    private readonly Button _stop = new() { Text = "Stop", AutoSize = true, Enabled = false };
-    private readonly Button _openFolder = new() { Text = "Open dist folder", AutoSize = true };
-    private readonly Label _status = new() { AutoSize = true, MaximumSize = new Size(700, 0) };
+    private readonly TextBox _repo = new() { ReadOnly = true, Font = MonoSmall };
+    private readonly Label _repoHint = Kit.Hint();
+    private readonly TextBox _version = new() { Font = MonoLarge, TextAlign = HorizontalAlignment.Center };
+    private readonly PillButton _nextPatch = new("", ButtonLook.Ghost) { Compact = true, Margin = S(10, 9, 0, 0) };
+    private readonly PillButton _nextMinor = new("", ButtonLook.Ghost) { Compact = true, Margin = S(4, 9, 0, 0) };
+    private readonly PillButton _nextMajor = new("", ButtonLook.Ghost) { Compact = true, Margin = S(4, 9, 0, 0) };
+    private readonly Label _versionHint = Kit.Hint();
+    private readonly Segmented _server = new(("Live", LiveServer), ("Test", TestServer)) { SelectedIndex = 0 };
+    private readonly Label _serverHint = Kit.Hint();
+    private readonly Segmented _package = new(("Setup", "For customers"), ("Portable", "No install"), ("Both", "Two files")) { SelectedIndex = 0 };
+    private readonly PillButton _build = new("Build installer", ButtonLook.Primary, GlyphPlay);
+    private readonly PillButton _stop = new("Stop", ButtonLook.Danger, GlyphStop) { Visible = false };
+    private readonly PillButton _openFolder = new("Open dist folder", ButtonLook.Ghost, GlyphFolder);
+    private readonly Label _status = Kit.Hint();
     private readonly TextBox _log = new()
     {
-        Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill,
-        Font = new Font("Consolas", 9.5f), BackColor = Color.FromArgb(24, 26, 29), ForeColor = Color.FromArgb(220, 224, 228),
+        Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Dock = DockStyle.Fill,
+        Font = MonoSmall, BackColor = Theme.Console, ForeColor = ConsoleText, BorderStyle = BorderStyle.None,
     };
 
-    private static readonly Color Amber = Color.FromArgb(166, 84, 0); // warnings, readable on the light window
     private readonly ToolTip _tips = new();
     private Process? _process;
     private bool _stopped;
     private string? _lastBuilt;
 
+    public override string Glyph => GlyphPackage;
+    public override string Title => "Installer";
+    public override string Note => "Build a new POS setup";
+    public override string Subtitle => "Set the version, pick live or test, and build. The build runs build-electron.ps1 in the repository.";
+
     public InstallerPage()
     {
-        Dock = DockStyle.Fill;
-        _package.Items.AddRange(["Setup installer (what customers get)", "Portable .exe (runs without installing)", "Both"]);
-        _package.SelectedIndex = 0;
-
         BuildLayout();
         Wire();
         UseRepository(FindRepository());
         RefreshServerHint();
     }
 
-    /// <summary>The main action of this tab; the window makes it the Enter key while the tab is open.</summary>
-    public Button DefaultButton => _build;
+    public override IButtonControl DefaultButton => _build;
+
+    public override bool CanClose(IWin32Window owner)
+    {
+        if (!IsBuilding) return true;
+        var answer = MessageBox.Show(owner, "An installer is still being built. Stop the build and close?", MainForm.AppName,
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (answer != DialogResult.Yes) return false;
+        Stop();
+        return true;
+    }
 
     public bool IsBuilding => _process is not null;
 
@@ -73,67 +83,43 @@ internal sealed class InstallerPage : UserControl
 
     private void BuildLayout()
     {
-        var browse = new Button { Text = "Browse...", AutoSize = true };
+        var browse = new PillButton("Browse", ButtonLook.Secondary, GlyphFolder) { Margin = S(8, 4, 0, 4) };
         browse.Click += (_, _) => BrowseForRepository();
 
-        var grid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Padding = new Padding(16, 16, 16, 0) };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var repoRow = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, BackColor = Color.Transparent, Margin = Padding.Empty };
+        repoRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        repoRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        repoRow.Controls.Add(new Field(_repo) { Dock = DockStyle.Fill }, 0, 0);
+        repoRow.Controls.Add(browse, 1, 0);
 
-        void Row(string label, Control input, Control? extra = null)
-        {
-            var row = grid.RowCount++;
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 12, 8) }, 0, row);
-            input.Margin = new Padding(0, 6, 0, 6);
-            if (input is not FlowLayoutPanel) input.Dock = DockStyle.Fill;
-            grid.Controls.Add(input, 1, row);
-            if (extra is null) grid.SetColumnSpan(input, 2);
-            else
-            {
-                extra.Margin = new Padding(8, 5, 0, 5);
-                grid.Controls.Add(extra, 2, row);
-            }
-        }
+        var versionField = new Field(_version, 120);
+        var versionLine = Kit.Line(versionField, _nextPatch, _nextMinor, _nextMajor);
+        versionLine.Margin = Padding.Empty;
 
-        void Hint(Label hint)
-        {
-            var row = grid.RowCount++;
-            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            hint.Margin = new Padding(0, 0, 0, 6);
-            grid.Controls.Add(hint, 1, row);
-            grid.SetColumnSpan(hint, 2);
-        }
+        var actions = Kit.Line(_build, _stop, _openFolder);
+        actions.Margin = S(0, 20, 0, 0);
+        _status.Margin = S(2, 10, 0, 0);
 
-        static FlowLayoutPanel Line(params Control[] controls)
-        {
-            var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-            foreach (var c in controls) c.Margin = new Padding(0, 0, 8, 0);
-            line.Controls.AddRange(controls);
-            return line;
-        }
+        var form = Kit.Stack(
+            Kit.Caption("Repository"), repoRow, _repoHint,
+            Kit.Caption("Version"), versionLine, _versionHint,
+            Kit.Caption("Server"), _server, _serverHint,
+            Kit.Caption("Package"), _package,
+            actions, _status);
+        form.Controls[0].Margin = S(0, 0, 0, 2);
+        var setup = new Card("New version", "Everything the build needs") { Dock = DockStyle.Fill, Margin = S(0, 0, 8, 0) };
+        setup.Controls.Add(form);
 
-        Row("Repository", _repo, browse);
-        Hint(_repoHint);
-        Row("Version", Line(_version, _nextPatch, _nextMinor, _nextMajor));
-        Hint(_versionHint);
-        Row("Server", Line(_live, _test));
-        Hint(_serverHint);
-        Row("Package", _package);
+        var logCard = new Card("Build log", "What build-electron.ps1 prints, as it goes") { Dark = true, Dock = DockStyle.Fill, Margin = S(8, 0, 0, 0) };
+        logCard.Controls.Add(_log);
+        DarkScrollbars(_log);
 
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(16, 8, 16, 0) };
-        actions.Controls.AddRange([_build, _stop, _openFolder]);
-
-        var statusHost = new Panel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(16, 10, 16, 0) };
-        statusHost.Controls.Add(_status);
-
-        var logHost = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16) };
-        logHost.Controls.Add(_log);
-
-        Controls.Add(logHost);
-        Controls.Add(statusHost);
-        Controls.Add(actions);
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Theme.Page };
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 47));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 53));
+        grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        grid.Controls.Add(setup, 0, 0);
+        grid.Controls.Add(logCard, 1, 0);
         Controls.Add(grid);
     }
 
@@ -142,7 +128,7 @@ internal sealed class InstallerPage : UserControl
         foreach (var bump in new[] { _nextPatch, _nextMinor, _nextMajor })
             bump.Click += (s, _) => _version.Text = ((Button)s!).Tag as string ?? _version.Text;
         _version.TextChanged += (_, _) => RefreshVersionHint();
-        _live.CheckedChanged += (_, _) => RefreshServerHint();
+        _server.SelectedIndexChanged += (_, _) => RefreshServerHint();
         _build.Click += async (_, _) => await BuildAsync();
         _stop.Click += (_, _) => Stop();
         _openFolder.Click += (_, _) => OpenDist();
@@ -178,7 +164,7 @@ internal sealed class InstallerPage : UserControl
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         if (!IsRepository(dialog.SelectedPath))
         {
-            MessageBox.Show(this, "That folder has no build-electron.ps1 and package.json. Select the repository's top folder.", "Coduo POS Keygen",
+            MessageBox.Show(this, "That folder has no build-electron.ps1 and package.json. Select the repository's top folder.", MainForm.AppName,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -196,8 +182,8 @@ internal sealed class InstallerPage : UserControl
         _repo.Text = path ?? "";
         if (!IsRepository(path))
         {
-            _repoHint.ForeColor = Color.Firebrick;
-            _repoHint.Text = "Repository not found. Use Browse... to select the folder with build-electron.ps1.";
+            _repoHint.ForeColor = Bad;
+            _repoHint.Text = "Repository not found. Use Browse to select the folder with build-electron.ps1.";
             _build.Enabled = false;
             return;
         }
@@ -206,7 +192,7 @@ internal sealed class InstallerPage : UserControl
         var current = ReadVersion(path!);
         var branch = ReadBranch(path!);
         var last = LatestInstaller(path!);
-        _repoHint.ForeColor = SystemColors.GrayText;
+        _repoHint.ForeColor = Muted;
         _repoHint.Text = (branch is null ? "" : $"Branch {branch}.  ")
                          + (last is null ? "No installer built yet." : $"Last installer: {last.Name} ({last.LastWriteTime:yyyy-MM-dd HH:mm}).");
 
@@ -265,30 +251,32 @@ internal sealed class InstallerPage : UserControl
         var current = CurrentVersion;
         if (!ThreeNumbers.IsMatch(text))
         {
-            _versionHint.ForeColor = Color.Firebrick;
+            _versionHint.ForeColor = Bad;
             _versionHint.Text = "Use three numbers, like 2.6.7.";
             return;
         }
 
         var notHigher = current is not null && Version.TryParse(current, out var now) && Version.Parse(text) <= now;
-        _versionHint.ForeColor = notHigher ? Amber : SystemColors.GrayText;
+        _versionHint.ForeColor = notHigher ? Warn : Muted;
         _versionHint.Text = (current is null ? "" : notHigher ? $"Not higher than the current {current}. " : $"Now {current}. ")
                             + $"Build date will be {DateTime.Now:yyyy-MM-dd}: Full licences whose updates ended before that will not run it.";
     }
 
     private void RefreshServerHint()
     {
-        if (_live.Checked)
+        if (_server.SelectedIndex == 0)
         {
-            _serverHint.ForeColor = SystemColors.GrayText;
+            _serverHint.ForeColor = Muted;
             _serverHint.Text = $"Shops connect to {LiveServer}. This is the one you give customers.";
             _build.Text = "Build installer";
+            _build.Look = ButtonLook.Primary;
         }
         else
         {
-            _serverHint.ForeColor = Amber;
+            _serverHint.ForeColor = Warn;
             _serverHint.Text = $"Connects to the test site {TestServer}. The file name ends in TEST: never give it to a customer.";
             _build.Text = "Build TEST installer";
+            _build.Look = ButtonLook.Danger;
         }
     }
 
@@ -311,26 +299,26 @@ internal sealed class InstallerPage : UserControl
         var repo = _repo.Text;
         if (!IsRepository(repo))
         {
-            Warn("Select the repository first (Browse...).");
+            ShowWarning("Select the repository first (Browse).");
             return;
         }
 
         var version = _version.Text.Trim();
         if (!ThreeNumbers.IsMatch(version))
         {
-            Warn("Enter the version as three numbers, like 2.6.7.");
+            ShowWarning("Enter the version as three numbers, like 2.6.7.");
             return;
         }
 
         var current = ReadVersion(repo);
         if (current is not null && Version.TryParse(current, out var now) && Version.Parse(version) <= now)
         {
-            var again = MessageBox.Show(this, $"{version} is not higher than the current version {current}.\n\nBuild it anyway?", "Coduo POS Keygen",
+            var again = MessageBox.Show(this, $"{version} is not higher than the current version {current}.\n\nBuild it anyway?", MainForm.AppName,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             if (again != DialogResult.Yes) return;
         }
 
-        var test = _test.Checked;
+        var test = _server.SelectedIndex == 1;
         var type = _package.SelectedIndex switch { 1 => "win-portable", 2 => "win", _ => "win-installer" };
 
         try
@@ -339,12 +327,12 @@ internal sealed class InstallerPage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Warn("Could not write the version into package.json:\n" + ex.Message);
+            ShowWarning("Could not write the version into package.json:\n" + ex.Message);
             return;
         }
 
         _log.Clear();
-        AppendLog($"Coduo POS {version} - {(test ? "TEST build for " + TestServer : "live build for " + LiveServer)} - {_package.Text}");
+        AppendLog($"Coduo POS {version} - {(test ? "TEST build for " + TestServer : "live build for " + LiveServer)} - {_package.SelectedTitle}");
         AppendLog(current == version ? $"package.json already says {version}." : $"package.json: {current} -> {version}");
         AppendLog("");
 
@@ -370,7 +358,7 @@ internal sealed class InstallerPage : UserControl
         _stopped = false;
         _lastBuilt = null;
         SetBuilding(true);
-        SetStatus(SystemColors.ControlText, $"Building {version}... this takes a few minutes.");
+        SetStatus(Ink, $"Building {version}... this takes a few minutes.");
 
         try
         {
@@ -386,11 +374,11 @@ internal sealed class InstallerPage : UserControl
             var took = clock.Elapsed.TotalMinutes >= 1 ? $"{(int)clock.Elapsed.TotalMinutes}m {clock.Elapsed.Seconds}s" : $"{clock.Elapsed.Seconds}s";
             if (_stopped)
             {
-                SetStatus(Amber, $"Stopped after {took}. package.json stays at {version}.");
+                SetStatus(Warn, $"Stopped after {took}. package.json stays at {version}.");
             }
             else if (process.ExitCode != 0)
             {
-                SetStatus(Color.Firebrick, $"The build failed after {took} (exit code {process.ExitCode}). The log says why. package.json stays at {version}.");
+                SetStatus(Bad, $"The build failed after {took} (exit code {process.ExitCode}). The log says why. package.json stays at {version}.");
             }
             else
             {
@@ -399,14 +387,14 @@ internal sealed class InstallerPage : UserControl
                     .OrderBy(f => f.Name)
                     .ToList();
                 _lastBuilt = built.FirstOrDefault(f => f.Name.Contains("Setup", StringComparison.OrdinalIgnoreCase))?.FullName ?? built.FirstOrDefault()?.FullName;
-                SetStatus(test ? Amber : Color.SeaGreen,
+                SetStatus(test ? Warn : Good,
                     built.Count == 0 ? $"Finished in {took}, but no new .exe is in dist. Check the log."
                                      : $"Done in {took}: {string.Join(", ", built.Select(f => f.Name))}");
             }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            SetStatus(Color.Firebrick, "Could not start PowerShell: " + ex.Message);
+            SetStatus(Bad, "Could not start PowerShell: " + ex.Message);
         }
         finally
         {
@@ -420,8 +408,8 @@ internal sealed class InstallerPage : UserControl
     private void SetBuilding(bool building)
     {
         _build.Enabled = !building && IsRepository(_repo.Text);
-        _stop.Enabled = building;
-        _version.Enabled = _live.Enabled = _test.Enabled = _package.Enabled = !building;
+        _stop.Visible = building;
+        _version.Enabled = _server.Enabled = _package.Enabled = !building;
         _nextPatch.Enabled = _nextMinor.Enabled = _nextMajor.Enabled = !building;
     }
 
@@ -453,9 +441,9 @@ internal sealed class InstallerPage : UserControl
         }
         var dist = Path.Combine(_repo.Text, "dist");
         if (Directory.Exists(dist)) Process.Start("explorer.exe", $"\"{dist}\"");
-        else Warn("There is no dist folder yet. Build an installer first.");
+        else ShowWarning("There is no dist folder yet. Build an installer first.");
     }
 
-    private void Warn(string message) =>
-        MessageBox.Show(this, message, "Coduo POS Keygen", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    private void ShowWarning(string message) =>
+        MessageBox.Show(this, message, MainForm.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 }

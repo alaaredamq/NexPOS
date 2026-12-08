@@ -5,7 +5,7 @@ import { api, type ClientDetail, type LinkResult, type LoginHandOver, type Owner
 import { ago, clock, connectionTone, day, licencePill, money, planPill, until, utc } from '../format'
 import { CountUp, Item, Stagger } from '../fx'
 import { PaymentForm } from '../forms'
-import { CopyButton, Count, Fold, Icon, LinkSlip, Loading, Pill, Problem, Pulse, useAction, useConfirm } from '../ui'
+import { CopyButton, Count, Fold, Icon, LinkSlip, Loading, Pill, Problem, Pulse, useAction, useConfirm, useToast } from '../ui'
 import { AnimatePresence } from 'motion/react'
 import { MenuImport } from '../MenuImport'
 
@@ -309,6 +309,7 @@ function HandOver({ h, menuOnly, onClose }: { h: LoginHandOver; menuOnly: boolea
 function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolean; onHandOver: (h: LoginHandOver) => void }) {
   const { run, busy } = useAction()
   const confirm = useConfirm()
+  const toast = useToast()
   const [signIn, setSignIn] = useState('')
   const [name, setName] = useState('')
   const [role, setRole] = useState('owner')
@@ -339,6 +340,14 @@ function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolea
             <select className="inline" aria-label={'Role for ' + o.signIn} value={o.role} onChange={(e) => setRoleOf(o, e.target.value)} disabled={busy}>
               <option value="owner">Owner</option><option value="manager">Manager</option><option value="staff">Staff</option>
             </select>
+            <button type="button" className="btn secondary sm" disabled={busy || !o.isActive} title={o.isActive ? undefined : 'Enable the login first'} onClick={async () => {
+              if (!await confirm({ title: 'Copy the sign-in details?', yes: 'Make and copy', danger: false, text: 'The password is kept only scrambled, so it cannot be shown again. A new one is made and copied with the sign-in name: the old one stops working and their phone is signed out.' })) return
+              const h = await run(() => api.resetPassword(c.id, o.id))
+              if (!h) return
+              try { await navigator.clipboard.writeText(h.message || `Sign in with: ${h.login.signIn}\nPassword: ${h.password}`); toast('Sign-in details copied.') }
+              catch { toast('New password made. Copy it from the card below.') }
+              show(h)
+            }}><Icon id="copy" />Copy credentials</button>
             <button type="button" className="btn secondary sm" disabled={busy} onClick={async () => {
               if (await confirm({ title: 'Reset this password?', yes: 'Reset', danger: false, text: 'A new password is made and the old one stops working. Their phone is signed out.' }))
                 show(await run(() => api.resetPassword(c.id, o.id), 'New password made.'))

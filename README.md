@@ -141,7 +141,7 @@ flowchart LR
 | [`Web`](Web) | MVC controllers and Razor views, JWT/PIN auth, middleware, localization (`.resx`), static assets. |
 | [`Common`](Common) | Shared helpers, results, mapping and the license codec. |
 | [`Tests`](Tests) | xUnit suite: services, repositories, migrations, audit trail and licensing. |
-| [`tools`](tools) | `LicenseIssuer`, `LicenseKeygen`, `ClearSales` and the `demo-video` recorder. |
+| [`tools`](tools) | `LicenseIssuer`, `CoduoStudio` (the owner's desktop app: licence keys, installer builds, background remover; was LicenseKeygen), `ClearSales` and the `demo-video` recorder. |
 
 ### Tech stack
 

@@ -50,7 +50,7 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 
 ### Packages with several PCs (seats)
 
-Pro only: a Basic key always covers exactly 1 PC (the issuer refuses `--plan basic --seats 2`, and the app treats any Basic key as 1 PC). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. The GUI keygen has a "PCs (package)" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
+Pro only: a Basic key always covers exactly 1 PC (the issuer refuses `--plan basic --seats 2`, and the app treats any Basic key as 1 PC). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
 
 ```powershell
 dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --plan pro --seats 3
@@ -105,7 +105,7 @@ Other tool commands:
 Every key you issue is appended to `issued.csv` next to the private key, so you can find renewals later. Once connected to the cloud
 (`cloud-login`), each key is also recorded there; add `--no-cloud` to `issue` to skip that once.
 
-The Keygen app has the same thing: the **Cloud** row on the Keys tab (**Connect...**, then **Send issued.csv**).
+Coduo Studio has the same thing: **Cloud record** on the Licence keys page (**Connect**, then **Send issued.csv**).
 
 ## Licences in the cloud (built 2026-11-24)
 
