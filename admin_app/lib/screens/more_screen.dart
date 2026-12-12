@@ -70,9 +70,9 @@ class MoreScreen extends StatelessWidget {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.open_in_browser),
-                  title: const Text('Open the admin portal'),
+                  title: const Text('Open the console'),
                   subtitle: const Text('Everything here, and the menu editor, in the browser'),
-                  onTap: () => openUrl(context, '${session.cloudUrl}/admin'),
+                  onTap: () => openUrl(context, '${session.cloudUrl}/console'),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

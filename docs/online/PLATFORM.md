@@ -41,7 +41,7 @@ rule. Online is priced as a subscription because it has running costs (hosting, 
 | Till side: engine | `Sync/OnlineSync.cs`, `Sync/OnlineConnection.cs`, 2 lines in `Web/Program.cs` | Background service. **Off unless the owner connects the till.** |
 | Till side: API | `Web/Api/Online/` (`api/v1/online`: status, connect, disconnect, sync-now) | Needs `Settings.Manage`. |
 | Till side: screen | `client/src/modules/settings/OnlinePage.tsx` (Settings > Online, EN/AR) | What the owner sees. |
-| Cloud | `Cloud/` | Control database, enrolment and device-token APIs, public `/enroll/<code>` page, admin portal (Razor Pages, redesigned: left rail, a "Needs you" panel, a 24-hour contact strip per till, toasts and confirm dialogs, phone layout). |
+| Cloud | `Cloud/` | Control database, enrolment and device-token APIs, public `/enroll/<code>` page, the admin API (`/api/admin/v1`) and the provider console at `/console` (a React app, source in `cloud-console/`). The old Razor Pages portal at `/admin` was removed on Dec 12 2026; its addresses redirect to the console. |
 | Upgrade safety | `Infrastructure/Data/PreUpgradeGuard.cs` | Copy before, check after, restore on failure or power cut (section 5a). |
 | Tests | `Cloud.Tests/` (149), `Tests/Migrations/PreUpgradeGuardTests.cs` (13), `Tests/Api/Online/` (8), `client/.../online.test.tsx` (25) | Triggers, sync, enrolment, link parsing, the background service, API and portal security, the portal pages, the Online screen, upgrade safety. |
 
@@ -59,7 +59,7 @@ rule. Online is priced as a subscription because it has running costs (hosting, 
 | O8 | **Credentials never leave the shop.** `Users.PasswordHash` and `PinHash` are not sent; the mirror stores empty placeholders. The cloud ignores any column outside the whitelist. | Cloud sign-in for owners will use cloud accounts, not till PINs. A stolen mirror contains no till credentials. |
 | O9 | **Device token per installation**, stored only as a SHA-256 hash, shown once. | A leaked control database cannot impersonate a till. Rotate or revoke from the portal. |
 | O10 | Subscription gates **sync only**, with a 7-day grace, then HTTP 402. The till queues and keeps selling. | Same philosophy as the till licence: warn, never cut off abruptly, never touch data. Renewal releases the queue. |
-| O11 | The **admin portal is server-rendered Razor Pages** inside the Cloud app. | It is an internal tool for you, not a product screen. No second build pipeline. The owner-facing web/mobile app is a separate, later piece. |
+| O11 | (Superseded Dec 12 2026: the provider works in the React console at `/console` over the admin API; the Razor portal is gone.) The **admin portal was server-rendered Razor Pages** inside the Cloud app. | It is an internal tool for you, not a product screen. No second build pipeline. The owner-facing web/mobile app is a separate, later piece. |
 | O12 | The till writes **nothing extra and opens no network connection unless enrolled.** | A till that is not enrolled gets no extra tables or triggers (tested). Existing installs are unaffected by this branch. |
 | O13 | **Enrolment is one pasted link**, not a token and a file. The portal makes `https://<cloud>/enroll/XXXX-XXXX-XXXX`; the owner pastes it in Settings > Online and presses Connect. | Installation had to be easy for a non-technical owner and for you on the phone. A link travels well on WhatsApp, and pasting the whole message works. |
 | O14 | The link holds a **one-time code, not the credential**: 60 bits, stored hashed, works once, expires in 7 days, a new link cancels the old one, only unknown codes count toward the guess throttle. The device token is created when the till redeems it and is never shown to anyone. | A link sent over chat is a secret in transit. Making it single-use and short-lived limits the damage of a leak to "someone enrolled first", which the owner sees at once because their own attempt then fails with "already used". |
@@ -97,8 +97,8 @@ new entity is picked up automatically. The list is `SyncSchema.ExcludedTables`.
   for missing, unknown, revoked and disabled credentials.
 - Batches are validated against the whitelist: unknown tables are rejected (the whole batch), unknown columns are
   ignored, and no value is ever concatenated into SQL. Identifiers come only from the EF model.
-- Admin portal: cookie sign-in, PBKDF2-SHA256 (210k iterations), antiforgery on every form, login throttle (5 failures
-  per address or per username, 15 minutes), local-only `returnUrl`, `Secure` cookie unless in Development.
+- Provider sign-in (console and phone app): a bearer token from `/api/admin/v1/auth/login`, no cookie; PBKDF2-SHA256 (210k iterations), login throttle (5 failures
+  per address or per username, 15 minutes); tokens are stored only as hashes and can be signed out per device.
   There is **no default password**: the account comes from `Cloud__AdminUser` / `Cloud__AdminPassword`
   (at least 12 characters).
 - Data-protection keys live on the data volume, so a redeploy does not sign you out.

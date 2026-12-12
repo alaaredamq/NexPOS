@@ -20,7 +20,7 @@ Future<void> main() async {
   runApp(AdminApp(session: session, appearance: appearance));
 }
 
-/// Coduo Admin: the provider's portal (/admin) on a phone. Clients, their Online plan, branches, phone logins, licences and the books.
+/// Coduo Admin: the provider's console (/console) on a phone. Clients, their Online plan, branches, phone logins, licences and the books.
 class AdminApp extends StatelessWidget {
   AdminApp({super.key, required this.session, Appearance? appearance}) : appearance = appearance ?? Appearance(store: MemoryTokenStore());
 

@@ -1,7 +1,6 @@
 using Cloud.Api;
 using Cloud.Data;
 using Cloud.Services;
-using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.DataProtection.Repositories;
@@ -60,7 +59,7 @@ builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
 builder.Services.AddSingleton<DemoAlerts>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DemoAlerts>());
 
-// Keep the cookie/TempData encryption keys on the data volume, or every redeploy would sign the admin out.
+// Keep the data-protection keys (antiforgery and anything else ASP.NET encrypts) on the data volume, so a redeploy does not void them.
 builder.Services.AddDataProtection().SetApplicationName("NexPOS.Cloud");
 builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<CloudOptions>, ILoggerFactory>((keys, cloud, loggers) =>
     keys.XmlRepository = new FileSystemXmlRepository(
@@ -69,42 +68,24 @@ builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<CloudOpti
 // Tills push whole batches; allow room for a first full snapshot of a large shop.
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
-    .AddCookie(options =>
-    {
-        options.Cookie.Name = "nexpos.cloud.admin";
-        options.Cookie.HttpOnly = true;
-        options.Cookie.SameSite = SameSiteMode.Strict;
-        options.LoginPath = PublicSite.AdminLogin;
-        options.AccessDeniedPath = PublicSite.AdminLogin;
-        options.ExpireTimeSpan = TimeSpan.FromHours(8);
-        options.SlidingExpiration = true;
-    })
-    // The admin app's bearer tokens (/api/admin/v1). Only that API asks for this scheme; the portal pages stay on the cookie.
+// The console's and the phone app's sign-in is a bearer token (/api/admin/v1, see AdminAuth). There is no sign-in cookie: the old
+// server-rendered portal that used one is gone, so a page elsewhere cannot make a signed-in browser act on the provider's behalf.
+builder.Services.AddAuthentication(AdminTokenHandler.SchemeName)
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, AdminTokenHandler>(AdminTokenHandler.SchemeName, null);
 
-// Behind a TLS-terminating proxy the forwarded scheme is https, so Always is right in production.
-builder.Services.AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
-    .PostConfigure<IWebHostEnvironment>((options, env) =>
-        options.Cookie.SecurePolicy = env.IsDevelopment() || env.EnvironmentName == "Testing"
-            ? CookieSecurePolicy.SameAsRequest
-            : CookieSecurePolicy.Always);
-
-// Everything needs an admin sign-in unless it opts out (login page, health check, the device-token API).
+// Anything not marked public needs the provider's token: a JSON 401 without it. Every endpoint today says which it is (the
+// device, owner, menu and enrolment APIs check their own credentials); this catches one that forgets.
 builder.Services.AddAuthorizationBuilder()
     .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser().Build());
 
+// The only server pages left are public: the shop's connect page (/enroll/{code}) and its online menu (/m/{slug}).
 builder.Services.AddRazorPages(options => {
-    options.Conventions.AllowAnonymousToPage("/Account/Login");
     options.Conventions.AllowAnonymousToPage("/Enroll");
-    // Public pages (a shop's online menu at /m/{slug}) need no sign-in and stay out of /admin.
     options.Conventions.AllowAnonymousToFolder("/Public");
-    // The provider portal lives under /admin; "/" is the public landing page (see PublicSite).
-    options.Conventions.Add(new PublicSite.AdminPrefixConvention());
 });
 
-// Behind Caddy/nginx: trust the proxy's X-Forwarded-* so the login throttle sees real client addresses and cookies see https.
+// Behind Caddy/nginx: trust the proxy's X-Forwarded-* so the login throttle sees real client addresses and links see https.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -141,7 +122,7 @@ app.UseStaticFiles(new StaticFileOptions
             ctx.Context.Response.Headers.CacheControl = "no-cache";
     },
 });
-// "/" is the public Coduo POS landing page for everyone; the portal is at /admin (see PublicSite).
+// "/" is the public Coduo POS landing page for everyone; the provider console is at /console (old /admin addresses lead there).
 app.UseLandingPage();
 app.UseRouting();
 app.UseAuthentication();

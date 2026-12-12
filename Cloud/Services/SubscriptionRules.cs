@@ -33,6 +33,18 @@ public static class SubscriptionRules
     /// <summary>Renewing early keeps the remaining time; renewing late starts from today, so nobody is charged for a gap.</summary>
     public static DateTime ExtendedExpiry(Subscription subscription, int months, DateTime nowUtc)
         => (subscription.ExpiresAt > nowUtc ? subscription.ExpiresAt : nowUtc).AddMonths(months);
+
+    /// <summary>
+    /// When an end date picked as a day runs out: the last second of that day in the provider's time zone, as UTC. So "ends 2027-03-15"
+    /// means the whole of the 15th is paid for, and the portal shows the same day back. 23:59:59 is used rather than the next midnight
+    /// because some zones (Beirut among them) move their clocks at midnight, when that midnight does not exist.
+    /// </summary>
+    public static DateTime EndOfDay(DateOnly day, TimeZoneInfo zone)
+    {
+        var last = day.ToDateTime(new TimeOnly(23, 59, 59), DateTimeKind.Unspecified);
+        if (zone.IsInvalidTime(last)) last = last.AddHours(-1);
+        return TimeZoneInfo.ConvertTimeToUtc(last, zone);
+    }
 }
 
 public enum SyncHealth { Never, Ok, Stale, Down }

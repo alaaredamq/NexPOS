@@ -36,7 +36,7 @@ public static class AdminTokens
 }
 
 /// <summary>
-/// Checks an admin's name and password, for the portal's sign-in page and the admin app alike. Failures are throttled per address
+/// Checks an admin's name and password, for the console and the phone app alike. Failures are throttled per address
 /// AND per username, so neither guessing many names from one machine nor one name from many machines gets unlimited tries.
 /// </summary>
 public sealed class AdminSignIn(ControlDbContext db, LoginThrottle throttle)
@@ -65,7 +65,7 @@ public sealed class AdminSignIn(ControlDbContext db, LoginThrottle throttle)
 }
 
 /// <summary>
-/// The "AdminToken" authentication scheme: who is calling /api/admin/v1. It reads only the bearer token, never the portal's cookie,
+/// The "AdminToken" authentication scheme: who is calling /api/admin/v1. It reads only the bearer token (there is no sign-in cookie),
 /// so a page on another site cannot make a signed-in browser call the API (there is nothing for it to ride on).
 /// </summary>
 public sealed class AdminTokenHandler(
@@ -102,7 +102,7 @@ public sealed class AdminTokenHandler(
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 
-    /// <summary>A JSON 401 the app can act on, never a redirect to the portal's sign-in page.</summary>
+    /// <summary>A JSON 401 the app can act on, never a redirect to a sign-in page.</summary>
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.StatusCode = StatusCodes.Status401Unauthorized;

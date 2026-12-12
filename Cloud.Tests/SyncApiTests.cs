@@ -44,16 +44,13 @@ public class SyncApiTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task The_admin_cookie_is_not_a_device_credential_and_a_device_token_does_not_open_the_portal()
+    public async Task A_device_token_does_not_open_the_console()
     {
         var site = await _cloud.SeedSiteAsync();
-        var noRedirect = _cloud.CreateClient(new() { AllowAutoRedirect = false });
-        noRedirect.DefaultRequestHeaders.Authorization = new("Bearer", site.Token);
+        var device = _cloud.CreateClient(new() { AllowAutoRedirect = false });
+        device.DefaultRequestHeaders.Authorization = new("Bearer", site.Token);
 
-        // A device token must not open any portal page.
-        var portal = await noRedirect.GetAsync("/admin/Clients/Create");
-        Assert.Equal(HttpStatusCode.Redirect, portal.StatusCode);
-        Assert.Contains("/admin/Account/Login", portal.Headers.Location!.ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await device.GetAsync($"{ConsoleApi.Api}/clients")).StatusCode);
     }
 
     [Fact]

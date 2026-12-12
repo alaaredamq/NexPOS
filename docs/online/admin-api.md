@@ -1,16 +1,16 @@
 # Admin API (`/api/admin/v1`)
 
-Everything the provider portal at `/admin` can do, as JSON, for an admin app (phone or desktop). The phone app is `admin_app/`.
-The portal pages and this API call the same code (`AdminOperations`, `FinanceBook`, `OverviewBuilder`, `FinanceDashboard`),
-so a rule changed in one place applies to both.
+Everything the provider does, as JSON: the console at `/console` (`cloud-console/`) and the phone app (`admin_app/`) both use it. The old
+server-rendered portal at `/admin` is gone; its addresses redirect to the same console page. The rules live in `AdminOperations`, `FinanceBook`, `OverviewBuilder` and `FinanceDashboard`,
+so a rule changed there applies to both apps.
 
 ## Conventions
 
 - **Auth:** `POST /auth/login` returns a token (`nxa_...`). Send it on every other call as `Authorization: Bearer <token>`.
-  Tokens last 30 days. The portal's browser cookie is **not** accepted here.
+  Tokens last 30 days. There is no sign-in cookie, so a web page cannot make a signed-in browser call the API.
 - **Errors** are `{ "code": "...", "message": "..." }`. `code` is stable for the app to branch on; `message` is a sentence to show.
   - `401 unauthorized`: no token, or it expired or was signed out. Sign in again.
-  - `400 <code>`: the request was refused (for example `name_required`, `bad_months`, `invalid_payment`, `sign_in_taken`).
+  - `400 <code>`: the request was refused (for example `name_required`, `date_past`, `invalid_payment`, `sign_in_taken`).
   - `404 not_found`: the client, branch, login, payment or expense does not exist.
   - `429 rate_limited`: too many wrong passwords. Wait about 15 minutes.
 - **Times** ending in `Utc` are UTC (`2026-11-24T10:00:00`). **Dates** (`date`, `from`, `to`) are `yyyy-MM-dd` in the provider's own
@@ -40,7 +40,7 @@ has Online months but no POS: no branch, no link, no licence, and no branch warn
 client's public menu answers. There is one subscription, Online; the menu is part of it and goes offline when the months and the
 grace week run out, for every type.
 
-Each item in `attention` is `{ severity: "warn"|"bad", title, reason, action, portalPath, clientId }`.
+Each item in `attention` is `{ severity: "warn"|"bad", title, reason, action, portalPath, clientId }`. `portalPath` is the console page it is about (`/console/clients/3#payments`, `/console/sites/<id>`, `/console/licences?renew=5`).
 Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the current hour.
 
 ## Clients
@@ -48,7 +48,7 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 | Method | Path | Body / query | Returns |
 |---|---|---|---|
 | GET | `/clients` | `?search=` (name, phone, email) `&filter=connected\|waiting\|attention\|offline\|menu` | Client rows |
-| POST | `/clients` | `{ name, phone?, email?, notes?, months?, type? }` | 201 `{ client, siteId, link { url, expiresAtUtc } }`. `type` is `online` (default), `pos` or `menu`. `online`: the client, its "Main branch" and a connection link (shown once). `pos`: a **POS-only** client: no branch, no link (`siteId` and `link` are null), no Online months. `menu`: an **online-menu-only** client: its Online months, which must be 1 or more (else 400 `months_required`), and no branch or link. The older `online: false` still means `pos`. |
+| POST | `/clients` | `{ name, phone?, email?, notes?, until?, type? }` | 201 `{ client, siteId, link { url, expiresAtUtc } }`. `type` is `online` (default), `pos` or `menu`. `online`: the client, its "Main branch" and a connection link (shown once). `pos`: a **POS-only** client: no branch, no link (`siteId` and `link` are null), no Online months. `menu`: an **online-menu-only** client: its Online time is required (else 400 `months_required`), and no branch or link. `until` (`yyyy-MM-dd`) is the last day of Online: today up to 5 years ahead (else `date_past` / `date_too_far`); empty is no Online yet. Older apps send `months` from today instead, still accepted; `until` wins. The older `online: false` still means `pos`. |
 | GET | `/clients/{id}` | | Client detail: fields, `subscription`, `sites[]`, `logins[]`, `payments { count, total, last12Months, last }`, `attention[]` |
 | PUT | `/clients/{id}` | `{ name, phone?, email?, notes? }` | Client detail |
 | POST | `/clients/{id}/activate` | | `{ id, isActive }` |
@@ -63,7 +63,8 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/clients/{id}/subscription/extend` | `{ months }` (1–60) | `{ state, startsAtUtc, expiresAtUtc, suspended }`. Early renewals keep the time left; late ones start now. Also lifts a suspension. |
+| PUT | `/clients/{id}/subscription` | `{ until }` (`yyyy-MM-dd`) | `{ state, startsAtUtc, expiresAtUtc, suspended }`. Sets the last day of Online to exactly that day: later renews, earlier corrects a mistake. Online runs to 23:59:59 of that day in `Cloud:TimeZone`, then the grace week. Today up to 5 years ahead (else 400 `date_past` / `date_too_far`; no day: `date_required`). Leaves a suspension as it is. The console and the phone app use this. |
+| POST | `/clients/{id}/subscription/extend` | `{ months }` (1–60) | Older phone app builds only: adds months. Early renewals keep the time left; late ones start now. Also lifts a suspension. |
 | POST | `/clients/{id}/subscription/suspend` | | Same shape |
 | POST | `/clients/{id}/subscription/resume` | | Same shape |
 
@@ -211,7 +212,7 @@ Ending licences also appear in `/overview` `attention` and in `/finance/summary`
 ## Online menu editor
 
 The menu editor API (`/menu/v1/...`, used by `wwwroot/owner/menu.html`) also accepts the admin token. Add `?client={id}` to
-every call to say which client's menu you are editing, as the portal does.
+every call to say which client's menu you are editing, as the console does.
 
 ## Online menus (filling a client's menu for them)
 

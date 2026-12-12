@@ -143,7 +143,6 @@ public sealed record PulseData(IReadOnlyList<PulseCell> Cells)
     }
 }
 
-public sealed record PulseView(PulseData Data, bool Large, PortalFormat Fmt);
 
 public enum AttentionSeverity { Warn, Bad }
 
@@ -160,7 +159,7 @@ public static class AttentionRules
         // A POS-only client has no Online plan or branch to watch; only its licences matter (see LicenseBook.AttentionAsync).
         if (!client.HasOnline) return items;
 
-        var clientHref = $"/admin/Clients/Details/{client.Id}";
+        var clientHref = $"/console/clients/{client.Id}";
         var state = SubscriptionRules.Evaluate(client.Subscription, now);
         var sub = client.Subscription;
 
@@ -174,7 +173,7 @@ public static class AttentionRules
         else if (state == SubscriptionState.Active && sub is not null && sub.ExpiresAt - now < TimeSpan.FromDays(14))
             items.Add(new(AttentionSeverity.Warn, client.Name, $"Online ends {fmt.Until(sub.ExpiresAt)}", clientHref, "Renew"));
         else if (state == SubscriptionState.None && hasPublishedMenu)
-            items.Add(new(AttentionSeverity.Bad, client.Name, "Online menu offline: no months of Online", clientHref, "Add months"));
+            items.Add(new(AttentionSeverity.Bad, client.Name, "Online menu offline: no Online time yet", clientHref, "Set end date"));
 
         // An online-menu-only client has no POS, so no branch to add or watch.
         if (!client.HasPos) return items;
@@ -184,7 +183,7 @@ public static class AttentionRules
 
         foreach (var site in client.Sites.Where(s => !s.IsDisabled))
         {
-            var href = $"/admin/Sites/Details/{site.Id}";
+            var href = $"/console/sites/{site.Id}";
             var name = client.Sites.Count > 1 ? $"{client.Name} · {site.Name}" : client.Name;
             switch (SiteInsight.Connection(site, now))
             {

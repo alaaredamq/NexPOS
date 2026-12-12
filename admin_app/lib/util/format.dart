@@ -35,6 +35,29 @@ String until(DateTime? d, {DateTime? now}) {
   return days > 0 ? 'in $days days' : '${-days} days ago';
 }
 
+/// The day only (midnight, local), so days compare as days.
+DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// [months] months after [d], clamped to the month's end: 31 Jan + 1 → 28 Feb.
+DateTime addMonths(DateTime d, int months) {
+  final first = DateTime(d.year, d.month + months, 1);
+  final last = DateTime(first.year, first.month + 1, 0).day;
+  return DateTime(first.year, first.month, d.day < last ? d.day : last);
+}
+
+/// The time between two days, counted the way people pay: "1 year 2 months", "3 months 4 days", "12 days". Order does not matter.
+String span(DateTime a, DateTime b) {
+  var from = dayOf(a), to = dayOf(b);
+  if (from.isAfter(to)) (from, to) = (to, from);
+  var months = (to.year - from.year) * 12 + to.month - from.month;
+  if (to.day < from.day) months--;
+  if (!addMonths(from, months + 1).isAfter(to)) months++; // 31 Jan to 28 Feb is a whole month
+  final days = (to.difference(addMonths(from, months)).inHours / 24).round(); // a day can be 23 or 25 hours
+  String n(int v, String one) => '$v $one${v == 1 ? '' : 's'}';
+  final parts = [if (months >= 12) n(months ~/ 12, 'year'), if (months % 12 > 0) n(months % 12, 'month'), if (days > 0) n(days, 'day')];
+  return parts.isEmpty ? '0 days' : parts.join(' ');
+}
+
 /// "2026-11" as "November 2026".
 String monthLabel(String yyyyMm) {
   final d = DateTime.tryParse('$yyyyMm-01');

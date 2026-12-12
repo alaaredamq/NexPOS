@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type ClientDetail, type LinkResult, type LoginHandOver, type OwnerLogin } from '../api'
-import { ago, clock, connectionTone, day, licencePill, money, planPill, until, utc } from '../format'
+import { addMonths, ago, clock, connectionTone, day, isoToday, licencePill, money, planPill, span, until, utc } from '../format'
 import { CountUp, Item, Stagger } from '../fx'
 import { PaymentForm } from '../forms'
 import { CopyButton, Count, Fold, Icon, LinkSlip, Loading, Pill, Problem, Pulse, useAction, useConfirm, useToast } from '../ui'
@@ -100,21 +100,54 @@ function Subscription({ c }: { c: ClientDetail }) {
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {until(ends)}
               {c.subscriptionState === 'Grace' && <> · in the grace week: {menuOnly ? 'their menu stays open' : 'data is still accepted and their menu stays open'} until {day(grace)}</>}
-              {c.subscriptionState === 'Expired' && <> · their online menu is offline until you add months</>}
+              {c.subscriptionState === 'Expired' && <> · their online menu is offline until you set a later end date</>}
             </p>
-          </> : <p style={{ margin: '6px 0 0' }}>No subscription yet. {menuOnly ? 'Their online menu is offline.' : 'Their shop cannot send data and their online menu is offline.'} Add the months they paid for.</p>}
+          </> : <p style={{ margin: '6px 0 0' }}>No subscription yet. {menuOnly ? 'Their online menu is offline.' : 'Their shop cannot send data and their online menu is offline.'} Set the last day they paid for.</p>}
         </div>
-        <div>
-          <p className="muted" style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 600 }}>Add time</p>
-          <div className="row">
-            {[1, 3, 6, 12].map((m) => <button key={m} type="button" className="btn secondary" disabled={busy}
-              onClick={() => run(() => api.extend(c.id, m), `Added ${m} month${m === 1 ? '' : 's'} of Online.`)}>+{m} mo</button>)}
-          </div>
-          <p className="help">Renewing early keeps the time left. Renewing late starts today. Got paid? <a href="#payments">Record the payment</a>.</p>
-        </div>
+        <EndDate c={c} />
       </div>
       {sub && <button type="button" className={'btn sm ' + (sub.suspended ? 'secondary' : 'danger')} style={{ marginTop: 6 }} disabled={busy} onClick={suspendToggle}>{sub.suspended ? 'Resume' : 'Suspend'}</button>}
     </section>
+  )
+}
+
+/**
+ * The last day of Online, picked on a calendar: the day they paid up to, whatever the length (a month and a half, until the end of
+ * the season...). Later renews, earlier corrects a mistake (asked first). The hint says how long that is, from today and against the
+ * current end, so a mistyped year shows at once.
+ */
+function EndDate({ c }: { c: ClientDetail }) {
+  const { run, busy } = useAction()
+  const confirm = useConfirm()
+  const ends = utc(c.subscription?.expiresAtUtc)
+  const today = isoToday()
+  // Only a day still to come is offered as the start: an ended one would be refused anyway.
+  const current = ends && day(ends) >= today ? day(ends) : ''
+  const [date, setDate] = useState(current)
+  useEffect(() => setDate(current), [current])
+  const changed = !!date && date !== current
+  const shorter = changed && !!current && date < current
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!changed) return
+    if (shorter && !await confirm({ title: 'Shorten their Online?', yes: 'Shorten', text: `Online would end on ${date} instead of ${current}, ${span(date, current)} sooner. Use this to correct a mistake; to stop Online now, suspend it.` })) return
+    await run(() => api.setEndDate(c.id, date),
+      (s) => `Online now ends ${date}.` + (s.suspended ? ' It is still suspended: resume it to switch it on.' : ''))
+  }
+
+  return (
+    <form onSubmit={save} style={{ minWidth: 240 }}>
+      <label htmlFor="until" style={{ marginTop: 0 }}>{c.subscription ? 'Change the end date' : 'Online ends on'}</label>
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <input id="until" type="date" required value={date} min={today} max={addMonths(today, 60)} onChange={(e) => setDate(e.target.value)} style={{ width: 'auto' }} />
+        <button type="submit" className="btn secondary" disabled={busy || !changed}>Save</button>
+      </div>
+      <p className="help">
+        {date && <><b>{date === today ? 'Ends today' : span(today, date) + ' from today'}</b>{changed && current && <> · {shorter ? span(date, current) + ' shorter' : span(current, date) + ' more'} than now</>}. </>}
+        The last day they paid for: Online runs to the end of it, then a grace week. Got paid? <a href="#payments">Record the payment</a>.
+      </p>
+    </form>
   )
 }
 

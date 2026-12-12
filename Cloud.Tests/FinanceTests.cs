@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Cloud.Data;
 using Cloud.Services;
 using Cloud.Tests.Support;
@@ -142,32 +143,20 @@ public class FinanceRulesTests
     }
 }
 
-/// <summary>The Finance pages end to end: recording, budgets, the dashboard, the export, and what happens when a client goes.</summary>
+/// <summary>Finance as the console keeps it: recording, budgets, the dashboard, the export, and what happens when a client goes.</summary>
 public class FinancePortalTests : IClassFixture<CloudFactory>
 {
+    private const string Api = ConsoleApi.Api;
     private readonly CloudFactory _cloud;
 
     public FinancePortalTests(CloudFactory cloud) => _cloud = cloud;
-
-    private Task<HttpClient> SignedInAsync() => SignedInAsync(_cloud);
-
-    private static async Task<HttpClient> SignedInAsync(CloudFactory cloud)
-    {
-        var c = cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        var response = await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login",
-            ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        return c;
-    }
 
     [Fact]
     public async Task Finance_needs_sign_in()
     {
         var anonymous = _cloud.CreateClient(new() { AllowAutoRedirect = false });
-        var page = await anonymous.GetAsync("/admin/Finance");
-        Assert.Equal(HttpStatusCode.Redirect, page.StatusCode);
-        Assert.Contains("/admin/Account/Login", page.Headers.Location!.ToString());
-        Assert.Equal(HttpStatusCode.Redirect, (await anonymous.GetAsync("/admin/Finance?handler=Csv")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Api}/finance/summary")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{Api}/finance/export")).StatusCode);
     }
 
     [Fact]
@@ -176,125 +165,87 @@ public class FinancePortalTests : IClassFixture<CloudFactory>
         // Its own cloud: the totals below must not pick up other tests' payments.
         using var cloud = new CloudFactory();
         var seeded = await cloud.SeedSiteAsync(clientName: "Finance Bakery");
-        var c = await SignedInAsync(cloud);
+        var c = await ConsoleApi.SignedInAsync(cloud);
 
-        var paid = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Payment&m=2026-11",
-            ("Pay.ClientId", seeded.ClientId.ToString()), ("Pay.Amount", "1,200"), ("Pay.Date", "2026-11-03"),
-            ("Pay.Method", "Whish"), ("Pay.Purpose", "Online subscription"), ("Pay.Reference", "=HYPERLINK(\"x\")"));
-        Assert.Equal(HttpStatusCode.Redirect, paid.StatusCode);
-        Assert.Equal("/admin/Finance?m=2026-11", paid.Headers.Location!.OriginalString);
+        await ConsoleApi.JsonAsync(await c.PostAsJsonAsync($"{Api}/finance/payments", new
+        {
+            clientId = seeded.ClientId, amount = 1200, date = "2026-11-03", method = "Whish", purpose = "Online subscription", reference = "=HYPERLINK(\"x\")",
+        }), HttpStatusCode.Created);
+        await ConsoleApi.JsonAsync(await c.PostAsJsonAsync($"{Api}/finance/payments", new { payer = "Owner capital", amount = 500, date = "2026-11-01" }), HttpStatusCode.Created);
+        await ConsoleApi.JsonAsync(await c.PostAsJsonAsync($"{Api}/finance/expenses",
+            new { amount = 300, date = "2026-11-04", category = "Hosting & servers", payee = "MonsterASP" }), HttpStatusCode.Created);
+        await ConsoleApi.JsonAsync(await c.PutAsJsonAsync($"{Api}/finance/budgets/2026-11", new { incomeTarget = 2000, spendingLimit = 250 }));
 
-        var other = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Payment",
-            ("Pay.ClientId", ""), ("Pay.Payer", "Owner capital"), ("Pay.Amount", "500"), ("Pay.Date", "2026-11-01"));
-        Assert.Equal(HttpStatusCode.Redirect, other.StatusCode);
-
-        var spent = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Expense",
-            ("Exp.Amount", "300"), ("Exp.Date", "2026-11-04"), ("Exp.Category", "Hosting & servers"), ("Exp.Payee", "MonsterASP"));
-        Assert.Equal(HttpStatusCode.Redirect, spent.StatusCode);
-
-        var budget = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Budget",
-            ("month", "2026-11"), ("target", "2000"), ("limit", "250"));
-        Assert.Equal(HttpStatusCode.Redirect, budget.StatusCode);
-
-        var page = await c.GetStringAsync("/admin/Finance?m=2026-11");
-        Assert.Contains("Finance Bakery", page);
-        Assert.Contains("Owner capital", page);
-        Assert.Contains("MonsterASP", page);
-        Assert.Contains("$1,700", page);   // collected
-        Assert.Contains("$1,400", page);   // profit
-        Assert.Contains("Over the spending limit", page);
-        Assert.Contains("$50 over the limit", page);
+        var month = await c.GetJsonAsync($"{Api}/finance/summary?m=2026-11");
+        Assert.Equal(1700, month.GetProperty("collected").GetDecimal());
+        Assert.Equal(1400, month.GetProperty("profit").GetDecimal());
+        var names = month.GetProperty("lines").EnumerateArray().Select(l => l.ToString()).ToList();
+        Assert.Contains(names, l => l.Contains("Finance Bakery"));
+        Assert.Contains(names, l => l.Contains("Owner capital"));
+        Assert.Contains(names, l => l.Contains("MonsterASP"));
+        Assert.Contains(month.GetProperty("attention").EnumerateArray(), a => a.GetProperty("title").GetString() == "Over the spending limit"
+            && a.GetProperty("reason").GetString()!.Contains("$50 more than the $250 limit"));
 
         // The client's own history notes the payment, under the name it had.
         var stored = await cloud.WithControlDbAsync(db => db.Payments.AsNoTracking().SingleAsync(p => p.ClientId == seeded.ClientId));
         Assert.Equal("Finance Bakery", stored.Payer);
         Assert.Equal(CloudFactory.AdminUser, stored.CreatedBy);
-        Assert.Contains("Payment recorded: $1,200", await c.GetStringAsync($"/admin/Clients/Details/{seeded.ClientId}"));
+        Assert.Contains(await c.EventsAsync(seeded.ClientId), t => t.Contains("Payment recorded: $1,200"));
 
-        var csv = await c.GetStringAsync("/admin/Finance?handler=Csv&m=2026-11");
+        // The export defuses a formula typed into a reference.
+        var csv = await c.GetStringAsync($"{Api}/finance/export?m=2026-11");
         Assert.Contains("2026-11-03,In,1200.00,Finance Bakery,Whish Money,Online subscription,\"'=HYPERLINK(\"\"x\"\")\"", csv);
         Assert.Contains("2026-11-04,Out,-300.00,Hosting & servers,MonsterASP", csv);
 
         // Another month shows none of it, but the balance carries.
-        var december = await c.GetStringAsync("/admin/Finance?m=2026-12");
-        Assert.Contains("Nothing recorded in December 2026 yet.", december);
-        Assert.Contains("$1,400", december);
+        var december = await c.GetJsonAsync($"{Api}/finance/summary?m=2026-12");
+        Assert.Equal(0, december.GetProperty("collected").GetDecimal());
+        Assert.Equal(0, december.GetProperty("lines").GetArrayLength());
+        Assert.Equal(1400, december.GetProperty("balance").GetDecimal());
     }
 
     [Fact]
-    public async Task A_bad_amount_keeps_the_form_and_says_why()
+    public async Task A_bad_amount_or_day_is_refused_and_says_why()
     {
-        var c = await SignedInAsync();
-        var response = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Expense",
-            ("Exp.Amount", "-5"), ("Exp.Date", "2026-11-04"), ("Exp.Category", "Marketing"), ("Exp.Payee", "Kept payee"));
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Enter the amount spent", html);
-        Assert.Contains("value=\"Kept payee\"", html);
+        var c = await ConsoleApi.SignedInAsync(_cloud);
+        var (_, spent) = await ConsoleApi.RefusedAsync(await c.PostAsJsonAsync($"{Api}/finance/expenses",
+            new { amount = -5, date = "2026-11-04", category = "Marketing", payee = "Kept payee" }));
+        Assert.Contains("Enter the amount spent", spent);
 
-        var future = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Payment",
-            ("Pay.Payer", "Someone"), ("Pay.Amount", "10"), ("Pay.Date", "2027-01-01"));
-        Assert.Contains("cannot be in the future", await future.Content.ReadAsStringAsync());
+        var (_, future) = await ConsoleApi.RefusedAsync(await c.PostAsJsonAsync($"{Api}/finance/payments", new { payer = "Someone", amount = 10, date = "2027-01-01" }));
+        Assert.Contains("cannot be in the future", future);
 
-        var nobody = await HtmlForms.PostAsync(c, "/admin/Finance", "/admin/Finance?handler=Payment",
-            ("Pay.Amount", "10"), ("Pay.Date", "2026-11-01"));
-        Assert.Contains("Pick the client who paid", await nobody.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task A_payment_recorded_on_the_client_page_is_theirs_and_only_their_page_deletes_it()
-    {
-        var mine = await _cloud.SeedSiteAsync(clientName: "Payer One");
-        var theirs = await _cloud.SeedSiteAsync(clientName: "Payer Two");
-        var c = await SignedInAsync();
-        var url = $"/admin/Clients/Details/{mine.ClientId}";
-
-        var paid = await HtmlForms.PostAsync(c, url, $"{url}?handler=Payment",
-            ("Pay.ClientId", theirs.ClientId.ToString()), // the page's own client wins over a tampered field
-            ("Pay.Amount", "75"), ("Pay.Date", "2026-11-02"), ("Pay.Purpose", "Online subscription"), ("Pay.Method", "Cash"));
-        Assert.Equal(HttpStatusCode.Redirect, paid.StatusCode);
-        var payment = await _cloud.WithControlDbAsync(db => db.Payments.AsNoTracking().SingleAsync(p => p.Payer == "Payer One"));
-        Assert.Equal(mine.ClientId, payment.ClientId);
-
-        var page = await c.GetStringAsync(url);
-        Assert.Contains("collected in all", page);
-        Assert.Contains("$75", page);
-
-        // Deleting through the other client's page does nothing.
-        var otherUrl = $"/admin/Clients/Details/{theirs.ClientId}";
-        await HtmlForms.PostAsync(c, otherUrl, $"{otherUrl}?handler=DeletePayment&paymentId={payment.Id}");
-        Assert.True(await _cloud.WithControlDbAsync(db => db.Payments.AnyAsync(p => p.Id == payment.Id)));
-
-        await HtmlForms.PostAsync(c, url, $"{url}?handler=DeletePayment&paymentId={payment.Id}");
-        Assert.False(await _cloud.WithControlDbAsync(db => db.Payments.AnyAsync(p => p.Id == payment.Id)));
+        var (_, nobody) = await ConsoleApi.RefusedAsync(await c.PostAsJsonAsync($"{Api}/finance/payments", new { amount = 10, date = "2026-11-01" }));
+        Assert.Contains("Pick the client who paid", nobody);
     }
 
     [Fact]
     public async Task Removing_a_client_keeps_its_payments_in_the_books()
     {
         var seeded = await _cloud.SeedSiteAsync(clientName: "Leaving Shop");
-        var c = await SignedInAsync();
-        var url = $"/admin/Clients/Details/{seeded.ClientId}";
-        await HtmlForms.PostAsync(c, url, $"{url}?handler=Payment", ("Pay.Amount", "40"), ("Pay.Date", "2026-11-02"));
+        var c = await ConsoleApi.SignedInAsync(_cloud);
+        await ConsoleApi.JsonAsync(await c.PostAsJsonAsync($"{Api}/finance/payments", new { clientId = seeded.ClientId, amount = 40, date = "2026-11-02" }), HttpStatusCode.Created);
 
-        var removed = await HtmlForms.PostAsync(c, url, $"{url}?handler=Remove");
-        Assert.Equal(HttpStatusCode.Redirect, removed.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"{Api}/clients/{seeded.ClientId}")).StatusCode);
 
         var kept = await _cloud.WithControlDbAsync(db => db.Payments.AsNoTracking().SingleAsync(p => p.Payer == "Leaving Shop"));
         Assert.Null(kept.ClientId);
         Assert.Equal(40, kept.Amount);
-        Assert.Contains("Leaving Shop", await c.GetStringAsync("/admin/Finance?m=2026-11"));
+        Assert.Contains((await c.GetJsonAsync($"{Api}/finance/payments?from=2026-11-01&to=2026-11-30")).EnumerateArray(),
+            p => p.GetProperty("payer").GetString() == "Leaving Shop");
     }
 
     [Fact]
     public async Task A_running_plan_with_nothing_on_record_is_flagged_and_renewals_due_are_listed()
     {
-        var seeded = await _cloud.SeedSiteAsync(subscriptionMonths: 1, clientName: "Never Paid Market");
-        var c = await SignedInAsync();
-        var page = await c.GetStringAsync("/admin/Finance");
-        Assert.Contains("Never Paid Market", page);
-        Assert.Contains("no payment on record", page);
-        Assert.Contains("Renewals due in the next 30 days", page);
-        Assert.Contains($"/admin/Clients/Details/{seeded.ClientId}#payments", page);
+        // Its own cloud: with other unpaid clients the item would count them instead of naming this one.
+        using var cloud = new CloudFactory();
+        var seeded = await cloud.SeedSiteAsync(subscriptionMonths: 1, clientName: "Never Paid Market");
+        var c = await ConsoleApi.SignedInAsync(cloud);
+        var summary = await c.GetJsonAsync($"{Api}/finance/summary");
+        Assert.Contains(summary.GetProperty("attention").EnumerateArray(), a => a.GetProperty("title").GetString() == "Never Paid Market has no payment on record"
+            && a.GetProperty("clientId").GetInt32() == seeded.ClientId
+            && a.GetProperty("portalPath").GetString() == $"/console/clients/{seeded.ClientId}#payments");
+        Assert.Contains(summary.GetProperty("renewals").EnumerateArray(), r => r.GetProperty("clientId").GetInt32() == seeded.ClientId);
     }
 }

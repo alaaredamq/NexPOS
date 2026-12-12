@@ -11,14 +11,11 @@ const CHIPS = [
   ['all', 'All'], ['connected', 'Connected'], ['waiting', 'Waiting for a link'], ['attention', 'Needs you'], ['offline', 'POS only'], ['menu', 'Menu only'],
 ] as const
 
-/** Where an attention item's button goes, in the console's own addresses. */
+/** Where an attention item's button goes. The cloud names the console page (/console/licences?renew=5); the router drops the /console base. */
 export function attentionTarget(a: Attention): string {
   const p = a.portalPath ?? ''
-  if (p.startsWith('/admin/Licenses')) return '/licences' + (p.includes('?') ? p.slice(p.indexOf('?')) : '')
-  if (p.startsWith('/admin/Finance')) return '/finance'
-  const site = p.match(/\/admin\/Sites\/Details\/([0-9a-f-]{36})/i)
-  if (site) return '/sites/' + site[1]
-  if (a.clientId) return '/clients/' + a.clientId + (p.includes('#') ? p.slice(p.indexOf('#')) : '')
+  if (p.startsWith('/console/')) return p.slice('/console'.length)
+  if (a.clientId) return '/clients/' + a.clientId
   return '/'
 }
 

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Sync;
+using System.Text.Json;
 using Xunit;
 
 namespace Cloud.Tests;
@@ -17,14 +18,7 @@ public class RemovalTests : IClassFixture<CloudFactory>
 
     public RemovalTests(CloudFactory cloud) => _cloud = cloud;
 
-    private async Task<HttpClient> SignedInAsync()
-    {
-        var c = _cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        var response = await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login",
-            ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        return c;
-    }
+    private Task<HttpClient> SignedInAsync() => ConsoleApi.SignedInAsync(_cloud);
 
     /// <summary>A second branch for the seeded client, with everything a connected branch has, plus a mirror file on disk.</summary>
     private async Task<Guid> AddBusyBranchAsync(int clientId, string name)
@@ -67,13 +61,12 @@ public class RemovalTests : IClassFixture<CloudFactory>
         var doomed = await AddBusyBranchAsync(seeded.ClientId, "Testing");
         var kept = await AddBusyBranchAsync(seeded.ClientId, "Kept");
 
-        var response = await HtmlForms.PostAsync(c, $"/admin/Sites/Details/{doomed}", $"/admin/Sites/Details/{doomed}?handler=Remove");
+        var response = await c.DeleteAsync($"{ConsoleApi.Api}/sites/{doomed}");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal($"/admin/Clients/Details/{seeded.ClientId}", response.Headers.Location!.OriginalString);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal((0, 0, 0, 0, 0), await RowsOfAsync(doomed));
         Assert.False(MirrorFilesExist(doomed));
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/admin/Sites/Details/{doomed}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"{ConsoleApi.Api}/sites/{doomed}")).StatusCode);
 
         // Its neighbours are untouched.
         Assert.Equal((1, 1, 1, 1, 1), await RowsOfAsync(kept));
@@ -91,7 +84,7 @@ public class RemovalTests : IClassFixture<CloudFactory>
         var seeded = await _cloud.SeedSiteAsync();
         Assert.Equal(HttpStatusCode.OK, (await _cloud.DeviceClient(seeded.Token).GetAsync("/api/sync/ping")).StatusCode);
 
-        await HtmlForms.PostAsync(c, $"/admin/Sites/Details/{seeded.SiteId}", $"/admin/Sites/Details/{seeded.SiteId}?handler=Remove");
+        await c.DeleteAsync($"{ConsoleApi.Api}/sites/{seeded.SiteId}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await _cloud.DeviceClient(seeded.Token).GetAsync("/api/sync/ping")).StatusCode);
     }
@@ -104,11 +97,10 @@ public class RemovalTests : IClassFixture<CloudFactory>
         var second = await AddBusyBranchAsync(seeded.ClientId, "Second");
         var other = await _cloud.SeedSiteAsync(clientName: "Staying Open");
 
-        var response = await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{seeded.ClientId}", $"/admin/Clients/Details/{seeded.ClientId}?handler=Remove");
+        var response = await c.DeleteAsync($"{ConsoleApi.Api}/clients/{seeded.ClientId}");
 
-        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/admin", response.Headers.Location!.OriginalString);
-        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"/admin/Clients/Details/{seeded.ClientId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.GetAsync($"{ConsoleApi.Api}/clients/{seeded.ClientId}")).StatusCode);
         Assert.Equal((0, 0, 0, 0, 0), await RowsOfAsync(second));
         Assert.Equal(0, await _cloud.WithControlDbAsync(db => db.Sites.CountAsync(s => s.ClientId == seeded.ClientId)));
         Assert.Equal(0, await _cloud.WithControlDbAsync(db => db.Subscriptions.CountAsync(s => s.ClientId == seeded.ClientId)));
@@ -117,9 +109,9 @@ public class RemovalTests : IClassFixture<CloudFactory>
 
         // Another client is untouched, and the home page no longer lists the removed one.
         Assert.Equal(1, await _cloud.WithControlDbAsync(db => db.Sites.CountAsync(s => s.Id == other.SiteId)));
-        var home = await c.GetStringAsync("/admin");
-        Assert.DoesNotContain($"/admin/Clients/Details/{seeded.ClientId}\"", home);
-        Assert.Contains($"/admin/Clients/Details/{other.ClientId}\"", home);
+        var listed = (await c.GetJsonAsync($"{ConsoleApi.Api}/clients")).EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToList();
+        Assert.DoesNotContain(seeded.ClientId, listed);
+        Assert.Contains(other.ClientId, listed);
     }
 
     /// <summary>
@@ -161,17 +153,17 @@ public class RemovalTests : IClassFixture<CloudFactory>
         var seeded = await _cloud.SeedSiteAsync();
         var anonymous = _cloud.CreateClient(new() { AllowAutoRedirect = false });
 
-        var branch = await anonymous.PostAsync($"/admin/Sites/Details/{seeded.SiteId}?handler=Remove", new FormUrlEncodedContent([]));
-        var client = await anonymous.PostAsync($"/admin/Clients/Details/{seeded.ClientId}?handler=Remove", new FormUrlEncodedContent([]));
+        var branch = await anonymous.DeleteAsync($"{ConsoleApi.Api}/sites/{seeded.SiteId}");
+        var client = await anonymous.DeleteAsync($"{ConsoleApi.Api}/clients/{seeded.ClientId}");
 
-        Assert.NotEqual(HttpStatusCode.OK, branch.StatusCode);
-        Assert.NotEqual(HttpStatusCode.OK, client.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, branch.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, client.StatusCode);
         Assert.Equal(1, await _cloud.WithControlDbAsync(db => db.Sites.CountAsync(s => s.Id == seeded.SiteId)));
         Assert.Equal(1, await _cloud.WithControlDbAsync(db => db.Clients.CountAsync(x => x.Id == seeded.ClientId)));
     }
 
     [Fact]
-    public async Task The_home_page_shows_each_clients_product_and_order_counts_even_when_they_are_encrypted()
+    public async Task The_client_list_shows_each_clients_product_and_order_counts_even_when_they_are_encrypted()
     {
         var c = await SignedInAsync();
         var shop = await _cloud.SeedSiteAsync(clientName: "Counted Shop");
@@ -185,13 +177,13 @@ public class RemovalTests : IClassFixture<CloudFactory>
         var products = SqlHelper.Scalar<long>(till.Path, "SELECT COUNT(*) FROM Products");
         var orders = SqlHelper.Scalar<long>(till.Path, "SELECT COUNT(*) FROM Orders");
 
-        var home = await c.GetStringAsync("/admin");
+        var rows = (await c.GetJsonAsync($"{ConsoleApi.Api}/clients")).EnumerateArray().ToList();
+        var counted = rows.Single(r => r.GetProperty("id").GetInt32() == shop.ClientId);
+        var silent = rows.Single(r => r.GetProperty("id").GetInt32() == quiet.ClientId);
 
-        Assert.Contains($"<b>{products:N0}</b> products", home);
-        Assert.Contains($"<b>{orders:N0}</b> orders", home);
-        Assert.Contains("No data yet", home); // the shop that never uploaded
-        Assert.Contains("1 branch", home);
-        Assert.DoesNotContain("1 till", home);
-        _ = quiet;
+        Assert.Equal(products, counted.GetProperty("products").GetInt64());
+        Assert.Equal(orders, counted.GetProperty("orders").GetInt64());
+        Assert.Equal(JsonValueKind.Null, silent.GetProperty("products").ValueKind); // the shop that never uploaded
+        Assert.Equal(1, counted.GetProperty("branches").GetInt32());
     }
 }

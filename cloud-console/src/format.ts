@@ -61,6 +61,45 @@ export function until(d: Date | null): string {
 
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
+/** A day (yyyy-MM-dd) as a local Date at midnight, or null. */
+export const fromIso = (iso: string | null | undefined): Date | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? '')
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null
+}
+
+/** The day `days` days after `iso` (or today). */
+export function addDays(iso: string | null, days: number): string {
+  const d = fromIso(iso) ?? fromIso(isoToday())!
+  return day(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days))
+}
+
+/** The day `months` months after `iso` (or today), clamped to the month's end: Jan 31 + 1 → Feb 28. */
+export function addMonths(iso: string | null, months: number): string {
+  const d = fromIso(iso) ?? fromIso(isoToday())!
+  const t = new Date(d.getFullYear(), d.getMonth() + months, 1)
+  t.setDate(Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()))
+  return day(t)
+}
+
+/**
+ * The time between two days in words, counted the way people pay: "1 year 2 months", "3 months 4 days", "12 days". Both are
+ * yyyy-MM-dd; order does not matter.
+ */
+export function span(fromDay: string, toDay: string): string {
+  let a = fromIso(fromDay), b = fromIso(toDay)
+  if (!a || !b) return ''
+  if (a > b) [a, b] = [b, a]
+  let months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth()
+  if (b.getDate() < a.getDate()) months--
+  // Jan 31 to Feb 28 is a whole month, the way addMonths counts it.
+  if (fromIso(addMonths(day(a), months + 1))! <= b) months++
+  const anchor = fromIso(addMonths(day(a), months))!
+  const days = Math.round((+b - +anchor) / 86400000)
+  const years = Math.floor(months / 12)
+  const parts = [years && plural(years, 'year'), months % 12 && plural(months % 12, 'month'), days && plural(days, 'day')].filter(Boolean)
+  return parts.length ? parts.join(' ') : '0 days'
+}
+
 /** Pill colour and words for an Online plan state, as the old portal had them. */
 export function planPill(state: string | undefined | null): [tone: string, label: string] {
   switch (state) {

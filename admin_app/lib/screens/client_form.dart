@@ -5,6 +5,7 @@ import '../api/admin_api.dart';
 import '../api/models.dart';
 import '../state/session.dart';
 import '../theme.dart';
+import '../util/format.dart';
 import '../widgets/common.dart';
 import '../widgets/console.dart' show OuterShadow;
 
@@ -22,8 +23,8 @@ class _NewClientScreenState extends State<NewClientScreen> {
   final _email = TextEditingController();
   final _notes = TextEditingController();
   ClientType _type = ClientType.online;
-  int _months = 12;
-  bool _monthsPicked = false;
+  /// The last day of Online they paid for; null is none yet (not allowed for the menu, which is offline without paid time).
+  DateTime? _until;
   bool _busy = false;
   String? _error;
 
@@ -37,9 +38,21 @@ class _NewClientScreenState extends State<NewClientScreen> {
 
   void _pickType(ClientType type) => setState(() {
     _type = type;
-    // The menu is sold by the year and cannot be sold with no months.
-    if (type == ClientType.menu && (!_monthsPicked || _months == 0)) _months = 12;
+    // The menu is usually sold by the year: suggest a year from today when no day was picked yet. Any day can be picked instead.
+    if (type == ClientType.menu) _until ??= addMonths(dayOf(DateTime.now()), 12);
   });
+
+  Future<void> _pickUntil() async {
+    final today = dayOf(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      helpText: 'LAST DAY OF ONLINE',
+      initialDate: _until ?? addMonths(today, 1),
+      firstDate: today,
+      lastDate: addMonths(today, 60),
+    );
+    if (picked != null) setState(() => _until = dayOf(picked));
+  }
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
@@ -57,7 +70,7 @@ class _NewClientScreenState extends State<NewClientScreen> {
         email: _email.text.trim(),
         notes: _notes.text.trim(),
         type: _type,
-        months: _type == ClientType.pos ? 0 : _months,
+        until: _type == ClientType.pos ? null : _until,
       );
       if (!mounted) return;
       if (created.link != null) {
@@ -85,7 +98,7 @@ class _NewClientScreenState extends State<NewClientScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final monthChoices = [if (_type == ClientType.online) 0, 1, 3, 6, 12];
+    final today = dayOf(DateTime.now());
     return Scaffold(
       appBar: AppBar(title: const Text('New client')),
       body: ListView(
@@ -167,30 +180,25 @@ class _NewClientScreenState extends State<NewClientScreen> {
           ),
           if (_type != ClientType.pos) ...[
             const SizedBox(height: 12),
-            Text(
-              'Months of Online, from today',
-              style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: _pickUntil,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Online ends on',
+                  helperText: _until == null ? null : (_until == today ? 'ends today' : '${span(today, _until!)} from today'),
+                  suffixIcon: _until != null && _type != ClientType.menu
+                      ? IconButton(tooltip: 'None yet', icon: const Icon(Icons.close, size: 18), onPressed: () => setState(() => _until = null))
+                      : const Icon(Icons.calendar_today, size: 18),
+                ),
+                child: Text(_until == null ? 'None yet: tap to pick the last day they paid for' : formatDay(_until)),
+              ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final m in monthChoices)
-                  ChoiceChip(
-                    label: Text(m == 0 ? 'None yet' : '$m month${m == 1 ? '' : 's'}'),
-                    selected: _months == m,
-                    onSelected: (_) => setState(() {
-                      _months = m;
-                      _monthsPicked = true;
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const MutedText(
-              'One Online subscription covers the cloud copy, the phone app and the online menu. When the months run out (plus a grace week) '
-              'all of it stops, the menu included, until you add more.',
+            MutedText(
+              'One Online subscription covers the cloud copy, the phone app and the online menu. It runs to the end of that day, then a '
+              'grace week; after that all of it stops, the menu included, until you set a later day. '
+              '${_type == ClientType.menu ? 'The menu needs a day: without paid time it is offline.' : 'With no day picked, nothing works yet.'}',
               size: 13,
             ),
           ],

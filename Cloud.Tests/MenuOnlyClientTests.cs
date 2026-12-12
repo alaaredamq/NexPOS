@@ -19,14 +19,6 @@ public class MenuOnlyClientTests
     private const string Api = "/api/admin/v1";
     private const string Password = "pass-1234-ok";
 
-    private static async Task<HttpClient> PortalAsync(CloudFactory cloud)
-    {
-        var c = cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login",
-            ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        return c;
-    }
-
     private static async Task<HttpClient> ApiAsync(CloudFactory cloud)
     {
         var c = cloud.CreateClient(new() { AllowAutoRedirect = false });
@@ -76,56 +68,42 @@ public class MenuOnlyClientTests
         return state.GetProperty("menu").GetProperty("slug").GetString()!;
     }
 
-    private static int IdFrom(string detailsUrl) =>
-        int.Parse(detailsUrl["/admin/Clients/Details/".Length..(detailsUrl.IndexOf('#') is var i and >= 0 ? i : detailsUrl.Length)]);
+    /// <summary>What the console's overview lists for this client: their attention reasons.</summary>
+    private static async Task<List<string>> ReasonsAsync(HttpClient app, string client)
+        => (await app.AttentionAsync()).Where(a => a.Title == client).Select(a => a.Reason).ToList();
 
     [Fact]
-    public async Task A_menu_only_client_gets_its_months_and_no_branch_or_licence()
+    public async Task A_menu_only_client_gets_its_Online_time_and_no_branch_or_licence()
     {
         using var cloud = new CloudFactory();
-        var c = await PortalAsync(cloud);
+        var app = await ApiAsync(cloud);
 
-        // The menu is part of Online, so it cannot be sold with no months.
-        var refused = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
-            ("Name", "Free Lunch Cafe"), ("Type", "menu"), ("Months", "0"));
-        Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
-        Assert.Contains("Pick the months of Online they paid for", await refused.Content.ReadAsStringAsync());
+        // The menu is part of Online, so it cannot be sold with no end date.
+        var (code, message) = await ConsoleApi.RefusedAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Free Lunch Cafe", type = "menu" }));
+        Assert.Equal("months_required", code);
+        Assert.Contains("Pick the day their Online ends", message);
         Assert.False(await cloud.WithControlDbAsync(db => db.Clients.AnyAsync(x => x.Name == "Free Lunch Cafe")));
 
-        var created = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
-            ("Name", "Juice Corner"), ("Type", "menu"), ("Months", "12"));
-        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
-        var url = created.Headers.Location!.OriginalString;
-        Assert.Matches(@"^/admin/Clients/Details/\d+#phone$", url); // next: their phone login, to edit the menu
-        var id = IdFrom(url);
+        var created = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Juice Corner", type = "menu", until = "2027-11-05" }), HttpStatusCode.Created);
+        var id = created.GetProperty("client").GetProperty("id").GetInt32();
+        Assert.Equal("menu", created.GetProperty("client").GetProperty("type").GetString());
+        Assert.True(created.GetProperty("client").GetProperty("menuLive").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("siteId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("link").ValueKind);
 
         var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
         Assert.True(client.HasOnline);
         Assert.False(client.HasPos);
         Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
         Assert.Empty(client.Sites);
-        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(12), client.Subscription!.ExpiresAt);
+        Assert.Equal(new DateTime(2027, 11, 5, 21, 59, 59), client.Subscription!.ExpiresAt); // to the end of the day picked, in Beirut
+        Assert.Empty(await ReasonsAsync(app, "Juice Corner")); // no "No branch added yet": it has no POS
 
-        var page = await c.GetStringAsync($"/admin/Clients/Details/{id}");
-        Assert.Contains("Online menu only", page);
-        Assert.Contains("They bought the POS", page);
-        Assert.DoesNotContain("Issue a key", page); // no POS, no licence
-        Assert.DoesNotContain("Add a branch", page);
-        Assert.DoesNotContain("Make POS only", page);
-
-        var list = await c.GetStringAsync("/admin");
-        Assert.Contains("Online menu only", list);
-        Assert.DoesNotContain("No branch added yet", list);
-
-        // The admin API makes one too, and refuses one with no months.
-        var app = await ApiAsync(cloud);
+        // Older apps still send months.
         var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Api Menu", type = "menu", months = 6 }), HttpStatusCode.Created);
         Assert.Equal("menu", made.GetProperty("client").GetProperty("type").GetString());
-        Assert.True(made.GetProperty("client").GetProperty("menuLive").GetBoolean());
-        Assert.Equal(JsonValueKind.Null, made.GetProperty("link").ValueKind);
         var none = await app.PostAsJsonAsync($"{Api}/clients", new { name = "Api Free", type = "menu", months = 0 });
-        Assert.False(none.IsSuccessStatusCode);
-        Assert.Contains("months_required", await none.Content.ReadAsStringAsync());
+        Assert.Equal("months_required", (await ConsoleApi.RefusedAsync(none)).Code);
         // Its phone login is handed over with the owner website, not the POS recovery code it does not have.
         var menuId = made.GetProperty("client").GetProperty("id").GetInt32();
         var login = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients/{menuId}/logins", new { signIn = "menu-owner" }), HttpStatusCode.Created);
@@ -141,28 +119,27 @@ public class MenuOnlyClientTests
     public async Task The_menu_goes_offline_when_Online_runs_out_and_comes_back_when_renewed()
     {
         using var cloud = new CloudFactory();
-        var c = await PortalAsync(cloud);
-        var created = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
-            ("Name", "Sunset Grill"), ("Type", "menu"), ("Months", "12"));
-        var id = IdFrom(created.Headers.Location!.OriginalString);
+        var app = await ApiAsync(cloud);
+        var created = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Sunset Grill", type = "menu", until = "2027-11-05" }), HttpStatusCode.Created);
+        var id = created.GetProperty("client").GetProperty("id").GetInt32();
         var owner = await OwnerAsync(cloud, id, "sunset");
 
-        // A menu-only shop has no till: the owner website opens the menu editor.
+        // A menu-only shop has no shop PC: the owner website opens the menu editor.
         Assert.False((await JsonAsync(await owner.GetAsync("/owner/v1/me"))).GetProperty("hasTill").GetBoolean());
         var slug = await PublishedMenuAsync(owner, "Sunset Grill");
         var guest = cloud.CreateClient();
         Assert.Contains("Mint lemonade", await guest.GetStringAsync($"/m/{slug}"));
 
-        // The 12 months end: during the grace week the menu still answers, and the owner is told when it closes.
-        var ends = cloud.Clock.Now.AddMonths(12);
+        // Online ends: during the grace week the menu still answers, and the owner is told when it closes.
+        var ends = new DateTime(2027, 11, 5, 21, 59, 59, DateTimeKind.Utc);
         cloud.Clock.Now = ends.AddDays(3);
         Assert.Equal(HttpStatusCode.OK, (await guest.GetAsync($"/m/{slug}")).StatusCode);
         owner = await SignInAsync(cloud, "sunset"); // an expired plan still lets the owner in, to edit and to see why
-        c = await PortalAsync(cloud);
+        app = await ApiAsync(cloud);
         var online = (await JsonAsync(await owner.GetAsync("/menu/v1/editor"))).GetProperty("online");
         Assert.Equal("Grace", online.GetProperty("state").GetString());
         Assert.True(online.GetProperty("menuLive").GetBoolean());
-        Assert.Contains("grace week: their menu goes offline", await c.GetStringAsync("/admin"));
+        Assert.Contains(await ReasonsAsync(app, "Sunset Grill"), r => r.Contains("grace week: their menu goes offline"));
 
         // After the grace week: offline everywhere a guest could reach it. Nothing is deleted and the owner can still edit.
         cloud.Clock.Now = ends.AddDays(SubscriptionRules.GraceDays + 1);
@@ -177,12 +154,12 @@ public class MenuOnlyClientTests
         Assert.False(editor.GetProperty("online").GetProperty("menuLive").GetBoolean());
         await JsonAsync(await owner.PostAsJsonAsync("/menu/v1/items", new { name = "Iced tea", price = 2.5m }));
 
-        c = await PortalAsync(cloud);
-        Assert.Contains("their online menu is offline", await c.GetStringAsync("/admin"));
-        Assert.Contains(">offline<", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
+        app = await ApiAsync(cloud);
+        Assert.Contains(await ReasonsAsync(app, "Sunset Grill"), r => r.Contains("their online menu is offline"));
+        Assert.False((await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"))).GetProperty("menuLive").GetBoolean());
 
-        // They pay again: 12 more months from today, and the menu is back at once.
-        await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{id}", $"/admin/Clients/Details/{id}?handler=Extend&months=12");
+        // They pay again: a new end date a year on, and the menu is back at once.
+        await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{id}/subscription", new { until = "2028-11-13" }));
         var html = await guest.GetStringAsync($"/m/{slug}");
         Assert.Contains("Mint lemonade", html);
         Assert.Contains("Iced tea", html);
@@ -190,7 +167,7 @@ public class MenuOnlyClientTests
     }
 
     [Fact]
-    public async Task A_POS_and_Online_client_with_no_months_has_its_menu_offline_and_flagged()
+    public async Task A_POS_and_Online_client_with_no_Online_time_has_its_menu_offline_and_flagged()
     {
         using var cloud = new CloudFactory();
         var seeded = await cloud.SeedSiteAsync(subscriptionMonths: 0, clientName: "Zero Months Diner");
@@ -198,16 +175,16 @@ public class MenuOnlyClientTests
         var slug = await PublishedMenuAsync(owner, "Zero Months Diner");
 
         Assert.Equal(HttpStatusCode.NotFound, (await cloud.CreateClient().GetAsync($"/m/{slug}")).StatusCode);
-        var c = await PortalAsync(cloud);
-        Assert.Contains("Online menu offline: no months of Online", await c.GetStringAsync("/admin"));
+        var app = await ApiAsync(cloud);
+        Assert.Contains("Online menu offline: no Online time yet", await ReasonsAsync(app, "Zero Months Diner"));
 
-        await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{seeded.ClientId}", $"/admin/Clients/Details/{seeded.ClientId}?handler=Extend&months=12");
+        await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{seeded.ClientId}/subscription", new { until = "2027-11-05" }));
         Assert.Equal(HttpStatusCode.OK, (await cloud.CreateClient().GetAsync($"/m/{slug}")).StatusCode);
-        Assert.DoesNotContain("Online menu offline", await c.GetStringAsync("/admin"));
+        Assert.DoesNotContain(await ReasonsAsync(app, "Zero Months Diner"), r => r.StartsWith("Online menu offline"));
     }
 
     [Fact]
-    public async Task A_menu_only_client_that_buys_the_POS_gets_a_branch_and_keeps_its_months()
+    public async Task A_menu_only_client_that_buys_the_POS_gets_a_branch_and_keeps_its_Online_time()
     {
         using var cloud = new CloudFactory();
         var app = await ApiAsync(cloud);
@@ -219,42 +196,35 @@ public class MenuOnlyClientTests
         Assert.False(off.IsSuccessStatusCode);
         Assert.Contains("menu_only", await off.Content.ReadAsStringAsync());
 
-        var c = await PortalAsync(cloud);
-        var added = await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{id}", $"/admin/Clients/Details/{id}?handler=AddPos");
-        Assert.Matches(@"^/admin/Sites/Details/[0-9a-f-]{36}$", added.Headers.Location!.OriginalString);
-        Assert.Contains("/enroll/", await c.GetStringAsync(added.Headers.Location!.OriginalString));
+        var added = await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/pos/enable", null));
+        Assert.Equal("online", added.GetProperty("type").GetString());
+        Assert.Contains("/enroll/", added.GetProperty("link").GetProperty("url").GetString());
 
         var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
         Assert.Equal(ClientKinds.Online, ClientKinds.Of(client));
         Assert.Single(client.Sites);
         Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(12), client.Subscription!.ExpiresAt);
-        Assert.Contains("Issue a key", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
     }
 
     [Fact]
     public async Task A_POS_and_Online_client_that_only_uses_the_menu_can_be_made_menu_only()
     {
         using var cloud = new CloudFactory();
-        var c = await PortalAsync(cloud);
+        var app = await ApiAsync(cloud);
 
-        // An older client, made POS + Online before menu-only existed: its "Main branch" never connected a till.
-        var created = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
-            ("Name", "Old Menu Cafe"), ("Type", "online"), ("Months", "6"));
-        var id = await cloud.WithControlDbAsync(db => db.Clients.Where(x => x.Name == "Old Menu Cafe").Select(x => x.Id).SingleAsync());
-        Assert.Contains("Make online menu only", await c.GetStringAsync($"/admin/Clients/Details/{id}"));
+        // An older client, made POS + Online before menu-only existed: its "Main branch" never connected a shop PC.
+        var created = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Old Menu Cafe", type = "online", until = "2027-05-05" }), HttpStatusCode.Created);
+        var id = created.GetProperty("client").GetProperty("id").GetInt32();
 
-        await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{id}", $"/admin/Clients/Details/{id}?handler=MenuOnly");
+        Assert.Equal("menu", (await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/pos/disable", null))).GetProperty("type").GetString());
         var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
         Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
         Assert.Empty(client.Sites);
-        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt);
-        var page = await c.GetStringAsync($"/admin/Clients/Details/{id}");
-        Assert.Contains("They bought the POS", page);
-        Assert.Contains("now online menu only", page);
+        Assert.Equal(new DateTime(2027, 5, 5, 20, 59, 59), client.Subscription!.ExpiresAt); // the end of 5 May in Beirut (UTC+3)
+        Assert.Contains(await app.EventsAsync(id), t => t.Contains("now online menu only"));
 
-        // A client whose branch has connected a real till is refused: that branch is removed first, on purpose.
+        // A client whose branch has connected a real shop PC is refused: that branch is removed first, on purpose.
         var seeded = await cloud.SeedSiteAsync(subscriptionMonths: 3, clientName: "Real Till Diner");
-        var app = await ApiAsync(cloud);
         var refused = await app.PostAsync($"{Api}/clients/{seeded.ClientId}/pos/disable", null);
         Assert.False(refused.IsSuccessStatusCode);
         Assert.Contains("pos_connected", await refused.Content.ReadAsStringAsync());
@@ -280,7 +250,7 @@ public class MenuOnlyClientTests
         var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
         Assert.Equal(ClientKinds.Menu, ClientKinds.Of(client));
         Assert.Empty(client.Sites);
-        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt);
+        Assert.Equal(cloud.Clock.GetUtcNow().UtcDateTime.AddMonths(6), client.Subscription!.ExpiresAt); // older apps still send months
         Assert.Equal("menu", (await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"))).GetProperty("type").GetString());
     }
 

@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type Licence } from '../api'
-import { getCurrency, licencePill } from '../format'
+import { addDays, getCurrency, isoToday, licencePill, span } from '../format'
 import { Item, Stagger, rowMotion } from '../fx'
 import { useFinanceOptions } from '../forms'
 import { AttentionList, Count, CopyButton, Icon, Loading, Pill, Problem, useAction, useConfirm } from '../ui'
 import { attentionTarget } from './Clients'
 import { motion } from 'motion/react'
+
+/** The usual length of each type, only to suggest the end day: any day can be picked. */
+const USUAL_DAYS: Record<string, number> = { full: 365, provisional: 45, trial: 14 }
 
 const SHOW = [['current', 'In force'], ['attention', 'Ending or ended'], ['unassigned', 'Not linked'], ['all', 'All, with replaced']] as const
 
@@ -31,7 +34,7 @@ export function Licences() {
   if (list.isPending || clients.isPending || signer.isPending) return <Loading />
   if (list.isError) return <Problem error={list.error} retry={() => list.refetch()} />
   const people = (clients.data ?? []).map((c) => ({ id: c.id, name: c.name }))
-  const licenceAttention = (overview.data?.attention ?? []).filter((a) => (a.portalPath ?? '').startsWith('/admin/Licenses'))
+  const licenceAttention = (overview.data?.attention ?? []).filter((a) => (a.portalPath ?? '').startsWith('/console/licences'))
 
   return (
     <Stagger>
@@ -137,15 +140,24 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
   const [params] = useSearchParams()
   const options = useFinanceOptions()
   const { run, busy } = useAction()
-  const [f, setF] = useState({ clientId: params.get('client') ?? '', customer: '', machineId: '', plan: '', kind: 'full', seats: '1', days: '', until: '', paid: '', method: 'Cash', note: '', passphrase: '' })
+  const [f, setF] = useState({ clientId: params.get('client') ?? '', customer: '', machineId: '', plan: '', kind: 'full', seats: '1', until: addDays(isoToday(), USUAL_DAYS.full), paid: '', method: 'Cash', note: '', passphrase: '' })
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }))
+  // The end day follows the type (its usual length) until it is picked by hand.
+  const [picked, setPicked] = useState(false)
+  const today = isoToday()
+  const setKind = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const kind = e.target.value
+    setF((x) => ({ ...x, kind, until: picked ? x.until : addDays(today, USUAL_DAYS[kind] ?? 365) }))
+  }
   // Renew: the same PC, client, plan, type and PCs as the key being renewed.
   const renew = params.get('renew')
   useEffect(() => {
     if (!renew) return
     api.licence(Number(renew)).then((l) => setF((x) => ({ ...x, clientId: l.clientId ? String(l.clientId) : '', customer: l.clientId ? '' : l.customer, machineId: l.machineId,
-      plan: l.plan.toLowerCase(), kind: l.kind.toLowerCase(), seats: String(l.seats) }))).catch(() => { })
+      plan: l.plan.toLowerCase(), kind: l.kind.toLowerCase(), seats: String(l.seats),
+      // A renewal carries on from the old end when it has not passed yet, so paying early loses nothing.
+      until: addDays(l.validUntil && l.validUntil > isoToday() ? l.validUntil : isoToday(), USUAL_DAYS[l.kind.toLowerCase()] ?? 365) }))).catch(() => { })
   }, [renew])
   useEffect(() => { const c = params.get('client'); if (c) setF((x) => ({ ...x, clientId: c })) }, [params])
   const basic = f.plan === 'basic'
@@ -157,7 +169,7 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
     const paid = parseFloat(f.paid.replace(/,/g, ''))
     const r = await run(() => api.issueLicence({
       clientId: f.clientId ? Number(f.clientId) : null, machineId: f.machineId.trim().toUpperCase(), customer: f.customer || null,
-      kind: f.kind, plan: f.plan, seats: basic ? 1 : Number(f.seats) || 1, days: f.days ? Number(f.days) : null, until: f.until || null,
+      kind: f.kind, plan: f.plan, seats: basic ? 1 : Number(f.seats) || 1, until: f.until,
       note: f.note || null, paymentAmount: isFinite(paid) && paid > 0 ? paid : null, paymentMethod: f.method || null, passphrase: f.passphrase,
     }), 'Key issued.')
     if (r) { onIssued({ licence: r.license, whatsAppUrl: r.whatsAppUrl }); setF((x) => ({ ...x, passphrase: '', paid: '', note: '' })) }
@@ -190,7 +202,7 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
       <div className="fields2">
         <div>
           <label htmlFor="i-kind">Type</label>
-          <select id="i-kind" value={f.kind} onChange={set('kind')}>
+          <select id="i-kind" value={f.kind} onChange={setKind}>
             <option value="full">Full: perpetual, the date ends the updates plan</option>
             <option value="provisional">Provisional: expires (instalment sale)</option>
             <option value="trial">Trial: expires (evaluation)</option>
@@ -201,9 +213,10 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
           <input id="i-seats" type="number" min={1} max={255} value={basic ? '1' : f.seats} readOnly={basic} onChange={set('seats')} />
         </div>
       </div>
-      <div className="fields2">
-        <div><label htmlFor="i-days">Days from today</label><input id="i-days" type="number" min={1} max={3650} value={f.days} onChange={set('days')} placeholder="Full 365 · Provisional 45 · Trial 14" /></div>
-        <div><label htmlFor="i-until">Or until <span className="opt">(wins over days)</span></label><input id="i-until" type="date" value={f.until} onChange={set('until')} /></div>
+      <label htmlFor="i-until">{f.kind === 'full' ? 'Updates until' : 'Ends on'} <span className="opt">({f.kind === 'full' ? 'the POS never stops; versions released after this day will not run on this key' : 'the last day it sells; then a grace week, then the POS stops'})</span></label>
+      <div className="row" style={{ flexWrap: 'nowrap' }}>
+        <input id="i-until" type="date" required value={f.until} min={today} max={addDays(today, 3650)} onChange={(e) => { setPicked(true); set('until')(e) }} style={{ width: 'auto' }} />
+        {f.until && <span className="muted">{f.until === today ? 'today' : span(today, f.until) + ' from today'}</span>}
       </div>
       <div className="fields2">
         <div><label htmlFor="i-paid">Paid now <span className="opt">({getCurrency()}, optional: recorded in Finance)</span></label><input id="i-paid" inputMode="decimal" value={f.paid} onChange={set('paid')} /></div>

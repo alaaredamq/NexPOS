@@ -1,4 +1,4 @@
-/// The Coduo cloud the admin app talks to: the same cloud as the portal at /admin.
+/// The Coduo cloud the admin app talks to: the same cloud as the console at /console.
 ///
 /// The live cloud is the default. To build against another one, pass it at build time (no code change):
 ///   test cloud:   flutter build apk --release --dart-define=CLOUD_URL=https://nexpos.tryasp.net

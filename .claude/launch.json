@@ -12,6 +12,13 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["-y", "http-server", "Cloud/wwwroot", "-p", "5181", "-c-1", "--silent"],
       "port": 5181
+    },
+    {
+      "name": "cloud",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "Cloud", "--no-launch-profile", "--urls", "http://localhost:5190", "--",
+        "--environment", "Development", "--Cloud:DataRoot=C:/Users/Alaar/AppData/Local/Temp/claude/s/885505951764/scratchpad/cloud-data"],
+      "port": 5190
     }
   ]
 }

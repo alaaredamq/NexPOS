@@ -7,23 +7,22 @@ namespace Cloud.Services;
 
 /// <summary>
 /// The public face of the cloud host: the Coduo POS landing page at "/", plus robots.txt and sitemap.xml.
-/// The provider portal lives under /admin. The page is wwwroot/home/index.html; its "__ORIGIN__" marks
+/// The provider works in the console at /console (a React app; see Program.cs). The page is wwwroot/home/index.html; its "__ORIGIN__" marks
 /// are swapped for the site's public address so canonical, Open Graph and structured-data links are absolute.
 /// </summary>
 public static class PublicSite
 {
     public const string LandingFile = "home/index.html";
-    public const string AdminPrefix = "admin";
-    public const string AdminHome = "/admin";
-    public const string AdminLogin = "/admin/Account/Login";
+    /// <summary>The provider console (cloud-console/, built into wwwroot/console).</summary>
+    public const string Console = "/console";
     private const string OriginMark = "__ORIGIN__";
 
-    /// <summary>Paths crawlers are asked to stay out of: the provider portal, the owner website and every API.</summary>
+    /// <summary>Paths crawlers are asked to stay out of: the provider console (and the old portal address), the owner website and every API.</summary>
     private static readonly string[] Private =
         ["/admin", "/console", "/Enroll", "/enroll", "/owner", "/api/", "/healthz"];
 
-    /// <summary>Portal folders that used to sit at the root; old bookmarks are sent to their /admin address.</summary>
-    private static readonly string[] OldPortalFolders = ["/Account", "/Clients", "/Sites"];
+    /// <summary>Where the old server-rendered portal lived: under /admin, and before that at the root.</summary>
+    private static readonly string[] OldPortalFolders = ["/admin", "/Account", "/Clients", "/Sites"];
 
     /// <summary>
     /// One address for the whole site (Cloud:PublicUrl): http:// and the www. twin are sent there for good, so search engines
@@ -70,18 +69,39 @@ public static class PublicSite
         return canonical is null || canonical.Host.Equals(new Uri(Sync.OnlineServer.Live).Host, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Sends a bookmark from before the move (/Clients/Details/3) to the same page under /admin. GET and HEAD only.</summary>
+    /// <summary>
+    /// The old server-rendered portal is gone: its bookmarks (under /admin, or older ones at the root) open the same place in the
+    /// console. GET and HEAD only; a form posted to the old portal gets a 404 rather than being replayed somewhere else.
+    /// </summary>
     public static IApplicationBuilder UseOldPortalRedirects(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
     {
         var path = ctx.Request.Path;
         if ((HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method))
             && OldPortalFolders.Any(f => path.StartsWithSegments(f, StringComparison.OrdinalIgnoreCase)))
         {
-            ctx.Response.Redirect(AdminHome + path + ctx.Request.QueryString);
+            ctx.Response.Redirect(ConsoleAddress(path, ctx.Request.QueryString));
             return;
         }
         await next();
     });
+
+    /// <summary>The console address for an old portal address: /admin/Clients/Details/7 is /console/clients/7.</summary>
+    public static string ConsoleAddress(PathString path, QueryString query)
+    {
+        var rest = path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase, out var after) ? after : path;
+        var parts = (rest.Value ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries);
+        static bool Is(string part, string name) => part.Equals(name, StringComparison.OrdinalIgnoreCase);
+        return parts switch
+        {
+            [var a, var b] when Is(a, "Account") && Is(b, "Login") => Console + "/login",
+            [var a, var b] when Is(a, "Clients") && Is(b, "Create") => Console + "/new",
+            [var a, var b, var id] when Is(a, "Clients") && Is(b, "Details") && int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _) => $"{Console}/clients/{id}",
+            [var a, var b, var id] when Is(a, "Sites") && Is(b, "Details") && Guid.TryParse(id, out _) => $"{Console}/sites/{id}",
+            [var a] when Is(a, "Licenses") => Console + "/licences" + query, // ?renew=, ?show= and ?client= mean the same there
+            [var a] when Is(a, "Finance") => Console + "/finance",
+            _ => Console,
+        };
+    }
 
     /// <summary>Runs before static files so the raw template (with its marks) is never served under its own name.</summary>
     public static IApplicationBuilder UseLandingTemplateGuard(this IApplicationBuilder app) => app.Use(async (ctx, next) =>
@@ -166,24 +186,6 @@ public static class PublicSite
         }).AllowAnonymous();
 
         return app;
-    }
-
-    /// <summary>Puts every Razor page under /admin (Index becomes /admin), except /Enroll: till enrolment links already sent to shops must keep working.</summary>
-    public sealed class AdminPrefixConvention : Microsoft.AspNetCore.Mvc.ApplicationModels.IPageRouteModelConvention
-    {
-        public void Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.PageRouteModel model)
-        {
-            if (model.ViewEnginePath.Equals("/Enroll", StringComparison.OrdinalIgnoreCase)
-                || model.ViewEnginePath.StartsWith("/Public/", StringComparison.OrdinalIgnoreCase))
-                return;
-            foreach (var selector in model.Selectors)
-            {
-                var route = selector.AttributeRouteModel;
-                if (route?.Template is null)
-                    continue;
-                route.Template = string.IsNullOrEmpty(route.Template) ? AdminPrefix : $"{AdminPrefix}/{route.Template}";
-            }
-        }
     }
 
     /// <summary>Cloud:PublicUrl when set (production), otherwise the address the request came in on.</summary>

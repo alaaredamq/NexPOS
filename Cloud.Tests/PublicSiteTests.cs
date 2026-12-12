@@ -28,23 +28,36 @@ public class PublicSiteTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task The_root_is_the_landing_page_even_for_a_signed_in_admin_and_the_portal_is_at_admin()
+    public async Task The_root_is_the_landing_page_and_the_provider_console_is_at_console()
     {
         var c = Browser();
-        var login = await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login", ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        Assert.Equal("/admin", login.Headers.Location?.OriginalString);
-
         Assert.Contains("Sell in dollars.", await c.GetStringAsync("/"));
-        var portal = await c.GetStringAsync("/admin");
-        Assert.DoesNotContain("Sell in dollars.", portal);
-        Assert.Contains("Coduo POS Cloud", portal);
+
+        var console = await c.GetAsync("/console");
+        Assert.Equal(HttpStatusCode.OK, console.StatusCode);
+        var html = await console.Content.ReadAsStringAsync();
+        Assert.Contains("<title>Coduo Cloud</title>", html);
+        Assert.DoesNotContain("Sell in dollars.", html);
+        // Any console address opens the app, which then shows its own page.
+        Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/console/clients/7")).StatusCode);
     }
 
     [Theory]
-    [InlineData("/Account/Login", "/admin/Account/Login")]
-    [InlineData("/Clients/Details/7", "/admin/Clients/Details/7")]
-    [InlineData("/Sites/Details/3f2504e0-4f89-11d3-9a0c-0305e82c3301?x=1", "/admin/Sites/Details/3f2504e0-4f89-11d3-9a0c-0305e82c3301?x=1")]
-    public async Task Old_portal_bookmarks_move_to_admin(string oldUrl, string newUrl)
+    [InlineData("/admin", "/console")]
+    [InlineData("/admin/", "/console")]
+    [InlineData("/admin/Account/Login?ReturnUrl=%2Fadmin", "/console/login")]
+    [InlineData("/admin/Clients/Create", "/console/new")]
+    [InlineData("/admin/Clients/Details/7", "/console/clients/7")]
+    [InlineData("/admin/clients/details/7#payments", "/console/clients/7")]
+    [InlineData("/admin/Sites/Details/3f2504e0-4f89-11d3-9a0c-0305e82c3301", "/console/sites/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
+    [InlineData("/admin/Licenses?renew=5", "/console/licences?renew=5")]
+    [InlineData("/admin/Finance?m=2026-11", "/console/finance")]
+    [InlineData("/admin/Something/Else", "/console")]
+    // From before the portal moved under /admin.
+    [InlineData("/Account/Login", "/console/login")]
+    [InlineData("/Clients/Details/7", "/console/clients/7")]
+    [InlineData("/Sites/Details/3f2504e0-4f89-11d3-9a0c-0305e82c3301?x=1", "/console/sites/3f2504e0-4f89-11d3-9a0c-0305e82c3301")]
+    public async Task Old_portal_addresses_open_the_same_place_in_the_console(string oldUrl, string newUrl)
     {
         var response = await Browser().GetAsync(oldUrl);
 
@@ -53,6 +66,14 @@ public class PublicSiteTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
+    public async Task The_old_portal_takes_no_posts()
+    {
+        // Nothing answers there now: an address no endpoint claims gets the sign-in policy's JSON 401, never a page or a redirect.
+        var response = await Browser().PostAsync("/admin/Account/Login", new FormUrlEncodedContent([new("Username", "admin"), new("Password", "x")]));
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Null(response.Headers.Location);
+    }
+
     public async Task Till_enrolment_links_stay_at_the_root()
     {
         var response = await Browser().GetAsync("/Enroll");
@@ -128,7 +149,7 @@ public class PublicSiteTests : IClassFixture<CloudFactory>
     {
         var c = At("https://coduos.com");
 
-        var post = await c.PostAsync("http://coduos.com/admin/Account/Login", new FormUrlEncodedContent([]));
+        var post = await c.PostAsync("http://coduos.com/api/admin/v1/auth/login", new FormUrlEncodedContent([]));
         Assert.Equal(HttpStatusCode.PermanentRedirect, post.StatusCode);
 
         var home = await c.GetAsync("https://coduos.com/");

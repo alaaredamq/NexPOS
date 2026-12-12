@@ -211,24 +211,45 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The Online subscription: state, end, add months, suspend; and whether their online menu answers.
+/// The Online subscription: state, end, its end date picked on a calendar, suspend; and whether their online menu answers.
 class _OnlineCard extends StatelessWidget {
   const _OnlineCard(this.c, {required this.onChanged});
   final ClientDetail c;
   final Future<void> Function() onChanged;
 
-  Future<void> _extend(BuildContext context, int months) async {
+  /// Any day they paid up to: later renews, earlier corrects a mistake (asked as "Shorten"). The question says how long that is.
+  Future<void> _setEndDate(BuildContext context) async {
     final api = context.read<Session>().api;
+    final today = dayOf(DateTime.now());
+    final ends = c.subscription?.expiresAt;
+    final current = ends != null && !dayOf(ends).isBefore(today) ? dayOf(ends) : null;
+    final picked = await showDatePicker(
+      context: context,
+      helpText: 'LAST DAY OF ONLINE',
+      initialDate: current ?? today,
+      firstDate: today,
+      lastDate: addMonths(today, 60),
+    );
+    if (picked == null || !context.mounted) return;
+    final day = dayOf(picked);
+    if (current != null && day == current) return;
+    final shorter = current != null && day.isBefore(current);
+    final fromToday = day == today ? 'Ends today' : '${span(today, day)} from today';
+    final against = current == null ? '' : ' (${span(day, current)} ${shorter ? 'shorter' : 'more'} than now)';
     if (!await confirm(context,
-        title: 'Add $months month${months == 1 ? '' : 's'}?',
-        message: 'Renewing early keeps the time left; renewing late starts today. Got paid? Record the payment too.',
-        yes: 'Add $months')) {
+        title: shorter ? 'Shorten Online to ${formatDay(day)}?' : 'Online ends ${formatDay(day)}?',
+        message: '$fromToday$against. Online runs to the end of that day, then a grace week.'
+            '${shorter ? ' Use this to correct a mistake; to stop Online now, suspend it.' : ' Got paid? Record the payment too.'}',
+        yes: shorter ? 'Shorten' : 'Save',
+        danger: shorter)) {
       return;
     }
     if (!context.mounted) return;
     Subscription? sub;
-    if (await act(context, () async => sub = await api.extend(c.id, months))) {
-      if (context.mounted) toast(context, 'Added $months month${months == 1 ? '' : 's'}. Online now ends ${formatDay(sub?.expiresAt)}');
+    if (await act(context, () async => sub = await api.setEndDate(c.id, day))) {
+      if (context.mounted) {
+        toast(context, 'Online now ends ${formatDay(day)}${sub?.suspended == true ? '. Still suspended: resume it to switch it on' : ''}');
+      }
       await onChanged();
     }
   }
@@ -258,7 +279,7 @@ class _OnlineCard extends StatelessWidget {
       trailing: Pill(label, tone: tone, dot: true),
       children: [
         if (sub == null)
-          MutedText(c.type == ClientType.menu ? 'No months yet: their online menu is offline. Add the months they paid for.' : 'No months yet: their shop cannot send data and their online menu is offline.')
+          MutedText(c.type == ClientType.menu ? 'No Online time yet: their online menu is offline. Set the last day they paid for.' : 'No Online time yet: their shop cannot send data and their online menu is offline.')
         else ...[
           Text.rich(TextSpan(children: [
             const TextSpan(text: 'Ends ', style: TextStyle(fontSize: 22)),
@@ -282,20 +303,13 @@ class _OnlineCard extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 10),
-        Text('Add time', style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.ink2, fontSize: 13)),
-        const SizedBox(height: 6),
-        Row(children: [
-          for (final m in const [1, 3, 6, 12]) ...[
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                onPressed: () => _extend(context, m),
-                child: Text('+$m mo', maxLines: 1),
-              ),
-            ),
-            if (m != 12) const SizedBox(width: 8),
-          ],
-        ]),
+        OutlinedButton.icon(
+          onPressed: () => _setEndDate(context),
+          icon: const Icon(Icons.event, size: 18),
+          label: Text(sub == null ? 'Set the end date' : 'Change the end date'),
+        ),
+        const SizedBox(height: 4),
+        const MutedText('The last day they paid for, any day. Online runs to the end of it, then a grace week.', size: 13),
         if (sub != null) ...[
           const SizedBox(height: 10),
           Align(

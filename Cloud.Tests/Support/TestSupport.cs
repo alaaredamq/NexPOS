@@ -1,4 +1,6 @@
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Cloud.Data;
@@ -290,19 +292,48 @@ public sealed class FlakyTransport(ISyncTransport inner, bool failAfterDelivery)
     }
 }
 
-public static class HtmlForms
+/// <summary>The provider console's API (/api/admin/v1), signed in as the seeded admin: what the console at /console does.</summary>
+public static class ConsoleApi
 {
-    private static readonly Regex Token = new("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.Compiled);
+    public const string Api = "/api/admin/v1";
 
-    /// <summary>GETs a page that holds a form to harvest its antiforgery token, then posts the fields to <paramref name="postUrl"/>.</summary>
-    public static async Task<HttpResponseMessage> PostAsync(
-        HttpClient client, string pageUrl, string postUrl, params (string Key, string Value)[] fields)
+    public static async Task<HttpClient> SignedInAsync(CloudFactory cloud, string device = "Test console")
     {
-        var html = await client.GetStringAsync(pageUrl);
-        var match = Token.Match(html);
-        if (!match.Success) throw new InvalidOperationException($"No antiforgery token on {pageUrl}");
-        var form = fields.Select(f => new KeyValuePair<string, string>(f.Key, f.Value))
-            .Append(new KeyValuePair<string, string>("__RequestVerificationToken", match.Groups[1].Value));
-        return await client.PostAsync(postUrl, new FormUrlEncodedContent(form));
+        var c = cloud.CreateClient(new() { AllowAutoRedirect = false });
+        var login = await c.PostAsJsonAsync($"{Api}/auth/login",
+            new { username = CloudFactory.AdminUser, password = CloudFactory.AdminPassword, deviceName = device });
+        Assert.Equal(System.Net.HttpStatusCode.OK, login.StatusCode);
+        var token = (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString()!;
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return c;
     }
+
+    /// <summary>The body as JSON, after checking the status (200 unless said otherwise).</summary>
+    public static async Task<JsonElement> JsonAsync(HttpResponseMessage r, System.Net.HttpStatusCode expected = System.Net.HttpStatusCode.OK)
+    {
+        var body = await r.Content.ReadAsStringAsync();
+        Assert.True(r.StatusCode == expected, $"Expected {expected}, got {r.StatusCode}: {body}");
+        return body.Length == 0 ? default : JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    public static async Task<JsonElement> GetJsonAsync(this HttpClient c, string url) => await JsonAsync(await c.GetAsync(url));
+
+    /// <summary>A refused request: its 400 code and message.</summary>
+    public static async Task<(string Code, string Message)> RefusedAsync(HttpResponseMessage r)
+    {
+        var json = await JsonAsync(r, System.Net.HttpStatusCode.BadRequest);
+        return (json.GetProperty("code").GetString()!, json.GetProperty("message").GetString()!);
+    }
+
+    /// <summary>The client's history texts, newest first.</summary>
+    public static async Task<List<string>> EventsAsync(this HttpClient c, int clientId)
+        => (await c.GetJsonAsync($"{Api}/clients/{clientId}/events")).EnumerateArray().Select(e => e.GetProperty("text").GetString()!).ToList();
+
+    /// <summary>The overview's attention items: title, reason and where they point.</summary>
+    public static async Task<List<(string Title, string Reason, string? Path, int? ClientId)>> AttentionAsync(this HttpClient c)
+        => (await c.GetJsonAsync($"{Api}/overview")).GetProperty("attention").EnumerateArray()
+            .Select(a => (a.GetProperty("title").GetString()!, a.GetProperty("reason").GetString()!,
+                a.TryGetProperty("portalPath", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null,
+                a.TryGetProperty("clientId", out var id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : (int?)null))
+            .ToList();
 }

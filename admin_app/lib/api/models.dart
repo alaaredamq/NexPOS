@@ -115,7 +115,8 @@ class Attention {
   final String? portalPath;
 
   /// A licence item links to the Licences page, not to a client page.
-  bool get isLicence => portalPath?.startsWith('/admin/Licenses') ?? false;
+  /// The cloud names the console page it is about; a cloud from before the console named its old portal page.
+  bool get isLicence => (portalPath?.startsWith('/console/licences') ?? false) || (portalPath?.startsWith('/admin/Licenses') ?? false);
 }
 
 class Overview {

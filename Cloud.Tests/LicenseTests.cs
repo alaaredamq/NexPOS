@@ -32,14 +32,6 @@ public class LicenseTests
         return c;
     }
 
-    private static async Task<HttpClient> PortalAsync(CloudFactory cloud)
-    {
-        var c = cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        await HtmlForms.PostAsync(c, "/admin/Account/Login", "/admin/Account/Login",
-            ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        return c;
-    }
-
     private static async Task<JsonElement> JsonAsync(HttpResponseMessage r, HttpStatusCode expected)
     {
         var body = await r.Content.ReadAsStringAsync();
@@ -239,8 +231,7 @@ public class LicenseTests
         Assert.Equal(1, await cloud.WithControlDbAsync(db => db.Licenses.CountAsync()));
 
         // Removing the branch keeps the record, unlinked from the branch.
-        var c = await PortalAsync(cloud);
-        await HtmlForms.PostAsync(c, $"/admin/Sites/Details/{seeded.SiteId}", $"/admin/Sites/Details/{seeded.SiteId}?handler=Remove");
+        Assert.Equal(HttpStatusCode.NoContent, (await app.DeleteAsync($"{Api}/sites/{seeded.SiteId}")).StatusCode);
         var kept = await cloud.WithControlDbAsync(db => db.Licenses.AsNoTracking().SingleAsync());
         Assert.Null(kept.SiteId);
         Assert.Equal(seeded.ClientId, kept.ClientId);
@@ -250,64 +241,32 @@ public class LicenseTests
     public async Task A_POS_only_client_has_no_branch_and_is_not_asked_to_connect()
     {
         using var cloud = new CloudFactory();
-        var c = await PortalAsync(cloud);
-        var created = await HtmlForms.PostAsync(c, "/admin/Clients/Create", "/admin/Clients/Create",
-            ("Name", "Offline Grocer"), ("Type", "pos"), ("Months", "3"));
-        Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
-        var url = created.Headers.Location!.OriginalString;
-        Assert.Matches(@"^/admin/Clients/Details/\d+#licences$", url);
-        var id = int.Parse(url["/admin/Clients/Details/".Length..url.IndexOf('#')]);
+        var app = await ApiAsync(cloud);
+        // An end date sent with a POS-only client is ignored: POS only buys no Online time.
+        var created = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Offline Grocer", type = "pos", until = "2027-02-05" }), HttpStatusCode.Created);
+        var id = created.GetProperty("client").GetProperty("id").GetInt32();
+        Assert.Equal("pos", created.GetProperty("client").GetProperty("type").GetString());
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("siteId").ValueKind);
+        Assert.Equal(JsonValueKind.Null, created.GetProperty("link").ValueKind);
 
         var client = await cloud.WithControlDbAsync(db => db.Clients.Include(x => x.Sites).Include(x => x.Subscription).AsNoTracking().SingleAsync(x => x.Id == id));
         Assert.False(client.HasOnline);
         Assert.Empty(client.Sites);
-        Assert.Null(client.Subscription); // POS only buys no Online months
+        Assert.Null(client.Subscription);
 
-        var page = await c.GetStringAsync($"/admin/Clients/Details/{id}");
-        Assert.Contains("POS only", page);
-        Assert.Contains("Issue a key", page);
-        var list = await c.GetStringAsync("/admin");
-        Assert.DoesNotContain("No branch added yet", list);
-        Assert.Contains("POS only", list);
+        // Nothing nags about a branch to connect.
+        var row = (await JsonAsync(await app.GetAsync($"{Api}/clients"), HttpStatusCode.OK)).EnumerateArray().Single(r => r.GetProperty("id").GetInt32() == id);
+        Assert.Equal("pos", row.GetProperty("type").GetString());
+        Assert.DoesNotContain((await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"), HttpStatusCode.OK)).GetProperty("attention").EnumerateArray(),
+            a => a.GetProperty("reason").GetString()!.Contains("branch", StringComparison.OrdinalIgnoreCase));
 
         // Later they buy Online: a branch and its link appear, ready to send.
-        var on = await HtmlForms.PostAsync(c, $"/admin/Clients/Details/{id}", $"/admin/Clients/Details/{id}?handler=Online&on=true");
-        Assert.Matches(@"^/admin/Sites/Details/[0-9a-f-]{36}$", on.Headers.Location!.OriginalString);
-        Assert.Contains("/enroll/", await c.GetStringAsync(on.Headers.Location!.OriginalString));
+        var on = await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/online/enable", null), HttpStatusCode.OK);
+        Assert.Contains("/enroll/", on.GetProperty("link").GetProperty("url").GetString());
 
-        // The API makes one too.
-        var app = await ApiAsync(cloud);
+        // The older "online: false" still means POS only.
         var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Api Offline", online = false }), HttpStatusCode.Created);
         Assert.Equal("pos", made.GetProperty("client").GetProperty("type").GetString());
         Assert.Equal(JsonValueKind.Null, made.GetProperty("link").ValueKind);
-    }
-
-    [Fact]
-    public async Task The_portal_issues_a_key_and_shows_it_ready_to_send()
-    {
-        using var cloud = new CloudFactory();
-        var seeded = await cloud.SeedSiteAsync(clientName: "Portal Key Shop");
-        var c = await PortalAsync(cloud);
-
-        var bad = await HtmlForms.PostAsync(c, "/admin/Licenses", "/admin/Licenses?handler=Issue",
-            ("Issue.ClientId", seeded.ClientId.ToString()), ("Issue.MachineId", Machine), ("Issue.Plan", "pro"), ("Issue.Kind", "full"),
-            ("Issue.Seats", "1"), ("passphrase", "wrong"));
-        Assert.Equal(HttpStatusCode.OK, bad.StatusCode);
-        Assert.Contains("Wrong passphrase", await bad.Content.ReadAsStringAsync());
-
-        var ok = await HtmlForms.PostAsync(c, "/admin/Licenses", "/admin/Licenses?handler=Issue",
-            ("Issue.ClientId", seeded.ClientId.ToString()), ("Issue.MachineId", Machine), ("Issue.Plan", "basic"), ("Issue.Kind", "trial"),
-            ("Issue.Seats", "1"), ("passphrase", CloudFactory.SigningPassphrase));
-        Assert.Equal(HttpStatusCode.Redirect, ok.StatusCode);
-        var page = await c.GetStringAsync("/admin/Licenses");
-        Assert.Contains("Key issued: send it to the shop", page);
-        Assert.Matches(@"NXL1-[A-Z2-7-]+", page);
-        Assert.Contains("https://wa.me/?text=", page);
-
-        // Shown once as "new"; it stays in the list with a Copy button.
-        var again = await c.GetStringAsync("/admin/Licenses");
-        Assert.DoesNotContain("Key issued: send it to the shop", again);
-        Assert.Contains("Copy key", again);
-        Assert.Contains("Copy key", await c.GetStringAsync($"/admin/Clients/Details/{seeded.ClientId}"));
     }
 }

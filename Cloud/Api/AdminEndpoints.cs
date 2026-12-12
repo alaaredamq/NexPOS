@@ -9,10 +9,10 @@ using Sync;
 namespace Cloud.Api;
 
 /// <summary>
-/// The admin app's API: everything the provider's portal (/admin) can do, as JSON, for a phone or desktop app.
-/// Sign in with POST /api/admin/v1/auth/login, then send <c>Authorization: Bearer nxa_...</c> on every call. The portal's cookie is
-/// never accepted here, so a web page cannot make a signed-in browser call it. The rules live in <see cref="AdminOperations"/>,
-/// <see cref="FinanceBook"/> and the dashboard builders, which the portal pages use too. Errors are <c>{ code, message }</c>.
+/// The admin API: everything the provider does, as JSON, for the console (/console) and the phone app.
+/// Sign in with POST /api/admin/v1/auth/login, then send <c>Authorization: Bearer nxa_...</c> on every call. There is no sign-in
+/// cookie, so a web page cannot make a signed-in browser call it. The rules live in <see cref="AdminOperations"/>,
+/// <see cref="FinanceBook"/> and the dashboard builders. Errors are <c>{ code, message }</c>.
 /// Times ending in "Utc" are UTC; "dates" (yyyy-MM-dd) are days in the provider's own calendar. See docs/admin-api.md.
 /// </summary>
 public static partial class AdminEndpoints
@@ -45,6 +45,7 @@ public static partial class AdminEndpoints
         g.MapPost("/clients/{id:int}/pos/disable", MenuOnly);
         g.MapGet("/clients/{id:int}/events", Events);
 
+        g.MapPut("/clients/{id:int}/subscription", SetEndDate);
         g.MapPost("/clients/{id:int}/subscription/extend", Extend);
         g.MapPost("/clients/{id:int}/subscription/suspend", (int id, AdminOperations ops, PortalFormat fmt) => Suspend(id, true, ops, fmt));
         g.MapPost("/clients/{id:int}/subscription/resume", (int id, AdminOperations ops, PortalFormat fmt) => Suspend(id, false, ops, fmt));
@@ -177,7 +178,7 @@ public static partial class AdminEndpoints
 
     private static int? ClientIdIn(string href)
     {
-        const string marker = "/admin/Clients/Details/";
+        const string marker = "/console/clients/";
         if (!href.StartsWith(marker, StringComparison.Ordinal)) return null;
         var rest = href[marker.Length..];
         var end = rest.IndexOfAny(['#', '?']);
@@ -226,16 +227,17 @@ public static partial class AdminEndpoints
 
     /// <summary>
     /// <c>type</c> is what they bought: <c>online</c> (POS + Online, the default), <c>pos</c> (POS only: no branch, no link) or <c>menu</c>
-    /// (online menu only: Online months, at least 1, and no branch). The older <c>online</c> false still means <c>pos</c>. Both are ignored
-    /// on edit (use /online/enable|disable and /pos/enable).
+    /// (online menu only: Online time required, and no branch). The older <c>online</c> false still means <c>pos</c>. <c>until</c>
+    /// (yyyy-MM-dd) is the last day of Online; older apps send <c>months</c> from today instead. All are ignored on edit (use
+    /// PUT /subscription, /online/enable|disable and /pos/enable).
     /// </summary>
-    public sealed record ClientRequest(string? Name, string? Phone, string? Email, string? Notes, int? Months, bool? Online, string? Type = null);
+    public sealed record ClientRequest(string? Name, string? Phone, string? Email, string? Notes, int? Months, bool? Online, string? Type = null, DateOnly? Until = null);
 
     private static Task<IResult> CreateClient(ClientRequest body, HttpContext http, AdminOperations ops, ControlDbContext db, MirrorStore mirrors, PortalFormat fmt)
         => Try(async () =>
         {
             var created = await ops.CreateClientAsync(body.Name, body.Phone, body.Email, body.Notes, body.Months ?? 0, ops.BaseUrl(http.Request),
-                body.Type?.Trim().ToLowerInvariant() ?? (body.Online == false ? ClientKinds.Pos : ClientKinds.Online));
+                body.Type?.Trim().ToLowerInvariant() ?? (body.Online == false ? ClientKinds.Pos : ClientKinds.Online), body.Until);
             var detail = await ClientDetailAsync(created.Client.Id, db, fmt);
             return Json(new
             {
@@ -354,7 +356,16 @@ public static partial class AdminEndpoints
 
     // ---- the Online subscription ----
 
+    /// <summary>The older way: months added on top. Kept for phone app builds from before end dates.</summary>
     public sealed record ExtendRequest(int Months);
+
+    /// <summary><c>until</c> (yyyy-MM-dd) is the last day of Online, set exactly: later to renew, earlier to correct a mistake.</summary>
+    public sealed record EndDateRequest(DateOnly? Until);
+
+    private static Task<IResult> SetEndDate(int id, EndDateRequest body, AdminOperations ops, PortalFormat fmt)
+        => Try(async () => body.Until is not { } until
+            ? Refused("date_required", "Pick the day their Online ends.")
+            : await ops.SetEndDateAsync(id, until) is { } s ? Json(Subscription(s, fmt.Now)) : NotFound("That client"));
 
     private static object Subscription(Subscription s, DateTime now) => new
     {

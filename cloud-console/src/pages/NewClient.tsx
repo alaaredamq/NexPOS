@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, type ClientType } from '../api'
+import { addMonths, isoToday, span } from '../format'
 import { Item, Stagger } from '../fx'
 import { Icon, useAction } from '../ui'
 
@@ -9,25 +10,24 @@ const TYPES: [ClientType, string, string][] = [
   ['online', 'POS + Online', 'a licence, plus cloud copy, phone app and online menu'],
   ['menu', 'Online menu only', 'no POS, no licence: just their menu'],
 ]
-const MONTHS: [number, string][] = [[0, 'None yet'], [1, 'month'], [3, 'months'], [6, 'months'], [12, 'months']]
-
 export function NewClient() {
   const navigate = useNavigate()
   const { run, busy } = useAction()
   const [f, setF] = useState({ name: '', phone: '', email: '', notes: '' })
   const [type, setType] = useState<ClientType>('online')
-  const [months, setMonths] = useState(1)
-  const [picked, setPicked] = useState(false)
+  // The last day of Online they paid for; empty is "none yet" (not allowed for the menu, which is offline without paid time).
+  const [until, setUntil] = useState('')
+  const today = isoToday()
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value })
   const pickType = (t: ClientType) => {
     setType(t)
-    // The menu is sold by the year and always needs months: 12 unless months were picked by hand.
-    if (t === 'menu' && (!picked || months === 0)) setMonths(12)
+    // The menu is usually sold by the year: suggest a year from today when no day was picked yet. Any day can be picked instead.
+    if (t === 'menu' && !until) setUntil(addMonths(today, 12))
   }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const r = await run(() => api.createClient({ name: f.name.trim(), phone: f.phone || undefined, email: f.email || undefined, notes: f.notes || undefined, type, months: type === 'pos' ? 0 : months }),
+    const r = await run(() => api.createClient({ name: f.name.trim(), phone: f.phone || undefined, email: f.email || undefined, notes: f.notes || undefined, type, until: type === 'pos' ? null : until || null }),
       (r) => `${r.client.name} added.`)
     if (!r) return
     if (r.siteId) navigate('/sites/' + r.siteId, { state: { link: r.link ? { url: r.link.url, expiresAtUtc: r.link.expiresAtUtc } : null } })
@@ -63,15 +63,15 @@ export function NewClient() {
         </fieldset>
 
         {type !== 'pos' && (
-          <fieldset className="bare" style={{ marginTop: 14 }}>
-            <legend>Months of Online, from today</legend>
-            <div className="plans">
-              {MONTHS.filter(([m]) => !(type === 'menu' && m === 0)).map(([m, text]) => (
-                <label key={m}><input type="radio" name="months" checked={months === m} onChange={() => { setMonths(m); setPicked(true) }} /><span>{m}<small>{text}</small></span></label>
-              ))}
+          <div style={{ marginTop: 14 }}>
+            <label htmlFor="until">Online ends on {type !== 'menu' && <span className="opt">(the last day they paid for; empty: none yet)</span>}</label>
+            <div className="row" style={{ flexWrap: 'nowrap' }}>
+              <input id="until" type="date" value={until} min={today} max={addMonths(today, 60)} required={type === 'menu'} onChange={(e) => setUntil(e.target.value)} style={{ width: 'auto' }} />
+              {until && <span className="muted">{until === today ? 'ends today' : span(today, until)}</span>}
+              {until && type !== 'menu' && <button type="button" className="btn ghost sm" onClick={() => setUntil('')}>None yet</button>}
             </div>
-            <p className="help">What they paid for: one Online subscription covers the cloud copy, the phone app and the online menu. When the months run out (plus a grace week) all of it stops, the menu included, until you add more. You can add months any time. With none, nothing works yet.</p>
-          </fieldset>
+            <p className="help">One Online subscription covers the cloud copy, the phone app and the online menu. It runs to the end of that day, then a grace week; after that all of it stops, the menu included, until you set a later day on their page. {type === 'menu' ? 'The menu needs a day: without paid time it is offline.' : 'Empty means nothing works yet.'}</p>
+          </div>
         )}
         <p style={{ margin: '22px 0 0' }}><button type="submit" className="btn" style={{ minHeight: 44, padding: '0 22px' }} disabled={busy}>Create client</button></p>
       </Item>

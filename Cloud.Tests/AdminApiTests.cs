@@ -52,13 +52,6 @@ public class AdminApiTests
         forged.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "nxa_not-a-real-token");
         Assert.Equal(HttpStatusCode.Unauthorized, (await forged.GetAsync($"{Api}/me")).StatusCode);
 
-        // The portal's cookie is never enough: a web page cannot make a signed-in browser call the API.
-        var browser = cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        await HtmlForms.PostAsync(browser, "/admin/Account/Login", "/admin/Account/Login",
-            ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
-        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/admin")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync($"{Api}/clients")).StatusCode);
-
         var app = await SignedInAsync(cloud, "Alaa's phone");
         var me = await JsonAsync(await app.GetAsync($"{Api}/me"));
         Assert.Equal(CloudFactory.AdminUser, me.GetProperty("username").GetString());
@@ -137,6 +130,20 @@ public class AdminApiTests
         Assert.True((await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/subscription/suspend", null))).GetProperty("suspended").GetBoolean());
         Assert.False((await JsonAsync(await app.PostAsync($"{Api}/clients/{id}/subscription/resume", null))).GetProperty("suspended").GetBoolean());
 
+        // The end date is any day picked: Online runs to the last second of that day in Beirut (UTC+2 in March), then the grace week.
+        var set = await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{id}/subscription", new { until = "2027-03-15" }));
+        Assert.Equal(new DateTime(2027, 3, 15, 21, 59, 59), set.GetProperty("expiresAtUtc").GetDateTime());
+        var detail = await JsonAsync(await app.GetAsync($"{Api}/clients/{id}"));
+        Assert.Equal(new DateTime(2027, 3, 22, 21, 59, 59), detail.GetProperty("subscription").GetProperty("graceEndsAtUtc").GetDateTime());
+        // Shorter corrects a mistake; a day already gone, a mistyped year or no day is refused with a code.
+        Assert.Equal(new DateTime(2026, 12, 1, 21, 59, 59), (await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{id}/subscription", new { until = "2026-12-01" }))).GetProperty("expiresAtUtc").GetDateTime());
+        foreach (var (body, code) in new (object, string)[] { (new { until = "2026-11-04" }, "date_past"), (new { until = "2032-01-01" }, "date_too_far"), (new { }, "date_required") })
+            Assert.Equal(code, (await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{id}/subscription", body), HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+        // Setting a day leaves a suspension alone: resuming is its own decision.
+        await app.PostAsync($"{Api}/clients/{id}/subscription/suspend", null);
+        Assert.True((await JsonAsync(await app.PutAsJsonAsync($"{Api}/clients/{id}/subscription", new { until = "2027-11-05" }))).GetProperty("suspended").GetBoolean());
+        await app.PostAsync($"{Api}/clients/{id}/subscription/resume", null);
+
         // The shop connects with the link; the branch then shows connected, and can be disconnected.
         var enrolled = await cloud.CreateClient().PostAsJsonAsync("/api/enroll",
             new EnrollRequest(link[(link.LastIndexOf('/') + 1)..], "ABCDE-12345-ABCDE-12345", "SHOP-PC"), SyncWire.Json);
@@ -165,6 +172,8 @@ public class AdminApiTests
         var events = await JsonAsync(await app.GetAsync($"{Api}/clients/{id}/events"));
         var texts = events.EnumerateArray().Select(e => e.GetProperty("text").GetString()).ToList();
         Assert.Contains(texts, t => t!.StartsWith("Online extended by 12 month(s)"));
+        Assert.Contains(texts, t => t == "Online end date changed from 2028-02-05 to 2027-03-15.");
+        Assert.Contains(texts, t => t == "Online end date changed from 2026-12-01 to 2027-11-05.");
         Assert.Contains(texts, t => t == "Branch 'Uptown' removed.");
 
         // Deactivate, reactivate, remove.

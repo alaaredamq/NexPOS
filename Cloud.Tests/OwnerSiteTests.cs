@@ -25,11 +25,9 @@ public class OwnerSiteTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task Provider_portal_still_needs_its_own_sign_in()
+    public async Task The_provider_console_still_needs_its_own_sign_in()
     {
         var http = _cloud.CreateClient(new() { AllowAutoRedirect = false });
-        var portal = await http.GetAsync("/admin/Clients/Create");
-        Assert.Equal(HttpStatusCode.Redirect, portal.StatusCode);
-        Assert.Contains("/admin/Account/Login", portal.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync($"{ConsoleApi.Api}/clients")).StatusCode);
     }
 }

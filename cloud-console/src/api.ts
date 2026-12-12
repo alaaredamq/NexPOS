@@ -199,7 +199,7 @@ export const api = {
 
   overview: () => get<Overview>('/overview'),
   clients: () => get<ClientRow[]>('/clients'),
-  createClient: (b: { name: string; phone?: string; email?: string; notes?: string; type: ClientType; months: number }) => post<NewClientResult>('/clients', b),
+  createClient: (b: { name: string; phone?: string; email?: string; notes?: string; type: ClientType; until?: string | null }) => post<NewClientResult>('/clients', b),
   client: (id: number) => get<ClientDetail>(`/clients/${id}`),
   updateClient: (id: number, b: { name: string; phone?: string | null; email?: string | null; notes?: string | null }) => put<ClientDetail>(`/clients/${id}`, b),
   setActive: (id: number, on: boolean) => post(`/clients/${id}/${on ? 'activate' : 'deactivate'}`),
@@ -208,7 +208,8 @@ export const api = {
   addPos: (id: number) => post<{ link?: LinkResult | null }>(`/clients/${id}/pos/enable`),
   makeMenuOnly: (id: number) => post(`/clients/${id}/pos/disable`),
   events: (id: number) => get<ClientEvent[]>(`/clients/${id}/events`, { take: 30 }),
-  extend: (id: number, months: number) => post<Subscription>(`/clients/${id}/subscription/extend`, { months }),
+  /** Sets the last day of Online (yyyy-MM-dd) exactly: later to renew, earlier to correct. */
+  setEndDate: (id: number, until: string) => put<Subscription>(`/clients/${id}/subscription`, { until }),
   suspend: (id: number, on: boolean) => post<Subscription>(`/clients/${id}/subscription/${on ? 'suspend' : 'resume'}`),
 
   addSite: (clientId: number, name: string, machineId?: string) => post<SiteDetail>(`/clients/${clientId}/sites`, { name, machineId: machineId || null }),

@@ -225,21 +225,20 @@ public class OnlineMenuTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
-    public async Task The_provider_edits_a_clients_menu_from_the_admin_portal_and_needs_the_editor_header_to_change_it()
+    public async Task The_provider_edits_a_clients_menu_from_the_console_with_its_own_sign_in()
     {
         var site = await _cloud.SeedSiteAsync(0, "Hand Cafe");
-        var admin = _cloud.CreateClient(new() { AllowAutoRedirect = false, HandleCookies = true });
-        await HtmlForms.PostAsync(admin, "/admin/Account/Login", "/admin/Account/Login", ("Username", CloudFactory.AdminUser), ("Password", CloudFactory.AdminPassword));
 
-        // A form on another site could ride on the cookie; it cannot add a custom header.
-        var noHeader = await admin.PostAsJsonAsync($"/menu/v1/editor?client={site.ClientId}", new { title = "Hand Cafe" });
-        Assert.Equal(HttpStatusCode.BadRequest, noHeader.StatusCode);
+        // Without the console's token the editor is closed to a client's menu.
+        var anonymous = _cloud.CreateClient(new() { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync($"/menu/v1/editor?client={site.ClientId}", new { title = "Hand Cafe" })).StatusCode);
 
-        admin.DefaultRequestHeaders.Add(Cloud.Api.MenuEndpoints.AdminHeader, "1");
+        var admin = await ConsoleApi.SignedInAsync(_cloud);
         var state = await Ok(admin.PostAsJsonAsync($"/menu/v1/editor?client={site.ClientId}", new { title = "Hand Cafe" }));
         Assert.True(state.GetProperty("admin").GetBoolean());
         Assert.Equal("hand-cafe", Slug(state));
-        Assert.Contains("/owner/menu.html?client=" + site.ClientId, await admin.GetStringAsync($"/admin/Clients/Details/{site.ClientId}"));
+        var listed = (await admin.GetJsonAsync($"{ConsoleApi.Api}/menus")).EnumerateArray().Single(m => m.GetProperty("clientId").GetInt32() == site.ClientId);
+        Assert.Equal($"/owner/menu.html?client={site.ClientId}&from=console", listed.GetProperty("editorUrl").GetString());
     }
 
     [Fact]

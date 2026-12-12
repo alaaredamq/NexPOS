@@ -116,10 +116,13 @@ class AdminApi {
     String? email,
     String? notes,
     required ClientType type,
-    int months = 0,
+    DateTime? until,
   }) async =>
-      NewClientResult.fromJson(await _object('POST', '/clients',
-          body: {'name': name, 'phone': phone, 'email': email, 'notes': notes, 'type': type.code, 'months': months}));
+      NewClientResult.fromJson(await _object('POST', '/clients', body: {
+        'name': name, 'phone': phone, 'email': email, 'notes': notes, 'type': type.code,
+        // The last day of Online they paid for; null is none yet.
+        'until': until == null ? null : isoDay(until),
+      }));
 
   Future<ClientDetail> client(int id) async => ClientDetail.fromJson(await _object('GET', '/clients/$id'));
 
@@ -146,8 +149,9 @@ class AdminApi {
 
   // ---- the Online subscription ----
 
-  Future<Subscription> extend(int id, int months) async =>
-      Subscription.fromJson(await _object('POST', '/clients/$id/subscription/extend', body: {'months': months}));
+  /// Sets the last day of Online exactly: later to renew, earlier to correct a mistake.
+  Future<Subscription> setEndDate(int id, DateTime until) async =>
+      Subscription.fromJson(await _object('PUT', '/clients/$id/subscription', body: {'until': isoDay(until)}));
 
   Future<Subscription> setSuspended(int id, bool suspended) async =>
       Subscription.fromJson(await _object('POST', '/clients/$id/subscription/${suspended ? 'suspend' : 'resume'}'));

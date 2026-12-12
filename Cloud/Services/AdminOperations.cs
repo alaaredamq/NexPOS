@@ -35,13 +35,13 @@ public sealed record OwnerHandOver(OwnerUser Owner, string Password)
 }
 
 /// <summary>
-/// Everything the provider can do to clients, their branches and their phone logins, in one place. The admin portal's pages and the
-/// admin app's API (/api/admin/v1) both call it, so a rule is written once and the two can never disagree. Each method saves its
+/// Everything the provider can do to clients, their branches and their phone logins, in one place. The admin API (/api/admin/v1), which
+/// the console and the phone app call, goes through it, so a rule is written once. Each method saves its
 /// own changes and notes them in the client's history. A missing client, branch or login gives null (the caller says "not found");
 /// a refused request throws <see cref="AdminRuleException"/>.
 /// </summary>
 public sealed class AdminOperations(
-    ControlDbContext db, EnrollmentService enrollment, SiteRemoval removal, TimeProvider time, IOptions<CloudOptions> options)
+    ControlDbContext db, EnrollmentService enrollment, SiteRemoval removal, TimeProvider time, IOptions<CloudOptions> options, PortalFormat fmt)
 {
     public const int MaxMonths = 60;
     public const int MinOwnerPasswordLength = 8;
@@ -70,19 +70,22 @@ public sealed class AdminOperations(
     /// The client, and for a POS + Online client its first branch ("Main branch") and that branch's connection link: what a new shop needs
     /// in one step. <paramref name="kind"/> is one of <see cref="ClientKinds"/>. A POS-only client gets no branch and no Online; its
     /// licences are what the portal follows. An online-menu-only client gets its Online months (at least one: the menu is offline without
-    /// paid time) and no branch, since it has no POS to connect.
+    /// paid time) and no branch, since it has no POS to connect. The Online time is the day it ends (<paramref name="until"/>, what the
+    /// console and the phone app send) or, from older apps, a number of months from now; the day wins when both come.
     /// </summary>
-    public async Task<NewClientResult> CreateClientAsync(string? name, string? phone, string? email, string? notes, int months, string baseUrl, string kind = ClientKinds.Online)
+    public async Task<NewClientResult> CreateClientAsync(string? name, string? phone, string? email, string? notes, int months, string baseUrl,
+        string kind = ClientKinds.Online, DateOnly? until = null)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new AdminRuleException("name_required", "Enter the shop's name.");
         if (kind is not (ClientKinds.Pos or ClientKinds.Online or ClientKinds.Menu))
             throw new AdminRuleException("bad_type", "The type must be pos, online or menu.");
-        if (months is < 0 or > MaxMonths) throw new AdminRuleException("bad_months", $"Months must be between 0 and {MaxMonths}.");
         var online = kind != ClientKinds.Pos;
         var pos = kind != ClientKinds.Menu;
-        if (!online) months = 0;
-        if (kind == ClientKinds.Menu && months < 1)
-            throw new AdminRuleException("months_required", "Pick the months of Online they paid for. Without them their online menu is offline.");
+        if (!online) { months = 0; until = null; }
+        if (until is { } day) CheckEndDay(day);
+        else if (months is < 0 or > MaxMonths) throw new AdminRuleException("bad_months", $"Months must be between 0 and {MaxMonths}.");
+        if (kind == ClientKinds.Menu && until is null && months < 1)
+            throw new AdminRuleException("months_required", "Pick the day their Online ends. Without paid time their online menu is offline.");
 
         var now = Now;
         var client = new Client
@@ -90,16 +93,19 @@ public sealed class AdminOperations(
             Name = Trim(name, 200)!, Phone = Trim(phone, 100), Email = Trim(email, 255), Notes = Trim(notes, 4000), CreatedAt = now,
             HasOnline = online, HasPos = pos,
         };
-        if (months > 0)
+        if (until is { } end)
+            client.Subscription = new Subscription { StartsAt = now, ExpiresAt = SubscriptionRules.EndOfDay(end, fmt.Zone) };
+        else if (months > 0)
             client.Subscription = new Subscription { StartsAt = now, ExpiresAt = now.AddMonths(months) };
+        var time = client.Subscription is { } s ? $"Online until {fmt.Day(s.ExpiresAt)}" : null;
         client.Events.Add(new ClientEvent
         {
             At = now,
             Text = kind switch
             {
                 ClientKinds.Pos => "Client created (POS only, no Online).",
-                ClientKinds.Menu => $"Client created (online menu only) with {months} month(s) of Online.",
-                _ => months > 0 ? $"Client created with {months} month(s) of Online." : "Client created.",
+                ClientKinds.Menu => $"Client created (online menu only) with {time}.",
+                _ => time is not null ? $"Client created with {time}." : "Client created.",
             },
         });
         if (!online || !pos)
@@ -262,6 +268,44 @@ public sealed class AdminOperations(
         Log(id, $"Online extended by {months} month(s), now until {client.Subscription.ExpiresAt:yyyy-MM-dd}.");
         await db.SaveChangesAsync();
         return client.Subscription;
+    }
+
+    /// <summary>
+    /// Sets the last day of Online to exactly the day picked: longer to renew, shorter to correct a mistake. Online runs to the end of
+    /// that day (the provider's time zone), then the grace week. A suspension stays as it is: resuming is its own decision.
+    /// </summary>
+    public async Task<Subscription?> SetEndDateAsync(int id, DateOnly lastDay)
+    {
+        var client = await TrackedClientAsync(id);
+        if (client is null) return null;
+        CheckEndDay(lastDay);
+
+        var ends = SubscriptionRules.EndOfDay(lastDay, fmt.Zone);
+        var day = lastDay.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (client.Subscription is null)
+        {
+            client.Subscription = new Subscription { StartsAt = Now, ExpiresAt = ends };
+            Log(id, $"Online set to end on {day}.");
+        }
+        else if (client.Subscription.ExpiresAt != ends)
+        {
+            var was = fmt.Day(client.Subscription.ExpiresAt);
+            client.Subscription.ExpiresAt = ends;
+            Log(id, $"Online end date changed from {was} to {day}.");
+        }
+        await db.SaveChangesAsync();
+        return client.Subscription;
+    }
+
+    /// <summary>
+    /// An end day must be today or later (to stop Online now, suspend it: that is undone with one tap and keeps the date) and at most
+    /// <see cref="MaxMonths"/> months ahead, which catches a mistyped year.
+    /// </summary>
+    private void CheckEndDay(DateOnly day)
+    {
+        var today = fmt.Today;
+        if (day < today) throw new AdminRuleException("date_past", "Pick today or a later day. To stop Online now, suspend it instead.");
+        if (day > today.AddMonths(MaxMonths)) throw new AdminRuleException("date_too_far", $"Pick a day within {MaxMonths / 12} years from today.");
     }
 
     /// <summary>Suspends or resumes Online. Null when the client or its subscription does not exist.</summary>

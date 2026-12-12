@@ -39,6 +39,7 @@ class FakeCloud {
       _ when RegExp(r'^GET /clients/\d+/payments$').hasMatch(key) => _json(fixture('payments')),
       _ when RegExp(r'^GET /clients/\d+/events$').hasMatch(key) => _json(fixture('events')),
       _ when RegExp(r'^POST /clients/\d+/subscription/extend$').hasMatch(key) => _json(fixture('extend')),
+      _ when RegExp(r'^PUT /clients/\d+/subscription$').hasMatch(key) => _json(fixture('extend')),
       _ when key.startsWith('GET /sites/') => _json(fixture('site')),
       _ => _json({'code': 'not_found', 'message': 'No such route in the fake cloud: $key'}, 404),
     };

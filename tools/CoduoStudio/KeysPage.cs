@@ -8,7 +8,7 @@ using static CoduoStudio.Ui.Theme;
 namespace CoduoStudio;
 
 /// <summary>
-/// The Licence keys page: Machine ID + number of days in, signed key out.
+/// The Licence keys page: Machine ID + the day it ends in, signed key out.
 /// Run it on YOUR machine only; it is never shipped to clients. It signs with the same private key
 /// and the same codec as tools/LicenseIssuer, so keys from either tool are interchangeable.
 /// </summary>
@@ -19,8 +19,16 @@ internal sealed class KeysPage : StudioPage
     private readonly TextBox _machine = new() { CharacterCasing = CharacterCasing.Upper, Font = MonoLarge, PlaceholderText = "XXXXX-XXXXX-XXXXX-XXXXX" };
     private readonly Label _machineHint = Kit.Hint();
     private readonly Label _seatsHint = Kit.Hint();
-    private readonly Label _daysCaption = Kit.Caption("Days");
-    private readonly NumericUpDown _days = new() { Minimum = 1, Maximum = 3650, Value = 30 };
+    private readonly Label _untilCaption = Kit.Caption("Expires on");
+    private readonly Label _untilHint = Kit.Hint();
+    // Any day on the calendar: the type only suggests its usual length until a day is picked by hand.
+    private readonly DateTimePicker _until = new()
+    {
+        Format = DateTimePickerFormat.Custom, CustomFormat = "d MMM yyyy",
+        MinDate = DateTime.Today, MaxDate = DateTime.Today.AddYears(10), Value = DateTime.Today.AddDays(45),
+    };
+    private bool _untilPicked;
+    private bool _settingUntil;
     private readonly NumericUpDown _seats = new() { Minimum = 1, Maximum = LicenseCodec.MaxSeats, Value = 1 };
 
     // Order matters: Provisional, Trial, Full (see Generate).
@@ -70,14 +78,14 @@ internal sealed class KeysPage : StudioPage
 
         // Left: who and what.
         var licence = new Card("The licence", "Who it is for and what it allows");
-        var daysStack = Kit.Stack(_daysCaption, new Field(_days), Kit.Line(DaysChip(30), DaysChip(90), DaysChip(365)));
+        var untilStack = Kit.Stack(_untilCaption, new Field(_until), _untilHint);
         var seatsStack = Kit.Stack(Kit.Caption("PCs in the package"), new Field(_seats), _seatsHint);
         var form = Kit.Stack(
             Kit.Caption("Server Machine ID"), new Field(_machine) { Height = S(46) }, _machineHint,
             Kit.Caption("Customer"), new Field(_customer),
             Kit.Caption("Plan"), _plan,
             Kit.Caption("Type"), _kind,
-            Kit.Columns(16, (daysStack, 50), (seatsStack, 50)));
+            Kit.Columns(16, (untilStack, 50), (seatsStack, 50)));
         _machineHint.Margin = S(2, 2, 0, 0);
         var actions = Kit.Line(_generate);
         actions.Margin = S(0, 18, 0, 0);
@@ -132,18 +140,16 @@ internal sealed class KeysPage : StudioPage
         Controls.Add(grid);
     }
 
-    private PillButton DaysChip(int days)
-    {
-        var chip = new PillButton(days == 365 ? "1 year" : $"{days} days", ButtonLook.Ghost) { Compact = true, Margin = S(0, 2, 2, 0) };
-        chip.Click += (_, _) => _days.Value = days;
-        return chip;
-    }
-
     private void Wire()
     {
         _machine.TextChanged += (_, _) => RefreshMachineHint();
         _seats.ValueChanged += (_, _) => RefreshSeatsHint();
         _kind.SelectedIndexChanged += (_, _) => RefreshKind();
+        _until.ValueChanged += (_, _) =>
+        {
+            if (!_settingUntil) _untilPicked = true;
+            RefreshUntilHint();
+        };
         _plan.SelectedIndexChanged += (_, _) =>
         {
             // Basic is always one PC; more PCs are a Pro feature.
@@ -164,8 +170,47 @@ internal sealed class KeysPage : StudioPage
         RefreshCloudState();
     }
 
-    private void RefreshKind() =>
-        _daysCaption.Text = _kind.SelectedIndex == 2 ? "Days of updates" : "Days until it expires";
+    /// <summary>The usual length of each type (Provisional, Trial, Full), only to suggest a day.</summary>
+    private static readonly int[] UsualDays = [45, 14, 365];
+
+    private void RefreshKind()
+    {
+        var full = _kind.SelectedIndex == 2;
+        _untilCaption.Text = full ? "Updates until" : "Expires on";
+        if (!_untilPicked)
+        {
+            _settingUntil = true;
+            _until.Value = DateTime.Today.AddDays(UsualDays[Math.Clamp(_kind.SelectedIndex, 0, 2)]);
+            _settingUntil = false;
+        }
+        RefreshUntilHint();
+    }
+
+    private void RefreshUntilHint()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var until = DateOnly.FromDateTime(_until.Value);
+        var length = until == today ? "Today" : Span(today, until) + " from today";
+        _untilHint.Say(Muted, _kind.SelectedIndex == 2
+            ? $"{length}. The POS never stops; versions released after this day will not run on this key."
+            : $"{length}. Then a grace week, then the POS stops selling.");
+    }
+
+    /// <summary>"1 year 2 months", "3 months 4 days", "12 days": the time between two days, counted the way people pay.</summary>
+    internal static string Span(DateOnly from, DateOnly to)
+    {
+        if (from > to) (from, to) = (to, from);
+        var months = (to.Year - from.Year) * 12 + to.Month - from.Month;
+        if (to.Day < from.Day) months--;
+        if (from.AddMonths(months + 1) <= to) months++; // 31 Jan to 28 Feb is a whole month
+        var days = to.DayNumber - from.AddMonths(months).DayNumber;
+        static string N(int n, string one) => $"{n} {one}{(n == 1 ? "" : "s")}";
+        var parts = new List<string>();
+        if (months >= 12) parts.Add(N(months / 12, "year"));
+        if (months % 12 > 0) parts.Add(N(months % 12, "month"));
+        if (days > 0) parts.Add(N(days, "day"));
+        return parts.Count == 0 ? "0 days" : string.Join(" ", parts);
+    }
 
     // ---- cloud ----------------------------------------------------------------------------
 
@@ -343,7 +388,8 @@ internal sealed class KeysPage : StudioPage
             var kind = _kind.SelectedIndex switch { 0 => LicenseKind.Provisional, 1 => LicenseKind.Trial, _ => LicenseKind.Full };
 
             var today = DateOnly.FromDateTime(DateTime.Now);
-            var until = today.AddDays((int)_days.Value);
+            var until = DateOnly.FromDateTime(_until.Value);
+            if (until < today) throw new UserException("Pick today or a later day for the end date.");
             var serial = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
             var plan = _plan.SelectedIndex switch
             {
@@ -370,7 +416,7 @@ internal sealed class KeysPage : StudioPage
             var pcs = seats == 1 ? "1 PC" : $"{seats} PCs";
             _summary.Say(Ink, kind == LicenseKind.Full
                 ? $"{machine.Format()}  ·  Full {plan}  ·  {pcs}  ·  updates until {until:yyyy-MM-dd}  ·  serial {payload.SerialText}"
-                : $"{machine.Format()}  ·  {kind} {plan}  ·  {pcs}  ·  expires {until:yyyy-MM-dd} ({(int)_days.Value} days)  ·  serial {payload.SerialText}");
+                : $"{machine.Format()}  ·  {kind} {plan}  ·  {pcs}  ·  expires {until:yyyy-MM-dd} ({Span(today, until)})  ·  serial {payload.SerialText}");
         }
         catch (UserException ex)
         {

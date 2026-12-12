@@ -11,7 +11,7 @@ import '../widgets/console.dart';
 import '../widgets/fx.dart';
 import '../widgets/theme_switch.dart';
 
-/// The provider's sign-in: the same username and password as the portal at /admin. It opens like the console: the cloud draws
+/// The provider's sign-in: the same username and password as the console at /console. It opens like the console: the cloud draws
 /// itself, its eyes pop open, the word fades in, and the glass form rises into place. The eyes close while you type the password.
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -149,7 +149,7 @@ class _SignInScreenState extends State<SignInScreen> with SingleTickerProviderSt
           children: [
             GradientText('Sign in', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.8)),
             const SizedBox(height: 6),
-            const MutedText('Provider console. The same username and password as the admin portal.'),
+            const MutedText('Provider console. The same username and password as the console in the browser.'),
             if (reason != null) ...[const SizedBox(height: 12), _Notice(reason, tone: Tokens.warn, toneBg: Tokens.warnBg)],
             const SizedBox(height: 20),
             TextField(

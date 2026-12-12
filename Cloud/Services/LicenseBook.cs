@@ -73,13 +73,13 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
                 _ => $"{l.Kind} licence ended {when}: the POS has stopped selling.",
             };
             items.Add(new AttentionItem(r.Status == LicenseStatus.EndingSoon ? AttentionSeverity.Warn : AttentionSeverity.Bad, who, reason,
-                $"/admin/Licenses?renew={l.Id}#issue", "Issue key"));
+                $"/console/licences?renew={l.Id}#issue", "Issue key"));
         }
 
         var unassigned = rows.Count(r => r.License.ClientId is null && r.Status != LicenseStatus.Superseded);
         if (unassigned > 0)
             items.Add(new AttentionItem(AttentionSeverity.Warn, $"{unassigned} licence{(unassigned == 1 ? "" : "s")} not linked to a client",
-                "Pick the client for each, so renewals and payments line up.", "/admin/Licenses?show=unassigned", "Link"));
+                "Pick the client for each, so renewals and payments line up.", "/console/licences?show=unassigned", "Link"));
         return items;
     }
 

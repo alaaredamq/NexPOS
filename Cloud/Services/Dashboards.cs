@@ -162,7 +162,7 @@ public sealed class FinanceDashboard(ControlDbContext db, PortalFormat fmt, Lice
                 unpaid.Count == 1 ? $"{unpaid[0].Name} has no payment on record" : $"{unpaid.Count} clients with a running plan have no payment on record",
                 (unpaid.Count == 1 ? "Their Online plan is running" : string.Join(", ", unpaid.Take(6).Select(c => c.Name)) + (unpaid.Count > 6 ? $" and {unpaid.Count - 6} more" : "") + ": their plans are running")
                 + ", but nothing was recorded from them in the last 12 months. Record what they paid, or follow it up.",
-                $"/admin/Clients/Details/{unpaid[0].Id}#payments", unpaid.Count == 1 ? "Open client" : "Open the first"));
+                $"/console/clients/{unpaid[0].Id}#payments", unpaid.Count == 1 ? "Open client" : "Open the first"));
 
         return new FinanceView
         {

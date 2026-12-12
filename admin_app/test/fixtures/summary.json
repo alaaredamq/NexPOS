@@ -175,7 +175,7 @@
    "title": "Juice Corner has no payment on record",
    "reason": "Their Online plan is running, but nothing was recorded from them in the last 12 months. Record what they paid, or follow it up.",
    "action": "Open client",
-   "portalPath": "/admin/Clients/Details/2#payments",
+   "portalPath": "/console/clients/2#payments",
    "clientId": 2
   }
  ],
