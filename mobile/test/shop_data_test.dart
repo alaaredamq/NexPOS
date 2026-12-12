@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexpos_owner/api/owner_api.dart';
+import 'package:nexpos_owner/crypto/login_key.dart';
 import 'package:nexpos_owner/crypto/shop_key.dart';
 import 'package:nexpos_owner/data/shop_data.dart';
 import 'package:nexpos_owner/state/session.dart';
@@ -19,7 +21,85 @@ Future<(ShopData, Session, FakeApi, MemoryKeyStore, MemoryTokenStore)> start({bo
   return (data, session, api, keys, tokens);
 }
 
+/// A console-made login signing in on a fresh phone with its password (no key comes back: it needs the recovery code).
+Future<(ShopData, Session, FakeApi)> consoleLogin() async {
+  SharedPreferences.setMockInitialValues({});
+  final api = FakeApi()..rightPassword = 'console-pass-1';
+  final session = Session(
+      prefs: await SharedPreferences.getInstance(), tokens: MemoryTokenStore(), apiFactory: (_, _) => api, loginIterations: LoginKey.minIterations);
+  await session.restore();
+  final data = ShopData(session, MemoryKeyStore());
+  await data.restore();
+  await session.signIn(email: 'layla@shop.test', password: 'console-pass-1');
+  return (data, session, api);
+}
+
+/// Lets the background switch after an unlock finish.
+Future<void> settle(FakeApi api, {int expected = 1}) async {
+  for (var i = 0; i < 200 && api.switched.length < expected; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+}
+
 void main() {
+  group('a console login after the recovery code', () {
+    test('locks the checked key with its password, so the password alone opens the data next time', () async {
+      final (data, session, api) = await consoleLogin();
+      expect(session.unlocksWithPassword, isFalse);
+      api.cloudRows['Products'] = [(id: vectorId, payload: vectorPayload)];
+
+      expect(await data.unlock(shopRecoveryCode), Unlock.ok);
+      await settle(api);
+
+      expect(api.switched, hasLength(1));
+      final sent = api.switched.single;
+      expect(sent.password, 'console-pass-1');
+      // What the cloud keeps opens the shop key with that password, and the proof is that password's.
+      final derived = await LoginKey.derive('console-pass-1', sent.locked.salt, sent.locked.iterations);
+      expect(derived.proof, sent.locked.proof);
+      expect((await derived.unwrap(sent.locked.wrappedKey)).toBase64(), shopKeyBase64);
+      expect(session.unlocksWithPassword, isTrue, reason: 'locking again now asks for the password');
+    });
+
+    test('does nothing when the code could not be checked against the shop\'s rows', () async {
+      final (data, session, api) = await consoleLogin();
+
+      expect(await data.unlock(shopRecoveryCode), Unlock.unverified);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(api.switched, isEmpty);
+      expect(session.unlocksWithPassword, isFalse);
+    });
+
+    test('does nothing after a restart, when the password is no longer in memory', () async {
+      final (data, session, api) = await consoleLogin();
+      final restarted = Session(
+          prefs: await SharedPreferences.getInstance(), tokens: MemoryTokenStore()..value = 'nxo_1', apiFactory: (_, _) => api);
+      await restarted.restore();
+      final again = ShopData(restarted, MemoryKeyStore());
+      api.cloudRows['Products'] = [(id: vectorId, payload: vectorPayload)];
+
+      expect(await again.unlock(shopRecoveryCode), Unlock.ok);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(api.switched, isEmpty);
+      expect(data.hasKey, isFalse);
+      expect(session.signedIn, isTrue);
+    });
+
+    test('keeps the recovery code working when the cloud does not take it', () async {
+      final (data, session, api) = await consoleLogin();
+      api.switchError = ApiException(404, 'http_404', 'The cloud answered 404.');
+      api.cloudRows['Products'] = [(id: vectorId, payload: vectorPayload)];
+
+      expect(await data.unlock(shopRecoveryCode), Unlock.ok);
+      await settle(api);
+
+      expect(data.hasKey, isTrue);
+      expect(session.unlocksWithPassword, isFalse);
+    });
+  });
+
   test('typing the right code opens the shop\'s data and keeps the key', () async {
     final (data, _, api, keys, _) = await start();
     api.cloudRows['Products'] = [(id: vectorId, payload: vectorPayload)];

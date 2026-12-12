@@ -252,8 +252,11 @@ function unwrapKey(wrapBytes, wrapped) {
 /* Signs in; resolves { session, key }. key is the opened shop key, or null for a login that needs the recovery code. The locked key
    is not kept in the saved session. */
 function signInRequest(email, password) {
-  return post('/auth/prelogin', { email: email }).catch(function (e) { if (e.status === 404 || e.status === 405) return { kdf: 'none' }; throw e; })
+  /* A cloud older than prelogin answers 404/405, or redirects it to its admin login (the browser follows: an HTML page, no kdf).
+     All of those mean "sign in the old way"; only too many tries or a server error stops here. */
+  return post('/auth/prelogin', { email: email }).catch(function (e) { if (e.status === 429 || e.status >= 500 || e.status === 0) throw e; return { kdf: 'none' }; })
     .then(function (pre) {
+      if (!pre || typeof pre.kdf !== 'string') pre = { kdf: 'none' };
       var done = function (j, k) { delete j.wrappedKey; j.signIn = email; return { session: j, key: k }; };
       if (pre.kdf === 'none') return post('/auth/login', { email: email, password: password }).then(function (j) { return done(j, null); });
       if (pre.kdf !== 'pbkdf2-sha256' || !(pre.iterations >= 100000 && pre.iterations <= 5000000)) throw new ApiError(0, 'bad_prelogin', '');
@@ -264,6 +267,31 @@ function signInRequest(email, password) {
         });
       });
     });
+}
+
+/* A console-made login's password, in memory only, from sign-in until the recovery code opens the data. Then the shop key is locked
+   with it (as the shop PC would) and given to the cloud, which checks the password, so next time the password alone opens the data. */
+var pendingPw = null;
+function switchToPassword(keyBytes) {
+  var password = pendingPw;
+  if (!password || !session || session.unlock === 'password') return Promise.resolve(false);
+  var salt = b64e(crypto.getRandomValues(new Uint8Array(16))), iterations = 600000;
+  return stretch(password, salt, iterations).then(function (d) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.importKey('raw', d.wrap, { name: 'AES-GCM' }, false, ['encrypt'])
+      .then(function (wk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ENC.encode('login-key\nshop'), tagLength: 128 }, wk, keyBytes); })
+      .then(function (ct) {
+        var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
+        return call('POST', '/auth/password-unlock', { password: password, salt: salt, iterations: iterations, proof: d.proof, wrappedKey: 'e1.' + b64e(out) });
+      });
+  }).then(function () {
+    pendingPw = null;
+    if (session) { session.unlock = 'password'; save('coduo-owner', session); }
+    return true;
+  }, function (e) {
+    if (e instanceof ApiError && e.code === 'already_password' && session) { pendingPw = null; session.unlock = 'password'; save('coduo-owner', session); return true; }
+    return false; /* offline or an older cloud: the recovery code keeps working */
+  });
 }
 
 /* ---------- cloud calls ---------- */
@@ -445,7 +473,7 @@ function refresh() {
 function lockData() { cryptoKey = null; return keyDel().then(function () { resetData(); go('unlock'); }); }
 function signOut(expired) {
   var token = session && session.token;
-  session = null; cryptoKey = null; me = null; drop('coduo-owner'); resetData();
+  session = null; cryptoKey = null; me = null; pendingPw = null; drop('coduo-owner'); resetData();
   if (token && !expired) fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(function () {});
   keyDel().then(function () { go('signin'); });
 }
@@ -571,6 +599,7 @@ function bindSignin() {
     signInRequest(em.value.trim(), pw.value)
       .then(function (r) {
         session = r.session; save('coduo-owner', session);
+        pendingPw = session.unlock === 'password' ? null : pw.value;
         return r.key ? keyPut(r.key).then(function () { return r.key; }) : keyGet();
       })
       .then(function (k) {
@@ -656,6 +685,7 @@ function bindUnlock() {
         }
         return next().then(function (r) {
           if (r === 'wrong') return fail(t('errWrong'));
+          if (r === 'ok') switchToPassword(bytes); /* only a key proven against the shop's rows */
           cryptoKey = k; return keyPut(k).then(function () { resetData(); refresh(); go('today'); });
         });
       });

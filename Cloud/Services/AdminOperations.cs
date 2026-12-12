@@ -513,6 +513,21 @@ public sealed class AdminOperations(
         return owner;
     }
 
+    /// <summary>
+    /// A console-made login whose phone just opened the shop's data with the recovery code locks the key with the same password, so
+    /// it needs only the password from then on. Its sessions stay: the password did not change, only how the cloud checks it.
+    /// </summary>
+    public async Task<OwnerUser?> SwitchOwnerToPasswordUnlockAsync(int clientId, int ownerId, LoginKey.Locked locked)
+    {
+        CheckLocked(locked);
+        var owner = await OwnerAsync(clientId, ownerId);
+        if (owner is null) return null;
+        ApplyLocked(owner, locked);
+        Log(clientId, $"Phone login {owner.Email} now opens the shop data with its password (set from the phone after the recovery code).");
+        await db.SaveChangesAsync();
+        return owner;
+    }
+
     private static void CheckLocked(LoginKey.Locked l)
     {
         if (!LoginKey.IsWellFormed(l.Salt, l.Iterations, l.Proof, l.WrappedKey))

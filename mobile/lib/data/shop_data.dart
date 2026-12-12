@@ -194,6 +194,9 @@ class ShopData extends ChangeNotifier {
     _key = key;
     _resetRows();
     notifyListeners();
+    // A console-made login: lock this key, proven against the shop's real rows, with the login's password, so next time the
+    // password alone opens the data. Only a checked key: an unverified one could lock the wrong key in for good.
+    if (checked) unawaited(_session.switchToPasswordUnlock(key));
     return checked ? Unlock.ok : Unlock.unverified;
   }
 

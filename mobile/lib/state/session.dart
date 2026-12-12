@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/owner_api.dart';
 import '../config.dart' as config;
 import '../crypto/change_seal.dart';
+import '../crypto/login_key.dart';
 import '../crypto/shop_key.dart';
 import 'permissions.dart';
 
@@ -41,8 +42,11 @@ typedef ApiFactory = OwnerApi Function(String baseUrl, String? token);
 
 /// Who is signed in, in which language. The cloud is always [config.cloudUrl]. Screens listen to it and rebuild.
 class Session extends ChangeNotifier {
-  Session({required this._prefs, required this._tokens, ApiFactory? apiFactory})
+  Session({required this._prefs, required this._tokens, ApiFactory? apiFactory, this.loginIterations = LoginKey.defaultIterations})
       : _apiFactory = apiFactory ?? ((url, token) => HttpOwnerApi(baseUrl: url, token: token));
+
+  /// How hard [switchToPasswordUnlock] stretches the password: what the shop PC uses. Tests pass the minimum.
+  final int loginIterations;
 
   static const _langKey = 'language';
   static const _nameKey = 'display_name';
@@ -73,6 +77,10 @@ class Session extends ChangeNotifier {
   String get signInName => _prefs.getString(_signInKey) ?? '';
 
   ShopKey? _freshKey;
+
+  /// The password of a console-made login, kept in memory only, from sign-in until the recovery code opens the data: then it locks
+  /// the key with it so this login needs only the password next time ([switchToPasswordUnlock]). Gone on restart and sign-out.
+  String? _pendingPassword;
 
   /// The shop key opened at the last sign-in, handed over once (to [ShopData], which keeps it). Null afterwards.
   ShopKey? takeFreshKey() {
@@ -113,7 +121,35 @@ class Session extends ChangeNotifier {
     _token = result.token;
     _api = _apiFactory(config.cloudUrl, result.token);
     _freshKey = result.key;
+    _pendingPassword = result.unlocksWithPassword ? null : password;
     notifyListeners();
+  }
+
+  /// After the recovery code opened the shop's real data with [key]: locks it with the password typed at sign-in and gives it to
+  /// the cloud, so this login opens the data with its password from now on. Best effort: true when it worked; otherwise the
+  /// recovery code keeps working as before.
+  Future<bool> switchToPasswordUnlock(ShopKey key) async {
+    final password = _pendingPassword;
+    final api = _api;
+    if (password == null || api == null || unlocksWithPassword) return false;
+    try {
+      final locked = await LoginKey.lock(key, password, iterations: loginIterations);
+      await api.switchToPasswordUnlock(password, locked);
+    } on ApiException catch (e) {
+      if (e.code == 'already_password') {
+        await _prefs.setBool(_unlockKey, true);
+        _pendingPassword = null;
+        notifyListeners();
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false; // offline, or an older cloud without the endpoint: try again after the next sign-in
+    }
+    _pendingPassword = null;
+    await _prefs.setBool(_unlockKey, true);
+    notifyListeners();
+    return true;
   }
 
   /// Opens the shop's data again after the owner locked it, with the password. Signs in again, so the cloud checks the password and
@@ -141,6 +177,7 @@ class Session extends ChangeNotifier {
   Future<void> handleUnauthorized() => _forget();
 
   Future<void> _forget() async {
+    _pendingPassword = null;
     await _tokens.write(null);
     _token = null;
     _api = null;

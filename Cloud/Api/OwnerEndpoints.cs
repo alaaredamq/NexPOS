@@ -31,6 +31,7 @@ public static class OwnerEndpoints
         group.MapPost("/auth/prelogin", PreLogin);
         group.MapPost("/auth/login", Login);
         group.MapPost("/auth/logout", Logout);
+        group.MapPost("/auth/password-unlock", SwitchToPasswordUnlock);
         group.MapGet("/me", Me);
         OwnerReadEndpoints.Map(group);
 
@@ -53,6 +54,12 @@ public static class OwnerEndpoints
     public sealed record LoginRequest(string? Email, string? Password, string? Proof = null);
 
     public sealed record PreLoginRequest(string? Email);
+
+    /// <summary>
+    /// A signed-in console-made login's phone, which just opened the shop's data with the recovery code, locking that key with the
+    /// login's own password (see <see cref="LoginKey"/>). <c>Password</c> is the one it signed in with, checked again here.
+    /// </summary>
+    public sealed record PasswordUnlockRequest(string? Password, string? Salt, int Iterations, string? Proof, string? WrappedKey);
 
     public sealed record OwnerCommandView(
         Guid Id, string Type, string Status, string RequestedBy, DateTime CreatedAtUtc, DateTime? CompletedAtUtc,
@@ -143,6 +150,43 @@ public static class OwnerEndpoints
     /// website opens the menu editor for it instead of asking for a recovery code it does not have.
     /// </summary>
     private static bool HasTill(Client client) => client.Sites.Any(s => !s.IsDisabled && (s.LastSeenAt != null || s.LastSyncAt != null));
+
+    /// <summary>
+    /// Turns a console-made login into one whose password opens the shop's data, from the phone that just unlocked it with the recovery
+    /// code. The password must be the login's, and the proof must be the one that password makes with that salt: the cloud recomputes
+    /// it, so the login cannot end up with a proof its password does not produce. The locked key itself the cloud cannot check (it
+    /// cannot open it); the phone only sends a key that opened the shop's real rows.
+    /// </summary>
+    private static async Task<IResult> SwitchToPasswordUnlock(
+        PasswordUnlockRequest request, HttpContext http, ControlDbContext db, TimeProvider time, LoginThrottle throttle, AdminOperations ops)
+    {
+        var who = await OwnerAuth.AuthenticateAsync(http, db, time);
+        if (who is null) return Unauthorized();
+        if (who.User.UnlocksWithPassword)
+            return Error(StatusCodes.Status409Conflict, "already_password", "This login already opens the shop's data with its password.");
+
+        var key = "owner:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        if (throttle.IsBlocked(key))
+            return Error(StatusCodes.Status429TooManyRequests, SyncErrorCodes.RateLimited, "Too many attempts. Try again in a few minutes.");
+        var password = request?.Password ?? "";
+        if (password.Length == 0 || !PasswordHasher.Verify(password, who.User.PasswordHash))
+        {
+            throttle.RecordFailure(key);
+            // 403, not 401: the session is fine, only this password is not the login's
+            return Error(StatusCodes.Status403Forbidden, "wrong_password", "That is not this login's password.");
+        }
+
+        var locked = new LoginKey.Locked(request!.Salt ?? "", request.Iterations, request.Proof ?? "", request.WrappedKey ?? "");
+        if (!LoginKey.IsWellFormed(locked.Salt, locked.Iterations, locked.Proof, locked.WrappedKey))
+            return Error(StatusCodes.Status400BadRequest, "bad_key", "The locked key is not in the expected form. Update the app.");
+        var expected = await Task.Run(() => LoginKey.Proof(password, locked.Salt, locked.Iterations));
+        if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                Convert.FromBase64String(expected), Convert.FromBase64String(locked.Proof)))
+            return Error(StatusCodes.Status400BadRequest, "bad_proof", "The proof does not match the password. Update the app.");
+
+        await ops.SwitchOwnerToPasswordUnlockAsync(who.Client.Id, who.User.Id, locked);
+        return Results.Json(new { unlock = "password" }, SyncWire.Json);
+    }
 
     private static async Task<IResult> Logout(HttpContext http, ControlDbContext db, TimeProvider time)
     {

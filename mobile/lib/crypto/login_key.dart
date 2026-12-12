@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
@@ -19,6 +20,9 @@ class LoginKey {
   static const minIterations = 100000;
   static const maxIterations = 5000000;
 
+  /// What the shop PC uses for a new login, and so what the phone uses when it locks the key itself.
+  static const defaultIterations = 600000;
+
   /// Base64, as the cloud expects it.
   final String proof;
   final List<int> _wrap;
@@ -37,10 +41,31 @@ class LoginKey {
     return LoginKey._(base64.encode(proof.bytes), wrap.bytes);
   }
 
+  /// Locks [key] with [password] under a new random salt, as the shop PC does (`LoginKey.Lock`): what the cloud stores so that the
+  /// password alone opens the key from then on. Used once, after a console-made login opened the data with the recovery code.
+  static Future<LockedLogin> lock(ShopKey key, String password, {int iterations = defaultIterations}) async {
+    final random = Random.secure();
+    final salt = base64.encode(List<int>.generate(16, (_) => random.nextInt(256)));
+    final derived = await derive(password, salt, iterations);
+    final sealer = ShopKey.fromBase64(base64.encode(derived._wrap));
+    final wrapped = await sealer.seal('login-key', 'shop', base64.decode(key.toBase64()));
+    return LockedLogin(salt: salt, iterations: iterations, proof: derived.proof, wrappedKey: wrapped);
+  }
+
   /// Opens the locked shop key from the cloud. Throws [RowDecryptException] when it does not open (another password, or altered).
   Future<ShopKey> unwrap(String wrappedKey) async {
     final opener = ShopKey.fromBase64(base64.encode(_wrap));
     final bytes = await opener.open('login-key', 'shop', wrappedKey);
     return ShopKey.fromBase64(base64.encode(bytes));
   }
+}
+
+/// A shop key locked with a login's password, in the form the cloud stores (`POST /owner/v1/auth/password-unlock`).
+class LockedLogin {
+  const LockedLogin({required this.salt, required this.iterations, required this.proof, required this.wrappedKey});
+
+  final String salt;
+  final int iterations;
+  final String proof;
+  final String wrappedKey;
 }

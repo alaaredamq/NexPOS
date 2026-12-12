@@ -335,4 +335,79 @@ public class PasswordUnlockTests : IClassFixture<CloudFactory>
         var noToken = await _cloud.CreateClient().GetAsync("/api/sync/phone-logins");
         Assert.Equal(HttpStatusCode.Unauthorized, noToken.StatusCode);
     }
+
+    // ---- a console login switching itself over from the phone ----
+
+    private async Task<(string SignIn, HttpClient Phone)> ConsoleLoginSignedInAsync(SeededSite site, string password)
+    {
+        var admin = await ConsoleApi.SignedInAsync(_cloud);
+        var signIn = Unique("switch");
+        await ConsoleApi.JsonAsync(await admin.PostAsJsonAsync($"{ConsoleApi.Api}/clients/{site.ClientId}/logins",
+            new { signIn, password }), HttpStatusCode.Created);
+        var (response, body, _) = await PhoneSignInAsync(signIn, password);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("recovery_code", body.GetProperty("unlock").GetString());
+        var phone = _cloud.CreateClient();
+        phone.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", body.GetProperty("token").GetString());
+        return (signIn, phone);
+    }
+
+    private static object SwitchBody(string password, LoginKey.Locked l)
+        => new { password, salt = l.Salt, iterations = l.Iterations, proof = l.Proof, wrappedKey = l.WrappedKey };
+
+    [Fact]
+    public async Task After_the_recovery_code_the_phone_switches_a_console_login_to_its_password()
+    {
+        var site = await _cloud.SeedSiteAsync();
+        var (signIn, phone) = await ConsoleLoginSignedInAsync(site, "console-pass-1");
+        var shopKey = DataKey.Generate(); // what the recovery code opened on the phone
+        var locked = LoginKey.Lock(shopKey, "console-pass-1", FastIterations);
+
+        var switched = await phone.PostAsJsonAsync("/owner/v1/auth/password-unlock", SwitchBody("console-pass-1", locked));
+        Assert.Equal(HttpStatusCode.OK, switched.StatusCode);
+
+        // The same password now opens the key at sign-in, and only through the proof.
+        var (again, body, key) = await PhoneSignInAsync(signIn, "console-pass-1");
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal("password", body.GetProperty("unlock").GetString());
+        Assert.Equal(shopKey.ToBase64(), key!.ToBase64());
+
+        // The phone that did it stays signed in, and the second time is refused.
+        Assert.Equal("password", (await phone.GetFromJsonAsync<JsonElement>("/owner/v1/me")).GetProperty("unlock").GetString());
+        var twice = await phone.PostAsJsonAsync("/owner/v1/auth/password-unlock", SwitchBody("console-pass-1", locked));
+        Assert.Equal(HttpStatusCode.Conflict, twice.StatusCode);
+        Assert.Equal("already_password", (await twice.Content.ReadFromJsonAsync<SyncError>(SyncWire.Json))!.Code);
+    }
+
+    [Fact]
+    public async Task Switching_needs_the_logins_own_password_a_matching_proof_and_a_session()
+    {
+        var site = await _cloud.SeedSiteAsync();
+        var (signIn, phone) = await ConsoleLoginSignedInAsync(site, "console-pass-2");
+        var key = DataKey.Generate();
+
+        // A stolen session alone cannot point the login at a password of its own.
+        var other = LoginKey.Lock(key, "attacker-pass", FastIterations);
+        var wrong = await phone.PostAsJsonAsync("/owner/v1/auth/password-unlock", SwitchBody("attacker-pass", other));
+        Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
+        Assert.Equal("wrong_password", (await wrong.Content.ReadFromJsonAsync<SyncError>(SyncWire.Json))!.Code);
+
+        // The right password with a proof it does not make (a broken app) would leave a login nobody can sign in to.
+        var mismatched = await phone.PostAsJsonAsync("/owner/v1/auth/password-unlock", SwitchBody("console-pass-2", other));
+        Assert.Equal(HttpStatusCode.BadRequest, mismatched.StatusCode);
+        Assert.Equal("bad_proof", (await mismatched.Content.ReadFromJsonAsync<SyncError>(SyncWire.Json))!.Code);
+
+        var weak = LoginKey.Lock(key, "console-pass-2", FastIterations) with { Iterations = 1000 };
+        var malformed = await phone.PostAsJsonAsync("/owner/v1/auth/password-unlock", SwitchBody("console-pass-2", weak));
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+
+        var anonymous = await _cloud.CreateClient().PostAsJsonAsync("/owner/v1/auth/password-unlock",
+            SwitchBody("console-pass-2", LoginKey.Lock(key, "console-pass-2", FastIterations)));
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        // None of that changed the login.
+        var (still, body, _) = await PhoneSignInAsync(signIn, "console-pass-2");
+        Assert.Equal(HttpStatusCode.OK, still.StatusCode);
+        Assert.Equal("recovery_code", body.GetProperty("unlock").GetString());
+    }
 }

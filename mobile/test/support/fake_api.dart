@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexpos_owner/api/owner_api.dart';
+import 'package:nexpos_owner/crypto/login_key.dart';
 import 'package:nexpos_owner/crypto/shop_key.dart';
 
 import 'vectors.dart';
@@ -60,6 +61,19 @@ class FakeApi implements OwnerApi {
 
   @override
   Future<void> signOut() async {}
+
+  /// What [switchToPasswordUnlock] received, in order.
+  final List<({String password, LockedLogin locked})> switched = [];
+
+  /// Set to make [switchToPasswordUnlock] fail the way an older cloud would.
+  ApiException? switchError;
+
+  @override
+  Future<void> switchToPasswordUnlock(String password, LockedLogin locked) async {
+    switched.add((password: password, locked: locked));
+    if (switchError != null) throw switchError!;
+    passwordUnlocks = true;
+  }
 
   @override
   Future<RowPage> rows(String table, {String? cursor, int limit = 500}) async {

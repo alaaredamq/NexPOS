@@ -243,6 +243,10 @@ abstract class OwnerApi {
   Future<SignedIn> signIn(String email, String password);
   Future<void> signOut();
 
+  /// Makes this signed-in login open the shop's data with its password from now on: [locked] is the shop key locked with
+  /// [password], which the cloud checks against the login before keeping it.
+  Future<void> switchToPasswordUnlock(String password, LockedLogin locked);
+
   /// One page of a table's encrypted rows after [cursor]. The cloud hands back ciphertext; [ShopKey] opens it on the phone.
   Future<RowPage> rows(String table, {String? cursor, int limit = 500});
 
@@ -361,6 +365,19 @@ class HttpOwnerApi implements OwnerApi {
   @override
   Future<void> signOut() async {
     await _send(() => _http.post(_uri('auth/logout'), headers: _headers));
+  }
+
+  @override
+  Future<void> switchToPasswordUnlock(String password, LockedLogin locked) async {
+    await _send(() => _http.post(_uri('auth/password-unlock'),
+        headers: _headers,
+        body: jsonEncode({
+          'password': password,
+          'salt': locked.salt,
+          'iterations': locked.iterations,
+          'proof': locked.proof,
+          'wrappedKey': locked.wrappedKey,
+        })));
   }
 
   @override
