@@ -77,3 +77,6 @@ Cloud/deploy/cloud.settings.json
 
 # Provider console (cloud-console/): TypeScript build cache
 cloud-console/*.tsbuildinfo
+
+# rendered promo videos (large; kept locally)
+marketing/video/*.mp4

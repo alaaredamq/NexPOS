@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coduo POS promo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Noto+Sans+Arabic:wght@500;600;700;800&display=block" rel="stylesheet">
+<!--
+  Vertical (1080x1920) promo videos for Coduo POS, drawn as a page and rendered frame by frame by render.mjs.
+  ?v=features (all features, 52 s) or ?v=app (the phone app, 46 s). window.renderAt(t) draws time t (seconds).
+  Every animation is a pure function of t, so frames are exact and the cuts land on the music's bars (120 BPM, bar = 2 s).
+-->
+<style>
+  :root { --navy: #1E3A8A; --ink: #0B1633; --teal: #12B5A5; --teal2: #3DDBCB; --blue: #6D8DF0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+  body { font-family: Inter, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+
+  /* background: deep navy with two slow glows that breathe with the beat */
+  #bg { position: absolute; inset: 0; background: linear-gradient(170deg, #0B1633 0%, #0E1F52 45%, #142B70 100%); }
+  .glow { position: absolute; border-radius: 50%; filter: blur(40px); will-change: transform, opacity; }
+  #g1 { width: 1100px; height: 1100px; background: radial-gradient(circle, rgba(61,219,203,.30), rgba(61,219,203,0) 65%); }
+  #g2 { width: 1300px; height: 1300px; background: radial-gradient(circle, rgba(109,141,240,.38), rgba(109,141,240,0) 65%); }
+  #rings { position: absolute; inset: 0; }
+  #rings div { position: absolute; left: 50%; top: 50%; border: 2px solid rgba(255,255,255,.05); border-radius: 50%; transform: translate(-50%,-50%); }
+
+  /* brand row */
+  #brand { position: absolute; left: 72px; top: 92px; display: flex; align-items: center; gap: 22px; }
+  #brand .word { font-weight: 800; font-size: 34px; letter-spacing: 7px; }
+  #brand .word b { color: var(--teal2); font-weight: 800; }
+  #step { position: absolute; right: 72px; top: 104px; font: 700 26px Inter; color: rgba(255,255,255,.45); letter-spacing: 3px; }
+
+  /* headline block */
+  .head { position: absolute; left: 72px; right: 72px; top: 210px; }
+  .eyebrow { font-weight: 800; font-size: 27px; letter-spacing: 5px; color: var(--teal2); text-transform: uppercase; margin-bottom: 20px; }
+  .h1 { font-weight: 900; font-size: 104px; line-height: .98; letter-spacing: -3.5px; }
+  .h1 span { display: block; }
+  .h1 .l2 { color: var(--teal2); }
+  .ar { margin-top: 26px; font-family: 'Noto Sans Arabic', sans-serif; font-weight: 800; font-size: 56px; line-height: 1.35; direction: rtl; text-align: right; color: #fff; }
+  .ar.sub { font-size: 40px; font-weight: 600; color: rgba(255,255,255,.75); margin-top: 6px; }
+  .note { margin-top: 18px; font-size: 32px; font-weight: 600; color: rgba(255,255,255,.72); line-height: 1.3; }
+
+  /* media */
+  .media { position: absolute; left: 50%; will-change: transform, opacity; }
+  .win { width: 960px; height: 1030px; border-radius: 34px; overflow: hidden; background: #F3F5FB; position: relative;
+         box-shadow: 0 60px 120px rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.12), 0 0 120px rgba(61,219,203,.18); }
+  .win .bar { position: absolute; left: 0; right: 0; top: 0; height: 54px; background: #0F1B44; display: flex; align-items: center; padding: 0 24px; gap: 12px; z-index: 2; }
+  .win .bar i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,.18); display: block; }
+  .win .bar span { margin-left: 10px; font: 700 22px Inter; color: rgba(255,255,255,.7); letter-spacing: .5px; }
+  .win .view { position: absolute; left: 0; right: 0; top: 54px; bottom: 0; overflow: hidden; }
+  .win img, .phone img { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .phone { width: 520px; height: 1075px; border-radius: 76px; background: #070C1C; padding: 18px; position: relative;
+           box-shadow: 0 70px 140px rgba(0,0,0,.6), 0 0 0 3px rgba(255,255,255,.14), 0 0 160px rgba(61,219,203,.22); }
+  .phone .screen { position: absolute; inset: 18px; border-radius: 60px; overflow: hidden; background: #F0F4FD; }
+  .phone .status { position: absolute; left: 0; right: 0; top: 0; height: 58px; background: #F0F4FD; display: flex; align-items: center; justify-content: space-between; padding: 6px 44px 0 50px; font: 700 21px Inter; color: #0B1633; z-index: 4; }
+  .phone .status b { display: flex; gap: 7px; align-items: center; }
+  .phone .status b i { display: block; width: 22px; height: 12px; border-radius: 3px; background: #0B1633; }
+  .phone .content { position: absolute; left: 0; right: 0; top: 58px; bottom: 0; overflow: hidden; }
+  .phone .notch { position: absolute; left: 50%; top: 30px; width: 130px; height: 34px; margin-left: -65px; border-radius: 20px; background: #070C1C; z-index: 5; }
+
+  /* chips that pop next to the media */
+  .chip { position: absolute; padding: 20px 30px; border-radius: 26px; background: #fff; color: var(--ink); font: 800 34px Inter; white-space: nowrap;
+          box-shadow: 0 24px 60px rgba(0,0,0,.4); display: flex; align-items: center; gap: 16px; will-change: transform, opacity; z-index: 6; }
+  .chip.teal { background: var(--teal); color: #fff; }
+  .chip.navy { background: var(--navy); color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.4), 0 0 0 2px rgba(255,255,255,.18); }
+  .chip .dot { width: 18px; height: 18px; border-radius: 50%; background: var(--teal); }
+  .chip small { display: block; font: 600 24px Inter; opacity: .7; }
+  .chip .arx { font-family: 'Noto Sans Arabic'; font-weight: 700; }
+
+  /* tap ripple */
+  .tap { position: absolute; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 6px solid var(--teal2); z-index: 7; }
+
+  /* offline card scene */
+  .offline { width: 900px; }
+  .offline .ico { width: 230px; height: 230px; border-radius: 56px; background: var(--navy); display: grid; place-items: center; box-shadow: 0 40px 90px rgba(0,0,0,.5), 0 0 0 2px rgba(255,255,255,.12); }
+  .card { background: #fff; color: var(--ink); border-radius: 34px; padding: 34px 40px; box-shadow: 0 40px 90px rgba(0,0,0,.45); }
+  .card .row { display: flex; align-items: center; gap: 18px; font: 800 38px Inter; }
+  .card .sub { font: 600 30px Inter; color: #56607A; margin-top: 10px; }
+  .card .ok { color: #0B7F74; font: 800 34px Inter; margin-top: 18px; display: flex; gap: 14px; align-items: center; }
+
+  /* outro */
+  .big-logo { display: flex; flex-direction: column; align-items: center; }
+  .pill { display: inline-flex; align-items: center; gap: 18px; padding: 30px 56px; border-radius: 999px; background: var(--teal); font: 900 46px Inter; color: #fff; box-shadow: 0 30px 80px rgba(18,181,165,.45); }
+
+  #foot { position: absolute; left: 72px; right: 72px; bottom: 74px; display: flex; justify-content: space-between; font: 700 30px Inter; color: rgba(255,255,255,.6); }
+  #prog { position: absolute; left: 72px; right: 72px; bottom: 46px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #prog i { display: block; height: 100%; background: var(--teal2); border-radius: 3px; width: 0; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="glow" id="g2"></div><div class="glow" id="g1"></div><div id="rings"></div></div>
+  <div id="brand"></div>
+  <div id="step"></div>
+  <div id="scenes"></div>
+  <div id="foot"><span>@coduo.am</span><span>coduos.com</span></div>
+  <div id="prog"><i></i></div>
+  <div id="flash"></div>
+</div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'features'
+const BEAT = 0.5, BAR = 2
+
+// ---------- the logo (the Coduo monitor with two eyes) ----------
+function logoSvg(size, eyesId) {
+  return `<svg width="${size}" height="${size * 0.98}" viewBox="0 0 100 98" fill="none">
+    <rect x="6" y="6" width="88" height="62" rx="16" stroke="#fff" stroke-width="10"/>
+    <g id="${eyesId}"><circle cx="38" cy="37" r="8" fill="#3DDBCB"/><circle cx="62" cy="37" r="8" fill="#3DDBCB"/></g>
+    <rect x="44" y="70" width="12" height="12" fill="#fff"/><rect x="24" y="80" width="52" height="11" rx="5.5" fill="#fff"/></svg>`
+}
+document.getElementById('brand').innerHTML = logoSvg(64, 'eyesSmall') + '<div class="word">CODUO <b>POS</b></div>'
+
+// ---------- scene lists ----------
+const pc = (img, from, to, extra = {}) => ({ kind: 'pc', img: 'shots/' + img + '.png', iw: 2880, ih: 1800, from, to, ...extra })
+const phone = (shots, extra = {}) => ({ kind: 'phone', shots: shots.map(([at, img, from, to]) => ({ at, img: 'shots/' + img + '.png', from, to })), ...extra })
+
+const FEATURES = [
+  { t: 0, d: 4, kind: 'intro', l1: 'Sell in dollars.', l2: 'Change in lira.', ar: 'بيع بالدولار. والباقي بالليرة.', eyebrow: 'Point of sale for Lebanon' },
+  { t: 4, d: 4, eyebrow: 'Checkout', l1: 'Fast checkout.', l2: 'Scan. Tap. Paid.', ar: 'بيع سريع. امسح، اكبس، خلصت.',
+    ...pc('pos', [2050, 640, 1500], [760, 760, 1350], { taps: [[0.7, 1700, 760], [1.15, 2240, 460], [1.6, 1170, 460]] }) },
+  { t: 8, d: 4, eyebrow: 'Multi-currency', l1: 'Two currencies.', l2: 'One sale.', ar: 'عملتين، بفاتورة وحدة.',
+    ...pc('pay', [1428, 560, 1050], [1428, 900, 1400]), chips: [[0.5, '<span class="dot"></span>$ USD', 'navy', 70, 1500], [0.8, '<span class="dot"></span><span class="arx">ل.ل.</span> LBP', 'teal', 640, 1640]] },
+  { t: 12, d: 4, eyebrow: 'Receipts', l1: 'Print it,', l2: 'or send a PDF.', ar: 'إيصال مطبوع أو PDF، بكبسة.',
+    ...pc('receipt', [1440, 900, 1100], [1440, 900, 1380]) },
+  { t: 16, d: 4, eyebrow: 'Dashboard', l1: 'Your day', l2: 'at a glance.', ar: 'شوف نهارك بلمحة.',
+    ...pc('dashboard', [1000, 620, 1350], [1450, 1050, 1600]) },
+  { t: 20, d: 4, eyebrow: 'Customers', l1: 'Customer debts,', l2: 'to the cent.', ar: 'ديون الزباين، محسوبة بالسنت.',
+    ...pc('customer', [1150, 1000, 1250], [1300, 1250, 1600]), chips: [[0.9, 'Paid on account <small>and partly paid</small>', 'navy', 520, 1660]] },
+  { t: 24, d: 4, eyebrow: 'Statements', l1: 'Statements', l2: 'ready to send.', ar: 'كشف حساب جاهز للإرسال.',
+    ...pc('statement', [1100, 850, 1300], [1600, 1150, 1600]) },
+  { t: 28, d: 4, eyebrow: 'Profit & loss', l1: 'Real profit.', l2: 'Not guesses.', ar: 'ربحك الحقيقي، مش تخمين.',
+    ...pc('pl', [900, 900, 1200], [1300, 1150, 1600]) },
+  { t: 32, d: 4, eyebrow: 'Arabic & English', l1: 'Arabic or English.', l2: 'One tap.', ar: 'عربي أو إنجليزي، بكبسة وحدة.',
+    ...pc('pos-ar', [1000, 800, 1500], [2150, 820, 1450]) },
+  { t: 36, d: 4, kind: 'offline', eyebrow: 'Runs on your PC', l1: 'No internet?', l2: 'Keep selling.', ar: 'ما في إنترنت؟ كمّل بيع.' },
+  { t: 40, d: 6, eyebrow: 'Phone app', l1: 'Your shop,', l2: 'in your pocket.', ar: 'محلك بجيبك.',
+    note: 'Email and password. Encrypted end to end.', ...phone([[0, 'app/c-filled'], [1.8, 'app/e-home'], [3.9, 'app/g-stock']]),
+    taps: [[1.45, 195, 567]] },
+  { t: 46, d: 7, kind: 'outro', l1: 'Ask for a demo', ar: 'اطلب عرض تجريبي' },
+]
+
+const APP = [
+  { t: 0, d: 4, kind: 'intro', l1: 'Your shop,', l2: 'in your pocket.', ar: 'محلك بجيبك.', eyebrow: 'Coduo POS phone app', phoneIntro: true },
+  { t: 4, d: 4, eyebrow: 'Sign in', l1: 'Just email', l2: 'and password.', ar: 'بس إيميل وكلمة سر.',
+    ...phone([[0, 'app/b-signin'], [1.4, 'app/c-filled']]), taps: [[0.6, 195, 439], [1.1, 195, 501], [2.6, 195, 567]] },
+  { t: 8, d: 4, eyebrow: 'Today', l1: "Today's sales,", l2: 'live.', ar: 'مبيعات اليوم، مباشرة.',
+    ...phone([[0, 'app/e-home', [195, 300, 1], [195, 330, 1.18]]]) },
+  { t: 12, d: 4, eyebrow: 'Needs attention', l1: 'What needs', l2: 'your eye.', ar: 'شو بدّو انتباهك.',
+    ...phone([[0, 'app/e-home', [195, 330, 1], [195, 470, 1.18]]]), chips: [[0.7, '5 items low', 'navy', 50, 1400], [1.0, '$216.99 owed', 'teal', 640, 1560]] },
+  { t: 16, d: 4, eyebrow: 'Reports', l1: 'Best sellers,', l2: 'day by day.', ar: 'الأكثر مبيعاً، يوم بيوم.',
+    ...phone([[0, 'app/f-sales'], [1.0, 'app/j-reports', [195, 400, 1], [195, 560, 1.12]]]), taps: [[0.7, 283, 75]] },
+  { t: 20, d: 4, eyebrow: 'Stock', l1: 'Running low?', l2: "You'll know.", ar: 'مخزون عم يخلص؟ بتعرف فوراً.',
+    ...phone([[0, 'app/g-stock', [195, 380, 1], [195, 300, 1.15]]]) },
+  { t: 24, d: 4, eyebrow: 'Debts', l1: 'Who owes', l2: 'and how much.', ar: 'مين مديون وقدّيش.',
+    ...phone([[0, 'app/h-debts', [195, 400, 1], [195, 300, 1.12]]]) },
+  { t: 28, d: 4, eyebrow: 'Manage', l1: 'Add products', l2: 'from anywhere.', ar: 'زيد منتجات من وين ما كنت.',
+    ...phone([[0, 'app/i-manage'], [1.0, 'app/k-addproduct']]), taps: [[0.6, 195, 114]], chips: [[2.2, 'Sent to the shop PC', 'teal', 520, 1640]] },
+  { t: 32, d: 4, eyebrow: 'بالعربي', l1: 'In Arabic', l2: 'or English.', ar: 'بالعربي أو بالإنجليزي.',
+    ...phone([[0, 'app/i-manage'], [1.0, 'app/n-ar-today']]), taps: [[0.6, 313, 35]] },
+  { t: 36, d: 4, eyebrow: 'Private by design', l1: 'Only you', l2: 'hold the key.', ar: 'بياناتك مشفّرة، والمفتاح معك.',
+    ...phone([[0, 'app/m-locked-today'], [1.2, 'app/o-unlock']]), taps: [[0.8, 195, 482]], chips: [[2.0, 'Never sent to the cloud', 'navy', 470, 1600]] },
+  { t: 40, d: 7, kind: 'outro', l1: 'Ask for a demo', ar: 'اطلب عرض تجريبي', sub: 'Android & iPhone' },
+]
+
+const SCENES = V === 'app' ? APP : FEATURES
+const TOTAL = SCENES.at(-1).t + SCENES.at(-1).d
+window.TOTAL = TOTAL
+// beats with drums (for the pulse): the features track drops out at bar 19 (38-40 s), the app track at bar 17 (34-36 s)
+const BREAK = V === 'app' ? [34, 36] : [38, 40]
+const DRUMS_END = V === 'app' ? 42 : 48
+
+// ---------- helpers ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const ease = (x) => 1 - Math.pow(1 - clamp(x), 3)
+const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2 }
+const back = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
+const lerp = (a, b, k) => a + (b - a) * k
+const el = (html) => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild }
+
+const scenesEl = document.getElementById('scenes')
+const imgs = []
+
+for (const [i, s] of SCENES.entries()) {
+  const root = el(`<div class="scene" style="position:absolute;inset:0;opacity:0"></div>`)
+  s.root = root
+  if (s.kind === 'intro' || s.kind === 'outro') {
+    const isOut = s.kind === 'outro'
+    root.innerHTML = `
+      <div class="big-logo media" style="top:${isOut ? 430 : 470}px;margin-left:-180px;width:360px">${logoSvg(360, 'eyesBig' + i)}
+        <div style="margin-top:34px;font:800 58px Inter;letter-spacing:14px">CODUO <b style="color:#3DDBCB">POS</b></div></div>
+      ${isOut ? `
+        <div class="media pill-wrap" style="top:1080px;width:900px;margin-left:-450px;text-align:center"><span class="pill">${s.l1}</span></div>
+        <div class="media o-ar" style="top:1250px;width:900px;margin-left:-450px;text-align:center;font:800 64px 'Noto Sans Arabic'">${s.ar}</div>
+        <div class="media o-url" style="top:1420px;width:900px;margin-left:-450px;text-align:center;font:800 56px Inter;color:#3DDBCB">coduos.com</div>
+        ${s.sub ? `<div class="media o-sub" style="top:1520px;width:900px;margin-left:-450px;text-align:center;font:700 36px Inter;color:rgba(255,255,255,.65)">${s.sub}</div>` : ''}`
+      : `
+        <div class="head" style="top:1060px;text-align:center">
+          ${s.eyebrow ? `<div class="eyebrow">${s.eyebrow}</div>` : ''}
+          <div class="h1" style="font-size:112px"><span class="l1">${s.l1}</span><span class="l2">${s.l2}</span></div>
+          <div class="ar" style="text-align:center">${s.ar}</div>
+        </div>`}`
+  } else {
+    root.innerHTML = `
+      <div class="head">
+        <div class="eyebrow">${s.eyebrow}</div>
+        <div class="h1"><span class="l1">${s.l1}</span><span class="l2">${s.l2}</span></div>
+        <div class="ar">${s.ar}</div>
+        ${s.note ? `<div class="note">${s.note}</div>` : ''}
+      </div>`
+    let media
+    if (s.kind === 'pc') {
+      media = el(`<div class="media" style="top:${s.mediaTop ?? 680}px;margin-left:-480px"><div class="win"><div class="bar"><i></i><i></i><i></i><span>Coduo POS</span></div><div class="view"><img src="${s.img}"></div></div></div>`)
+      s.img_el = media.querySelector('img')
+      s.box = { w: 960, h: 976 }
+    } else if (s.kind === 'phone') {
+      media = el(`<div class="media" style="top:${s.mediaTop ?? (s.note ? 720 : 660)}px;margin-left:-260px"><div class="phone"><div class="notch"></div><div class="screen"><div class="status"><span>9:41</span><b><i style="width:16px;opacity:.5"></i><i></i></b></div><div class="content"></div></div></div></div>`)
+      const screen = media.querySelector('.content')
+      for (const sh of s.shots) { const im = el(`<img src="${sh.img}">`); screen.appendChild(im); sh.el = im }
+      s.box = { w: 484, h: 981 }
+    } else if (s.kind === 'offline') {
+      media = el(`<div class="media offline" style="top:800px;margin-left:-450px">
+        <div class="ico o1"><svg width="130" height="130" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.2" fill="#fff"/><path d="M3 3l18 18" stroke="#3DDBCB" stroke-width="2.4"/></svg></div>
+        <div class="card o2" style="margin:-40px 0 0 190px;position:relative">
+          <div class="row"><span style="width:20px;height:20px;border-radius:50%;background:#F59E0B;display:block"></span><span class="st">Internet: offline</span></div>
+          <div class="sub">Sale #1042 · $18.75 · 3 items</div>
+          <div class="ok"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0B7F74" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg><span class="okt">Saved on this PC</span></div>
+        </div>
+        <div class="card o3" style="margin:40px 120px 0 0">
+          <div class="row"><span style="width:20px;height:20px;border-radius:50%;background:#12B5A5;display:block"></span>Back online</div>
+          <div class="sub">12 sales sent to your phone</div>
+        </div></div>`)
+    }
+    root.appendChild(media)
+    s.media = media
+    s.chipEls = (s.chips ?? []).map(([at, html, cls, x, y]) => { const c = el(`<div class="chip ${cls}" style="left:${x}px;top:${y}px">${html}</div>`); root.appendChild(c); return { at, c } })
+    s.tapEls = (s.taps ?? []).map(([at, x, y]) => { const c = el(`<div class="tap"></div>`); media.appendChild(c); return { at, x, y, c } })
+  }
+  if (s.phoneIntro) {
+    const m = el(`<div class="media" style="top:0;left:0"></div>`)
+    root.appendChild(m)
+  }
+  scenesEl.appendChild(root)
+}
+
+// rings in the background
+const rings = document.getElementById('rings')
+for (let r = 1; r <= 5; r++) rings.appendChild(el(`<div style="width:${r * 420}px;height:${r * 420}px"></div>`))
+
+// ---------- image placement inside a box: region [cx, cy, w] of the image fills the box width ----------
+function place(img, iw, ih, box, [cx, cy, w]) {
+  const s = box.w / w
+  let x = box.w / 2 - cx * s, y = box.h / 2 - cy * s
+  x = Math.min(0, Math.max(box.w - iw * s, x))
+  y = Math.min(0, Math.max(box.h - ih * s, y))
+  img.style.transform = `translate(${x}px, ${y}px) scale(${s})`
+}
+
+function animHead(root, u, d) {
+  const parts = root.querySelectorAll('.head .eyebrow, .head .l1, .head .l2, .head .ar, .head .note')
+  parts.forEach((p, k) => {
+    const a = ease((u - 0.06 - k * 0.09) / 0.42)
+    const out = clamp((u - (d - 0.28)) / 0.28)
+    p.style.opacity = a * (1 - out)
+    p.style.transform = `translateY(${(1 - a) * 60 - out * 30}px)`
+    p.style.filter = a < 1 ? `blur(${(1 - a) * 10}px)` : 'none'
+  })
+}
+
+function pulseAt(t) {
+  if (t < 4 || t >= DRUMS_END || (t >= BREAK[0] && t < BREAK[1])) return 0
+  return Math.exp(-(t % BEAT) / 0.11)
+}
+
+// ---------- draw one frame ----------
+window.renderAt = function (t) {
+  const p = pulseAt(t)
+  // background glows drift and breathe
+  const g1 = document.getElementById('g1'), g2 = document.getElementById('g2')
+  g1.style.transform = `translate(${-200 + Math.sin(t * 0.35) * 160}px, ${1000 + Math.cos(t * 0.27) * 220}px) scale(${1 + p * 0.06})`
+  g1.style.opacity = 0.75 + p * 0.25
+  g2.style.transform = `translate(${300 + Math.cos(t * 0.22) * 180}px, ${-300 + Math.sin(t * 0.3) * 200}px)`
+  rings.style.transform = `scale(${1 + p * 0.015}) rotate(${t * 2}deg)`
+  rings.style.opacity = 0.8 + p * 0.2
+
+  // small logo eyes look around and blink
+  const eyes = document.getElementById('eyesSmall')
+  const blink = (t % 3.7) < 0.12 ? 0.15 : 1
+  eyes.setAttribute('transform', `translate(${Math.sin(t * 1.3) * 4} 0) translate(50 37) scale(1 ${blink}) translate(-50 -37)`)
+
+  // progress bar and scene counter
+  document.querySelector('#prog i').style.width = `${clamp(t / TOTAL) * 100}%`
+  const feats = SCENES.filter((s) => !s.kind || s.kind === 'pc' || s.kind === 'phone' || s.kind === 'offline')
+  const cur = feats.findIndex((s) => t >= s.t && t < s.t + s.d)
+  document.getElementById('step').textContent = cur >= 0 ? `${String(cur + 1).padStart(2, '0')} / ${String(feats.length).padStart(2, '0')}` : ''
+  const brand = document.getElementById('brand')
+  const introOutro = SCENES.find((s) => t >= s.t && t < s.t + s.d && (s.kind === 'intro' || s.kind === 'outro'))
+  brand.style.opacity = introOutro ? 0 : 1
+  document.getElementById('foot').style.opacity = introOutro && introOutro.kind === 'intro' ? 0 : 1
+
+  // flash on the two drops
+  const flashAt = V === 'app' ? [4, 36] : [4, 40]
+  let fl = 0
+  for (const f of flashAt) if (t >= f && t < f + 0.35) fl = (1 - (t - f) / 0.35) * 0.55
+  document.getElementById('flash').style.opacity = fl
+
+  for (const s of SCENES) {
+    const u = t - s.t
+    const on = u >= -0.001 && u < s.d
+    s.root.style.opacity = on ? 1 : 0
+    if (!on) continue
+    const k = clamp(u / s.d)
+
+    if (s.kind === 'intro' || s.kind === 'outro') {
+      const logo = s.root.querySelector('.big-logo')
+      const a = back(u / 0.7)
+      const out = s.kind === 'intro' ? clamp((u - (s.d - 0.3)) / 0.3) : clamp((u - (s.d - 1.2)) / 1.2)
+      logo.style.transform = `translateY(${(1 - ease(u / 0.7)) * 80}px) scale(${0.6 + 0.4 * a + p * 0.03})`
+      logo.style.opacity = clamp(u / 0.35) * (1 - out)
+      const e = s.root.querySelector('[id^=eyesBig]')
+      const bl = (u % 2.2) > 1.9 && (u % 2.2) < 2.02 ? 0.12 : 1
+      e.setAttribute('transform', `translate(${Math.sin(u * 2) * 5} ${Math.cos(u * 1.4) * 2}) translate(50 37) scale(1 ${bl}) translate(-50 -37)`)
+      if (s.kind === 'intro') animHead(s.root, u - 0.5, s.d - 0.5)
+      else {
+        ;[['.pill-wrap', 0.5], ['.o-ar', 0.75], ['.o-url', 1.0], ['.o-sub', 1.2]].forEach(([sel, at]) => {
+          const n = s.root.querySelector(sel); if (!n) return
+          const a2 = ease((u - at) / 0.5)
+          n.style.opacity = a2 * (1 - out)
+          n.style.transform = `translateY(${(1 - a2) * 50}px) scale(${sel === '.pill-wrap' ? 1 + p * 0.04 : 1})`
+        })
+      }
+      continue
+    }
+
+    animHead(s.root, u, s.d)
+
+    // media enters with a tilt, settles, drifts, leaves
+    const a = ease(u / 0.55)
+    const out = clamp((u - (s.d - 0.3)) / 0.3)
+    const m = s.media
+    m.style.opacity = clamp(u / 0.25) * (1 - out)
+    const rot = (1 - a) * 14
+    m.style.transform = `perspective(1800px) translateY(${(1 - a) * 220 - out * 60}px) rotateX(${rot}deg) scale(${0.9 + 0.1 * a + p * 0.006 - out * 0.04})`
+
+    if (s.kind === 'pc') place(s.img_el, s.iw, s.ih, s.box, s.from.map((v, i) => lerp(v, s.to[i], easeInOut((u - 0.3) / (s.d - 0.6)))))
+    if (s.kind === 'phone') {
+      s.shots.forEach((sh, i) => {
+        const next = s.shots[i + 1]
+        const vis = u >= sh.at && (!next || u < next.at + 0.25)
+        const fadeIn = i === 0 ? 1 : clamp((u - sh.at) / 0.25)
+        sh.el.style.opacity = vis ? fadeIn : 0
+        sh.el.style.zIndex = i
+        const from = sh.from ?? [195, 422, 1], to = sh.to ?? from
+        const kk = easeInOut((u - sh.at) / Math.max(0.5, (next ? next.at : s.d) - sh.at))
+        const cx = lerp(from[0], to[0], kk), cy = lerp(from[1], to[1], kk), z = lerp(from[2], to[2], kk)
+        // phone shots are 390x844 css px at 3x; the screen is 560 wide
+        place(sh.el, 1170, 2532, s.box, [cx * 3, cy * 3, 1170 / z])
+      })
+      const showing = [...s.shots].reverse().find((h) => u >= h.at) ?? s.shots[0]
+      const dark = /signin|filled/.test(showing.img)
+      const st = s.media.querySelector('.status')
+      st.style.background = dark ? '#0C1733' : '#F0F4FD'
+      st.style.color = dark ? '#fff' : '#0B1633'
+      st.querySelectorAll('i').forEach((i) => (i.style.background = dark ? '#fff' : '#0B1633'))
+    }
+    if (s.kind === 'offline') {
+      const q = (sel, at) => { const n = m.querySelector(sel); const a2 = back((u - at) / 0.5); n.style.opacity = clamp((u - at) / 0.2); n.style.transform = `translateY(${(1 - a2) * 60}px) scale(${0.85 + 0.15 * a2})` }
+      q('.o1', 0.2); q('.o2', 0.6); q('.o3', 2.3)
+      m.querySelector('.okt').style.opacity = clamp((u - 1.1) / 0.2)
+    }
+    for (const c of s.chipEls) {
+      const a2 = back((u - c.at) / 0.45)
+      c.c.style.opacity = clamp((u - c.at) / 0.15) * (1 - out)
+      c.c.style.transform = `scale(${0.6 + 0.4 * a2 + p * 0.03}) translateY(${(1 - a2) * 30}px)`
+    }
+    for (const tp of s.tapEls) {
+      const v = (u - tp.at) / 0.5
+      if (v < 0 || v > 1) { tp.c.style.opacity = 0; continue }
+      // tap position: pc taps are image px of the current view; phone taps are phone css px
+      let x, y
+      if (s.kind === 'pc') {
+        const tr = s.img_el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/)
+        x = +tr[1] + tp.x * tr[3]; y = 54 + +tr[2] + tp.y * tr[3]
+      } else {
+        const sh = [...s.shots].reverse().find((h) => u >= h.at) ?? s.shots[0]
+        const tr = sh.el.style.transform.match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/)
+        x = 18 + +tr[1] + tp.x * 3 * tr[3]; y = 18 + 58 + +tr[2] + tp.y * 3 * tr[3]
+      }
+      tp.c.style.left = x + 'px'; tp.c.style.top = y + 'px'
+      tp.c.style.opacity = 1 - v
+      tp.c.style.transform = `scale(${0.3 + v * 0.9})`
+    }
+  }
+}
+
+window.ready = (async () => {
+  await document.fonts.ready
+  await Promise.all([...document.images].map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r })))
+  renderAt(0)
+  return true
+})()
+</script>
+</body>
+</html>
