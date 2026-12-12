@@ -19,6 +19,13 @@ class FakeApi implements OwnerApi {
   Object? rowsError;
   bool signInFails = false;
 
+  /// The login was made on the shop PC: signing in opens the shop key with the password (the real work is in `HttpOwnerApi`).
+  bool passwordUnlocks = false;
+
+  /// When set, only this password signs in.
+  String? rightPassword;
+  int signIns = 0;
+
   /// What the cloud says this login may do at sign-in (63 = everything) and the tables it refuses with 403, like the real cloud.
   int permissions = 63;
   String role = 'owner';
@@ -35,8 +42,20 @@ class FakeApi implements OwnerApi {
 
   @override
   Future<SignedIn> signIn(String email, String password) async {
-    if (signInFails) throw ApiException(401, 'invalid_credentials', 'The sign-in name or password is not right.');
-    return SignedIn(token: 'nxo_test', displayName: 'Layla', clientName: 'Al-Amal Market', siteName: 'Main till', permissions: permissions, role: role);
+    signIns++;
+    if (signInFails || (rightPassword != null && password != rightPassword)) {
+      throw ApiException(401, 'invalid_credentials', 'The sign-in name or password is not right.');
+    }
+    return SignedIn(
+      token: 'nxo_test',
+      displayName: 'Layla',
+      clientName: 'Al-Amal Market',
+      siteName: 'Main till',
+      permissions: permissions,
+      role: role,
+      unlocksWithPassword: passwordUnlocks,
+      key: passwordUnlocks ? shopKey : null,
+    );
   }
 
   @override

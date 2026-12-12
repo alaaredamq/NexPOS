@@ -11,10 +11,18 @@ Android and iOS from one Flutter codebase, English and Arabic (RTL).
 shop PC ──encrypts rows with the shop key──▶ cloud (ciphertext only) ──▶ phone ──decrypts with the same key──▶ screens
 ```
 
-- The phone signs in with an **owner login** made in the cloud portal (Client page > Phone logins). Token in secure storage.
+- The phone signs in with a **phone login**. Token in secure storage.
 - The shop's data is **end-to-end encrypted** (`Sync/DataKey.cs`). The cloud only hands out ciphertext
-  (`GET /owner/v1/rows`, `/row-ids`). The owner types the shop's **recovery code** once (shop PC: Settings > Online > Show recovery
-  code); the phone keeps the key in secure storage and decrypts on the device. Sign-out or lock removes it.
+  (`GET /owner/v1/rows`, `/row-ids`). The phone keeps the shop key in secure storage and decrypts on the device. Sign-out or lock
+  removes it. How the phone gets the key depends on where the login was made:
+  - **Made on the shop PC** (Settings > Online > Phone logins): **email (or phone or username) and password only.** The PC stretches the
+    password (PBKDF2-SHA256, 600,000 rounds) into a proof for the cloud and a key that locks a copy of the shop key (`Sync/LoginKey.cs`,
+    `lib/crypto/login_key.dart`). Sign-in asks `POST /owner/v1/auth/prelogin` for the salt, sends only the proof, gets the locked key
+    back and opens it here. The password never leaves the phone. After **Lock**, the password opens it again.
+  - **Made in the console** (Client page > Phone logins): the owner types the shop's **recovery code** once (shop PC: Settings > Online >
+    Show recovery code). Setting its password on the shop PC turns it into the first kind; a console password reset turns it back.
+- Android stretches the password in native code (`cryptography_flutter`); iOS falls back to Dart in a background isolate, which is
+  slower (not measured on a real iPhone yet).
 - Decrypted rows live **in memory only**, and only the columns the screens use (`ShopData.kept`). Nothing readable is written to disk.
 - Every screen says how old its figures are (when the shop PC last sent data). A switched-off PC leaves the copy behind.
 - Changes are **sealed with the shop key before they leave the phone** (`lib/crypto/change_seal.dart`): the cloud queues ciphertext it

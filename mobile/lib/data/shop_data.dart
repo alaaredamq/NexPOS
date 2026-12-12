@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -145,6 +147,17 @@ class ShopData extends ChangeNotifier {
     final signedIn = _session.signedIn;
     if (_wasSignedIn && !signedIn) clear();
     _wasSignedIn = signedIn;
+
+    // A login made on the shop PC opened the key with its password at sign-in: keep it, as if the recovery code had been typed.
+    // Taken here, in the same notification, so the home screen never shows "locked" in between.
+    final fresh = signedIn ? _session.takeFreshKey() : null;
+    if (fresh != null) {
+      _key = fresh;
+      _resetRows();
+      _error = null;
+      unawaited(_keys.write(fresh));
+      notifyListeners();
+    }
   }
 
   @override

@@ -49,6 +49,8 @@ class Session extends ChangeNotifier {
   static const _clientKey = 'client_name';
   static const _permKey = 'permissions';
   static const _roleKey = 'role';
+  static const _unlockKey = 'unlock_with_password';
+  static const _signInKey = 'sign_in_name';
 
   final SharedPreferences _prefs;
   final TokenStore _tokens;
@@ -63,6 +65,21 @@ class Session extends ChangeNotifier {
   /// What this login may do. A phone signed in before roles existed keeps everything (the cloud still decides what it will serve).
   int get permissions => _prefs.getInt(_permKey) ?? Perm.all;
   String get role => _prefs.getString(_roleKey) ?? 'owner';
+
+  /// The login's password also opens the shop's data (made on the shop PC), so a locked phone asks for the password, not the code.
+  bool get unlocksWithPassword => _prefs.getBool(_unlockKey) ?? false;
+
+  /// What the owner typed to sign in, kept so unlocking again only asks for the password.
+  String get signInName => _prefs.getString(_signInKey) ?? '';
+
+  ShopKey? _freshKey;
+
+  /// The shop key opened at the last sign-in, handed over once (to [ShopData], which keeps it). Null afterwards.
+  ShopKey? takeFreshKey() {
+    final key = _freshKey;
+    _freshKey = null;
+    return key;
+  }
 
   /// Whether this login may [permission] (a `Perm` bit).
   bool can(int permission) => permissions & permission == permission;
@@ -91,9 +108,24 @@ class Session extends ChangeNotifier {
     await _prefs.setString(_clientKey, result.clientName);
     await _prefs.setInt(_permKey, result.permissions);
     await _prefs.setString(_roleKey, result.role);
+    await _prefs.setBool(_unlockKey, result.unlocksWithPassword);
+    await _prefs.setString(_signInKey, email.trim());
     _token = result.token;
     _api = _apiFactory(config.cloudUrl, result.token);
+    _freshKey = result.key;
     notifyListeners();
+  }
+
+  /// Opens the shop's data again after the owner locked it, with the password. Signs in again, so the cloud checks the password and
+  /// hands the locked key back; nothing that could be guessed against offline is kept on the phone.
+  Future<void> unlockWithPassword(String password) async {
+    final previous = _api;
+    await signIn(email: signInName, password: password);
+    try {
+      await previous?.signOut(); // the sign-in it replaces
+    } catch (_) {
+      // it expires by itself
+    }
   }
 
   Future<void> signOut() async {

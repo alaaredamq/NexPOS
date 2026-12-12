@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../crypto/login_key.dart';
+import '../crypto/shop_key.dart';
+
 /// The cloud said no. [code] is stable and machine-readable (`unauthorized`, `subscription_inactive`...), [message] is for a person.
 class ApiException implements Exception {
   ApiException(this.status, this.code, this.message);
@@ -209,7 +212,16 @@ class Lookups {
 }
 
 class SignedIn {
-  SignedIn({required this.token, required this.displayName, required this.clientName, this.siteName, this.permissions = 63, this.role = 'owner'});
+  SignedIn({
+    required this.token,
+    required this.displayName,
+    required this.clientName,
+    this.siteName,
+    this.permissions = 63,
+    this.role = 'owner',
+    this.unlocksWithPassword = false,
+    this.key,
+  });
   final String token;
   final String displayName;
   final String clientName;
@@ -218,6 +230,12 @@ class SignedIn {
   /// What this login may do (see `Perm`). 63 is everything: an older cloud does not send it.
   final int permissions;
   final String role;
+
+  /// The login was made on the shop PC: its password also opens the shop's data, so no recovery code is needed (see `LoginKey`).
+  final bool unlocksWithPassword;
+
+  /// The shop key, opened on this phone with the password. Null for a login that needs the recovery code.
+  final ShopKey? key;
 }
 
 /// Everything the app asks of the cloud. An interface so screens can be tested with a fake.
@@ -285,11 +303,52 @@ class HttpOwnerApi implements OwnerApi {
     throw ApiException(response.statusCode, code, message);
   }
 
+  /// Asks the cloud how this login wants the password (`auth/prelogin`). A login made on the shop PC gets a salt to stretch the
+  /// password with: only the proof is sent, and the locked shop key that comes back is opened here. Any other login sends the
+  /// password as before. A cloud too old to know prelogin is treated as the second kind.
   @override
   Future<SignedIn> signIn(String email, String password) async {
-    final json = await _send(() => _http.post(_uri('auth/login'),
-        headers: _headers, body: jsonEncode({'email': email, 'password': password}))) as Map<String, dynamic>;
+    // A cloud that predates prelogin does not answer with its JSON: a 404/405, or (with the old admin portal) a 302 to its
+    // login page, or an HTML page. All of those mean "sign in the old way". Only a too-many-tries or server error stops here.
+    Map<String, dynamic> pre = const {'kdf': 'none'};
+    try {
+      final answer = await _send(() => _http.post(_uri('auth/prelogin'), headers: _headers, body: jsonEncode({'email': email})));
+      if (answer is Map<String, dynamic> && answer['kdf'] is String) pre = answer;
+    } on ApiException catch (e) {
+      if (e.status == 429 || e.status >= 500) rethrow;
+    } on FormatException {
+      // a 200 that is not JSON: an old cloud's fallback page
+    }
+
+    final kdf = pre['kdf'] as String? ?? 'none';
+    LoginKey? derived;
+    final Map<String, dynamic> body;
+    if (kdf == LoginKey.kdf) {
+      final iterations = (pre['iterations'] as num?)?.toInt() ?? 0;
+      if (iterations < LoginKey.minIterations || iterations > LoginKey.maxIterations) {
+        throw ApiException(0, 'bad_prelogin', 'The cloud asked for an unsafe sign-in, so nothing was sent.');
+      }
+      derived = await LoginKey.derive(password, pre['salt'] as String, iterations);
+      body = {'email': email, 'proof': derived.proof};
+    } else if (kdf == 'none') {
+      body = {'email': email, 'password': password};
+    } else {
+      throw ApiException(0, 'update_app', 'Update the app to sign in with this login.');
+    }
+
+    final json = await _send(() => _http.post(_uri('auth/login'), headers: _headers, body: jsonEncode(body))) as Map<String, dynamic>;
+    ShopKey? key;
+    final wrapped = json['wrappedKey'] as String?;
+    if (derived != null && json['unlock'] == 'password' && wrapped != null) {
+      try {
+        key = await derived.unwrap(wrapped);
+      } on RowDecryptException {
+        key = null; // altered on the way: the app falls back to asking for the recovery code
+      }
+    }
     return SignedIn(
+      unlocksWithPassword: json['unlock'] == 'password',
+      key: key,
       token: json['token'] as String,
       displayName: json['displayName'] as String,
       clientName: json['clientName'] as String,

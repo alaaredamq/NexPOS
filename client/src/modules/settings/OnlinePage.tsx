@@ -8,6 +8,7 @@ import { Loader } from '@/ui/Loader'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
 import { useConnectOnline, useDisconnectOnline, useOnlineStatus, useRecoveryCode, useSyncOnlineNow, type OnlineStatus } from './api'
+import { PhoneLoginsCard } from './PhoneLoginsCard'
 import { SettingsLayout } from './SettingsLayout'
 import styles from './settings.module.css'
 
@@ -213,6 +214,7 @@ function ConnectedCard({ status }: { status: OnlineStatus }) {
         </div>
         <p className={styles.note}>{t('Online_OfflineNote')}</p>
       </section>
+      <PhoneLoginsCard />
       <RecoveryCard shop={status.clientName ?? null} />
     </div>
   )

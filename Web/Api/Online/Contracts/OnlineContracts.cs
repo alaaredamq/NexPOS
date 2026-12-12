@@ -60,3 +60,51 @@ public sealed record RecoveryCodeDto
 {
     public required string Code { get; init; }
 }
+
+/// <summary>
+/// A login for the owner's phone app (and the owner website). One made here has a password that also opens the shop's data, so the phone
+/// needs no recovery code (<c>unlocksWithPassword</c>). One made by the provider still needs the code until its password is set here.
+/// </summary>
+public sealed record PhoneLoginDto
+{
+    public required int Id { get; init; }
+    /// <summary>What the person types to sign in: an email, a phone number (digits) or a username.</summary>
+    public required string SignIn { get; init; }
+    public required string DisplayName { get; init; }
+    /// <summary><c>owner</c>, <c>manager</c>, <c>staff</c>, or <c>custom</c>.</summary>
+    public required string Role { get; init; }
+    public required bool IsActive { get; init; }
+    public required bool UnlocksWithPassword { get; init; }
+    public required DateTime CreatedAtUtc { get; init; }
+    public DateTime? LastSignInAtUtc { get; init; }
+}
+
+public sealed record AddPhoneLoginRequest
+{
+    /// <summary>An email, a phone number or a username (3 to 40 letters or digits).</summary>
+    [Required, StringLength(255)]
+    public string SignIn { get; init; } = "";
+
+    [StringLength(100)]
+    public string? DisplayName { get; init; }
+
+    /// <summary><c>owner</c>, <c>manager</c> or <c>staff</c>.</summary>
+    [Required, StringLength(20)]
+    public string Role { get; init; } = "owner";
+
+    /// <summary>8 to 100 characters. Stays on this PC: only what is made from it is sent to the cloud.</summary>
+    [Required, StringLength(100, MinimumLength = 8)]
+    public string Password { get; init; } = "";
+}
+
+public sealed record SetPhoneLoginPasswordRequest
+{
+    [Required, StringLength(100, MinimumLength = 8)]
+    public string Password { get; init; } = "";
+}
+
+public sealed record SetPhoneLoginRoleRequest
+{
+    [Required, StringLength(20)]
+    public string Role { get; init; } = "owner";
+}

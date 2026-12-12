@@ -104,6 +104,9 @@ public class ControlDbContext : DbContext
             // Logins made before roles existed (this default fills their new column) keep full access.
             e.Property(x => x.Permissions).HasDefaultValue((int)OwnerPermissions.All);
             e.Ignore(x => x.Can);
+            e.Ignore(x => x.UnlocksWithPassword);
+            e.Property(x => x.KeySalt).HasMaxLength(64);
+            e.Property(x => x.WrappedKey).HasMaxLength(200);
             e.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
         });
 

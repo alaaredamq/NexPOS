@@ -22,6 +22,7 @@ public static class SyncEndpoints
         group.MapGet("/ping", Ping);
         group.MapPost("/push", Push);
         DeviceCommandEndpoints.Map(group);
+        DevicePhoneLoginEndpoints.Map(group);
         MenuEndpoints.MapDevice(group);
     }
 

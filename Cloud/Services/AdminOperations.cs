@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Cloud.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Sync;
 
 namespace Cloud.Services;
 
@@ -465,6 +466,68 @@ public sealed class AdminOperations(
         return new OwnerHandOver(owner, finalPassword);
     }
 
+    /// <summary>
+    /// Adds a sign-in made on the shop PC, whose password also opens the shop's data (see <see cref="LoginKey"/>). The cloud gets only the
+    /// device's proof and the locked key, never the password, so there is nothing to hand back.
+    /// </summary>
+    public async Task<OwnerUser?> AddOwnerLockedAsync(int clientId, string? signInName, string? displayName, string? role, LoginKey.Locked locked)
+    {
+        if (!await db.Clients.AnyAsync(c => c.Id == clientId)) return null;
+        if (OwnerSignIn.Normalize(signInName) is not { } signIn) throw new AdminRuleException("bad_sign_in", OwnerSignIn.Rules);
+        CheckLocked(locked);
+        var email = signIn.Value;
+        if (await OwnerSignIn.TakenAsync(db.OwnerUsers, email, signIn.Kind))
+            throw new AdminRuleException("sign_in_taken", signIn.Kind switch
+            {
+                OwnerSignIn.Kind.Email => "That email already has a phone login.",
+                OwnerSignIn.Kind.Phone => "That phone number already has a phone login.",
+                _ => "That username already has a phone login.",
+            });
+
+        var name = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()
+            : signIn.Kind == OwnerSignIn.Kind.Email ? email[..email.IndexOf('@')] : email;
+        var owner = new OwnerUser
+        {
+            ClientId = clientId, Email = email, DisplayName = name.Length > 100 ? name[..100] : name,
+            CreatedAt = Now, Permissions = (int)OwnerRoles.For(role),
+        };
+        ApplyLocked(owner, locked);
+        db.OwnerUsers.Add(owner);
+        Log(clientId, $"Phone login added on the shop PC for {email} ({OwnerRoles.NameOf(OwnerRoles.For(role))}).");
+        await db.SaveChangesAsync();
+        return owner;
+    }
+
+    /// <summary>
+    /// A new password set on the shop PC. Also turns a console-made login into one that needs no recovery code. Its phones are signed out.
+    /// </summary>
+    public async Task<OwnerUser?> SetOwnerLockedPasswordAsync(int clientId, int ownerId, LoginKey.Locked locked)
+    {
+        CheckLocked(locked);
+        var owner = await OwnerAsync(clientId, ownerId);
+        if (owner is null) return null;
+        ApplyLocked(owner, locked);
+        await RevokeSessionsAsync(owner.Id);
+        Log(clientId, $"Phone login password set on the shop PC for {owner.Email}.");
+        await db.SaveChangesAsync();
+        return owner;
+    }
+
+    private static void CheckLocked(LoginKey.Locked l)
+    {
+        if (!LoginKey.IsWellFormed(l.Salt, l.Iterations, l.Proof, l.WrappedKey))
+            throw new AdminRuleException("bad_key", "The locked key is not in the expected form. Update Coduo POS on the shop PC.");
+    }
+
+    /// <summary>The cloud stores a hash of the proof (as if it were the password), the salt, the count and the locked key.</summary>
+    private static void ApplyLocked(OwnerUser owner, LoginKey.Locked l)
+    {
+        owner.PasswordHash = PasswordHasher.Hash(l.Proof);
+        owner.KeySalt = l.Salt;
+        owner.KeyIterations = l.Iterations;
+        owner.WrappedKey = l.WrappedKey;
+    }
+
     private Task<OwnerUser?> OwnerAsync(int clientId, int ownerId)
         => db.OwnerUsers.FirstOrDefaultAsync(u => u.Id == ownerId && u.ClientId == clientId);
 
@@ -499,6 +562,11 @@ public sealed class AdminOperations(
         if (owner is null) return null;
         var password = GeneratePassword();
         owner.PasswordHash = PasswordHasher.Hash(password);
+        // The cloud cannot lock the shop key with a password it made up (it never holds the key), so the login goes back to needing the
+        // recovery code. Setting the password again on the shop PC makes it password-unlocked.
+        owner.KeySalt = null;
+        owner.KeyIterations = null;
+        owner.WrappedKey = null;
         await RevokeSessionsAsync(owner.Id);
         Log(clientId, $"Phone login password reset for {owner.Email}.");
         await db.SaveChangesAsync();

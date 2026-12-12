@@ -1,5 +1,7 @@
 /* Coduo POS Online, owner site.
-   Signs in with the owner account, asks for the shop's recovery code once, then reads the encrypted copy of the shop through
+   Signs in with the owner account. A login made on the shop PC needs nothing else: its password is stretched here (PBKDF2) into a
+   proof for the cloud and a key that opens the shop key the cloud hands back locked (Sync/LoginKey.cs), so the password never leaves
+   this browser. Any other login asks for the shop's recovery code once. Then it reads the encrypted copy of the shop through
    /owner/v1 and decrypts it here in the browser (AES-256-GCM, same format as the phone app: "e1." + base64(nonce|ciphertext|tag),
    table and row id bound in as authenticated data). The key never leaves this browser and is kept as a non-extractable CryptoKey.
    Changes (new product/customer/supplier, product edit, stock adjustment) go the phone app's way: sealed here with the same key
@@ -43,6 +45,10 @@ en: {
  unlockTitle: 'Unlock your shop data', unlockSub: 'Type the recovery code printed from the shop PC (Settings, then Online). It stays in this browser and is never sent to us.',
  code: 'Recovery code', unlockBtn: 'Unlock', unlocking: 'Checking the code', errInvalid: 'That is not a recovery code. Check for a typo; it has 56 letters and numbers.',
  errWrong: 'That code does not open this shop\'s data. It may belong to another shop or an older key.',
+ unlockPwSub: 'Type your password to open the shop\'s data in this browser again. It is checked here and never sent to us.',
+ useCode: 'Use the recovery code instead', usePw: 'Use my password instead', errPwWrong: 'That password is not right.', checkingPw: 'Checking',
+ errNeedsCode: 'This login now needs the recovery code. Or set its password again on the shop PC: Settings, Online, Phone logins.',
+ startShopPw: 'Sales, stock and debts from the shop PC. Asks for your password.',
  hint: 'Example format: ABCD-EFGH-IJKL-... (dashes and capitals are optional)',
  errNoShop: 'No shop PC is connected to this account yet.', errPlan: 'The online plan is not active. Contact your provider.', errNet: 'Could not reach the cloud. Check your internet and try again.',
  errRate: 'Too many attempts. Try again in a few minutes.', errGeneric: 'Something went wrong. Try again.', errCreds: 'The sign-in name or password is not right.', errMayNot: 'Your login is not allowed to see this.',
@@ -97,6 +103,10 @@ ar: {
  unlockTitle: 'افتح بيانات محلك', unlockSub: 'اكتب رمز الاسترداد المطبوع من كمبيوتر المحل (الإعدادات ثم أونلاين). يبقى في هذا المتصفح ولا يُرسل إلينا.',
  code: 'رمز الاسترداد', unlockBtn: 'فتح', unlocking: 'جارٍ فحص الرمز', errInvalid: 'هذا ليس رمز استرداد. تحقق من الأخطاء؛ يتكون من 56 حرفاً ورقماً.',
  errWrong: 'هذا الرمز لا يفتح بيانات هذا المحل. ربما يخص محلاً آخر أو مفتاحاً قديماً.',
+ unlockPwSub: 'اكتب كلمة المرور لتفتح بيانات المحل في هذا المتصفح مجدداً. تُفحص هنا ولا تُرسل إلينا.',
+ useCode: 'استخدم رمز الاسترداد بدلاً من ذلك', usePw: 'استخدم كلمة المرور بدلاً من ذلك', errPwWrong: 'كلمة المرور غير صحيحة.', checkingPw: 'جارٍ الفحص',
+ errNeedsCode: 'هذا الحساب يحتاج الآن رمز الاسترداد. أو عيّن كلمة مروره مجدداً على كمبيوتر المحل: الإعدادات، أونلاين، حسابات الهاتف.',
+ startShopPw: 'المبيعات والمخزون والديون من كمبيوتر المحل. يطلب كلمة المرور.',
  hint: 'الشكل: ABCD-EFGH-IJKL-... (الشرطات والأحرف الكبيرة اختيارية)',
  errNoShop: 'لا يوجد كمبيوتر محل متصل بهذا الحساب بعد.', errPlan: 'خطة أونلاين غير فعّالة. تواصل مع المزوّد.', errNet: 'تعذر الوصول إلى السحابة. تحقق من الإنترنت وحاول مجدداً.',
  errRate: 'محاولات كثيرة. حاول بعد بضع دقائق.', errGeneric: 'حدث خطأ. حاول مجدداً.', errCreds: 'اسم الدخول أو كلمة المرور غير صحيحة.', errMayNot: 'حسابك غير مسموح له برؤية هذا.',
@@ -215,6 +225,45 @@ function seal(k, aad, obj) {
   var iv = crypto.getRandomValues(new Uint8Array(12));
   return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(aad), tagLength: 128 }, k, new TextEncoder().encode(JSON.stringify(obj)))
     .then(function (ct) { var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12); return 'e1.' + b64e(out); });
+}
+
+/* ---------- password sign-in: the password opens the shop key (logins made on the shop PC; Sync/LoginKey.cs) ---------- */
+var ENC = new TextEncoder();
+/* Like api(), but a refusal never signs anyone out: a wrong password while unlocking again must not end the session. */
+function post(path, body) {
+  return fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) { if (r.ok) return j; throw new ApiError(r.status, j.code || '', j.message || ''); });
+  }, function () { throw new ApiError(0, 'network', t('errNet')); });
+}
+/* PBKDF2-SHA256, then HMAC with two labels: the proof the cloud checks, and the key that opens the locked shop key. */
+function stretch(password, saltB64, iterations) {
+  return crypto.subtle.importKey('raw', ENC.encode(password), 'PBKDF2', false, ['deriveBits'])
+    .then(function (pk) { return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(saltB64), iterations: iterations }, pk, 256); })
+    .then(function (master) { return crypto.subtle.importKey('raw', master, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); })
+    .then(function (mk) { return Promise.all([crypto.subtle.sign('HMAC', mk, ENC.encode('coduo-login-proof')), crypto.subtle.sign('HMAC', mk, ENC.encode('coduo-login-wrap'))]); })
+    .then(function (two) { return { proof: b64e(new Uint8Array(two[0])), wrap: new Uint8Array(two[1]) }; });
+}
+function unwrapKey(wrapBytes, wrapped) {
+  var packed = b64(wrapped.slice(3));
+  return crypto.subtle.importKey('raw', wrapBytes, { name: 'AES-GCM' }, false, ['decrypt'])
+    .then(function (wk) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: packed.slice(0, 12), additionalData: ENC.encode('login-key\nshop'), tagLength: 128 }, wk, packed.slice(12)); })
+    .then(function (rawKey) { return importKey(new Uint8Array(rawKey)); });
+}
+/* Signs in; resolves { session, key }. key is the opened shop key, or null for a login that needs the recovery code. The locked key
+   is not kept in the saved session. */
+function signInRequest(email, password) {
+  return post('/auth/prelogin', { email: email }).catch(function (e) { if (e.status === 404 || e.status === 405) return { kdf: 'none' }; throw e; })
+    .then(function (pre) {
+      var done = function (j, k) { delete j.wrappedKey; j.signIn = email; return { session: j, key: k }; };
+      if (pre.kdf === 'none') return post('/auth/login', { email: email, password: password }).then(function (j) { return done(j, null); });
+      if (pre.kdf !== 'pbkdf2-sha256' || !(pre.iterations >= 100000 && pre.iterations <= 5000000)) throw new ApiError(0, 'bad_prelogin', '');
+      return stretch(password, pre.salt, pre.iterations).then(function (d) {
+        return post('/auth/login', { email: email, proof: d.proof }).then(function (j) {
+          if (j.unlock !== 'password' || !j.wrappedKey) return done(j, null);
+          return unwrapKey(d.wrap, j.wrappedKey).then(function (k) { return done(j, k); }, function () { return done(j, null); });
+        });
+      });
+    });
 }
 
 /* ---------- cloud calls ---------- */
@@ -519,9 +568,11 @@ function bindSignin() {
     if (!em.value.trim()) { em.focus(); bad = true; } else if (!pw.value) { pw.focus(); bad = true; }
     if (bad) return;
     var b = $('#sbtn'), fe = $('#formerr'); fe.hidden = true; b.disabled = true; b.textContent = t('signing') + '...';
-    fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em.value.trim(), password: pw.value }) })
-      .then(handle, function () { throw new ApiError(0, 'network', t('errNet')); })
-      .then(function (j) { session = j; save('coduo-owner', j); return keyGet(); })
+    signInRequest(em.value.trim(), pw.value)
+      .then(function (r) {
+        session = r.session; save('coduo-owner', session);
+        return r.key ? keyPut(r.key).then(function () { return r.key; }) : keyGet();
+      })
       .then(function (k) {
         if (session.hasTill === false) { location.replace(MENU_URL); return; }
         if (k) { cryptoKey = k; refresh(); go('today'); } else go(can(P.edit) ? 'start' : 'unlock');
@@ -537,23 +588,55 @@ function startView() {
   };
   return '<div class="login"><section class="lf"><div class="lgrow">' + BRAND.logo + '<span class="chip info">' + t('online') + '</span></div>' +
     '<div><h1>' + t('startTitle') + '</h1><p class="muted" style="margin-bottom:22px">' + esc(t('startSub', session.clientName || '')) + '</p>' +
-    '<div class="picks">' + pick('#unlock', 'key', t('startShop'), t('startShopP')) + pick(MENU_URL, 'menu', t('startMenu'), t('startMenuP')) + '</div></div>' +
+    '<div class="picks">' + pick('#unlock', 'key', t('startShop'), t(session.unlock === 'password' ? 'startShopPw' : 'startShopP')) + pick(MENU_URL, 'menu', t('startMenu'), t('startMenuP')) + '</div></div>' +
     '<p class="foot"><button type="button" class="linkbtn" id="sout">' + t('signout') + '</button></p></section>' +
     '<section class="lp"><h2>' + t('lpH') + '</h2><p class="lead">' + t('trust') + '</p></section></div>';
 }
 
 /* ---------- unlock ---------- */
+/* A login made on the shop PC unlocks again with its password (signing in again); others, or anyone who asks, with the code. */
+function withPassword() { return session && session.unlock === 'password' && !state.useCode; }
+function unlockPwView() {
+  return '<div class="login"><section class="lf"><div class="lgrow">' + BRAND.logo + '<span class="chip info">' + t('online') + '</span></div>' +
+    '<form id="uform" novalidate><h1>' + t('unlockTitle') + '</h1><p class="muted" style="margin-bottom:22px;max-width:46ch">' + t('unlockPwSub') + '</p>' +
+    '<div class="fld"><label for="upw">' + t('pass') + '</label><div class="pw"><input class="inp" id="upw" type="password" autocomplete="current-password" aria-describedby="cerr"><button type="button" id="upwt" aria-controls="upw">' + t('show') + '</button></div><div id="cerr" class="err" role="alert" hidden></div></div>' +
+    '<button class="btn pri" id="ubtn" type="submit">' + t('unlockBtn') + '</button>' +
+    '<p style="margin-top:14px"><button type="button" class="linkbtn" id="ucode">' + t('useCode') + '</button></p></form>' +
+    '<p class="foot">' + (can(P.edit) ? '<a class="linkbtn" href="#start">' + t('startBack') + '</a> · ' : '') + '<button type="button" class="linkbtn" id="uout">' + t('signout') + '</button></p></section>' +
+    '<section class="lp"><h2>' + t('lpH') + '</h2><p class="lead">' + t('trust') + '</p></section></div>';
+}
+function bindUnlockPw() {
+  var pw = $('#upw'), err = $('#cerr'), b = $('#ubtn');
+  $('#uout').onclick = function () { signOut(); };
+  $('#ucode').onclick = function () { state.useCode = true; render(); };
+  $('#upwt').onclick = function () { var sh = pw.type === 'password'; pw.type = sh ? 'text' : 'password'; this.textContent = sh ? t('hide') : t('show'); };
+  function fail(msg) { err.innerHTML = ic('alert', 'sm') + esc(msg); err.hidden = false; pw.setAttribute('aria-invalid', 'true'); b.disabled = false; b.textContent = t('unlockBtn'); pw.focus(); }
+  $('#uform').onsubmit = function (e) {
+    e.preventDefault(); err.hidden = true; pw.removeAttribute('aria-invalid');
+    if (!pw.value) return fail(t('errPass'));
+    b.disabled = true; b.textContent = t('checkingPw') + '...';
+    var old = session.token;
+    signInRequest(session.signIn || '', pw.value).then(function (r) {
+      session = r.session; save('coduo-owner', session);
+      fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + old } }).catch(function () {}); // the sign-in it replaces
+      if (!r.key) { state.useCode = true; render(); var ce = $('#cerr'); if (ce) { ce.innerHTML = ic('alert', 'sm') + esc(t('errNeedsCode')); ce.hidden = false; } return; }
+      cryptoKey = r.key; return keyPut(r.key).then(function () { resetData(); refresh(); go('today'); });
+    }).catch(function (e2) { fail(e2 instanceof ApiError && e2.status === 401 ? t('errPwWrong') : explain(e2)); });
+  };
+}
 function unlockView() {
   return '<div class="login"><section class="lf"><div class="lgrow">' + BRAND.logo + '<span class="chip info">' + t('online') + '</span></div>' +
     '<form id="uform" novalidate><h1>' + t('unlockTitle') + '</h1><p class="muted" style="margin-bottom:22px;max-width:46ch">' + t('unlockSub') + '</p>' +
     '<div class="fld"><label for="code">' + t('code') + '</label><input class="inp mono" id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" aria-describedby="cerr chint"><p class="help" id="chint">' + t('hint') + '</p><div id="cerr" class="err" role="alert" hidden></div></div>' +
-    '<button class="btn pri" id="ubtn" type="submit">' + t('unlockBtn') + '</button></form>' +
+    '<button class="btn pri" id="ubtn" type="submit">' + t('unlockBtn') + '</button>' +
+    (session && session.unlock === 'password' ? '<p style="margin-top:14px"><button type="button" class="linkbtn" id="upwmode">' + t('usePw') + '</button></p>' : '') + '</form>' +
     '<p class="foot">' + (can(P.edit) ? '<a class="linkbtn" href="#start">' + t('startBack') + '</a> · ' : '') + '<button type="button" class="linkbtn" id="uout">' + t('signout') + '</button></p></section>' +
     '<section class="lp"><h2>' + t('lpH') + '</h2><p class="lead">' + t('trust') + '</p></section></div>';
 }
 function bindUnlock() {
   var code = $('#code'), err = $('#cerr');
   $('#uout').onclick = function () { signOut(); };
+  var pwMode = $('#upwmode'); if (pwMode) pwMode.onclick = function () { state.useCode = false; render(); };
   function fail(msg) { err.innerHTML = ic('alert', 'sm') + esc(msg); err.hidden = false; code.setAttribute('aria-invalid', 'true'); $('#ubtn').disabled = false; $('#ubtn').textContent = t('unlockBtn'); code.focus(); }
   $('#uform').onsubmit = function (e) {
     e.preventDefault(); err.hidden = true; code.removeAttribute('aria-invalid');
@@ -1129,7 +1212,7 @@ function render() {
   var isApp = APP_ROUTES.indexOf(r) > -1;
   lg.hidden = isApp; ap.hidden = !isApp;
   if (r === 'signin') { lg.innerHTML = signinView(); bindSignin(); }
-  else if (r === 'unlock') { lg.innerHTML = unlockView(); bindUnlock(); }
+  else if (r === 'unlock') { if (withPassword()) { lg.innerHTML = unlockPwView(); bindUnlockPw(); } else { lg.innerHTML = unlockView(); bindUnlock(); } }
   else if (r === 'start') { lg.innerHTML = startView(); $('#sout').onclick = function () { signOut(); }; }
   else ap.innerHTML = ({ today: todayView, sales: salesView, stock: stockView, changes: changesView, shop: shopView })[r]();
   bind();

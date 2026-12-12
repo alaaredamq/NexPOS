@@ -28,6 +28,7 @@ public static class OwnerEndpoints
     public static void MapOwnerApi(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/owner/v1").AllowAnonymous();
+        group.MapPost("/auth/prelogin", PreLogin);
         group.MapPost("/auth/login", Login);
         group.MapPost("/auth/logout", Logout);
         group.MapGet("/me", Me);
@@ -45,7 +46,13 @@ public static class OwnerEndpoints
         group.MapDelete("/commands/{id:guid}", Discard);
     }
 
-    public sealed record LoginRequest(string? Email, string? Password);
+    /// <summary>
+    /// <c>Password</c> for a login made in the console; <c>Proof</c> (see <see cref="LoginKey"/>) for one whose password unlocks the shop's
+    /// data, so the cloud never sees that password. <see cref="PreLogin"/> says which one a login wants.
+    /// </summary>
+    public sealed record LoginRequest(string? Email, string? Password, string? Proof = null);
+
+    public sealed record PreLoginRequest(string? Email);
 
     public sealed record OwnerCommandView(
         Guid Id, string Type, string Status, string RequestedBy, DateTime CreatedAtUtc, DateTime? CompletedAtUtc,
@@ -61,10 +68,30 @@ public static class OwnerEndpoints
 
     private static readonly Lazy<string> DummyHash = new(() => PasswordHasher.Hash("not-a-real-password"));
 
+    /// <summary>Per process: makes the made-up salt for an unknown sign-in name stable between calls, but not computable from outside.</summary>
+    private static readonly byte[] FakeSaltSecret = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
+    /// <summary>
+    /// What the device must do with the password before <see cref="Login"/>: <c>pbkdf2-sha256</c> with this salt and count (send a proof,
+    /// get the locked shop key back), or <c>none</c> (a console-made login: send the password; the data then needs the recovery code).
+    /// An unknown name gets a made-up salt, so this cannot be used to find out which names have a login.
+    /// </summary>
+    private static async Task<IResult> PreLogin(PreLoginRequest request, ControlDbContext db)
+    {
+        var user = await OwnerSignIn.FindAsync(db.OwnerUsers.AsNoTracking(), request?.Email);
+        if (user is { UnlocksWithPassword: true })
+            return Results.Json(new { kdf = LoginKey.Kdf, salt = user.KeySalt, iterations = user.KeyIterations }, SyncWire.Json);
+        if (user is not null)
+            return Results.Json(new { kdf = "none", salt = (string?)null, iterations = 0 }, SyncWire.Json);
+
+        var name = OwnerSignIn.Normalize(request?.Email)?.Value ?? (request?.Email ?? "").Trim().ToLowerInvariant();
+        var fake = System.Security.Cryptography.HMACSHA256.HashData(FakeSaltSecret, System.Text.Encoding.UTF8.GetBytes(name))[..LoginKey.SaltBytes];
+        return Results.Json(new { kdf = LoginKey.Kdf, salt = Convert.ToBase64String(fake), iterations = LoginKey.DefaultIterations }, SyncWire.Json);
+    }
+
     private static async Task<IResult> Login(
         LoginRequest request, HttpContext http, ControlDbContext db, TimeProvider time, LoginThrottle throttle)
     {
-        var password = request?.Password ?? "";
         var key = "owner:" + (http.Connection.RemoteIpAddress?.ToString() ?? "unknown");
         if (throttle.IsBlocked(key))
             return Error(StatusCodes.Status429TooManyRequests, SyncErrorCodes.RateLimited, "Too many attempts. Try again in a few minutes.");
@@ -72,8 +99,12 @@ public static class OwnerEndpoints
         // "email" carries whatever the login signs in with: an email, a phone number or a username (see OwnerSignIn).
         var user = await OwnerSignIn.FindAsync(db.OwnerUsers.Include(u => u.Client).ThenInclude(c => c.Sites), request?.Email);
 
+        // A login whose password unlocks the shop's data is checked against the device's proof; the password itself is refused, so a
+        // device that sent it (an old app) cannot sign in and then not be able to open anything. Other logins send the password.
+        var secret = (user?.UnlocksWithPassword == true ? request?.Proof : request?.Password) ?? "";
+
         // Verify against a dummy hash when the account is unknown, so a wrong name and a wrong password take the same time.
-        var ok = PasswordHasher.Verify(password, user?.PasswordHash ?? DummyHash.Value) && user is not null;
+        var ok = PasswordHasher.Verify(secret, user?.PasswordHash ?? DummyHash.Value) && user is not null && secret.Length > 0;
         if (!ok || !user!.IsActive || !user.Client.IsActive)
         {
             throttle.RecordFailure(key);
@@ -101,6 +132,9 @@ public static class OwnerEndpoints
             clientName = user.Client.Name,
             siteName = site?.Name,
             hasTill = HasTill(user.Client),
+            // "password": open wrappedKey with the password on the device. "recovery_code": ask for the code as before.
+            unlock = user.UnlocksWithPassword ? "password" : "recovery_code",
+            wrappedKey = user.UnlocksWithPassword ? user.WrappedKey : null,
         }, SyncWire.Json);
     }
 
@@ -139,6 +173,7 @@ public static class OwnerEndpoints
             // Basic or Pro; null until the shop PC runs a version that reports it (then show everything, as before).
             shopPlan = who.Site?.ShopPlan,
             hasTill = HasTill(who.Client),
+            unlock = who.User.UnlocksWithPassword ? "password" : "recovery_code",
         }, SyncWire.Json);
     }
 

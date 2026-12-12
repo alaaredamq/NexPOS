@@ -21,6 +21,19 @@ public class OwnerUser
     public int Permissions { get; set; } = (int)OwnerPermissions.All;
 
     public OwnerPermissions Can => (OwnerPermissions)Permissions;
+
+    // ---- password-unlocked logins (Sync/LoginKey.cs) ----
+    // Set when the login was made (or its password set) on the shop PC: its password also opens the shop's data, so the phone needs no
+    // recovery code. PasswordHash then holds the hash of the device's proof, not of the password, which the cloud never sees.
+    // All three are null for a login made in the console; resetting its password there clears them again.
+
+    /// <summary>PBKDF2 salt (base64) the device stretches the password with.</summary>
+    public string? KeySalt { get; set; }
+    public int? KeyIterations { get; set; }
+    /// <summary>The shop key locked with the password (<c>e1.</c> blob). The cloud cannot open it.</summary>
+    public string? WrappedKey { get; set; }
+
+    public bool UnlocksWithPassword => WrappedKey is not null && KeySalt is not null && KeyIterations is not null;
 }
 
 /// <summary>

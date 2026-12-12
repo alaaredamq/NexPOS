@@ -47,7 +47,7 @@ class _LookupLoaderState extends State<LookupLoader> {
                       children: [
                         Text(
                           snapshot.error is _NeedsKey
-                              ? context.tr('Enter the shop\'s recovery code first (Manage > Shop data locked). The lists come from your shop\'s encrypted data.', 'أدخل رمز استرداد المحل أولًا (إدارة > بيانات المحل مقفلة). تأتي القوائم من بيانات محلك المشفّرة.')
+                              ? context.tr('Unlock the shop\'s data first (Manage > Shop data locked). The lists come from your shop\'s encrypted data.', 'افتح بيانات المحل أولًا (إدارة > بيانات المحل مقفلة). تأتي القوائم من بيانات محلك المشفّرة.')
                               : snapshot.error is ApiException
                                   ? (snapshot.error as ApiException).message
                                   : context.tr('Could not load the shop\'s lists. Check your connection.', 'تعذّر تحميل قوائم المحل. تحقق من الاتصال.'),

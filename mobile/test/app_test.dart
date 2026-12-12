@@ -43,12 +43,19 @@ class App {
 /// Starts the app on a phone-sized screen. By default the owner is signed in and the shop's data is unlocked, with the shop's
 /// categories, suppliers and currencies already on the phone.
 Future<App> startApp(WidgetTester tester,
-    {bool signedIn = true, bool unlocked = true, void Function(ShopData shop)? seed, String language = 'en', Size size = const Size(800, 2200), bool appLock = false, bool fingerprintWorks = true, int permissions = 63, String role = 'owner', bool opening = false}) async {
+    {bool signedIn = true, bool unlocked = true, void Function(ShopData shop)? seed, String language = 'en', Size size = const Size(800, 2200), bool appLock = false, bool fingerprintWorks = true, int permissions = 63, String role = 'owner', bool opening = false, bool passwordLogin = false}) async {
   // A tall phone by default, so every field of the longest form is on screen and a tap on it lands.
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  SharedPreferences.setMockInitialValues({'language': language, if (appLock) 'app_lock': true, 'permissions': permissions, 'role': role});
+  SharedPreferences.setMockInitialValues({
+    'language': language,
+    if (appLock) 'app_lock': true,
+    'permissions': permissions,
+    'role': role,
+    if (passwordLogin) 'unlock_with_password': true,
+    if (passwordLogin) 'sign_in_name': 'layla@shop.test',
+  });
   final api = FakeApi();
   final tokens = MemoryTokenStore();
   if (signedIn) tokens.value = 'nxo_test';
@@ -101,6 +108,22 @@ void main() {
 
     expect(tab('Today'), findsOneWidget);
     expect(find.text('Unlock your shop\'s data'), findsOneWidget); // signed in, but the phone does not have the key yet
+  });
+
+  testWidgets('a login made on the shop PC needs only its password: the shop\'s data opens with it', (tester) async {
+    final app = await startApp(tester, signedIn: false, unlocked: false);
+    app.api.passwordUnlocks = true;
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email, phone or username'), 'layla@shop.test');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'Correct horse 42');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(tab('Today'), findsOneWidget);
+    expect(find.text('Unlock your shop\'s data'), findsNothing); // no recovery code asked for
+    expect(app.shop.hasKey, isTrue);
+    expect((await app.keys.read())!.toBase64(), app.api.shopKey.toBase64()); // kept like a typed code
+    expect(app.session.unlocksWithPassword, isTrue);
   });
 
   testWidgets('a wrong password shows the cloud\'s message and stays on the sign-in screen', (tester) async {
@@ -233,6 +256,51 @@ void main() {
       expect(app.shop.hasKey, isFalse);
       expect(await app.keys.read(), isNull);
       expect(find.text('Shop data locked'), findsOneWidget);
+    });
+
+    testWidgets('a password login that locked its data opens it again with the password, not the code', (tester) async {
+      final app = await startApp(tester, passwordLogin: true);
+      app.api
+        ..passwordUnlocks = true
+        ..rightPassword = 'Correct horse 42';
+      await openManage(tester);
+      await tester.tap(find.text('Shop data unlocked'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('You will need your password again'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Lock'));
+      await tester.pumpAndSettle();
+      expect(app.shop.hasKey, isFalse);
+      expect(find.text('Type your password to see sales, stock and debts'), findsOneWidget);
+
+      await tester.tap(find.text('Shop data locked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unlock shop data'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('unlock-password')), 'nope');
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await tester.pumpAndSettle();
+      expect(find.text('That password is not right.'), findsOneWidget);
+      expect(app.session.signedIn, isTrue, reason: 'a wrong password while unlocking does not sign the phone out');
+
+      await tester.enterText(find.byKey(const Key('unlock-password')), 'Correct horse 42');
+      await tester.tap(find.widgetWithText(FilledButton, 'Unlock'));
+      await tester.pumpAndSettle();
+      expect(app.shop.hasKey, isTrue);
+      expect(find.text('Shop data unlocked'), findsOneWidget);
+    });
+
+    testWidgets('a password login can still use the recovery code', (tester) async {
+      final app = await startApp(tester, passwordLogin: true, unlocked: false);
+      await openManage(tester);
+      await tester.tap(find.text('Shop data locked'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Use the recovery code instead'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Recovery code'), findsOneWidget);
+      await tester.tap(find.text('Use my password instead'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('unlock-password')), findsOneWidget);
+      expect(app.api.signIns, 0);
     });
 
     testWidgets('Stock lists what needs restocking first and can search every product', (tester) async {
@@ -375,7 +443,7 @@ void main() {
       await tester.tap(find.text('Add a product'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('recovery code'), findsOneWidget);
+      expect(find.textContaining('Unlock the shop\'s data first'), findsOneWidget);
     });
 
     testWidgets('a refusal from the shop is explained in plain words under Changes', (tester) async {

@@ -6,6 +6,7 @@ import '../api/owner_api.dart';
 import '../data/shop_data.dart';
 import '../l10n.dart';
 import '../screens/unlock_screen.dart';
+import '../state/session.dart';
 import '../theme.dart';
 import 'motion.dart';
 
@@ -228,17 +229,24 @@ class _LockedCard extends StatelessWidget {
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text(
-              context.tr(
-                'Your shop\'s data is encrypted so that nobody but you can read it. Enter the recovery code from the shop PC once to see sales, stock and debts here.',
-                'بيانات محلك مشفّرة بحيث لا يقرأها غيرك. أدخل رمز الاسترداد من جهاز المحل مرة واحدة لترى المبيعات والمخزون والديون هنا.',
-              ),
+              context.read<Session>().unlocksWithPassword
+                  ? context.tr(
+                      'Your shop\'s data is encrypted so that nobody but you can read it. Type your password to open it on this phone again.',
+                      'بيانات محلك مشفّرة بحيث لا يقرأها غيرك. اكتب كلمة المرور لتفتحها على هذا الهاتف مجددًا.',
+                    )
+                  : context.tr(
+                      'Your shop\'s data is encrypted so that nobody but you can read it. Enter the recovery code from the shop PC once to see sales, stock and debts here.',
+                      'بيانات محلك مشفّرة بحيث لا يقرأها غيرك. أدخل رمز الاسترداد من جهاز المحل مرة واحدة لترى المبيعات والمخزون والديون هنا.',
+                    ),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Tokens.muted, height: 1.5),
             ),
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UnlockScreen())),
-              child: Text(context.tr('Enter recovery code', 'أدخل رمز الاسترداد')),
+              child: Text(context.read<Session>().unlocksWithPassword
+                  ? context.tr('Unlock', 'فتح')
+                  : context.tr('Enter recovery code', 'أدخل رمز الاسترداد')),
             ),
           ],
         ),

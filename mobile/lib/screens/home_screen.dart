@@ -256,7 +256,9 @@ class _ManageTab extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text(shop.hasKey
                 ? context.tr('Tap to lock it on this phone', 'اضغط لقفلها على هذا الهاتف')
-                : context.tr('Enter the recovery code to see sales, stock and debts', 'أدخل رمز الاسترداد لترى المبيعات والمخزون والديون')),
+                : context.read<Session>().unlocksWithPassword
+                    ? context.tr('Type your password to see sales, stock and debts', 'اكتب كلمة المرور لترى المبيعات والمخزون والديون')
+                    : context.tr('Enter the recovery code to see sales, stock and debts', 'أدخل رمز الاسترداد لترى المبيعات والمخزون والديون')),
             onTap: () async {
               if (!shop.hasKey) {
                 await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UnlockScreen()));
@@ -266,8 +268,11 @@ class _ManageTab extends StatelessWidget {
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: Text(ctx.tr('Lock shop data?', 'قفل بيانات المحل؟')),
-                  content: Text(ctx.tr('The phone forgets the recovery code. You will need to enter it again to see sales, stock and debts.',
-                      'سينسى الهاتف رمز الاسترداد. ستحتاج لإدخاله مجددًا لرؤية المبيعات والمخزون والديون.')),
+                  content: Text(ctx.read<Session>().unlocksWithPassword
+                      ? ctx.tr('The phone forgets the shop key. You will need your password again to see sales, stock and debts.',
+                          'سينسى الهاتف مفتاح المحل. ستحتاج كلمة المرور مجددًا لرؤية المبيعات والمخزون والديون.')
+                      : ctx.tr('The phone forgets the recovery code. You will need to enter it again to see sales, stock and debts.',
+                          'سينسى الهاتف رمز الاسترداد. ستحتاج لإدخاله مجددًا لرؤية المبيعات والمخزون والديون.')),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.tr('Cancel', 'إلغاء'))),
                     TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(ctx.tr('Lock', 'قفل'))),

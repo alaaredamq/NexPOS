@@ -7,10 +7,14 @@ import 'package:provider/provider.dart';
 import '../api/owner_api.dart';
 import '../data/shop_data.dart';
 import '../l10n.dart';
+import '../state/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/motion.dart';
 
+/// Opens the shop's data on this phone. A login made on the shop PC types its password (the cloud hands back the shop key locked with
+/// it); any other login, or an owner who prefers it, types the recovery code.
+///
 /// Asks for the shop's recovery code once. The phone keeps the key (secure storage) and checks it against the shop's real data
 /// before accepting it, so a code from another shop or an old one is refused instead of showing an empty app.
 class UnlockScreen extends StatefulWidget {
@@ -22,12 +26,18 @@ class UnlockScreen extends StatefulWidget {
 
 class _UnlockScreenState extends State<UnlockScreen> {
   final _code = TextEditingController();
+  final _password = TextEditingController();
   bool _busy = false;
+  bool _showPassword = false;
+
+  /// Password for a login made on the shop PC; the recovery code otherwise, or when the owner asks for it.
+  late bool _withPassword = context.read<Session>().unlocksWithPassword;
   String? _problem;
 
   @override
   void dispose() {
     _code.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -75,8 +85,120 @@ class _UnlockScreenState extends State<UnlockScreen> {
     }
   }
 
+  Future<void> _unlockWithPassword() async {
+    final session = context.read<Session>();
+    final data = context.read<ShopData>();
+    final navigator = Navigator.of(context);
+    if (_password.text.isEmpty) {
+      setState(() => _problem = context.tr('Enter your password.', 'أدخل كلمة المرور.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await session.unlockWithPassword(_password.text);
+      if (!mounted) return;
+      if (data.hasKey) {
+        unawaited(data.refresh());
+        await showSavedCheck(navigator.context, label: context.tr('Unlocked', 'تم الفتح'));
+        navigator.pop();
+      } else {
+        // The provider reset this login's password since: the cloud no longer holds the key locked with it.
+        setState(() {
+          _withPassword = false;
+          _problem = context.tr(
+            'This login now needs the recovery code. Or set its password again on the shop PC: Settings > Online > Phone logins.',
+            'هذا الحساب يحتاج الآن رمز الاسترداد. أو عيّن كلمة مروره مجددًا على جهاز المحل: الإعدادات > Online > حسابات الهاتف.',
+          );
+        });
+      }
+    } on ApiException catch (e) {
+      Haptics.problem();
+      if (mounted) {
+        setState(() => _problem = e.status == 401
+            ? context.tr('That password is not right.', 'كلمة المرور غير صحيحة.')
+            : e.message);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _problem = context.tr('Could not reach the cloud. Check your connection and try again.', 'تعذّر الوصول إلى السحابة. تحقق من الاتصال وحاول مجددًا.'));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _unlockButton(VoidCallback onPressed) => FilledButton(
+        onPressed: _busy ? null : onPressed,
+        child: _busy
+            ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+            : Text(context.tr('Unlock', 'فتح')),
+      );
+
+  Widget _passwordBody() => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            context.tr(
+              'Type your password to open the shop\'s data on this phone again.',
+              'اكتب كلمة المرور لتفتح بيانات المحل على هذا الهاتف مجددًا.',
+            ),
+            style: const TextStyle(height: 1.5),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const Key('unlock-password'),
+            controller: _password,
+            enabled: !_busy,
+            obscureText: !_showPassword,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            onSubmitted: (_) => _unlockWithPassword(),
+            decoration: InputDecoration(
+              labelText: context.tr('Password', 'كلمة المرور'),
+              errorText: _problem,
+              errorMaxLines: 5,
+              suffixIcon: IconButton(
+                tooltip: _showPassword ? context.tr('Hide password', 'إخفاء كلمة المرور') : context.tr('Show password', 'إظهار كلمة المرور'),
+                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                onPressed: () => setState(() => _showPassword = !_showPassword),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _unlockButton(_unlockWithPassword),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _busy ? null : () => setState(() {
+              _withPassword = false;
+              _problem = null;
+            }),
+            child: Text(context.tr('Use the recovery code instead', 'استخدم رمز الاسترداد بدلًا من ذلك')),
+          ),
+          const SizedBox(height: 12),
+          Notice(
+            icon: Icons.shield_outlined,
+            color: Tokens.successBg,
+            textColor: Tokens.success,
+            text: context.tr(
+              'Your password opens the data here, on the phone. It is never sent to Coduo POS or the cloud, which cannot read your data.',
+              'كلمة المرور تفتح البيانات هنا على الهاتف. لا تُرسل إلى Coduo POS ولا إلى السحابة، ولا تستطيع السحابة قراءة بياناتك.',
+            ),
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (_withPassword) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.tr('Unlock shop data', 'فتح بيانات المحل'), style: const TextStyle(fontWeight: FontWeight.w700))),
+        body: _passwordBody(),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('Recovery code', 'رمز الاسترداد'), style: const TextStyle(fontWeight: FontWeight.w700))),
       body: ListView(
@@ -113,12 +235,15 @@ class _UnlockScreenState extends State<UnlockScreen> {
             child: TextButton.icon(onPressed: _busy ? null : _paste, icon: const Icon(Icons.content_paste, size: 18), label: Text(context.tr('Paste', 'لصق'))),
           ),
           const SizedBox(height: 8),
-          FilledButton(
-            onPressed: _busy ? null : _unlock,
-            child: _busy
-                ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-                : Text(context.tr('Unlock', 'فتح')),
-          ),
+          _unlockButton(_unlock),
+          if (context.read<Session>().unlocksWithPassword)
+            TextButton(
+              onPressed: _busy ? null : () => setState(() {
+                _withPassword = true;
+                _problem = null;
+              }),
+              child: Text(context.tr('Use my password instead', 'استخدم كلمة المرور بدلًا من ذلك')),
+            ),
           const SizedBox(height: 20),
           Notice(
             icon: Icons.shield_outlined,

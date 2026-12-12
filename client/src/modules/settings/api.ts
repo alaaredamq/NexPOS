@@ -155,3 +155,41 @@ export function useRecoveryCode() {
     mutationFn: () => http.get<{ code: string }>('/online/recovery-code'),
   })
 }
+
+// ---- Phone logins (made here so their password also unlocks the shop's data on the phone) ----
+
+export type PhoneLogin = Schemas['PhoneLoginDto']
+export type AddPhoneLoginInput = Schemas['AddPhoneLoginRequest']
+export type PhoneLoginRole = 'owner' | 'manager' | 'staff'
+
+const phoneLoginsKey = [...settingsKeys.online, 'phone-logins'] as const
+
+export function usePhoneLogins(enabled: boolean) {
+  return useQuery({
+    queryKey: phoneLoginsKey,
+    queryFn: ({ signal }) => http.get<PhoneLogin[]>('/online/phone-logins', { signal }),
+    enabled,
+    retry: false,
+  })
+}
+
+function usePhoneLoginMutation<V, R>(run: (input: V) => Promise<R>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => client.invalidateQueries({ queryKey: phoneLoginsKey }),
+  })
+}
+
+export const useAddPhoneLogin = () =>
+  usePhoneLoginMutation((input: AddPhoneLoginInput) => http.post<PhoneLogin>('/online/phone-logins', input))
+
+export const useSetPhoneLoginPassword = () =>
+  usePhoneLoginMutation(({ id, password }: { id: number; password: string }) =>
+    http.put<PhoneLogin>(`/online/phone-logins/${id}/password`, { password }),
+  )
+
+export const useSetPhoneLoginRole = () =>
+  usePhoneLoginMutation(({ id, role }: { id: number; role: PhoneLoginRole }) => http.put<PhoneLogin>(`/online/phone-logins/${id}/role`, { role }))
+
+export const useRemovePhoneLogin = () => usePhoneLoginMutation((id: number) => http.delete<void>(`/online/phone-logins/${id}`))

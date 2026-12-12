@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/core/i18n'
 import { loadNamespaces, setLanguage } from '@/core/i18n'
@@ -232,6 +232,89 @@ describe('recovery code', () => {
     await screen.findByLabelText('Connection link')
 
     expect(screen.queryByRole('button', { name: 'Show recovery code' })).not.toBeInTheDocument()
+  })
+})
+
+const login = (overrides = {}) => ({
+  id: 4,
+  signIn: 'layla@shop.example',
+  displayName: 'Layla',
+  role: 'owner',
+  isActive: true,
+  unlocksWithPassword: true,
+  createdAtUtc: '2026-12-01T08:00:00Z',
+  lastSignInAtUtc: null,
+  ...overrides,
+})
+
+describe('phone logins', () => {
+  it('lists the logins and says which still need the recovery code', async () => {
+    open(on())
+    api.routes['GET /api/v1/online/phone-logins'] = () => json([login(), login({ id: 5, signIn: 'rami', displayName: 'Rami', role: 'staff', unlocksWithPassword: false })])
+
+    const rows = await screen.findAllByTestId('phone-login')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent('Password opens the data')
+    expect(rows[1]).toHaveTextContent('Needs the recovery code')
+    expect(rows[1]).toHaveTextContent('Set its password here')
+  })
+
+  it('adds a login: the password goes to this PC only, and two different passwords are stopped here', async () => {
+    open(on())
+    api.routes['POST /api/v1/online/phone-logins'] = () => json(login())
+    fireEvent.click(await screen.findByRole('button', { name: 'Add login' }))
+
+    fireEvent.change(await screen.findByLabelText(/Sign in with/), { target: { value: ' layla@shop.example ' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long enough 1' } })
+    fireEvent.change(screen.getByLabelText(/Type the password again/), { target: { value: 'long enough 2' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add login' }))
+    expect(await screen.findByText('The two passwords are not the same.')).toBeInTheDocument()
+    expect(calls('POST', '/api/v1/online/phone-logins')).toHaveLength(0)
+
+    fireEvent.change(screen.getByLabelText(/Type the password again/), { target: { value: 'long enough 1' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add login' }))
+
+    await waitFor(() => expect(calls('POST', '/api/v1/online/phone-logins')).toHaveLength(1))
+    expect(calls('POST', '/api/v1/online/phone-logins')[0]!.body).toEqual({
+      signIn: 'layla@shop.example',
+      displayName: null,
+      role: 'owner',
+      password: 'long enough 1',
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('shows a taken sign-in under its box', async () => {
+    open(on())
+    api.routes['POST /api/v1/online/phone-logins'] = () => problem(400, 'sign_in_taken')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add login' }))
+    fireEvent.change(await screen.findByLabelText(/Sign in with/), { target: { value: 'layla@shop.example' } })
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'long enough 1' } })
+    fireEvent.change(screen.getByLabelText(/Type the password again/), { target: { value: 'long enough 1' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add login' }))
+
+    expect(await screen.findByText('That sign-in is already used by another login.')).toBeInTheDocument()
+  })
+
+  it('sets a password for a login made by the provider', async () => {
+    open(on())
+    api.routes['GET /api/v1/online/phone-logins'] = () => json([login({ unlocksWithPassword: false })])
+    api.routes['PUT /api/v1/online/phone-logins/4/password'] = () => json(login())
+    fireEvent.click(await screen.findByRole('button', { name: 'Set password' }))
+
+    fireEvent.change(await screen.findByLabelText(/New password/, { selector: 'input' }), { target: { value: 'a new password' } })
+    fireEvent.change(screen.getByLabelText(/Type the password again/), { target: { value: 'a new password' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Set password' }))
+
+    await waitFor(() => expect(calls('PUT', '/api/v1/online/phone-logins/4/password')).toHaveLength(1))
+    expect(calls('PUT', '/api/v1/online/phone-logins/4/password')[0]!.body).toEqual({ password: 'a new password' })
+  })
+
+  it('says to connect first when the PC is not connected to the cloud', async () => {
+    open(on())
+    api.routes['GET /api/v1/online/phone-logins'] = () => problem(502, 'cloud_unreachable')
+
+    expect(await screen.findByText(/Could not reach Coduo POS Online/)).toBeInTheDocument()
   })
 })
 
