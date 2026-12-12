@@ -1,6 +1,6 @@
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
-using Application.Services.Products.Cutout;
+using Imaging.BackgroundRemoval;
 using Microsoft.ML.OnnxRuntime;
 using SkiaSharp;
 

@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using Application.Services.Products.Cutout;
+using Imaging.BackgroundRemoval;
 using Microsoft.ML.OnnxRuntime;
 
 namespace CoduoStudio.Cutout;

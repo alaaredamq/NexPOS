@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Application.Services.Products.Cutout;
+using Imaging.BackgroundRemoval;
 using CoduoStudio.Cutout;
 using CoduoStudio.Ui;
 using Microsoft.ML.OnnxRuntime;
@@ -9,7 +9,7 @@ namespace CoduoStudio;
 
 /// <summary>
 /// The Background remover page: product photos in, clean cut-outs out, with the same model and the same code as the POS's "Remove
-/// background" (Application/Services/Products/Cutout, linked into this app). Everything runs on this PC.
+/// background" (the shared Imaging project). Everything runs on this PC.
 /// </summary>
 internal sealed class CutoutPage : StudioPage
 {

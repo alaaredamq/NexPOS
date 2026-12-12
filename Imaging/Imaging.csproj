@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      Picture services any Coduo app can use (the shop's POS server, the Cloud, a tool). It knows nothing about products, menus or databases:
+      a host registers what it needs (for example services.AddBackgroundRemoval(...)) and calls it with picture bytes.
+    -->
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+        <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.1" />
+      <PackageReference Include="SkiaSharp" Version="4.151.2" />
+      <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.2" />
+      <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.2" />
+    </ItemGroup>
+
+</Project>

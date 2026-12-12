@@ -2,11 +2,11 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using SkiaSharp;
 
-namespace Application.Services.Products.Cutout;
+namespace Imaging.BackgroundRemoval;
 
 /// <summary>
 /// The background remover itself, with nothing of the POS around it: the model file, one cut, and pictures in and out.
-/// <see cref="BackgroundRemovalService"/> uses it inside the POS, and tools/CoduoStudio links this file (with <see cref="CutoutMath"/>) to cut
+/// <see cref="BackgroundRemovalService"/> uses it for the POS and tools/BackgroundRemover, and tools/CoduoStudio calls it directly to cut
 /// photos on the owner's own PC, so both give the very same result.
 /// </summary>
 public static class CutoutEngine
@@ -83,29 +83,7 @@ public static class CutoutEngine
     // ---- pictures in and out ----------------------------------------------------------------------------
 
     /// <summary>The bitmap turned the way the camera held it (EXIF orientation).</summary>
-    public static SKBitmap Upright(SKBitmap source, SKEncodedOrigin origin)
-    {
-        if (origin == SKEncodedOrigin.TopLeft) return source.Copy();
-        var swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-        var result = new SKBitmap(swap ? source.Height : source.Width, swap ? source.Width : source.Height, source.ColorType, source.AlphaType);
-        using var canvas = new SKCanvas(result);
-        float w = source.Width, h = source.Height;
-        var (a, b, c, d, e, f) = origin switch
-        {
-            SKEncodedOrigin.TopRight => (-1f, 0f, w, 0f, 1f, 0f),
-            SKEncodedOrigin.BottomRight => (-1f, 0f, w, 0f, -1f, h),
-            SKEncodedOrigin.BottomLeft => (1f, 0f, 0f, 0f, -1f, h),
-            SKEncodedOrigin.LeftTop => (0f, 1f, 0f, 1f, 0f, 0f),
-            SKEncodedOrigin.RightTop => (0f, -1f, h, 1f, 0f, 0f),
-            SKEncodedOrigin.RightBottom => (0f, -1f, h, -1f, 0f, w),
-            SKEncodedOrigin.LeftBottom => (0f, 1f, 0f, -1f, 0f, w),
-            _ => (1f, 0f, 0f, 0f, 1f, 0f),
-        };
-        canvas.SetMatrix(new SKMatrix(a, b, c, d, e, f, 0, 0, 1));
-        using var image = SKImage.FromBitmap(source);
-        canvas.DrawImage(image, 0, 0, new SKSamplingOptions(SKFilterMode.Nearest));
-        return result;
-    }
+    public static SKBitmap Upright(SKBitmap source, SKEncodedOrigin origin) => Pictures.Upright(source, origin);
 
     /// <summary>
     /// The photo at most <paramref name="maxSide"/> on its long side, as RGB in 0..1. A transparent picture is judged on white, as the owner

@@ -1,0 +1,170 @@
+<Window x:Class="BackgroundRemover.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:BackgroundRemover"
+        Title="Background remover" Width="1080" Height="740" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13"
+        Foreground="{StaticResource Ink}" Background="{StaticResource Page}"
+        AllowDrop="True" PreviewDragEnter="OnDragEnter" PreviewDragOver="OnDragOver" PreviewDragLeave="OnDragLeave" PreviewDrop="OnDrop"
+        Closing="OnClosing">
+    <Window.Resources>
+        <!-- One photo: the original beside the result, what happened, and what you can do with it. -->
+        <DataTemplate x:Key="PhotoCard" DataType="{x:Type local:PhotoItem}">
+            <Border Width="300" Margin="0,0,12,12" Padding="10" CornerRadius="8" Background="{StaticResource Card}"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <StackPanel>
+                    <Grid Height="136">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Border Background="#EEF0F4" CornerRadius="6" ToolTip="Original">
+                            <Image Source="{Binding Before}" Stretch="Uniform" Margin="2" />
+                        </Border>
+                        <Border Grid.Column="2" Background="{StaticResource Checker}" CornerRadius="6" Cursor="Hand"
+                                ToolTip="Without background. Drag it out to use it, or double-click to open it."
+                                Tag="{Binding}" MouseLeftButtonDown="OnResultMouseDown" MouseMove="OnResultMouseMove">
+                            <Grid>
+                                <Image Source="{Binding After}" Stretch="Uniform" Margin="2" />
+                                <ProgressBar IsIndeterminate="True" Height="4" VerticalAlignment="Bottom" Margin="6"
+                                             Visibility="{Binding IsBusy, Converter={StaticResource Vis}}" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding SourcePath}" />
+                    <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="12" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Style="{StaticResource Small}" Content="Open" Tag="{Binding}" Click="OnOpen"
+                                Visibility="{Binding HasResult, Converter={StaticResource Vis}}" />
+                        <Button Style="{StaticResource Small}" Content="Show in folder" Tag="{Binding}" Click="OnShowInFolder"
+                                Visibility="{Binding HasResult, Converter={StaticResource Vis}}" />
+                        <Button Style="{StaticResource Small}" Content="Try again" Tag="{Binding}" Click="OnRetry"
+                                Visibility="{Binding CanRetry, Converter={StaticResource Vis}}" />
+                        <Button Style="{StaticResource Small}" Content="Remove" Tag="{Binding}" Click="OnRemoveItem"
+                                ToolTip="Take it off this list (the files stay)" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Margin="20,16,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="Background remover" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="Drop photos or whole folders anywhere in this window. Everything stays on this PC." />
+        </StackPanel>
+
+        <!-- How the results come out. A change applies to photos still waiting; "Redo all" applies it to the rest. -->
+        <Border Grid.Row="1" Margin="0,14,0,0" Padding="14,12" Background="{StaticResource Card}" CornerRadius="8"
+                BorderBrush="{StaticResource Line}" BorderThickness="1">
+            <WrapPanel>
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock Style="{StaticResource Label}" Text="Background" />
+                    <ComboBox x:Name="BackgroundBox" SelectionChanged="OnOptionChanged">
+                        <ComboBoxItem Content="White (JPEG)" />
+                        <ComboBoxItem Content="Transparent (PNG)" />
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock Style="{StaticResource Label}" Text="Shape" />
+                    <ComboBox x:Name="ShapeBox" SelectionChanged="OnOptionChanged">
+                        <ComboBoxItem Content="Keep the photo's frame" />
+                        <ComboBoxItem Content="Square, item centred" />
+                        <ComboBoxItem Content="Wide 3:2, item centred" />
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,20,0">
+                    <TextBlock Style="{StaticResource Label}" Text="Size (longest side)" />
+                    <ComboBox x:Name="SizeBox" MinWidth="150" SelectionChanged="OnOptionChanged">
+                        <ComboBoxItem Content="600 px" Tag="600" />
+                        <ComboBoxItem Content="800 px" Tag="800" />
+                        <ComboBoxItem Content="1000 px (online menu)" Tag="1000" />
+                        <ComboBoxItem Content="1200 px" Tag="1200" />
+                        <ComboBoxItem Content="1600 px" Tag="1600" />
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Label}" Text="Save to" />
+                    <RadioButton x:Name="NextToPhotoRadio" GroupName="Out" Checked="OnOutChanged" Margin="0,2,0,4"
+                                 Content="A &quot;no-background&quot; folder next to each photo" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="OneFolderRadio" GroupName="Out" Checked="OnOutChanged" VerticalAlignment="Center"
+                                     Content="One folder:" />
+                        <TextBlock x:Name="OutFolderText" Margin="6,0,8,0" VerticalAlignment="Center" MaxWidth="260"
+                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" />
+                        <Button Style="{StaticResource Small}" Content="Choose…" Click="OnChooseOutFolder" />
+                    </StackPanel>
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <!-- The model: a one-time download before the first photo. -->
+        <Border x:Name="ModelBanner" Grid.Row="2" Margin="0,12,0,0" Padding="14,10" CornerRadius="8" Visibility="Collapsed"
+                Background="{StaticResource AccentSoft}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="ModelButton" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="OnDownloadModel" />
+                    <Button Content="Open models folder" Margin="8,0,0,0" Click="OnOpenModelFolder" />
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="ModelText" TextWrapping="Wrap" />
+                    <ProgressBar x:Name="ModelProgress" Height="6" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <!-- Nothing yet: one big place to drop. -->
+            <Grid x:Name="EmptyState">
+                <Rectangle RadiusX="12" RadiusY="12" Stroke="#AEB6C8" StrokeThickness="2" StrokeDashArray="6 4" Fill="{StaticResource Card}" />
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Path Data="M12,3 V15 M7,10 L12,15 L17,10 M4,17 V20 H20 V17" Stroke="{StaticResource Accent}" StrokeThickness="2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="56" Height="56" Stretch="Uniform"
+                          HorizontalAlignment="Center" />
+                    <TextBlock Text="Drop photos or folders here" FontSize="20" FontWeight="SemiBold" Margin="0,14,0,0" HorizontalAlignment="Center" />
+                    <TextBlock Text="JPEG, PNG or WebP. Folders are searched, sub-folders too." Foreground="{StaticResource Muted}"
+                               Margin="0,4,0,14" HorizontalAlignment="Center" />
+                    <Button Style="{StaticResource Primary}" Content="Choose photos…" Click="OnChoosePhotos" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <ScrollViewer x:Name="ListScroller" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <ItemsControl x:Name="Photos" ItemTemplate="{StaticResource PhotoCard}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- While something is dragged over the window. -->
+            <Border x:Name="DropOverlay" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="12"
+                    Background="#E62457E6">
+                <TextBlock Text="Drop to remove the backgrounds" Foreground="White" FontSize="22" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </Grid>
+
+        <DockPanel Grid.Row="4" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Choose photos…" Margin="8,0,0,0" Click="OnChoosePhotos" />
+                <Button x:Name="RedoButton" Content="Redo all with these settings" Margin="8,0,0,0" Click="OnRedoAll" />
+                <Button x:Name="OpenOutButton" Content="Open output folder" Margin="8,0,0,0" Click="OnOpenOutFolder" />
+                <Button x:Name="ClearButton" Content="Clear list" Margin="8,0,0,0" Click="OnClear" />
+            </StackPanel>
+            <TextBlock x:Name="SummaryText" VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
+        </DockPanel>
+    </Grid>
+</Window>

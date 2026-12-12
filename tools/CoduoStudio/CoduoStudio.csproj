@@ -36,10 +36,9 @@
         <Compile Include="..\Shared\CloudLicenseLog.cs" Link="Shared\CloudLicenseLog.cs" />
     </ItemGroup>
 
-    <!-- The POS's own background remover, file for file, so the Studio cuts exactly as the POS does (without the POS around it). -->
+    <!-- The shared picture project (the POS uses it too), so the Studio cuts exactly as the POS does. -->
     <ItemGroup>
-        <Compile Include="..\..\Application\Services\Products\Cutout\CutoutMath.cs" Link="Cutout\Shared\CutoutMath.cs" />
-        <Compile Include="..\..\Application\Services\Products\Cutout\CutoutEngine.cs" Link="Cutout\Shared\CutoutEngine.cs" />
+        <ProjectReference Include="..\..\Imaging\Imaging.csproj" />
     </ItemGroup>
 
 </Project>

@@ -391,8 +391,9 @@ builder.Services.AddScoped<Application.Services.Statements.IAccountStatementServ
 builder.Services.AddScoped<Application.Services.Reports.IProductReportService, Application.Services.Reports.ProductReportService>();
 builder.Services.AddScoped<Application.Services.Sales.IReceiptAttachmentService, Application.Services.Sales.ReceiptAttachmentService>();
 builder.Services.AddScoped<Application.Services.Products.IProductImageService, Application.Services.Products.ProductImageService>();
-builder.Services.AddHttpClient(nameof(Application.Services.Products.Cutout.BackgroundRemovalService));
-builder.Services.AddSingleton<Application.Services.Products.Cutout.IBackgroundRemovalService, Application.Services.Products.Cutout.BackgroundRemovalService>();
+// Background removal (shared Imaging project): the model lives next to the shop's database, in app-data "models".
+Imaging.BackgroundRemoval.BackgroundRemovalServiceCollectionExtensions.AddBackgroundRemoval(builder.Services,
+    o => o.ModelFolder = Path.Combine(Path.GetDirectoryName(AppDataPathProvider.GetDatabaseFilePath())!, "models"));
 builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, Application.Services.Sales.SaleCustomerService>();
 
 // Thermal Printer

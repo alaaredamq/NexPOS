@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- A small Windows app for our own PCs: drop photos in, get them back without their background (for filling clients' menus). -->
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net9.0-windows</TargetFramework>
+        <UseWPF>true</UseWPF>
+        <!-- Lets the project build on Linux/macOS too (CI); it only runs on Windows. -->
+        <EnableWindowsTargeting>true</EnableWindowsTargeting>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>BackgroundRemover</AssemblyName>
+        <RootNamespace>BackgroundRemover</RootNamespace>
+        <Product>Coduo Background Remover</Product>
+        <!-- One exe to copy to a PC (see README): the model runtime's native files ride inside it. -->
+        <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(_IsPublishing)' == 'true'">win-x64</RuntimeIdentifier>
+        <PublishSingleFile>true</PublishSingleFile>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Imaging\Imaging.csproj" />
+    </ItemGroup>
+
+</Project>

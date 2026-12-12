@@ -1,4 +1,4 @@
-namespace Application.Services.Products.Cutout;
+namespace Imaging.BackgroundRemoval;
 
 /// <summary>
 /// The image arithmetic behind background removal, kept free of any image library so it can be tested on plain arrays.
