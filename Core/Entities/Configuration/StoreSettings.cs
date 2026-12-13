@@ -126,6 +126,10 @@ public class StoreSettings : BaseEntity, IEntityBase<int>
     /// </summary>
     public bool PrintBarcode { get; set; } = true;
 
+    /// <summary>How customers' receipts look: one of <see cref="Core.Printing.ReceiptStyles"/>.</summary>
+    [MaxLength(20)]
+    public string ReceiptStyle { get; set; } = Core.Printing.ReceiptStyles.Classic;
+
     /// <summary>
     /// Social media handle (optional)
     /// </summary>

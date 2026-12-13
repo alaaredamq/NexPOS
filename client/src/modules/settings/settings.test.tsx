@@ -20,6 +20,7 @@ const store = (overrides = {}) => ({
   footerLine3: '',
   vatRegistered: false,
   vatRatePercent: 11,
+  receiptStyle: 'classic',
   ...overrides,
 })
 
@@ -58,6 +59,7 @@ afterEach(() => vi.unstubAllGlobals())
 function open(path: string, ...permissions: string[]) {
   api = fakeApi(sessionWith(...permissions))
   api.routes['GET /api/v1/settings/store'] = () => json(store())
+  api.routes['POST /api/v1/settings/store/receipt-preview'] = () => new Response(new Blob(['png']), { headers: { 'Content-Type': 'image/png' } })
   api.routes['GET /api/v1/settings/printing'] = () => json(printing())
   api.routes['GET /api/v1/settings/printers'] = () => json({ items: ['XP-80C', 'Back office'] })
   api.routes['GET /api/v1/settings/branding'] = () => json(branding())
@@ -82,18 +84,32 @@ describe('access', () => {
 })
 
 describe('store settings', () => {
-  it('fills the form and follows what is typed in the receipt preview', async () => {
+  it('draws the receipt preview from what is typed, not only from what is saved', async () => {
     open('/settings/store', Permissions.Settings_Manage)
     const name = await screen.findByLabelText(/Store Name/)
-    const preview = screen.getByRole('img', { name: 'Receipt Preview' })
-    expect(within(preview).getByText('Corner Shop')).toBeInTheDocument()
-    expect(within(preview).getByText(/^Phone: .*01 234 567/)).toBeInTheDocument()
+    expect(await screen.findByRole('img', { name: 'Receipt Preview' })).toBeInTheDocument()
 
     fireEvent.change(name, { target: { value: 'New Name' } })
     fireEvent.change(screen.getByLabelText(/Footer Message/), { target: { value: 'come again' } })
 
-    await waitFor(() => expect(within(preview).getByText('New Name')).toBeInTheDocument())
-    expect(within(preview).getByText('come again')).toBeInTheDocument()
+    const previews = () => calls('POST', '/api/v1/settings/store/receipt-preview').map((c) => c.body)
+    await waitFor(() => expect(previews()).toContainEqual(expect.objectContaining({ storeName: 'New Name', receiptFooterMessage: 'come again' })))
+    expect(calls('PUT', '/api/v1/settings/store')).toHaveLength(0)
+  })
+
+  it('offers every receipt style, previews the picked one and saves it', async () => {
+    open('/settings/store', Permissions.Settings_Manage)
+    api.routes['PUT /api/v1/settings/store'] = (init) => json(store(JSON.parse(String(init?.body))))
+    const group = await screen.findByRole('radiogroup', { name: 'Receipt Style' })
+    expect(within(group).getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['classic', 'modern', 'bold', 'elegant', 'compact', 'table'])
+    expect(within(group).getByRole('radio', { name: 'Classic' })).toBeChecked()
+
+    fireEvent.click(within(group).getByRole('radio', { name: 'Elegant' }))
+    expect(within(group).getByRole('radio', { name: 'Elegant' })).toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    await waitFor(() => expect(calls('PUT', '/api/v1/settings/store')).toHaveLength(1))
+    expect(calls('PUT', '/api/v1/settings/store')[0]!.body).toMatchObject({ receiptStyle: 'elegant', storeName: 'Corner Shop' })
   })
 
   it('does not save a blank name and says why', async () => {

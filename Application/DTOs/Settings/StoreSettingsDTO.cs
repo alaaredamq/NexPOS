@@ -103,6 +103,9 @@ public class StoreSettingsDTO
     /// </summary>
     public bool PrintBarcode { get; set; } = true;
 
+    /// <summary>How customers' receipts look: one of <see cref="Core.Printing.ReceiptStyles"/>.</summary>
+    public string ReceiptStyle { get; set; } = Core.Printing.ReceiptStyles.Classic;
+
     /// <summary>
     /// Social media handle (optional)
     /// </summary>
@@ -140,6 +143,8 @@ public class UpdateStoreSettingsRequest
     public bool? VatRegistered { get; set; }
     /// <summary>Null leaves the stored value as it is.</summary>
     public decimal? VatRatePercent { get; set; }
+    /// <summary>Null leaves the stored value as it is.</summary>
+    public string? ReceiptStyle { get; set; }
     public bool PrintBarcode { get; set; } = true;
     public string SocialMedia { get; set; } = string.Empty;
     public string BusinessRegistrationNumber { get; set; } = string.Empty;

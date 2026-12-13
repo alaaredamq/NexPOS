@@ -1,23 +1,16 @@
-using Core.Time;
-using System.Globalization;
 using System.Text;
 using Core.Entities.Configuration;
 using Core.Entities.Sales;
 using Core.IRepositories.PrinterTransport;
 using Core.Printing;
 using SkiaSharp;
-using SkiaSharp.HarfBuzz;
 
 namespace Infrastructure.Repositories.PrinterTransport;
 
 public class EscPosBuilder : IEscPosBuilder
 {
-    private const int PaperWidthDots = 576;
-    private const float Margin = 16f;
-    private const float NormalFontSize = 26f;
-    private const float HeaderFontSize = 40f;
-    private const float MinFontSize = 16f;
-    private const float LineSpacing = 1.4f;
+    private const int PaperWidthDots = PrintRenderer.PaperWidth;
+    private const float Margin = PrintRenderer.Margin;
 
     /// <summary>Font A columns on 80mm paper - the text-mode line width.</summary>
     private const int TextColumns = 48;
@@ -47,8 +40,6 @@ public class EscPosBuilder : IEscPosBuilder
     /// <summary>PDF viewers refuse pages taller than 200 inches; stay well inside that.</summary>
     private const float MaxReceiptPageHeightPoints = 10000f;
 
-    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-
     // Strict CP437 encoder: throws instead of silently writing '?' for characters the
     // printer's built-in code page can't represent - that's how we decide to rasterize.
     private static readonly Encoding Cp437Strict;
@@ -65,14 +56,43 @@ public class EscPosBuilder : IEscPosBuilder
         => BuildPrintJob(BuildReceiptDocument(receipt, storeSettings));
 
     public PrintDocument BuildReceiptDocument(Receipt receipt, StoreSettings? storeSettings = null)
-        => new($"Receipt-{receipt.ReceiptNumber}", BuildLines(receipt, storeSettings));
+        => new($"Receipt-{receipt.ReceiptNumber}", ReceiptLayouts.Build(ReceiptContent.Of(receipt, storeSettings), storeSettings?.ReceiptStyle));
 
     public byte[] BuildPrintJob(PrintDocument document)
     {
         var lines = document.Lines;
-        return lines.All(l => CanPrintAsText(l.Text) && CanPrintAsText(l.Right))
-            ? EncodeLinesAsText(lines)
-            : EncodeLinesAsImage(lines);
+        return PrintsAsText(lines) ? EncodeLinesAsText(lines) : EncodeLinesAsImage(lines);
+    }
+
+    /// <summary>Only plain lines in letters the printer has itself; anything else goes out as a picture.</summary>
+    private static bool PrintsAsText(IReadOnlyList<PrintLine> lines)
+        => lines.All(l => l.Look is null && l.Cells is null && CanPrintAsText(l.Text) && CanPrintAsText(l.Right));
+
+    public byte[] BuildPreviewImage(PrintDocument document)
+    {
+        // A text job comes out in the printer's own letters (48 of them across), so the preview uses letters of that shape and width.
+        using var bitmap = RenderBitmap(PrintsAsText(document.Lines) ? document.Lines.Select(AsPrinterText).ToList() : document.Lines);
+        // The head burns a dot or it does not: the same cut-off as the raster job.
+        var dots = bitmap.Pixels;
+        for (var i = 0; i < dots.Length; i++) dots[i] = IsInk(dots[i]) ? SKColors.Black : SKColors.White;
+        using var slip = new SKBitmap(new SKImageInfo(bitmap.Width, bitmap.Height, SKColorType.Gray8, SKAlphaType.Opaque)) { Pixels = dots };
+        using var png = slip.Encode(SKEncodedImageFormat.Png, 100);
+        return png.ToArray();
+    }
+
+    private static PrintLine AsPrinterText(PrintLine line)
+    {
+        var letters = new PrintLook { Font = PrintFont.Mono, Size = 20.5f, Spacing = 1.45f };
+        return line with
+        {
+            Look = line.Kind switch
+            {
+                PrintLineKind.Header => letters with { Size = 41f, Spacing = 1.2f },
+                PrintLineKind.Separator => new PrintLook { Rule = PrintRule.Dashed, Before = 13, After = 13 },
+                PrintLineKind.Bold => letters with { Bold = true },
+                _ => letters,
+            },
+        };
     }
 
     /// <summary>The document for a 2-in-1 printer in label mode: the same picture the slip would be, sent as TSPL on continuous paper.</summary>
@@ -89,41 +109,37 @@ public class EscPosBuilder : IEscPosBuilder
         var offsetX = paper == PdfPaper.A4 ? (A4WidthPoints - PaperWidthDots * scale) / 2 : 0f;
         var offsetY = paper == PdfPaper.A4 ? A4PageMarginPoints : 0f;
 
+        using var renderer = new PrintRenderer();
+
         // Split into pages so no page outgrows maxPageDots. A receipt is one page; a long
         // report flows onto as many A4 pages as it needs.
-        var pages = new List<List<PrintLine>> { new() };
+        var pages = new List<List<PrintBlock>> { new() };
         var used = Margin * 2;
-        foreach (var line in document.Lines)
+        foreach (var block in renderer.Layout(document.Lines))
         {
-            var height = LineHeight(line);
-            if (used + height > maxPageDots && pages[^1].Count > 0)
+            if (used + block.Height > maxPageDots && pages[^1].Count > 0)
             {
-                pages.Add(new List<PrintLine>());
+                pages.Add([]);
                 used = Margin * 2;
             }
-            pages[^1].Add(line);
-            used += height;
+            pages[^1].Add(block);
+            used += block.Height;
         }
 
         using var stream = new SKDynamicMemoryWStream();
         using (var pdf = SKDocument.CreatePdf(stream))
-        using (var renderer = new LineRenderer())
         {
-            foreach (var pageLines in pages)
+            foreach (var blocks in pages)
             {
                 // A4 pages are always full size; a receipt page is only as tall as its content.
                 var (pageWidthPoints, pageHeightPoints) = paper == PdfPaper.A4
                     ? (A4WidthPoints, A4HeightPoints)
-                    : (PaperWidthDots * scale, (Margin * 2 + pageLines.Sum(LineHeight)) * scale);
+                    : (PaperWidthDots * scale, (Margin * 2 + blocks.Sum(b => b.Height)) * scale);
 
                 using var canvas = pdf.BeginPage(pageWidthPoints, pageHeightPoints);
                 canvas.Translate(offsetX, offsetY);
                 canvas.Scale(scale);
-
-                var y = Margin;
-                foreach (var line in pageLines)
-                    renderer.Draw(canvas, line, ref y);
-
+                DrawBlocks(canvas, blocks);
                 pdf.EndPage();
             }
             pdf.Close();
@@ -136,7 +152,8 @@ public class EscPosBuilder : IEscPosBuilder
     public string BuildPreviewText(Receipt receipt, StoreSettings? storeSettings = null)
     {
         var sb = new StringBuilder();
-        foreach (var line in BuildLines(receipt, storeSettings))
+        // Plain text has no styles: always the Classic layout.
+        foreach (var line in ReceiptLayouts.Classic(ReceiptContent.Of(receipt, storeSettings)))
         {
             sb.AppendLine(line.Kind switch
             {
@@ -172,143 +189,6 @@ public class EscPosBuilder : IEscPosBuilder
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// The receipt's content and order, kept in one place so the rendering paths
-    /// (text, image, PDF) never drift apart.
-    /// </summary>
-    private static List<PrintLine> BuildLines(Receipt receipt, StoreSettings? storeSettings)
-    {
-        var lines = new List<PrintLine>();
-        var notation = receipt.Currency?.Notation ?? "";
-        string Money(decimal amount) => $"{notation}{amount.ToString("F2", Inv)}";
-        void Row(string label, string value, PrintLineKind kind = PrintLineKind.Normal) =>
-            lines.Add(new PrintLine(label, PrintAlign.Left, kind, value));
-        void Centered(string? text)
-        {
-            if (!string.IsNullOrEmpty(text))
-                lines.Add(PrintLine.Centered(text));
-        }
-        void Separator() => lines.Add(PrintLine.Separator());
-
-        // Header
-        if (storeSettings != null)
-        {
-            lines.Add(PrintLine.Header(storeSettings.StoreName));
-            Centered(storeSettings.AddressLine1);
-            Centered(storeSettings.AddressLine2);
-            if (!string.IsNullOrEmpty(storeSettings.Phone))
-                Centered($"Phone: {storeSettings.Phone}");
-            if (!string.IsNullOrEmpty(storeSettings.TaxId))
-                Centered(receipt.TaxIncluded ? $"VAT No: {storeSettings.TaxId}" : $"Tax ID: {storeSettings.TaxId}");
-        }
-        else
-        {
-            lines.Add(PrintLine.Header("RECEIPT"));
-        }
-
-        // Receipt meta
-        Separator();
-        Row("Receipt #:", receipt.ReceiptNumber);
-        Row("Date:", receipt.ReceiptDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv));
-
-        var customerName = !string.IsNullOrWhiteSpace(receipt.CustomerName)
-            ? receipt.CustomerName.Trim()
-            : $"{receipt.Customer?.FirstName} {receipt.Customer?.LastName}".Trim();
-        if (!string.IsNullOrEmpty(customerName))
-            Row("Customer:", customerName);
-
-        if (receipt.Cashier != null)
-        {
-            var cashierName = $"{receipt.Cashier.FirstName} {receipt.Cashier.LastName}".Trim();
-            Row("Cashier:", string.IsNullOrEmpty(cashierName) ? receipt.Cashier.Username : cashierName);
-        }
-
-        // Items
-        Separator();
-        var vat = Core.Vat.ReceiptVat.Of(receipt);
-        foreach (var item in receipt.ReceiptItems)
-        {
-            // A zero-rated or exempt line carries its letter, explained under the VAT lines.
-            var mark = vat is null ? null : Core.Vat.ReceiptVat.Mark(item.VatTreatment);
-            lines.Add(PrintLine.Bold(mark is null ? item.ProductName : $"{item.ProductName} ({mark})"));
-
-            var quantityDisplay = item.Quantity.ToString("0.###", Inv);
-            if (!string.IsNullOrEmpty(item.Unit) && !item.Unit.Equals("piece", StringComparison.OrdinalIgnoreCase))
-                quantityDisplay += $" {item.Unit}";
-            Row($"  {quantityDisplay} x {Money(item.UnitPrice)}", Money(item.LineTotal));
-
-            if (item.DiscountAmount > 0)
-                Row("  Discount", $"-{Money(item.DiscountAmount)}");
-        }
-
-        // Totals
-        Separator();
-        Row("Subtotal:", Money(receipt.SubTotal));
-        if (receipt.DiscountAmount > 0)
-        {
-            // Both forms, whichever way the cashier entered it: "Discount (10%):  -$5.00"
-            Row($"Discount ({receipt.GetDiscount().PercentageText}):", $"-{Money(receipt.DiscountAmount)}");
-        }
-        // VAT inside the prices is shown under the total, never added to it; tax from before VAT was added on top.
-        if (vat is null && receipt.TaxAmount > 0)
-            Row("Tax:", Money(receipt.TaxAmount));
-        var adjustment = receipt.GetAdjustment();
-        if (adjustment != 0)
-            Row(adjustment > 0 ? "Surcharge:" : "Adjustment:", $"{(adjustment > 0 ? "+" : "-")}{Money(Math.Abs(adjustment))}");
-        Row("TOTAL:", Money(receipt.TotalAmount), PrintLineKind.Bold);
-
-        if (vat is not null)
-        {
-            Row("Total excl. VAT:", Money(vat.TotalExcludingVat));
-            Row(vat.RatePercent is null ? "VAT:" : $"VAT {vat.RateText}:", Money(vat.Vat));
-            if (vat.VatLbp is { } lbp && receipt.Currency?.Code != "LBP")
-                Row("VAT in LBP:", $"{lbp.ToString("N0", Inv)} LBP");
-            if (vat.HasZeroRated || vat.HasExempt)
-                Centered(string.Join(", ", new[] { vat.HasZeroRated ? "Z = zero-rated" : null, vat.HasExempt ? "E = no VAT" : null }.Where(s => s != null)));
-            Centered("Prices include VAT");
-        }
-
-        // Payment
-        Separator();
-        // Settled more than one way (part paid now, the rest on the customer's account): one row per way, e.g. "Cash: 30.00" and
-        // "Customer Debt: 70.00", instead of one method and "Paid".
-        var payments = receipt.ReceiptPayments?.Where(p => !p.IsDeleted).ToList() ?? [];
-        var split = payments.Count > 1;
-        if (split)
-        {
-            foreach (var payment in payments)
-                Row($"{payment.PaymentMethod?.Name ?? "Payment"}:", Money(payment.Amount));
-        }
-        else if (!string.IsNullOrEmpty(receipt.PaymentMethod?.Name))
-            Row("Payment:", receipt.PaymentMethod.Name);
-        // The provider's own number (a Whish transfer) when the cashier typed one. "TXN-..." is the till's internal id, not worth printing.
-        var reference = receipt.ReceiptPayments?
-            .Select(p => p.ReferenceNumber)
-            .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r) && !r.StartsWith("TXN-", StringComparison.Ordinal));
-        if (reference != null)
-            Row("Ref:", reference);
-        if (receipt.AmountPaid > 0 && !split)
-            Row("Paid:", Money(receipt.AmountPaid));
-        if (receipt.ChangeAmount > 0)
-            Row("Change:", Money(receipt.ChangeAmount));
-
-        // Footer
-        lines.Add(PrintLine.Spacer());
-        if (storeSettings != null)
-        {
-            Centered(storeSettings.ReceiptFooterMessage);
-            Centered(storeSettings.FooterLine1);
-            Centered(storeSettings.FooterLine2);
-            Centered(storeSettings.FooterLine3);
-        }
-        else
-        {
-            Centered("Thank you!");
-        }
-
-        return lines;
     }
 
     private static string FormatRow(string left, string right)
@@ -366,16 +246,16 @@ public class EscPosBuilder : IEscPosBuilder
 
         foreach (var c in text)
         {
-            if ((c >= 0x0600 && c <= 0x06FF) ||
-                (c >= 0x0750 && c <= 0x077F) ||
-                (c >= 0xFB50 && c <= 0xFDFF) ||
-                (c >= 0xFE70 && c <= 0xFEFF))
-            {
-                return true;
-            }
+            if (IsArabic(c)) return true;
         }
         return false;
     }
+
+    internal static bool IsArabic(char c) =>
+        (c >= 0x0600 && c <= 0x06FF) ||
+        (c >= 0x0750 && c <= 0x077F) ||
+        (c >= 0xFB50 && c <= 0xFDFF) ||
+        (c >= 0xFE70 && c <= 0xFEFF);
 
     private static byte[] EncodeLinesAsImage(IReadOnlyList<PrintLine> lines)
     {
@@ -383,138 +263,31 @@ public class EscPosBuilder : IEscPosBuilder
         return EncodeRaster(bitmap);
     }
 
-    // Height is computed analytically (font size * fixed spacing per line) rather than by
-    // an actual measure pass - lines that are too wide shrink their font instead of
-    // wrapping, so every line keeps its fixed height and this stays a single drawing pass.
-    private static float LineHeight(PrintLine line) => line.Kind switch
-    {
-        PrintLineKind.Header => HeaderFontSize * LineSpacing,
-        PrintLineKind.Separator => NormalFontSize * 0.7f,
-        PrintLineKind.Spacer => NormalFontSize * 0.6f,
-        _ => NormalFontSize * LineSpacing,
-    };
-
     private static SKBitmap RenderBitmap(IReadOnlyList<PrintLine> lines)
     {
-        var height = Margin * 2 + lines.Sum(LineHeight);
+        using var renderer = new PrintRenderer();
+        var blocks = renderer.Layout(lines);
+        var height = Margin * 2 + blocks.Sum(b => b.Height);
 
         using var surface = SKSurface.Create(new SKImageInfo(PaperWidthDots, (int)Math.Ceiling(height), SKColorType.Rgba8888, SKAlphaType.Opaque));
-        var canvas = surface.Canvas;
-        canvas.Clear(SKColors.White);
-
-        using var renderer = new LineRenderer();
-        var y = Margin;
-        foreach (var line in lines)
-            renderer.Draw(canvas, line, ref y);
+        surface.Canvas.Clear(SKColors.White);
+        DrawBlocks(surface.Canvas, blocks);
 
         using var image = surface.Snapshot();
         return SKBitmap.FromImage(image);
     }
 
-    /// <summary>
-    /// Draws lines onto a canvas laid out in printer dots (576 across). The receipt image and
-    /// the PDF both go through this, so a PDF looks exactly like the slip.
-    /// </summary>
-    private sealed class LineRenderer : IDisposable
+    private static void DrawBlocks(SKCanvas canvas, IEnumerable<PrintBlock> blocks)
     {
-        private const float UsableWidth = PaperWidthDots - Margin * 2;
-        private const float ColumnGap = 12f;
-
-        private readonly SKTypeface _latinTypeface = SKTypeface.Default;
-        // MatchCharacter asks the OS font system for whichever installed font actually has
-        // Arabic glyphs (varies by machine/Windows language pack) rather than betting on one
-        // hardcoded font name being present.
-        private readonly SKTypeface _arabicTypeface = SKFontManager.Default.MatchCharacter(0x0627)
-            ?? SKFontManager.Default.MatchFamily("Tahoma")
-            ?? SKTypeface.Default;
-        private readonly SKShaper _arabicShaper;
-        private readonly SKPaint _linePaint = new() { Color = SKColors.Black, StrokeWidth = 2, IsAntialias = true };
-        private readonly SKPaint _paint = new() { Color = SKColors.Black, IsAntialias = true };
-
-        public LineRenderer()
+        var y = Margin;
+        foreach (var block in blocks)
         {
-            _arabicShaper = new SKShaper(_arabicTypeface);
-        }
-
-        public void Dispose()
-        {
-            _arabicShaper.Dispose();
-            _linePaint.Dispose();
-            _paint.Dispose();
-            _arabicTypeface.Dispose();
-            _latinTypeface.Dispose();
-        }
-
-        private SKFont MakeFont(string text, float size, bool bold) =>
-            new(ContainsArabic(text) ? _arabicTypeface : _latinTypeface, size) { Embolden = bold };
-
-        private void DrawText(SKCanvas canvas, string text, float x, float y, SKTextAlign align, SKFont font)
-        {
-            if (ContainsArabic(text))
-                canvas.DrawShapedText(_arabicShaper, text, x, y, align, font, _paint);
-            else
-                canvas.DrawText(text, x, y, align, font, _paint);
-        }
-
-        /// <summary>Draws one line with its top at <paramref name="y"/> and moves <paramref name="y"/> past it.</summary>
-        public void Draw(SKCanvas canvas, PrintLine line, ref float y)
-        {
-            if (line.Kind == PrintLineKind.Separator)
-            {
-                y += NormalFontSize * 0.35f;
-                canvas.DrawLine(Margin, y, PaperWidthDots - Margin, y, _linePaint);
-                y += NormalFontSize * 0.35f;
-                return;
-            }
-
-            if (line.Kind == PrintLineKind.Spacer)
-            {
-                y += NormalFontSize * 0.6f;
-                return;
-            }
-
-            var lineBoxSize = line.Kind == PrintLineKind.Header ? HeaderFontSize : NormalFontSize;
-            var bold = line.Kind == PrintLineKind.Bold;
-
-            using var leftFont = MakeFont(line.Text, lineBoxSize, bold);
-            using var rightFont = MakeFont(line.Right ?? "", lineBoxSize, bold);
-
-            // Shrink (both columns together) until the line fits the paper, rather than
-            // letting a long product name run off the edge.
-            float Needed() => leftFont.MeasureText(line.Text) +
-                (line.Right != null ? ColumnGap + rightFont.MeasureText(line.Right) : 0);
-            while (Needed() > UsableWidth && leftFont.Size > MinFontSize)
-            {
-                leftFont.Size -= 1;
-                rightFont.Size -= 1;
-            }
-
-            y += lineBoxSize; // baseline sits at the bottom of this line's box
-
-            if (line.Right != null)
-            {
-                DrawText(canvas, line.Text, Margin, y, SKTextAlign.Left, leftFont);
-                DrawText(canvas, line.Right, PaperWidthDots - Margin, y, SKTextAlign.Right, rightFont);
-            }
-            else
-            {
-                // Arabic text is right-aligned regardless of the line's nominal alignment - a
-                // left-aligned "field" of Arabic text should still start from the paper's right
-                // edge and read right-to-left, matching how a receipt in an RTL language is
-                // actually laid out rather than how the (LTR-authored) line list positions it.
-                var align = ContainsArabic(line.Text) && line.Align == PrintAlign.Left ? PrintAlign.Right : line.Align;
-                var (x, skAlign) = align switch
-                {
-                    PrintAlign.Center => (PaperWidthDots / 2f, SKTextAlign.Center),
-                    PrintAlign.Right => (PaperWidthDots - Margin, SKTextAlign.Right),
-                    _ => (Margin, SKTextAlign.Left),
-                };
-                DrawText(canvas, line.Text, x, y, skAlign, leftFont);
-            }
-
-            y += lineBoxSize * (LineSpacing - 1f);
+            block.Draw(canvas, y);
+            y += block.Height;
         }
     }
+
+    private static bool IsInk(SKColor pixel) => (pixel.Red * 299 + pixel.Green * 587 + pixel.Blue * 114) / 1000 < 160;
 
     /// <summary>
     /// Encodes a bitmap as ESC/POS "GS v 0" raster print commands - the modern, simpler raster
@@ -536,6 +309,7 @@ public class EscPosBuilder : IEscPosBuilder
     {
         var widthBytes = (bitmap.Width + 7) / 8;
         var result = new List<byte>(widthBytes * bitmap.Height + 64);
+        var dots = bitmap.Pixels;
 
         for (var top = 0; top < bitmap.Height; top += RasterBandRows)
         {
@@ -546,9 +320,7 @@ public class EscPosBuilder : IEscPosBuilder
             {
                 for (int px = 0; px < bitmap.Width; px++)
                 {
-                    var pixel = bitmap.GetPixel(px, top + py);
-                    var luminance = (pixel.Red * 299 + pixel.Green * 587 + pixel.Blue * 114) / 1000;
-                    if (luminance < 160)
+                    if (IsInk(dots[(top + py) * bitmap.Width + px]))
                     {
                         data[py * widthBytes + (px >> 3)] |= (byte)(0x80 >> (px & 7));
                     }

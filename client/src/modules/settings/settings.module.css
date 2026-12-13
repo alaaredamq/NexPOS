@@ -121,42 +121,87 @@
 }
 
 .slip {
+  display: block;
   inline-size: 100%;
-  max-inline-size: 360px;
+  max-inline-size: 340px;
+  block-size: auto;
   margin-inline: auto;
-  padding: var(--space-4);
   background: #fff;
-  color: #111;
-  border: 1px dashed #bbb;
-  font-family: 'JetBrains Mono', 'Courier New', monospace;
-  font-size: 12px;
-  line-height: 1.5;
+  border: 1px solid var(--color-border);
 }
 
-.slip p {
+/* ---- receipt styles ---- */
+
+.styleGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .styleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.styleOption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.styleOption:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--color-border));
+}
+
+.styleOption:has(input:checked) {
+  border-color: var(--color-primary);
+}
+
+.styleOption:has(input:focus-visible) {
+  box-shadow: var(--ring);
+}
+
+.styleOption input {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
   margin: 0;
-  overflow-wrap: anywhere;
+  accent-color: var(--color-primary);
 }
 
-.slipCenter {
-  text-align: center;
+/* The top of the slip is enough to tell the styles apart; the whole of it is in the preview beside the form. */
+.stylePaper {
+  display: block;
+  block-size: 190px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
 }
 
-.slipName {
-  font-size: 17px;
+.stylePaper img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.styleName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
   font-weight: 700;
-  margin-block-end: 2px;
+  color: var(--color-ink);
 }
 
-.slipRule {
-  border: 0;
-  border-block-start: 1px dashed #999;
-  margin-block: 8px;
-}
-
-.slipThanks {
-  font-weight: 700;
-  text-transform: uppercase;
+.styleHint {
+  font-size: 13px;
+  color: var(--color-muted);
 }
 
 /* ---- branding ---- */

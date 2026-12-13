@@ -2,6 +2,7 @@ using Application.DTOs.Settings;
 using Application.IServices.Settings;
 using Core.Entities.Configuration;
 using Core.IRepositories.Configuration;
+using Core.Printing;
 
 namespace Application.Services.Settings;
 
@@ -55,6 +56,7 @@ public class StoreSettingsService : IStoreSettingsService
         settings.FooterLine3 = request.FooterLine3;
         if (request.VatRegistered is { } registered) settings.VatRegistered = registered;
         if (request.VatRatePercent is { } rate) settings.VatRatePercent = rate;
+        if (request.ReceiptStyle is { } style) settings.ReceiptStyle = ReceiptStyles.Normalize(style);
         // Only the fields printed on receipts are editable. The remaining columns (email, currency
         // symbol, language, logo, return policy, tax/barcode toggles, social, registration number)
         // aren't used anywhere, so a save leaves them untouched.
@@ -91,6 +93,7 @@ public class StoreSettingsService : IStoreSettingsService
         settings.ReturnPolicyDays = defaults.ReturnPolicyDays;
         settings.ShowTaxBreakdown = defaults.ShowTaxBreakdown;
         settings.PrintBarcode = defaults.PrintBarcode;
+        settings.ReceiptStyle = defaults.ReceiptStyle;
         settings.SocialMedia = defaults.SocialMedia;
         settings.BusinessRegistrationNumber = defaults.BusinessRegistrationNumber;
         
@@ -195,6 +198,7 @@ public class StoreSettingsService : IStoreSettingsService
             VatRegistered = settings.VatRegistered,
             VatRatePercent = settings.VatRatePercent,
             PrintBarcode = settings.PrintBarcode,
+            ReceiptStyle = ReceiptStyles.Normalize(settings.ReceiptStyle),
             SocialMedia = settings.SocialMedia,
             BusinessRegistrationNumber = settings.BusinessRegistrationNumber
         };

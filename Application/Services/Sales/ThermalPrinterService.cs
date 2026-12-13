@@ -99,6 +99,9 @@ public class ThermalPrinterService : IThermalPrinterService
         return _escPos.BuildReceiptDocument(receipt, storeSettings);
     }
 
+    public byte[] PreviewReceiptImage(Receipt receipt, StoreSettings storeSettings)
+        => _escPos.BuildPreviewImage(_escPos.BuildReceiptDocument(receipt, storeSettings));
+
     public async Task<PrintDocument> GetOrderReceiptDocumentAsync(Order order)
         => await GetReceiptDocumentAsync(await GetReceiptForOrderAsync(order));
 

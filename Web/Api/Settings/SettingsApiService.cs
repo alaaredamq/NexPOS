@@ -1,6 +1,10 @@
+using System.Globalization;
 using Application.DTOs.Settings;
 using Application.IServices.Sales;
 using Application.IServices.Settings;
+using Application.Services.Sales;
+using Core.Entities.Configuration;
+using Core.Printing;
 using Microsoft.Extensions.Localization;
 using Web.Api.Settings.Contracts;
 using Web.Helpers;
@@ -15,6 +19,9 @@ public interface ISettingsApiService
     Task<StoreSettingsDto> SaveStoreAsync(StoreSettingsRequest request, int? userId);
 
     Task<StoreSettingsDto> ResetStoreAsync();
+
+    /// <summary>A PNG of a made-up sale printed with the given details and style. Nothing is saved.</summary>
+    byte[] PreviewReceipt(StoreSettingsRequest request);
 
     Task<PrintingSettingsDto> GetPrintingAsync();
 
@@ -93,11 +100,31 @@ public sealed class SettingsApiService : ISettingsApiService
             FooterLine3 = Clean(request.FooterLine3),
             VatRegistered = request.VatRegistered,
             VatRatePercent = request.VatRatePercent,
+            ReceiptStyle = request.ReceiptStyle,
         }, userId);
         return ToDto(saved);
     }
 
     public async Task<StoreSettingsDto> ResetStoreAsync() => ToDto(await _store.ResetToDefaultsAsync());
+
+    public byte[] PreviewReceipt(StoreSettingsRequest request)
+    {
+        var arabic = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
+        var sale = SampleReceipt.Create(request.VatRegistered == true ? request.VatRatePercent ?? 0 : null, arabic);
+        return _printers.PreviewReceiptImage(sale, new StoreSettings
+        {
+            StoreName = Clean(request.StoreName),
+            AddressLine1 = Clean(request.AddressLine1),
+            AddressLine2 = Clean(request.AddressLine2),
+            Phone = Clean(request.Phone),
+            TaxId = Clean(request.TaxId),
+            ReceiptFooterMessage = Clean(request.ReceiptFooterMessage),
+            FooterLine1 = Clean(request.FooterLine1),
+            FooterLine2 = Clean(request.FooterLine2),
+            FooterLine3 = Clean(request.FooterLine3),
+            ReceiptStyle = request.ReceiptStyle ?? ReceiptStyles.Classic,
+        });
+    }
 
     // ---- printers & labels ---------------------------------------------------------------------------------------
 
@@ -205,6 +232,7 @@ public sealed class SettingsApiService : ISettingsApiService
         FooterLine3 = s.FooterLine3,
         VatRegistered = s.VatRegistered,
         VatRatePercent = s.VatRatePercent,
+        ReceiptStyle = s.ReceiptStyle,
     };
 
     private static PrintingSettingsDto ToDto(AppSettingsDTO s, IReadOnlyDictionary<string, Core.Printing.PrinterMode> modes) => new()

@@ -16,6 +16,9 @@ public interface IThermalPrinterService
     /// <summary>The printable lines of a receipt, reloaded with its items, cashier and currency.</summary>
     Task<PrintDocument> GetReceiptDocumentAsync(Receipt receipt);
 
+    /// <summary>A PNG of how <paramref name="receipt"/> would come out of the printer with these store settings, saved or not (the settings page's preview).</summary>
+    byte[] PreviewReceiptImage(Receipt receipt, Core.Entities.Configuration.StoreSettings storeSettings);
+
     /// <summary>The printable lines of an order's receipt (its stored receipt, or one built from the order).</summary>
     Task<PrintDocument> GetOrderReceiptDocumentAsync(Order order);
 

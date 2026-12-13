@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/schema'
 import { http } from '@/api/http'
 import { queryKeys } from '@/api/queryClient'
@@ -37,6 +38,25 @@ export function useResetStoreSettings() {
   return useMutation({
     mutationFn: () => http.post<StoreSettings>('/settings/store/reset'),
     onSuccess: (saved) => client.setQueryData(settingsKeys.store, saved),
+  })
+}
+
+/**
+ * A picture of a sample receipt with these details and style, saved or not. A value the server refuses (a rate over 100 while typing) keeps
+ * the last good picture; the field itself says what is wrong.
+ */
+export function useReceiptPreview(draft: StoreSettingsInput) {
+  const { i18n } = useTranslation('settings')
+  // The name is required when saving, but the preview should not go blank while it is being retyped.
+  const body: StoreSettingsInput = { ...draft, storeName: draft.storeName.trim() || i18n.t('StoreName', { ns: 'settings' }) }
+  return useQuery<Blob>({
+    queryKey: [...settingsKeys.store, 'receipt-preview', i18n.language, body],
+    queryFn: ({ signal }) => http.downloadPost('/settings/store/receipt-preview', body, { signal, quiet: true }).then((file) => file.blob),
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+    gcTime: 60_000,
+    retry: false,
+    refetchOnWindowFocus: false,
   })
 }
 

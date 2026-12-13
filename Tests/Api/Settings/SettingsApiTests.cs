@@ -106,6 +106,7 @@ public sealed class SettingsApiTests : CatalogApiTestBase
 
         await AssertProblem(await cashier.SendAsync(Put("/api/v1/settings/store", Store())), HttpStatusCode.Forbidden, "forbidden");
         await AssertProblem(await cashier.SendAsync(Json(HttpMethod.Post, "/api/v1/settings/store/reset")), HttpStatusCode.Forbidden, "forbidden");
+        await AssertProblem(await cashier.SendAsync(Json(HttpMethod.Post, "/api/v1/settings/store/receipt-preview", Store())), HttpStatusCode.Forbidden, "forbidden");
         await AssertProblem(await cashier.SendAsync(Put("/api/v1/settings/printing", new { stickerWidthMm = 40, stickerHeightMm = 25 })), HttpStatusCode.Forbidden, "forbidden");
         await AssertProblem(await cashier.SendAsync(Json(HttpMethod.Post, "/api/v1/settings/printers/test", new { printerName = "x" })), HttpStatusCode.Forbidden, "forbidden");
         await AssertProblem(await cashier.SendAsync(Multipart("/api/v1/settings/branding", f => f.Add(new StringContent("Hacked"), "appName"))), HttpStatusCode.Forbidden, "forbidden");
@@ -210,6 +211,41 @@ public sealed class SettingsApiTests : CatalogApiTestBase
         Assert.NotEqual("TX-1", body.GetProperty("taxId").GetString());
         Assert.NotEqual("", body.GetProperty("receiptFooterMessage").GetString());
         Assert.Equal(body.GetProperty("storeName").GetString(), (await Body(await admin.GetAsync("/api/v1/settings/store"))).GetProperty("storeName").GetString());
+    }
+
+    [Fact]
+    public async Task The_receipt_style_saves_stays_when_not_sent_and_resets_to_classic()
+    {
+        var admin = await Admin();
+        async Task<string?> Style(HttpRequestMessage request) => (await Body(await admin.SendAsync(request))).GetProperty("receiptStyle").GetString();
+
+        Assert.Equal("elegant", await Style(Put("/api/v1/settings/store", new { storeName = "Shop", receiptStyle = "elegant" })));
+        Assert.Equal("elegant", await Style(Put("/api/v1/settings/store", Store()))); // an older caller that does not know the field
+        await AssertProblem(await admin.SendAsync(Put("/api/v1/settings/store", new { storeName = "Shop", receiptStyle = "neon" })), HttpStatusCode.BadRequest, "validation_failed");
+        Assert.Equal("elegant", (await Body(await admin.GetAsync("/api/v1/settings/store"))).GetProperty("receiptStyle").GetString());
+
+        Assert.Equal("classic", await Style(Json(HttpMethod.Post, "/api/v1/settings/store/reset")));
+    }
+
+    [Fact]
+    public async Task The_receipt_preview_is_a_picture_of_the_draft_and_saves_nothing()
+    {
+        var admin = await Admin();
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Put("/api/v1/settings/store", Store("Before")))).StatusCode);
+        async Task<byte[]> Preview(string style)
+        {
+            var response = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/settings/store/receipt-preview",
+                new { storeName = "Draft", receiptStyle = style, vatRegistered = true, vatRatePercent = 11 }));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
+        var pictures = new List<byte[]>();
+        foreach (var style in Core.Printing.ReceiptStyles.All) pictures.Add(await Preview(style));
+
+        Assert.Equal(pictures.Count, pictures.Select(Convert.ToHexString).Distinct().Count()); // every style looks different
+        Assert.Equal("Before", (await Body(await admin.GetAsync("/api/v1/settings/store"))).GetProperty("storeName").GetString());
     }
 
     // ---- printers & labels -------------------------------------------------------------------------------------

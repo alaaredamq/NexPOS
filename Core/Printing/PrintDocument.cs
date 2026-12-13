@@ -10,6 +10,12 @@ public enum PrintAlign { Left, Center, Right }
 /// </summary>
 public record PrintLine(string Text, PrintAlign Align, PrintLineKind Kind, string? Right = null)
 {
+    /// <summary>How to draw the line when a receipt style sets it; null draws it the plain way for its <see cref="Kind"/>.</summary>
+    public PrintLook? Look { get; init; }
+
+    /// <summary>The columns of a table row; such a line has no <see cref="Text"/> of its own.</summary>
+    public IReadOnlyList<PrintCell>? Cells { get; init; }
+
     public static PrintLine Header(string text) => new(text, PrintAlign.Center, PrintLineKind.Header);
     public static PrintLine Centered(string text) => new(text, PrintAlign.Center, PrintLineKind.Normal);
     public static PrintLine Plain(string text) => new(text, PrintAlign.Left, PrintLineKind.Normal);

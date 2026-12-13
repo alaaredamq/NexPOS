@@ -50,6 +50,16 @@ public sealed class SettingsController : ApiControllerBase
     [SwaggerOperation(OperationId = "resetStoreSettings")]
     public async Task<StoreSettingsDto> ResetStore() => await _settings.ResetStoreAsync();
 
+    /// <summary>
+    /// A picture of a sample receipt printed with the details and style in the body, exactly as the receipt printer would put it on paper.
+    /// For trying a style before saving it: nothing is stored.
+    /// </summary>
+    [HttpPost("store/receipt-preview")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "image/png")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "previewReceipt")]
+    public FileContentResult PreviewReceipt(StoreSettingsRequest request) => File(_settings.PreviewReceipt(request), "image/png");
+
     // ---- printers & labels ---------------------------------------------------------------------------------------
 
     /// <summary>The receipt printer and the barcode sticker size.</summary>

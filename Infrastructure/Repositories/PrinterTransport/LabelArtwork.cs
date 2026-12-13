@@ -1,6 +1,5 @@
 using Core.Printing;
 using SkiaSharp;
-using SkiaSharp.HarfBuzz;
 
 namespace Infrastructure.Repositories.PrinterTransport;
 
@@ -19,26 +18,18 @@ internal static class LabelArtwork
         var scale = Math.Min(label.WidthMm / 40f, label.HeightMm / 25f);
         float Mm(float designMm) => designMm * scale * unitsPerMm;
 
-        using var arabicTypeface = SKFontManager.Default.MatchCharacter(0x0627) ?? SKFontManager.Default.MatchFamily("Tahoma") ?? SKTypeface.Default;
-        using var arabicShaper = new SKShaper(arabicTypeface);
+        using var painter = new TextPainter();
         using var paint = new SKPaint { Color = SKColors.Black, IsAntialias = true };
 
-        SKFont Font(string text, float size, bool bold) =>
-            new(EscPosBuilder.ContainsArabic(text) ? arabicTypeface : SKTypeface.Default, size) { Embolden = bold };
-
-        void Centered(string text, float centerX, float baseline, SKFont font)
-        {
-            if (EscPosBuilder.ContainsArabic(text))
-                canvas.DrawShapedText(arabicShaper, text, centerX, baseline, SKTextAlign.Center, font, paint);
-            else
-                canvas.DrawText(text, centerX, baseline, SKTextAlign.Center, font, paint);
-        }
+        static Ink Letters(float size, bool bold) => new(SKTypeface.Default, size, bold);
+        void Centered(string text, float centerX, float baseline, Ink ink) =>
+            painter.Draw(canvas, text, centerX, baseline, SKTextAlign.Center, ink, paint);
 
         // Names too long for the label are cut with an ellipsis, as the desktop label does.
         var maxTextWidth = pageWidth - Mm(1.6f) * 2;
         var name = label.Name;
-        using var nameFont = Font(name, Mm(2.7f), bold: true);
-        while (name.Length > 1 && nameFont.MeasureText(name) > maxTextWidth)
+        var nameFont = Letters(Mm(2.7f), bold: true);
+        while (name.Length > 1 && painter.Measure(name, nameFont) > maxTextWidth)
             name = name[..^1];
         if (name.Length < label.Name.Length)
             name = name.TrimEnd() + "…";
@@ -46,8 +37,8 @@ internal static class LabelArtwork
         var showPrice = label.ShowPrice && label.Price.Length > 0;
         // On a printer (wholeDotBars) the small code is drawn bold: plain, its strokes are one dot wide and break up on paper,
         // most of all on a 2-in-1 printer in receipt mode, which burns lighter. The PDF keeps the plain weight.
-        using var skuFont = Font(label.Code, Mm(1.7f), bold: wholeDotBars);
-        using var priceFont = Font(label.Price, Mm(4f), bold: true);
+        var skuFont = Letters(Mm(1.7f), bold: wholeDotBars);
+        var priceFont = Letters(Mm(4f), bold: true);
 
         var nameHeight = nameFont.Size * 1.1f;
         var barcodeHeight = label.HeightMm * 0.28f * unitsPerMm;

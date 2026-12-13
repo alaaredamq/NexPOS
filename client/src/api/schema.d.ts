@@ -4387,6 +4387,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/store/receipt-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A picture of a sample receipt printed with the details and style in the body, exactly as the receipt printer would put it on paper.
+         *     For trying a style before saving it: nothing is stored.
+         */
+        post: operations["previewReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/printing": {
         parameters: {
             query?: never;
@@ -10034,6 +10054,8 @@ export interface components {
              * @description The standard VAT rate in percent (11 in Lebanon). Selling prices include it.
              */
             vatRatePercent: number;
+            /** @description How customers' receipts look: classic, modern, bold, elegant, compact or table. */
+            receiptStyle: string;
         };
         /** @description Body of "save the store details". Blank optional fields are stored as empty text. */
         StoreSettingsRequest: {
@@ -10054,6 +10076,8 @@ export interface components {
              * @description Null leaves it as it is.
              */
             vatRatePercent?: number | null;
+            /** @description One of classic, modern, bold, elegant, compact, table. Null leaves it as it is. */
+            receiptStyle?: string | null;
         };
         /** @description One currency choice of the supplier form. */
         SupplierCurrencyOptionDto: {
@@ -26019,6 +26043,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StoreSettingsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    previewReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StoreSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
             /** @description Unauthorized */

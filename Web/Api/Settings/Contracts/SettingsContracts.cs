@@ -36,6 +36,9 @@ public sealed record StoreSettingsDto
 
     /// <summary>The standard VAT rate in percent (11 in Lebanon). Selling prices include it.</summary>
     public required decimal VatRatePercent { get; init; }
+
+    /// <summary>How customers' receipts look: classic, modern, bold, elegant, compact or table.</summary>
+    public required string ReceiptStyle { get; init; }
 }
 
 /// <summary>Body of "save the store details". Blank optional fields are stored as empty text.</summary>
@@ -78,6 +81,10 @@ public sealed record StoreSettingsRequest
     /// <summary>Null leaves it as it is.</summary>
     [Range(0, 100)]
     public decimal? VatRatePercent { get; init; }
+
+    /// <summary>One of classic, modern, bold, elegant, compact, table. Null leaves it as it is.</summary>
+    [RegularExpression(Core.Printing.ReceiptStyles.Pattern)]
+    public string? ReceiptStyle { get; init; }
 }
 
 /// <summary>The shared printing settings: which printer prints receipts, and how big a barcode sticker is.</summary>

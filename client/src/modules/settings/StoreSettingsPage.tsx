@@ -16,6 +16,7 @@ import { zodResolver } from '../_shared/zodResolver'
 import { getShowSaleComplete, setShowSaleComplete } from '../pos/checkout/saleCompletePref'
 import { useResetStoreSettings, useSaveStoreSettings, useStoreSettings, type StoreSettings } from './api'
 import { ReceiptPreview } from './ReceiptPreview'
+import { ReceiptStylePicker } from './ReceiptStylePicker'
 import { SettingsLayout } from './SettingsLayout'
 import styles from './settings.module.css'
 
@@ -82,6 +83,7 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
         footerLine3: z.string().max(200),
         vatRegistered: z.boolean(),
         vatRatePercent: z.number({ message: t('VatRateRange', { ns: 'settings' }) }).min(0, t('VatRateRange', { ns: 'settings' })).max(100, t('VatRateRange', { ns: 'settings' })),
+        receiptStyle: z.string(),
       })
         // A VAT receipt prints the shop's VAT number, so registering needs one (the server says the same).
         .refine((v) => !v.vatRegistered || v.taxId.trim().length > 0, { path: ['taxId'], message: t('Set_VatNumberRequired', { ns: 'common' }) }),
@@ -153,6 +155,14 @@ function StoreForm({ initial }: { initial: StoreSettings }) {
               <p className={styles.note}>{t('VatPricesInclude', { ns: 'settings' })}</p>
             </>
           )}
+        </section>
+
+        <section className={styles.card} aria-labelledby="receipt-style">
+          <h2 id="receipt-style" className={styles.cardTitle}>
+            {t('ReceiptStyle', { ns: 'settings' })}
+          </h2>
+          <p className={styles.note}>{t('ReceiptStyleHint', { ns: 'settings' })}</p>
+          <ReceiptStylePicker control={form.control} saved={initial} labelledBy="receipt-style" />
         </section>
 
         <section className={styles.card} aria-labelledby="receipt-text">

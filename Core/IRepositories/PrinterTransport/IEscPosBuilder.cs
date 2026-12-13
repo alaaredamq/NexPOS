@@ -15,7 +15,7 @@ public interface IEscPosBuilder
     /// </summary>
     byte[] BuildReceipt(Receipt receipt, StoreSettings? storeSettings = null);
 
-    /// <summary>The receipt's lines, ready to be printed (<see cref="BuildPrintJob"/>) or saved as a PDF (<see cref="BuildPdf"/>).</summary>
+    /// <summary>The receipt's lines in the style picked in the store settings (<see cref="ReceiptStyles"/>), ready to be printed (<see cref="BuildPrintJob"/>) or saved as a PDF (<see cref="BuildPdf"/>).</summary>
     PrintDocument BuildReceiptDocument(Receipt receipt, StoreSettings? storeSettings = null);
 
     /// <summary>ESC/POS job for any document - same text-vs-image choice as <see cref="BuildReceipt"/>.</summary>
@@ -30,10 +30,10 @@ public interface IEscPosBuilder
     /// </summary>
     byte[] BuildPdf(PrintDocument document, PdfPaper paper = PdfPaper.Receipt);
 
-    /// <summary>
-    /// The same receipt layout as <see cref="BuildReceipt"/>, as plain Unicode text for
-    /// on-screen previews.
-    /// </summary>
+    /// <summary>The document as a PNG, dot for dot what the head burns onto the paper: for the settings page's preview of a receipt style.</summary>
+    byte[] BuildPreviewImage(PrintDocument document);
+
+    /// <summary>The receipt in the Classic layout as plain Unicode text, for on-screen previews (text has no styles).</summary>
     string BuildPreviewText(Receipt receipt, StoreSettings? storeSettings = null);
 
     /// <summary>True when the text has characters codepage 437 can't print (e.g. Arabic).</summary>
