@@ -12,13 +12,11 @@ import styles from './cart.module.css'
 interface Props {
   /** The cart as it would be sold. */
   input: PosCartInput
-  /** Notation of the cart currency, for the balances shown next to customer names. */
-  notation: string
   onClose: () => void
 }
 
 /** Parks the cart so the next customer can be served. A customer can be attached here (or left empty for a walk-in); it travels with the cart and shows again at checkout. */
-export function HoldDialog({ input, notation, onClose }: Props) {
+export function HoldDialog({ input, onClose }: Props) {
   const { t } = useTranslation('pos')
   const hold = useHoldCart()
   const customerId = useCartStore((s) => s.customerId)
@@ -50,7 +48,7 @@ export function HoldDialog({ input, notation, onClose }: Props) {
                 {error}
               </div>
             )}
-            <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} notation={notation} disabled={hold.isPending} />
+            <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} disabled={hold.isPending} />
             <div className={styles.fieldGroup}>
               <label htmlFor="hold-notes" className={styles.fieldLabel}>
                 {t('notesOptional')}

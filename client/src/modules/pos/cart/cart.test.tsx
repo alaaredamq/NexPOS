@@ -357,6 +357,22 @@ describe('cart panel', () => {
     expect(hold?.body).toMatchObject({ customerId: 3 })
   })
 
+  it('shows what a customer owes in the default currency, whatever currency the cart is in', async () => {
+    setup()
+    await screen.findByText('Cart is Empty')
+    api.routes['GET /api/v1/pos/customers'] = () => json({ items: [{ id: 3, name: 'Rana Haddad', email: null, balance: 12 }], page: 1, pageSize: 30, hasMore: false })
+    await act(async () => void (await addToCart(cola)))
+    act(() => useCartStore.getState().setCurrency(LBP.id))
+    await waitFor(() => expect(total()).toHaveTextContent('179,000'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hold' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Hold Cart' })
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Customer (Optional)' }))
+    const option = await screen.findByRole('option', { name: /Rana Haddad/ })
+    expect(option).toHaveTextContent(/Owes .?\$\s?12\.00/)
+    expect(option).not.toHaveTextContent('LBP')
+  })
+
   it('does not empty the till when the server refuses to park the cart', async () => {
     setup()
     await screen.findByText('Cart is Empty')

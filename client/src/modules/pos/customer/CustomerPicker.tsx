@@ -5,6 +5,7 @@ import { useCan } from '@/core/permissions/permissions'
 import { Button } from '@/ui/Button'
 import { Select, type SelectOption } from '@/ui/Select'
 import { formatMoney } from '@/ui/format'
+import { useCurrencies } from '../cart/api'
 import { customerName } from '../checkout/customerNames'
 import { searchCustomers, type PosCustomer } from '../checkout/api'
 import { QuickCustomerForm } from './QuickCustomerForm'
@@ -13,8 +14,6 @@ import styles from '../checkout/checkout.module.css'
 interface Props {
   customerId: number | null
   onChange: (customerId: number | null, customer: PosCustomer | null) => void
-  /** Notation for the "owes" hint (the default currency: balances are kept in it). */
-  notation: string
   disabled?: boolean
 }
 
@@ -29,10 +28,13 @@ function toOption(customer: PosCustomer, notation: string, owes: string, credit:
  * whole customer table), plus an inline "New" form so a first-time customer can be added without leaving, and losing, the cart.
  * The balance shows next to each name because "put it on their account" is decided by who owes what.
  */
-export function CustomerPicker({ customerId, onChange, notation, disabled }: Props) {
+export function CustomerPicker({ customerId, onChange, disabled }: Props) {
   const { t } = useTranslation('pos')
   const inputId = useId()
   const canCreate = useCan(Permissions.Customers_Create)
+  // Balances are kept in the shop's default currency, whatever currency the cart is in.
+  const { data: currencies } = useCurrencies()
+  const notation = (currencies?.find((c) => c.isDefault) ?? currencies?.[0])?.notation ?? ''
   const [adding, setAdding] = useState(false)
   const [picked, setPicked] = useState<SelectOption<number> | null>(null)
 

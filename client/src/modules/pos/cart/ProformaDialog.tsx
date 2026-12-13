@@ -13,7 +13,6 @@ import styles from './cart.module.css'
 interface Props {
   /** The cart as it would be sold. */
   input: PosCartInput
-  notation: string
   onClose: () => void
 }
 
@@ -21,7 +20,7 @@ interface Props {
  * A proforma invoice of the cart: the same prices checkout would charge, printed or as a PDF for the customer to take away before buying.
  * Nothing is saved, no stock or money moves, and the cart stays as it is.
  */
-export function ProformaDialog({ input, notation, onClose }: Props) {
+export function ProformaDialog({ input, onClose }: Props) {
   const { t } = useTranslation('pos')
   const customerId = useCartStore((s) => s.customerId)
   const setCustomerId = useCartStore((s) => s.setCustomerId)
@@ -77,7 +76,7 @@ export function ProformaDialog({ input, notation, onClose }: Props) {
               {error}
             </div>
           )}
-          <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} notation={notation} disabled={busy !== null} />
+          <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} disabled={busy !== null} />
           <div className={styles.fieldGroup}>
             <label htmlFor={daysId} className={styles.fieldLabel}>
               {t('proformaValidDays')}

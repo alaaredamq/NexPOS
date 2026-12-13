@@ -458,7 +458,7 @@ public sealed record PosSaleDto
     public required bool AddedToDebt { get; init; }
 
     /// <summary>What went on the customer's account: the total for a sale on account, the rest after <see cref="Paid"/> when part was
-    /// paid now (by <see cref="PaymentMethod"/>), 0 for a paid sale.</summary>
+    /// paid now (by <see cref="PaymentMethod"/>), 0 for a paid sale. In the sale's currency; the account itself is kept in the default currency.</summary>
     public decimal DebtAmount { get; init; }
 
     /// <summary>True: this response replays an earlier checkout with the same <c>idempotencyKey</c>; nothing was sold again.</summary>

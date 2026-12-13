@@ -166,7 +166,7 @@ public sealed record SaleReversalDto
     /// <summary>Order lines whose quantity went back into stock.</summary>
     public required int StockLinesRestored { get; init; }
 
-    /// <summary>Amount taken off the customer's account (0 unless the sale was on debt).</summary>
+    /// <summary>Amount taken off the customer's account, in the default currency (0 unless the sale was on debt).</summary>
     public required decimal DebtReversed { get; init; }
 }
 
@@ -194,7 +194,7 @@ public sealed record SaleCustomerResultDto
     /// <summary>Receipts of the order that now name the new customer.</summary>
     public required int ReceiptsUpdated { get; init; }
 
-    /// <summary>Amount of debt moved from the old customer's account to the new one (0 unless the sale was on debt).</summary>
+    /// <summary>Amount of debt moved from the old customer's account to the new one, in the default currency (0 unless the sale was on debt).</summary>
     public required decimal DebtMoved { get; init; }
 }
 

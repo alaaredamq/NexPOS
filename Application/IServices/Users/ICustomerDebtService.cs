@@ -15,7 +15,7 @@ public interface ICustomerDebtService : IBaseService
 
     /// <summary>
     /// Records a POS sale placed on the customer's account. Amount must be positive - a sale
-    /// always increases what the customer owes.
+    /// always increases what the customer owes - and in the default currency, like the balance, whatever currency the sale was in.
     /// </summary>
     Task<CustomerDebtTransaction> AddSaleTransactionAsync(int customerId, int userId, int orderId, decimal amount);
 

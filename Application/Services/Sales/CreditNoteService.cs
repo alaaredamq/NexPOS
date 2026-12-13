@@ -1,5 +1,6 @@
 using Application.IServices.Base;
 using Application.IServices.Products;
+using Application.Services.Users;
 using Application.Services.Vat;
 using Core.Auditing;
 using Core.Entities.Products;
@@ -335,10 +336,14 @@ public sealed class CreditNoteService(
                     throw new CreditNoteRuleException(CreditNoteRuleException.AccountNeedsCustomer, "A walk-in sale has no account to credit: refund it another way.");
                 var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId)
                     ?? throw new CreditNoteRuleException(CreditNoteRuleException.AccountNeedsCustomer, "The sale's customer no longer exists.");
+                // The account is in the default currency: give back what the sale put on it, at the sale's own rate.
+                var before = await db.CreditNotes.Where(n => n.ReceiptId == receipt.Id && n.RefundMethod == CreditRefundMethod.Account).Select(n => n.Total).ToListAsync();
+                var credit = await CustomerAccountMoney.OfReturnAsync(db, receipt, note.Total, before.Sum());
+                if (credit == 0) break; // worth less than a cent
                 // Not linked to the order: voiding and moving the sale's own debt stay about the sale.
-                var entry = new CustomerDebtTransaction(customerId, userId, -note.Total, CustomerDebtTransactionType.SaleReturn, $"Return on receipt {receipt.ReceiptNumber}");
+                var entry = new CustomerDebtTransaction(customerId, userId, -credit, CustomerDebtTransactionType.SaleReturn, $"Return on receipt {receipt.ReceiptNumber}");
                 db.CustomerDebtTransactions.Add(entry);
-                customer.Balance -= note.Total;
+                customer.Balance -= credit;
                 await db.SaveChangesAsync();
                 note.CustomerDebtTransactionId = entry.Id;
                 break;

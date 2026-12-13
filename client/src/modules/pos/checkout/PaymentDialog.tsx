@@ -214,7 +214,7 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
               </div>
             )}
 
-            <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} notation={notation} disabled={sending} />
+            <CustomerPicker customerId={customerId} onChange={(id) => setCustomerId(id)} disabled={sending} />
 
             <div className={styles.fieldGroup}>
               <span className={styles.fieldLabel} id={`${amountId}-methods`}>

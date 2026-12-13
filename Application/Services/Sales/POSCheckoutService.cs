@@ -9,6 +9,7 @@ using Core.Discounts;
 using Core.Enum;
 using Core.Vat;
 using Application.Services.Products;
+using Application.Services.Users;
 using Core.Entities.Logging;
 using Core.Entities.Sales;
 using Core.Entities.Inventory;
@@ -348,7 +349,8 @@ namespace Application.Services.Sales
                         throw new InvalidOperationException(
                             $"The amount paid now ({paidNow:F2}) covers the whole total ({finalTotal:F2}): complete the sale as paid instead.");
                     }
-                    var debtAmount = request.AddToDebt ? finalTotal - paidNow : 0m;
+                    var debtAmount = request.AddToDebt ? finalTotal - paidNow : 0m; // in the sale's currency, like the receipt
+                    var accountAmount = 0m; // the same in the default currency, as the customer's account has it
 
                     // Process the payment: the part paid now by its method, else the whole total by the sale's method.
                     var paymentResult = paidNow > 0
@@ -398,9 +400,10 @@ namespace Application.Services.Sales
                     {
                         // Still inside the ambient transaction, so a failure here rolls back
                         // the order/stock changes too instead of leaving a sale with no debt
-                        // record.
+                        // record. The account is kept in the default currency; the receipt below stays in the sale's.
+                        accountAmount = await CustomerAccountMoney.FromSaleAsync(_dbContext, debtAmount, request.CurrencyId);
                         await _customerDebtService.AddSaleTransactionAsync(
-                            effectiveCustomerId!.Value, request.UserId, order.Id, debtAmount);
+                            effectiveCustomerId!.Value, request.UserId, order.Id, accountAmount);
 
                         // The part paid now by Whish goes into the wallet like any Whish sale (a method with no wallet writes nothing).
                         if (paidNow > 0 && _wallets != null)
@@ -636,6 +639,7 @@ namespace Application.Services.Sales
                             customerId = effectiveCustomerId,
                             addToDebt = request.AddToDebt,
                             debtAmount,
+                            accountAmount,
                             cashDrawerSessionId,
                             discountAmount = cart.DiscountAmount,
                             discountPercentage = cart.DiscountPercentage,

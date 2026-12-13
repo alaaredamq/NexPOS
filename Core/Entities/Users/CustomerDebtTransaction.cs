@@ -5,7 +5,7 @@ using Core.Enum;
 namespace Core.Entities.Users;
 
 /// <summary>
-/// One entry in a customer's debt ledger. Amount is signed: positive increases what the
+/// One entry in a customer's debt ledger, in the shop's default currency. Amount is signed: positive increases what the
 /// customer owes the business, negative increases what the business owes the customer (or
 /// records a payment). Customer.Balance is a running total kept in sync with this ledger so
 /// it can be displayed without summing every transaction.

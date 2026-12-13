@@ -8198,7 +8198,7 @@ export interface components {
             /**
              * Format: double
              * @description What went on the customer's account: the total for a sale on account, the rest after Web.Api.Pos.Contracts.PosSaleDto.Paid when part was
-             *                 paid now (by Web.Api.Pos.Contracts.PosSaleDto.PaymentMethod), 0 for a paid sale.
+             *                 paid now (by Web.Api.Pos.Contracts.PosSaleDto.PaymentMethod), 0 for a paid sale. In the sale's currency; the account itself is kept in the default currency.
              */
             debtAmount?: number;
             /** @description True: this response replays an earlier checkout with the same `idempotencyKey`; nothing was sold again. */
@@ -9566,7 +9566,7 @@ export interface components {
             receiptsUpdated: number;
             /**
              * Format: double
-             * @description Amount of debt moved from the old customer's account to the new one (0 unless the sale was on debt).
+             * @description Amount of debt moved from the old customer's account to the new one, in the default currency (0 unless the sale was on debt).
              */
             debtMoved: number;
         };
@@ -9583,7 +9583,7 @@ export interface components {
             stockLinesRestored: number;
             /**
              * Format: double
-             * @description Amount taken off the customer's account (0 unless the sale was on debt).
+             * @description Amount taken off the customer's account, in the default currency (0 unless the sale was on debt).
              */
             debtReversed: number;
         };
