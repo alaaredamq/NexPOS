@@ -146,21 +146,21 @@ const APP = [
   { t: 4, d: 4, eyebrow: 'Sign in', l1: 'Just email', l2: 'and password.', ar: 'بس إيميل وكلمة سر.',
     ...phone([[0, 'app/b-signin'], [1.4, 'app/c-filled']]), taps: [[0.6, 195, 439], [1.1, 195, 501], [2.6, 195, 567]] },
   { t: 8, d: 4, eyebrow: 'Today', l1: "Today's sales,", l2: 'live.', ar: 'مبيعات اليوم، مباشرة.',
-    ...phone([[0, 'app/e-home', [195, 300, 1], [195, 330, 1.18]]]) },
+    ...phone([[0, 'app/e-home']]) },
   { t: 12, d: 4, eyebrow: 'Needs attention', l1: 'What needs', l2: 'your eye.', ar: 'شو بدّو انتباهك.',
-    ...phone([[0, 'app/e-home', [195, 330, 1], [195, 470, 1.18]]]), chips: [[0.7, '5 items low', 'navy', 50, 1400], [1.0, '$216.99 owed', 'teal', 640, 1560]] },
+    ...phone([[0, 'app/e-home']]), chips: [[0.7, '5 items low', 'navy', 50, 1400], [1.0, '$216.99 owed', 'teal', 640, 1560]] },
   { t: 16, d: 4, eyebrow: 'Reports', l1: 'Best sellers,', l2: 'day by day.', ar: 'الأكثر مبيعاً، يوم بيوم.',
-    ...phone([[0, 'app/f-sales'], [1.0, 'app/j-reports', [195, 400, 1], [195, 560, 1.12]]]), taps: [[0.7, 283, 75]] },
+    ...phone([[0, 'app/f-sales'], [1.0, 'app/j-reports']]), taps: [[0.7, 283, 75]] },
   { t: 20, d: 4, eyebrow: 'Stock', l1: 'Running low?', l2: "You'll know.", ar: 'مخزون عم يخلص؟ بتعرف فوراً.',
-    ...phone([[0, 'app/g-stock', [195, 380, 1], [195, 300, 1.15]]]) },
+    ...phone([[0, 'app/g-stock']]) },
   { t: 24, d: 4, eyebrow: 'Debts', l1: 'Who owes', l2: 'and how much.', ar: 'مين مديون وقدّيش.',
-    ...phone([[0, 'app/h-debts', [195, 400, 1], [195, 300, 1.12]]]) },
+    ...phone([[0, 'app/h-debts']]) },
   { t: 28, d: 4, eyebrow: 'Manage', l1: 'Add products', l2: 'from anywhere.', ar: 'زيد منتجات من وين ما كنت.',
     ...phone([[0, 'app/i-manage'], [1.0, 'app/k-addproduct']]), taps: [[0.6, 195, 114]], chips: [[2.2, 'Sent to the shop PC', 'teal', 520, 1640]] },
   { t: 32, d: 4, eyebrow: 'بالعربي', l1: 'In Arabic', l2: 'or English.', ar: 'بالعربي أو بالإنجليزي.',
     ...phone([[0, 'app/i-manage'], [1.0, 'app/n-ar-today']]), taps: [[0.6, 313, 35]] },
   { t: 36, d: 4, eyebrow: 'Private by design', l1: 'Only you', l2: 'hold the key.', ar: 'بياناتك مشفّرة، والمفتاح معك.',
-    ...phone([[0, 'app/m-locked-today'], [1.2, 'app/o-unlock']]), taps: [[0.8, 195, 482]], chips: [[2.0, 'Never sent to the cloud', 'navy', 470, 1600]] },
+    ...phone([[0, 'app/m-locked-today'], [1.2, 'app/o-unlock']]), taps: [[0.8, 195, 482]], chips: [[2.0, 'Encrypted on your shop PC', 'navy', 440, 1600]] },
   { t: 40, d: 7, kind: 'outro', l1: 'Ask for a demo', ar: 'اطلب عرض تجريبي', sub: 'Android & iPhone' },
 ]
 
@@ -217,7 +217,10 @@ for (const [i, s] of SCENES.entries()) {
     } else if (s.kind === 'phone') {
       media = el(`<div class="media" style="top:${s.mediaTop ?? (s.note ? 720 : 660)}px;margin-left:-260px"><div class="phone"><div class="notch"></div><div class="screen"><div class="status"><span>9:41</span><b><i style="width:16px;opacity:.5"></i><i></i></b></div><div class="content"></div></div></div></div>`)
       const screen = media.querySelector('.content')
-      for (const sh of s.shots) { const im = el(`<img src="${sh.img}">`); screen.appendChild(im); sh.el = im }
+      for (const sh of s.shots) { const im = el(`<img src="${sh.img}">`); screen.appendChild(im); sh.el = im
+        // the frame is a little shorter than the app's screen: show it from the top, with its own bottom bar laid over the end
+        const bar = (/addproduct/.test(sh.img) ? 86 : 80) * 484 / 390
+        sh.bar = el(`<div style="position:absolute;left:0;right:0;bottom:0;height:${bar}px;overflow:hidden"><img src="${sh.img}" style="width:484px;top:auto;bottom:0"></div>`); screen.appendChild(sh.bar) }
       s.box = { w: 484, h: 981 }
     } else if (s.kind === 'offline') {
       media = el(`<div class="media offline" style="top:800px;margin-left:-450px">
@@ -341,7 +344,9 @@ window.renderAt = function (t) {
     const m = s.media
     m.style.opacity = clamp(u / 0.25) * (1 - out)
     const rot = (1 - a) * 14
-    m.style.transform = `perspective(1800px) translateY(${(1 - a) * 220 - out * 60}px) rotateX(${rot}deg) scale(${0.9 + 0.1 * a + p * 0.006 - out * 0.04})`
+    // the phone slides in and then stays still: no zoom, no beat pulse, so the screen can be read
+    if (s.kind === 'phone') m.style.transform = `translateY(${(1 - a) * 160 - out * 40}px)`
+    else m.style.transform = `perspective(1800px) translateY(${(1 - a) * 220 - out * 60}px) rotateX(${rot}deg) scale(${0.9 + 0.1 * a + p * 0.006 - out * 0.04})`
 
     if (s.kind === 'pc') place(s.img_el, s.iw, s.ih, s.box, s.from.map((v, i) => lerp(v, s.to[i], easeInOut((u - 0.3) / (s.d - 0.6)))))
     if (s.kind === 'phone') {
@@ -351,7 +356,8 @@ window.renderAt = function (t) {
         const fadeIn = i === 0 ? 1 : clamp((u - sh.at) / 0.25)
         sh.el.style.opacity = vis ? fadeIn : 0
         sh.el.style.zIndex = i
-        const from = sh.from ?? [195, 422, 1], to = sh.to ?? from
+        sh.bar.style.opacity = sh.el.style.opacity; sh.bar.style.zIndex = i
+        const from = sh.from ?? [195, 0, 1], to = sh.to ?? from
         const kk = easeInOut((u - sh.at) / Math.max(0.5, (next ? next.at : s.d) - sh.at))
         const cx = lerp(from[0], to[0], kk), cy = lerp(from[1], to[1], kk), z = lerp(from[2], to[2], kk)
         // phone shots are 390x844 css px at 3x; the screen is 560 wide

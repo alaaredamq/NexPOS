@@ -3,6 +3,7 @@
 //   bar 0-1 intro (no drums) · 2-18 groove · 19 break + riser · 20-22 drop (phone scene) · 23-25 outro.
 // Usage: node music.mjs out/music.wav [--bars 26] [--break 19] [--drop 20] [--prog 0123]
 //   (the phone-app video uses: --bars 23 --break 17 --drop 18 --prog 1203)
+//   --calm: soft kick and shaker only, no claps, risers or hits: sits under something people read (the client guide).
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
@@ -14,6 +15,7 @@ const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return
 const BARS = Number(arg('bars', 26))
 const BREAK = Number(arg('break', 19))
 const DROP = Number(arg('drop', 20))
+const CALM = process.argv.includes('--calm')
 const ORDER = arg('prog', '0123').split('').map(Number)
 const LEN = Math.ceil((BARS * BAR + 1.5) * SR)
 const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 'out/music.wav'
@@ -204,7 +206,10 @@ for (let bar = 0; bar < BARS; bar++) {
   // pad: filtered open in the intro, full in the groove, gentle in the outro
   if (!lastBar) pad(t0, c.chord, BAR + 0.1, intro ? 0.9 : outro ? 0.8 : 1, intro ? 600 + bar * 500 : brk ? 900 : 1500)
 
-  if (drums) {
+  if (drums && CALM) {
+    for (const b of [0, 2]) kick(t0 + b * BEAT, 0.45)
+    if (bar % 8 >= 4) for (let s = 2; s < 16; s += 4) shaker(t0 + (s * BEAT) / 4, 0.7)
+  } else if (drums) {
     for (let b = 0; b < 4; b++) kick(t0 + b * BEAT, bar === DROP && b === 0 ? 1.1 : 1)
     clap(t0 + BEAT, 0.9); clap(t0 + 3 * BEAT, 0.9)
     for (let s = 0; s < 16; s++) {
@@ -224,7 +229,7 @@ for (let bar = 0; bar < BARS; bar++) {
 
   // arp pluck on 8ths (16ths in the drop)
   if (!lastBar) {
-    const sixteenth = bar >= DROP && bar <= DROP + 2 && !outro
+    const sixteenth = !CALM && bar >= DROP && bar <= DROP + 2 && !outro
     const steps = sixteenth ? 16 : 8
     for (let s = 0; s < steps; s++) {
       const note = c.arp[sixteenth ? s % 8 : s]
@@ -239,6 +244,7 @@ for (let bar = 0; bar < BARS; bar++) {
     orn.forEach((n, k) => ping(t0 + 3 * BEAT + (k * BEAT) / 8, n, 0.9))
   }
 
+  if (CALM && !lastBar) continue
   if (bar === 1) riser(t0 + BEAT * 1, BEAT * 3, 0.8)
   if (bar === BREAK) riser(t0, BAR, 1)
   if (bar === 2 || bar === DROP) impact(t0, bar === DROP ? 0.9 : 0.7)

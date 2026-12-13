@@ -79,4 +79,4 @@ Cloud/deploy/cloud.settings.json
 cloud-console/*.tsbuildinfo
 
 # rendered promo videos (large; kept locally)
-marketing/video/*.mp4
+marketing/video/**/*.mp4
