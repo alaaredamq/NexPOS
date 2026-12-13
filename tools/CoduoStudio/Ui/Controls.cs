@@ -165,6 +165,7 @@ internal class Card : Panel
 /// <summary>A rounded input box around a TextBox or NumericUpDown, with a blue ring while it has the focus.</summary>
 internal sealed class Field : Panel
 {
+    private readonly StepArrows? _arrows;
     private bool _focused;
 
     public Field(Control input, int width = 0)
@@ -184,7 +185,11 @@ internal sealed class Field : Panel
         switch (input)
         {
             case TextBox box: box.BorderStyle = BorderStyle.None; break;
-            case NumericUpDown number: number.BorderStyle = BorderStyle.None; break;
+            case NumericUpDown number:
+                number.BorderStyle = BorderStyle.None;
+                number.Controls[0].Visible = false; // Windows' own arrows
+                Controls.Add(_arrows = new StepArrows(number));
+                break;
         }
         Controls.Add(input);
         input.GotFocus += (_, _) => { _focused = true; Invalidate(); };
@@ -202,7 +207,9 @@ internal sealed class Field : Panel
         base.OnLayout(e);
         var pad = S(12);
         if (Multiline) Input.SetBounds(pad, S(10), Width - pad * 2 + S(4), Height - S(20));
-        else Input.SetBounds(pad, (Height - Input.Height) / 2, Width - pad * 2 + (Input is NumericUpDown ? S(6) : 0), Input.Height);
+        else Input.SetBounds(pad, (Height - (_arrows is null ? Input.Height : Input.Font.Height)) / 2, // a number box is taller than its text
+            Width - pad * 2 - (_arrows is null ? 0 : S(20)), Input.Height);
+        _arrows?.SetBounds(Width - S(36), S(4), S(30), Height - S(8));
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -220,6 +227,100 @@ internal sealed class Field : Panel
         }
         using var pen = new Pen(_focused ? Primary : LineStrong, Sf(1));
         g.DrawPath(pen, path);
+    }
+}
+
+/// <summary>The up and down arrows of a number field, drawn in the Studio's colours. Holding one keeps counting.</summary>
+internal sealed class StepArrows : Control
+{
+    private readonly NumericUpDown _number;
+    private readonly System.Windows.Forms.Timer _repeat = new();
+    private int _hover; // 1 up, -1 down, 0 neither
+    private int _down;
+
+    public StepArrows(NumericUpDown number)
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        SetStyle(ControlStyles.Selectable, false); // the number keeps the focus; its own Up and Down keys do the same
+        TabStop = false;
+        Cursor = Cursors.Hand;
+        _number = number;
+        Enabled = number.Enabled;
+        number.ValueChanged += (_, _) => Invalidate();
+        number.EnabledChanged += (_, _) => { Enabled = number.Enabled; Release(); };
+        _repeat.Tick += (_, _) => { _repeat.Interval = 70; Step(); };
+    }
+
+    private Rectangle Half(int direction) => direction > 0 ? new(0, 0, Width, Height / 2) : new(0, Height / 2, Width, Height - Height / 2);
+    private int Hit(Point p) => !ClientRectangle.Contains(p) ? 0 : p.Y < Height / 2 ? 1 : -1;
+    private bool Can(int direction) => Enabled && (direction > 0 ? _number.Value < _number.Maximum : _number.Value > _number.Minimum);
+
+    private void Step()
+    {
+        if (_down > 0) _number.UpButton();
+        else if (_down < 0) _number.DownButton();
+        if (!Can(_down)) _repeat.Stop();
+    }
+
+    private void Release()
+    {
+        _repeat.Stop();
+        _down = 0;
+        Invalidate();
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        _number.Focus();
+        _down = Hit(e.Location);
+        _repeat.Interval = 400;
+        _repeat.Start();
+        Step();
+        Invalidate();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var hit = Hit(e.Location);
+        if (hit == _hover) return;
+        _hover = hit;
+        Invalidate();
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { Release(); base.OnMouseUp(e); }
+    protected override void OnMouseCaptureChanged(EventArgs e) { if (!Capture) Release(); base.OnMouseCaptureChanged(e); }
+    protected override void OnMouseLeave(EventArgs e) { _hover = 0; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _repeat.Dispose();
+        base.Dispose(disposing);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        var back = BackOf(Parent);
+        g.Clear(back);
+        Smooth(g);
+        foreach (var direction in new[] { 1, -1 })
+        {
+            var box = Half(direction);
+            var can = Can(direction);
+            var hover = can && _hover == direction;
+            var fill = hover ? _down == direction ? Mix(PrimarySoft, Primary, 0.15f) : PrimarySoft : back;
+            if (hover)
+            {
+                using var path = Round(RectangleF.Inflate(box, -Sf(1), -Sf(0.5f)), Sf(5));
+                using var brush = new SolidBrush(fill);
+                g.FillPath(brush, path);
+            }
+            Chevron(g, box, 0, -direction, 4, !can ? LineStrong : hover ? Primary : Muted);
+        }
     }
 }
 

@@ -5,6 +5,8 @@
 #
 # A normal build connects shops to the live Coduo POS Cloud (https://coduos.com).
 # -Test builds one that connects to the test site (https://nexpos.tryasp.net) instead; never give a -Test build to a customer.
+#
+# The two are numbered separately in package.json: "version" is the live number, "testVersion" the test one.
 
 $liveServer = "https://coduos.com"
 $testServer = "https://nexpos.tryasp.net"
@@ -13,6 +15,15 @@ $server = if ($isTest) { $testServer } else { $liveServer }
 $requestedType = $args | Where-Object { $_ -notlike '-*' } | Select-Object -First 1
 if ($requestedType -and $requestedType -notin @('win', 'win-installer', 'win-portable')) {
     Write-Host "Invalid build type: $requestedType (valid: win, win-installer, win-portable)" -ForegroundColor Red
+    exit 1
+}
+
+# Checked before the long part of the build: a test build has its own number.
+$package = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot "package.json")) | ConvertFrom-Json
+$versionField = if ($isTest) { "testVersion" } else { "version" }
+$buildVersion = $package.$versionField
+if ($buildVersion -notmatch '^\d+\.\d+\.\d+$') {
+    Write-Host "ERROR: package.json needs a `"$versionField`" of three numbers, like 2.6.7 (found: '$buildVersion')" -ForegroundColor Red
     exit 1
 }
 
@@ -131,33 +142,18 @@ if (-not $buildType) {
 }
 
 $buildStart = Get-Date
-switch ($buildType) {
-    "win" { npm run build:win }
-    "win-installer" { npm run build:win-installer }
-    "win-portable" { npm run build:win-portable }
-    default { 
-        Write-Host "Invalid build type: $buildType" -ForegroundColor Red
-        Write-Host "Valid options: win, win-installer, win-portable" -ForegroundColor Yellow
-        exit 1
-    }
-}
+$npmScript = "build:$buildType"
+# electron-builder.test.js gives a test build its own number and puts TEST in the file name
+# ("Coduo POS Setup 2.6.7 TEST.exe"), so it cannot be mistaken for a customer installer or overwrite one.
+if ($isTest) { $npmScript += "-test" }
+npm run $npmScript
 
 if ($LASTEXITCODE -ne 0) {
     Write-Host "ERROR: Failed to build Electron package!" -ForegroundColor Red
     exit 1
 }
 
-# A test build says so in its file name ("Coduo POS Setup 2.6.7 TEST.exe"), so it cannot be mistaken for a customer installer.
 $built = @(Get-ChildItem -Path "dist" -Filter "*.exe" -File | Where-Object { $_.LastWriteTime -ge $buildStart })
-if ($isTest) {
-    $built = @($built | ForEach-Object {
-        if ($_.BaseName -like '* TEST') { return $_ }
-        $target = Join-Path $_.DirectoryName ($_.BaseName + ' TEST' + $_.Extension)
-        Remove-Item $target -Force -ErrorAction SilentlyContinue
-        Rename-Item -Path $_.FullName -NewName (Split-Path $target -Leaf)
-        Get-Item $target
-    })
-}
 
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan

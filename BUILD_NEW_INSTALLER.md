@@ -35,7 +35,10 @@ Open `package.json` and increase `"version"`:
 
 ```json
 "version": "1.0.1",
+"testVersion": "1.0.4",
 ```
+
+Live and test installers are numbered separately. `"version"` is the live installer, the one customers get. `"testVersion"` is the one `.\build-electron.ps1 win-installer -Test` builds for the test site. Increase only the one you are about to build. Coduo Studio's Installer page does this for you.
 
 | Kind of change              | Example           |
 |-----------------------------|-------------------|
@@ -166,7 +169,7 @@ Another program (or a leftover `Web.exe`) is using port 5000. End `Web.exe` in T
 
 - [ ] Change made and tested
 - [ ] Migration added (only if the database changed)
-- [ ] `version` bumped in `package.json`
+- [ ] `version` bumped in `package.json` (`testVersion` for a `-Test` build)
 - [ ] Coduo POS / Visual Studio app closed
 - [ ] `.\build-electron.ps1 win-installer`
 - [ ] Installed `dist\Coduo POS Setup X.Y.Z.exe` over the old version and tested it

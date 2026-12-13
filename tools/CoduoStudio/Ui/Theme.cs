@@ -114,6 +114,7 @@ internal static class Theme
     public const string GlyphRefresh = "";
     public const string GlyphShield = "";
     public const string GlyphColor = "";
+    public const string GlyphCalendar = "\uE787";
     public const string GlyphSparkle = "";
 
     [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -151,6 +152,17 @@ internal static class Theme
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+    }
+
+    /// <summary>A small arrow in the middle of <paramref name="box"/>, pointing to (<paramref name="dx"/>, <paramref name="dy"/>). A line, not
+    /// a glyph: ClearType leaves coloured edges on an icon this thin.</summary>
+    public static void Chevron(Graphics g, RectangleF box, int dx, int dy, float size, Color color)
+    {
+        var (x, y, half, depth) = (box.X + box.Width / 2, box.Y + box.Height / 2, Sf(size), Sf(size) / 2);
+        using var pen = new Pen(color, Sf(1.5f)) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
+        g.DrawLines(pen, dx != 0
+            ? [new PointF(x - dx * depth, y - half), new PointF(x + dx * depth, y), new PointF(x - dx * depth, y + half)]
+            : [new PointF(x - half, y - dy * depth), new PointF(x, y + dy * depth), new PointF(x + half, y - dy * depth)]);
     }
 
     /// <summary>The nearest ancestor background that is actually painted (what rounded corners must blend into).</summary>

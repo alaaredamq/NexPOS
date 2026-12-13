@@ -20,6 +20,23 @@ internal static class Snapshots
                 form.ShowPage(i);
                 await Task.Delay(400);
                 Shoot(form, Path.Combine(folder, $"page{i}.png"));
+                if (form.Pages[i] is KeysPage keys)
+                {
+                    var calendar = keys.Until.Open();
+                    await Task.Delay(400);
+                    Shoot(calendar, Path.Combine(folder, $"page{i}-calendar.png"));
+                    calendar.ShowMonths(true);
+                    Shoot(calendar, Path.Combine(folder, $"page{i}-months.png"));
+                    Shoot(form, Path.Combine(folder, $"page{i}-open.png"));
+                    (calendar.Parent as ToolStripDropDown)?.Close();
+                }
+                if (form.Pages[i] is InstallerPage installer)
+                {
+                    installer.Server.SelectedIndex = 1;
+                    await Task.Delay(400);
+                    Shoot(form, Path.Combine(folder, $"page{i}-test.png"));
+                    installer.Server.SelectedIndex = 0;
+                }
             }
             var photos = Environment.GetEnvironmentVariable("CODUO_STUDIO_PHOTOS");
             if (!string.IsNullOrWhiteSpace(photos) && form.Pages[^1] is CutoutPage cutout)
@@ -41,6 +58,15 @@ internal static class Snapshots
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    /// <summary>One control on its own (the calendar is a window apart from the form).</summary>
+    private static void Shoot(Control control, string path)
+    {
+        control.Refresh();
+        using var picture = new Bitmap(control.Width, control.Height);
+        control.DrawToBitmap(picture, control.ClientRectangle);
+        picture.Save(path);
+    }
 
     /// <summary>The window as drawn, even when another window covers it (PW_RENDERFULLCONTENT), cropped to its client area.</summary>
     private static void Shoot(Form form, string path)
