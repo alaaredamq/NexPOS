@@ -10,19 +10,19 @@ public static class ReceiptStyles
     /// <summary>The printer's own letters, centred header. The only style that goes out as text (fastest), and what a shop starts with.</summary>
     public const string Classic = "classic";
 
-    /// <summary>Left-aligned, big store name and total, thin lines.</summary>
+    /// <summary>Road-sign letters from one side, and a very large amount to pay.</summary>
     public const string Modern = "modern";
 
-    /// <summary>White on black bands for the store name and the total.</summary>
+    /// <summary>A poster: the store name and the total fill solid black blocks.</summary>
     public const string Bold = "bold";
 
-    /// <summary>Serif letters, dotted leaders, double rules.</summary>
+    /// <summary>A menu: book letters and dotted leaders to the prices.</summary>
     public const string Elegant = "elegant";
 
-    /// <summary>One line per item and small letters: the shortest slip.</summary>
+    /// <summary>Narrow letters and one line per item: the shortest slip.</summary>
     public const string Compact = "compact";
 
-    /// <summary>Items in a ruled table with item, quantity, price and total columns.</summary>
+    /// <summary>An account book: item, quantity, price and total in columns, with lines between the rows.</summary>
     public const string Table = "table";
 
     /// <summary>Every style, in the order the settings page shows them.</summary>

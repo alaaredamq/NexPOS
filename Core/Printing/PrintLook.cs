@@ -1,8 +1,10 @@
 namespace Core.Printing;
 
-public enum PrintFont { Sans, Serif, Heavy, Mono }
+/// <summary>Din is the even, engineered face of road signs; DinNarrow is its condensed cut, for more on a line.</summary>
+public enum PrintFont { Sans, Serif, Heavy, Mono, Din, DinNarrow }
 
-public enum PrintRule { Solid, Double, Dashed, Dotted, Ornament }
+/// <summary>Oxford is the book printer's rule: a thick line with a thin one under it.</summary>
+public enum PrintRule { Solid, Dashed, Oxford }
 
 /// <summary>
 /// How a line is drawn when it is not one of the plain kinds: sizes and distances are in printer dots (576 across 80 mm paper, 8 per mm).
@@ -27,8 +29,11 @@ public sealed record PrintLook
     /// <summary>White letters on a black band across the paper.</summary>
     public bool Inverse { get; init; }
 
-    /// <summary>Extra space between letters. Ignored for Arabic, whose letters join.</summary>
-    public float Tracking { get; init; }
+    /// <summary>
+    /// Sets a one-column line as big as the paper allows: <see cref="Size"/> becomes the most it may grow to, and a text too long for one
+    /// line is broken into even lines of one size. For a store name or a total that should carry the slip.
+    /// </summary>
+    public bool Fit { get; init; }
 
     /// <summary>White space above the line.</summary>
     public float Before { get; init; }
@@ -36,8 +41,11 @@ public sealed record PrintLook
     /// <summary>White space below the line.</summary>
     public float After { get; init; }
 
-    /// <summary>Space inside the band, above and below the letters.</summary>
-    public float Pad { get; init; }
+    /// <summary>Space inside the band above the letters. Bands that follow each other without white space join into one.</summary>
+    public float PadTop { get; init; }
+
+    /// <summary>Space inside the band below the letters.</summary>
+    public float PadBottom { get; init; }
 
     /// <summary>Line height as a share of <see cref="Size"/>.</summary>
     public float Spacing { get; init; } = 1.35f;
@@ -49,10 +57,7 @@ public sealed record PrintLook
     public PrintRule Rule { get; init; } = PrintRule.Solid;
 
     public float Thickness { get; init; } = 2f;
-
-    /// <summary>For a line with <see cref="PrintLine.Cells"/>: draw the borders around every cell.</summary>
-    public bool Grid { get; init; }
 }
 
-/// <summary>One column of a table row. <paramref name="Width"/> is its share of the paper; the shares of a row add up to 1.</summary>
-public sealed record PrintCell(string Text, float Width, PrintAlign Align = PrintAlign.Left, bool Bold = false);
+/// <summary>One column of a table row. <paramref name="Width"/> is its share of the paper; the shares of a row add up to 1. A null <paramref name="Bold"/> follows the line.</summary>
+public sealed record PrintCell(string Text, float Width, PrintAlign Align = PrintAlign.Left, bool? Bold = null);

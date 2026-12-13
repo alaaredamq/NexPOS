@@ -6,8 +6,11 @@ using SkiaSharp.HarfBuzz;
 
 namespace Infrastructure.Repositories.PrinterTransport;
 
-/// <summary>The letters a piece of text is drawn with. Arabic in the text always uses the installed Arabic font at the same size; <c>BoldArabic</c> thickens it when the typeface itself is a bold one.</summary>
-internal readonly record struct Ink(SKTypeface Typeface, float Size, bool Embolden = false, float Tracking = 0, bool BoldArabic = false);
+/// <summary>
+/// The letters a piece of text is drawn with. <paramref name="Arabic"/> is the face for its Arabic parts; null uses whichever installed
+/// font Windows picks for Arabic.
+/// </summary>
+internal readonly record struct Ink(SKTypeface Typeface, float Size, bool Embolden = false, SKTypeface? Arabic = null);
 
 /// <summary>
 /// Draws text for paper: receipts, reports and barcode stickers. Skia and HarfBuzz each draw one direction at a time, so a text that mixes
@@ -21,13 +24,12 @@ internal sealed class TextPainter : IDisposable
     private readonly SKTypeface _arabic = SKFontManager.Default.MatchCharacter(0x0627)
         ?? SKFontManager.Default.MatchFamily("Tahoma")
         ?? SKTypeface.Default;
-    private readonly SKShaper _shaper;
+    private readonly Dictionary<SKTypeface, SKShaper> _shapers = [];
 
-    public TextPainter() => _shaper = new SKShaper(_arabic);
-
+    /// <summary>Faces given in an <see cref="Ink"/> belong to the caller; only the default Arabic one is this painter's own.</summary>
     public void Dispose()
     {
-        _shaper.Dispose();
+        foreach (var shaper in _shapers.Values) shaper.Dispose();
         _arabic.Dispose();
     }
 
@@ -50,34 +52,27 @@ internal sealed class TextPainter : IDisposable
         {
             using var font = FontFor(run, ink);
             if (run.RightToLeft)
-                canvas.DrawShapedText(_shaper, run.Text, x, y, SKTextAlign.Left, font, paint);
-            else if (ink.Tracking == 0)
-                canvas.DrawText(run.Text, x, y, SKTextAlign.Left, font, paint);
+                canvas.DrawShapedText(ShaperFor(ink), run.Text, x, y, SKTextAlign.Left, font, paint);
             else
-                DrawTracked(canvas, run.Text, x, y, font, ink.Tracking, paint);
+                canvas.DrawText(run.Text, x, y, SKTextAlign.Left, font, paint);
             x += RunWidth(run, ink);
         }
     }
 
-    private static void DrawTracked(SKCanvas canvas, string text, float x, float y, SKFont font, float tracking, SKPaint paint)
-    {
-        foreach (var rune in text.EnumerateRunes())
-        {
-            var letter = rune.ToString();
-            canvas.DrawText(letter, x, y, SKTextAlign.Left, font, paint);
-            x += font.MeasureText(letter) + tracking;
-        }
-    }
+    private SKFont FontFor(TextRun run, Ink ink)
+        => new(run.RightToLeft ? ink.Arabic ?? _arabic : ink.Typeface, ink.Size) { Embolden = ink.Embolden };
 
-    private SKFont FontFor(TextRun run, Ink ink) => new(run.RightToLeft ? _arabic : ink.Typeface, ink.Size) { Embolden = ink.Embolden || (run.RightToLeft && ink.BoldArabic) };
+    private SKShaper ShaperFor(Ink ink)
+    {
+        var face = ink.Arabic ?? _arabic;
+        if (!_shapers.TryGetValue(face, out var shaper)) _shapers[face] = shaper = new SKShaper(face);
+        return shaper;
+    }
 
     private float RunWidth(TextRun run, Ink ink)
     {
         using var font = FontFor(run, ink);
-        if (run.RightToLeft) return _shaper.Shape(run.Text, font).Width;
-        return ink.Tracking == 0
-            ? font.MeasureText(run.Text)
-            : run.Text.EnumerateRunes().Sum(r => font.MeasureText(r.ToString()) + ink.Tracking);
+        return run.RightToLeft ? ShaperFor(ink).Shape(run.Text, font).Width : font.MeasureText(run.Text);
     }
 }
 

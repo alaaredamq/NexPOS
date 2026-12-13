@@ -5,6 +5,7 @@ namespace Infrastructure.Repositories.PrinterTransport;
 /// <summary>
 /// The receipt styles (<see cref="ReceiptStyles"/>): each turns the same <see cref="ReceiptContent"/> into printable lines. Sizes are in
 /// printer dots, 8 per mm; nothing goes under 20 (2.5 mm), which is as small as a thermal head prints cleanly. Black and white only.
+/// Each style has one typeface and one thing it is remembered by; weight and size do the rest, not ornament.
 /// To add a style: a name in <see cref="ReceiptStyles"/>, a layout here, and its label in the settings page.
 /// </summary>
 internal static class ReceiptLayouts
@@ -55,204 +56,220 @@ internal static class ReceiptLayouts
         static PrintLine Row(ReceiptRow row) => PrintLine.Row($"{row.Label}:", row.Value);
     }
 
+    /// <summary>A road sign: one DIN face, everything from one side, and the amount to pay as the biggest thing on the paper.</summary>
     private static List<PrintLine> Modern(ReceiptContent c)
     {
-        var small = new PrintLook { Size = 22 };
+        var small = new PrintLook { Font = PrintFont.Din, Size = 23 };
         var value = small with { RightBold = true };
-        // The whole heading and footer keep to the side the store name starts from, so an Arabic name does not sit across from its phone number.
-        var side = TextRuns.ReadsRightToLeft(c.StoreName ?? "") ? PrintAlign.Right : PrintAlign.Left;
-        PrintLine Side(string text, PrintLook look) => Text(text, look) with { Align = side };
-        var lines = new List<PrintLine> { Side(c.StoreName ?? "Receipt", new() { Size = 50, Bold = true, Spacing = 1.15f, After = 4 }) };
+        PrintLine Side(string text, PrintLook look) => OnNameSide(c, text, look);
+        var lines = new List<PrintLine>
+        {
+            Side(c.StoreName ?? "Receipt", new() { Font = PrintFont.Din, Size = 76, Bold = true, Fit = true, Spacing = 1.05f, After = 10 }),
+        };
         lines.AddRange(StoreLines(c).Select(t => Side(t, small)));
 
-        lines.Add(Rule(new() { Thickness = 6, Before = 14, After = 12 }));
-        lines.AddRange(c.Meta.Select(r => Row(r, value)));
-        lines.Add(Rule(new() { Before = 12, After = 8 }));
+        lines.AddRange(c.Meta.Select((r, i) => Row(r, i == 0 ? value with { Before = 26 } : value)));
+        lines.Add(Rule(new() { Thickness = 8, Before = 14, After = 10 }));
 
         foreach (var item in c.Items)
         {
-            lines.Add(Row(item.Name, item.Total, new() { Size = 27, Bold = true, Before = 8 }));
+            lines.Add(Row(item.Name, item.Total, new() { Font = PrintFont.Din, Size = 28, Bold = true, Spacing = 1.2f, Before = 10 }));
             lines.Add(Text($"{item.Quantity} x {item.UnitPrice}", small));
             if (item.Discount != null) lines.Add(Row("Discount", item.Discount, small));
         }
 
-        lines.Add(Rule(new() { Before = 14, After = 8 }));
+        lines.Add(Rule(new() { Before = 18, After = 10 }));
         lines.AddRange(c.Sums.Select(r => Row(r, small)));
-        lines.Add(Row("Total", c.Total, new() { Size = 32, RightSize = 54, Bold = true, Spacing = 1.2f, Before = 4 }));
+        lines.Add(Row("Total", c.Total, new() { Font = PrintFont.Din, Size = 32, RightSize = 92, Bold = true, Spacing = 1.05f, Before = 8, After = 2 }));
+        lines.Add(Rule(new() { Thickness = 8, After = 12 }));
         lines.AddRange(c.Vat.Select(r => Row(r, small)));
         lines.AddRange(c.VatNotes.Select(t => Text(t, small)));
+        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? value with { Before = 14 } : value)));
 
-        if (c.Payments.Count > 0)
-        {
-            lines.Add(Rule(new() { Before = 12, After = 8 }));
-            lines.AddRange(c.Payments.Select(r => Row(r, value)));
-        }
-        lines.Add(Rule(new() { Thickness = 6, Before = 14, After = 12 }));
-        if (c.Thanks != null) lines.Add(Side(c.Thanks, new() { Size = 28, Bold = true }));
+        if (c.Thanks != null) lines.Add(Side(c.Thanks, new() { Font = PrintFont.Din, Size = 36, Bold = true, Fit = true, Spacing = 1.2f, Before = 28, After = 4 }));
         lines.AddRange(c.Footer.Select(t => Side(t, small)));
         return lines;
     }
 
+    /// <summary>A shop poster: two solid black blocks, the name and the total, each set as wide as the paper. No lines anywhere else.</summary>
     private static List<PrintLine> Bold(ReceiptContent c)
     {
         var body = new PrintLook { Size = 24, RightBold = true };
-        var thick = new PrintLook { Thickness = 8, Before = 12, After = 10 };
+        var block = new PrintLook { Font = PrintFont.Heavy, Inverse = true, Fit = true, Spacing = 1.05f };
         var lines = new List<PrintLine>
         {
-            Centered(c.StoreName ?? "Receipt", new() { Size = 50, Font = PrintFont.Heavy, Inverse = true, Pad = 16, Spacing = 1.2f, After = 10 }),
+            Centered(c.StoreName ?? "Receipt", block with { Size = 104, PadTop = 20, PadBottom = 26, After = 14 }),
         };
         lines.AddRange(StoreLines(c).Select(t => Centered(t, new() { Size = 24, Bold = true })));
 
-        lines.Add(Rule(thick));
-        lines.AddRange(c.Meta.Select(r => Row(r, body)));
-        lines.Add(Rule(thick));
+        lines.AddRange(c.Meta.Select((r, i) => Row(r, i == 0 ? body with { Before = 24 } : body)));
 
-        foreach (var item in c.Items)
+        for (var i = 0; i < c.Items.Count; i++)
         {
-            lines.Add(Row(item.Name, item.Total, new() { Size = 29, Bold = true, Before = 6 }));
+            var item = c.Items[i];
+            lines.Add(Row(item.Name, item.Total, new() { Size = 32, Font = PrintFont.Heavy, Spacing = 1.15f, Before = i == 0 ? 28 : 14 }));
             lines.Add(Text($"{item.Quantity} x {item.UnitPrice}", new() { Size = 24 }));
             if (item.Discount != null) lines.Add(Row("Discount", item.Discount, body));
         }
 
-        lines.Add(Rule(thick));
-        lines.AddRange(c.Sums.Select(r => Row(r, body)));
-        lines.Add(Row("TOTAL", c.Total, new() { Size = 46, Font = PrintFont.Heavy, Inverse = true, Pad = 12, Spacing = 1.15f, Before = 10, After = 10 }));
+        lines.AddRange(c.Sums.Select((r, i) => Row(r, i == 0 ? body with { Before = 26 } : body)));
+        lines.Add(Centered("Total", new() { Size = 30, Bold = true, Inverse = true, PadTop = 14, Before = 16 }));
+        lines.Add(Centered(c.Total, block with { Size = 128, PadBottom = 24, After = 16 }));
         lines.AddRange(c.Vat.Select(r => Row(r, body)));
-        lines.AddRange(c.VatNotes.Select(t => Centered(t, new() { Size = 22 })));
-        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? body with { Before = 10 } : body)));
+        lines.AddRange(c.VatNotes.Select(t => Text(t, new() { Size = 22 })));
+        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? body with { Before = 14 } : body)));
 
-        if (c.Thanks != null) lines.Add(Centered(c.Thanks, new() { Size = 32, Font = PrintFont.Heavy, Before = 22 }));
+        if (c.Thanks != null) lines.Add(Centered(c.Thanks, new() { Size = 40, Font = PrintFont.Heavy, Fit = true, Spacing = 1.15f, Before = 30, After = 6 }));
         lines.AddRange(c.Footer.Select(t => Centered(t, new() { Size = 22 })));
         return lines;
     }
 
+    /// <summary>A well-set menu: book letters, dotted leaders to the prices, and a thick-and-thin rule above and below the list.</summary>
     private static List<PrintLine> Elegant(ReceiptContent c)
     {
-        var body = new PrintLook { Font = PrintFont.Serif, Size = 23 };
-        var aside = body with { Size = 21, Italic = true };
-        var ornament = new PrintLook { Rule = PrintRule.Ornament, Before = 14, After = 12 };
-        var doubled = new PrintLook { Rule = PrintRule.Double, Before = 8, After = 6 };
+        var body = new PrintLook { Font = PrintFont.Serif, Size = 23, Spacing = 1.45f };
+        var oxford = new PrintLook { Rule = PrintRule.Oxford, Thickness = 6, Before = 22, After = 18 };
         var lines = new List<PrintLine>
         {
-            Centered(c.StoreName ?? "Receipt", new() { Font = PrintFont.Serif, Size = 50, Tracking = 2, Spacing = 1.2f, After = 6 }),
+            Centered(c.StoreName ?? "Receipt", new() { Font = PrintFont.Serif, Size = 68, Fit = true, Spacing = 1.1f, Before = 8, After = 12 }),
         };
-        lines.AddRange(StoreLines(c).Select(t => Centered(t, aside)));
+        lines.AddRange(StoreLines(c).Select(t => Centered(t, body)));
 
-        lines.Add(Rule(ornament));
-        lines.AddRange(c.Meta.Select(r => Row(r, body)));
-        lines.Add(Rule(ornament));
-
+        lines.Add(Rule(oxford));
         foreach (var item in c.Items)
         {
-            lines.Add(Row(item.Name, item.Total, body with { Size = 26, Leader = true, Before = 6 }));
-            lines.Add(Text($"{item.Quantity} x {item.UnitPrice}", aside));
-            if (item.Discount != null) lines.Add(Row("Discount", item.Discount, aside));
+            lines.Add(Row(item.Name, item.Total, body with { Size = 28, Leader = true, Spacing = 1.25f, Before = 8 }));
+            lines.Add(Text($"{item.Quantity} x {item.UnitPrice}", body));
+            if (item.Discount != null) lines.Add(Row("Discount", item.Discount, body));
         }
+        lines.Add(Rule(oxford));
 
-        lines.Add(Rule(ornament));
         lines.AddRange(c.Sums.Select(r => Row(r, body)));
-        lines.Add(Rule(doubled));
-        lines.Add(Row("Total", c.Total, new() { Font = PrintFont.Serif, Size = 42, Bold = true, Spacing = 1.2f }));
-        lines.Add(Rule(doubled));
+        lines.Add(Row("Total", c.Total, new() { Font = PrintFont.Serif, Size = 40, RightSize = 60, Spacing = 1.2f, Before = 4, After = 14 }));
         lines.AddRange(c.Vat.Select(r => Row(r, body)));
-        lines.AddRange(c.VatNotes.Select(t => Centered(t, aside)));
-        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? body with { Before = 10 } : body)));
+        lines.AddRange(c.VatNotes.Select(t => Text(t, body)));
+        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? body with { Before = 14 } : body)));
 
-        if (c.Thanks != null) lines.Add(Centered(c.Thanks, new() { Font = PrintFont.Serif, Italic = true, Size = 31, Before = 24, After = 6 }));
-        lines.AddRange(c.Footer.Select(t => Centered(t, body with { Size = 21 })));
+        if (c.Thanks != null) lines.Add(Centered(c.Thanks, new() { Font = PrintFont.Serif, Italic = true, Size = 38, Fit = true, Spacing = 1.25f, Before = 34, After = 10 }));
+        lines.AddRange(c.Footer.Select(t => Centered(t, body)));
+        // The number and date are for the shop's records, so they close the slip as a colophon closes a book.
+        lines.AddRange(c.Meta.Select((r, i) => Row(r, i == 0 ? body with { Before = 26 } : body)));
         return lines;
     }
 
+    /// <summary>A ticket: narrow DIN letters, one line for each item and no line wasted. The shortest slip.</summary>
     private static List<PrintLine> Compact(ReceiptContent c)
     {
-        const string dot = " · ";
-        var body = new PrintLook { Size = 21, Spacing = 1.2f };
-        var small = body with { Size = 20 };
+        var body = new PrintLook { Font = PrintFont.DinNarrow, Size = 24, Spacing = 1.12f };
         var rule = new PrintLook { Rule = PrintRule.Dashed, Before = 5, After = 4 };
-        var lines = new List<PrintLine> { Centered(c.StoreName ?? "Receipt", new() { Size = 32, Bold = true, Spacing = 1.15f }) };
-        var store = string.Join(dot, StoreLines(c));
-        if (store.Length > 0) lines.Add(Centered(store, small));
-
-        lines.Add(Rule(rule));
-        lines.Add(Row(c.Number, c.Date, small));
-        if (c.People.Count > 0) lines.Add(Text(string.Join(dot, c.People.Select(p => $"{p.Label}: {p.Value}")), small));
+        var lines = new List<PrintLine>
+        {
+            Row(c.StoreName ?? "Receipt", c.Number, body with { Size = 38, RightSize = 24, Bold = true, RightBold = false, Spacing = 1.05f }),
+        };
+        lines.AddRange(InPairs([.. StoreLines(c), c.Date, .. c.People.Select(p => $"{p.Label}: {p.Value}")], body));
         lines.Add(Rule(rule));
 
+        var (quantity, price, total, stacked) = NumberColumns(c, 0.0185f);
         foreach (var item in c.Items)
         {
-            // One piece: the price is the total on the right. Anything else needs its sum spelled out, on a line of its own so that an
-            // Arabic name and the numbers keep their own directions.
-            lines.Add(Row(item.Name, item.Total, body with { RightBold = true }));
-            if (!item.SinglePiece || item.Discount != null)
-                lines.Add(Text($"   {item.Quantity} x {item.UnitPrice}{(item.Discount is null ? "" : $"   Discount {item.Discount}")}", small));
+            if (stacked) lines.Add(Text(item.Name, body));
+            lines.Add(Cells(
+            [
+                new(item.Quantity, quantity), new(stacked ? "" : item.Name, 1f - quantity - price - total),
+                new(item.UnitPrice, price, PrintAlign.Right), new(item.Total, total, PrintAlign.Right, Bold: true),
+            ], body));
+            if (item.Discount != null) lines.Add(Row("Discount", item.Discount, body));
         }
 
         lines.Add(Rule(rule));
         // A subtotal equal to the total says nothing new on a short slip.
-        if (c.Sums.Count > 1 || c.Sums.Any(s => s.Value != c.Total)) lines.AddRange(c.Sums.Select(r => Row(r, body)));
-        lines.Add(Row("TOTAL", c.Total, new() { Size = 34, Bold = true, Spacing = 1.15f }));
-        if (c.Vat.Count > 0) lines.Add(Text(string.Join(dot, c.Vat.Select(r => $"{r.Label}: {r.Value}").Concat(c.VatNotes)), small));
-        if (c.Payments.Count > 0) lines.Add(Text(string.Join(dot, c.Payments.Select(r => $"{r.Label}: {r.Value}")), small));
+        if (c.Sums.Count > 1 || c.Sums.Any(s => s.Value != c.Total)) lines.AddRange(InPairs([.. c.Sums.Select(Said)], body));
+        lines.Add(Row("Total", c.Total, body with { Size = 48, Bold = true, Spacing = 1.02f }));
+        lines.AddRange(InPairs([.. c.Payments.Select(Said)], body));
+        lines.AddRange(InPairs([.. c.Vat.Select(Said), .. c.VatNotes], body));
 
-        lines.Add(Rule(rule));
-        if (c.Thanks != null) lines.Add(Centered(c.Thanks, body with { Bold = true }));
-        if (c.Footer.Count > 0) lines.Add(Centered(string.Join(dot, c.Footer), small));
+        var first = true;
+        foreach (var text in new[] { c.Thanks }.Concat(c.Footer).OfType<string>())
+        {
+            lines.Add(Centered(text, body with { Bold = first && c.Thanks != null, Before = first ? 10 : 0 }));
+            first = false;
+        }
+        return lines;
+
+        static string Said(ReceiptRow row) => $"{row.Label}: {row.Value}";
+
+        // Two facts share a line, one at each edge, when both are short enough to stand side by side.
+        static IEnumerable<PrintLine> InPairs(List<string> facts, PrintLook look)
+        {
+            const int roomForBoth = 48;
+            for (var i = 0; i < facts.Count; i++)
+            {
+                var pair = i + 1 < facts.Count && facts[i].Length + facts[i + 1].Length <= roomForBoth;
+                yield return pair ? Row(facts[i], facts[i + 1], look) : Text(facts[i], look);
+                if (pair) i++;
+            }
+        }
+    }
+
+    /// <summary>An account book: figures in columns under their names, hairlines between the rows, one heavy line where the sum is drawn.</summary>
+    private static List<PrintLine> Table(ReceiptContent c)
+    {
+        PrintLine Side(string text, PrintLook look) => OnNameSide(c, text, look);
+        var body = new PrintLook { Size = 23 };
+        var cell = new PrintLook { Size = 23, Spacing = 1.3f };
+        var hairline = new PrintLook { Before = 5, After = 4 };
+        var heavy = new PrintLook { Thickness = 5, Before = 6, After = 8 };
+        var lines = new List<PrintLine> { Side(c.StoreName ?? "Receipt", new() { Size = 54, Bold = true, Fit = true, Spacing = 1.12f, After = 4 }) };
+        lines.AddRange(StoreLines(c).Select(t => Side(t, body)));
+
+        lines.AddRange(c.Meta.Select((r, i) => Row(r, (i == 0 ? cell with { Before = 20 } : cell) with { RightBold = true })));
+
+        var (quantity, price, total, stacked) = NumberColumns(c, 0.0225f);
+        var name = 1f - quantity - price - total;
+        // An Arabic name starts at the right of its column, so its heading stands there too.
+        var arabic = c.Items.Count > 0 && c.Items.All(i => TextRuns.ReadsRightToLeft(i.Name));
+        lines.Add(Cells(
+        [
+            new("Item", name, arabic ? PrintAlign.Right : PrintAlign.Left), new("Qty", quantity, PrintAlign.Right), new("Price", price, PrintAlign.Right), new("Total", total, PrintAlign.Right),
+        ], cell with { Before = 22 }));
+        lines.Add(Rule(heavy));
+        for (var i = 0; i < c.Items.Count; i++)
+        {
+            var item = c.Items[i];
+            if (i > 0) lines.Add(Rule(hairline));
+            if (stacked) lines.Add(Text(item.Name, cell with { Bold = true }));
+            lines.Add(Cells(
+            [
+                new(stacked ? "" : item.Name, name, Bold: true), new(item.Quantity, quantity, PrintAlign.Right), new(item.UnitPrice, price, PrintAlign.Right),
+                new(item.Total, total, PrintAlign.Right, Bold: true),
+            ], cell));
+            if (item.Discount != null) lines.Add(Row("Discount", item.Discount, cell));
+        }
+        lines.Add(Rule(heavy));
+
+        lines.AddRange(c.Sums.Select(r => Row(r, cell)));
+        lines.Add(Row("Total", c.Total, new() { Size = 50, Bold = true, Spacing = 1.15f, Before = 4 }));
+        lines.Add(Rule(heavy));
+        lines.AddRange(c.Vat.Select(r => Row(r, cell)));
+        lines.AddRange(c.Payments.Select((r, i) => Row(r, i == 0 && c.Vat.Count > 0 ? cell with { Before = 14 } : cell)));
+
+        lines.AddRange(c.VatNotes.Select((t, i) => Text(t, body with { Before = i == 0 ? 14 : 0 })));
+        if (c.Thanks != null) lines.Add(Side(c.Thanks, body with { Size = 32, Bold = true, Fit = true, Before = 22, After = 2 }));
+        lines.AddRange(c.Footer.Select(t => Side(t, body)));
         return lines;
     }
 
-    private static List<PrintLine> Table(ReceiptContent c)
+    /// <summary>
+    /// The shares of the line that quantity, unit price and total need for their widest value; the name gets the rest.
+    /// Amounts in Lebanese pounds can leave it too little: then <c>Stacked</c> asks for the name on a line of its own above its figures.
+    /// <paramref name="digit"/> is what one letter takes in the style's face.
+    /// </summary>
+    private static (float Quantity, float Price, float Total, bool Stacked) NumberColumns(ReceiptContent c, float digit)
     {
-        var body = new PrintLook { Size = 23 };
-        var lines = new List<PrintLine> { Centered(c.StoreName ?? "Receipt", new() { Size = 42, Bold = true, Spacing = 1.2f }) };
-        lines.AddRange(StoreLines(c).Select(t => Centered(t, body with { Size = 22 })));
-
-        var grid = new PrintLook { Size = 22, Grid = true, Pad = 5, Spacing = 1.25f };
-        var first = true;
-        foreach (var row in c.Meta)
-        {
-            lines.Add(Cells([new(row.Label, 0.3f, Bold: true), new(row.Value, 0.7f)], first ? grid with { Before = 14 } : grid));
-            first = false;
-        }
-
-        // The number columns take the room their widest value needs, the name gets the rest.
         float Share(Func<ReceiptLine, string> column, float min, float max) =>
-            Math.Clamp(c.Items.Select(i => column(i).Length).DefaultIfEmpty(0).Max() * 0.0225f + 0.035f, min, max);
-        var quantity = Share(i => i.Quantity, 0.11f, 0.16f);
-        var price = Share(i => i.UnitPrice, 0.16f, 0.26f);
-        var total = Share(i => i.Total, 0.16f, 0.26f);
-        var name = 1f - quantity - price - total;
-
-        lines.Add(Cells(
-        [
-            new("Item", name), new("Qty", quantity, PrintAlign.Center), new("Price", price, PrintAlign.Right), new("Total", total, PrintAlign.Right),
-        ], grid with { Inverse = true, Bold = true, Before = 14 }));
-        foreach (var item in c.Items)
-        {
-            lines.Add(Cells(
-            [
-                new(item.Name, name), new(item.Quantity, quantity, PrintAlign.Center), new(item.UnitPrice, price, PrintAlign.Right),
-                new(item.Total, total, PrintAlign.Right, Bold: true),
-            ], grid));
-            if (item.Discount != null)
-                lines.Add(Cells([new("Discount", 1f - total, PrintAlign.Right), new(item.Discount, total, PrintAlign.Right)], grid));
-        }
-
-        // Wide enough for "-$1234.56" and a long Lebanese pound total alike.
-        const float value = 0.42f;
-        first = true;
-        foreach (var sum in c.Sums)
-        {
-            lines.Add(Cells([new(sum.Label, 1f - value), new(sum.Value, value, PrintAlign.Right)], first ? grid with { Before = 14 } : grid));
-            first = false;
-        }
-        lines.Add(Cells([new("TOTAL", 1f - value), new(c.Total, value, PrintAlign.Right)], grid with { Size = 34, Bold = true, Inverse = true, Pad = 8 }));
-        lines.AddRange(c.Vat.Select(r => Cells([new(r.Label, 1f - value), new(r.Value, value, PrintAlign.Right)], grid)));
-        lines.AddRange(c.Payments.Select((r, i) => Cells([new(r.Label, 1f - value), new(r.Value, value, PrintAlign.Right)], i == 0 ? grid with { Before = 14 } : grid)));
-
-        lines.AddRange(c.VatNotes.Select((t, i) => Centered(t, body with { Size = 21, Before = i == 0 ? 10 : 0 })));
-        if (c.Thanks != null) lines.Add(Centered(c.Thanks, body with { Size = 26, Bold = true, Before = 16 }));
-        lines.AddRange(c.Footer.Select(t => Centered(t, body with { Size = 21 })));
-        return lines;
+            Math.Clamp(c.Items.Select(i => column(i).Length).DefaultIfEmpty(0).Max() * digit + 0.035f, min, max);
+        var (quantity, price, total) = (Share(i => i.Quantity, 0.07f, 0.16f), Share(i => i.UnitPrice, 0.13f, 0.34f), Share(i => i.Total, 0.13f, 0.34f));
+        return (quantity, price, total, Stacked: quantity + price + total > 0.6f);
     }
 
     /// <summary>Address, phone and tax number as finished lines. The store name is every style's own heading.</summary>
@@ -262,6 +279,13 @@ internal static class ReceiptLayouts
         if (c.Phone != null) yield return $"Phone: {c.Phone}";
         if (c.TaxNumber != null) yield return $"{c.TaxNumber.Label}: {c.TaxNumber.Value}";
     }
+
+    /// <summary>
+    /// For the heading and footer of a style that is not centred: all of it keeps to the side the store name starts from, so an Arabic name
+    /// does not sit across from its phone number.
+    /// </summary>
+    private static PrintLine OnNameSide(ReceiptContent c, string text, PrintLook look)
+        => Text(text, look) with { Align = TextRuns.ReadsRightToLeft(c.StoreName ?? "") ? PrintAlign.Right : PrintAlign.Left };
 
     private static PrintLine Text(string text, PrintLook look) => PrintLine.Plain(text) with { Look = look };
     private static PrintLine Centered(string text, PrintLook look) => PrintLine.Centered(text) with { Look = look };

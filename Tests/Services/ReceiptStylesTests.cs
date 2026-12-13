@@ -123,6 +123,33 @@ public sealed class ReceiptStylesTests
         Assert.NotEmpty(_builder.BuildPrintJob(_builder.BuildReceiptDocument(receipt, store)));
     }
 
+    /// <summary>Lebanese pound amounts take most of the line: the name moves above them, or it would be squeezed to a few letters a row.</summary>
+    [Theory]
+    [InlineData(ReceiptStyles.Compact)]
+    [InlineData(ReceiptStyles.Table)]
+    public void Wide_amounts_give_the_name_a_line_of_its_own(string style)
+    {
+        bool NameHasItsOwnLine(Receipt r) => _builder.BuildReceiptDocument(r, Store(style)).Lines.Any(l => l.Cells is null && l.Text == "Shampoo");
+        var receipt = FullReceipt();
+        Assert.False(NameHasItsOwnLine(receipt));
+
+        receipt.Currency = new Currency("Lebanese Pound", 89500f, false, true, "LBP", "ل.ل");
+        foreach (var item in receipt.ReceiptItems) (item.UnitPrice, item.LineTotal) = (1_250_000m, 11_250_000m);
+        Assert.True(NameHasItsOwnLine(receipt));
+    }
+
+    /// <summary>A fitted line grows with a short text and breaks a long one, so its height says how it was set.</summary>
+    [Fact]
+    public void A_fitted_line_fills_the_paper_and_breaks_when_it_is_long()
+    {
+        using var renderer = new PrintRenderer();
+        float Height(string text) => renderer.Layout([PrintLine.Plain(text) with { Look = new PrintLook { Fit = true, Size = 100, Spacing = 1 } }])[0].Height;
+
+        Assert.Equal(100, Height("Cedar"));                                   // never past its size
+        Assert.InRange(Height("Cedar Minimarket"), 60, 99);                   // one line, as wide as the paper
+        Assert.True(Height("Abou Hassan Mini Market and Supplies") > 100);    // more than one line
+    }
+
     [Theory]
     [MemberData(nameof(Styles))]
     public void A_shop_without_settings_and_an_empty_sale_still_print(string style)
