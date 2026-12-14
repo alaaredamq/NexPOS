@@ -92,6 +92,9 @@ public static partial class MenuEndpoints
 
         var rows = await Cloud.Pages.Public.MenuContext.WithPrices(items.OrderBy(i => i.SortOrder).ThenBy(i => i.Id).Skip(Math.Max(0, skip ?? 0)).Take(size + 1), site, context.Type)
             .ToListAsync();
+        // Sections the owner lists without item pictures; a search can mix them with others, so each item says it.
+        var plain = (await db.MenuSections.Where(s => s.MenuId == menu.Id && !s.ShowItemPictures).Select(s => s.Id).ToListAsync()).ToHashSet();
+        bool IsPlain(MenuItem i) => i.SectionId is { } sid && plain.Contains(sid);
         http.Response.Headers.CacheControl = menu.IsPublished ? "public, max-age=60" : "no-store";
         return Results.Json(new
         {
@@ -104,7 +107,8 @@ public static partial class MenuEndpoints
                 name = x.Item.Name,
                 description = x.Item.Description ?? x.Item.PosDescription,
                 priceText = MenuRules.Price(x.At.Price, x.At.Currency),
-                imageUrl = MenuImages.PublicUrl(x.Item.ImageFile, menu.ListingStyle),
+                imageUrl = IsPlain(x.Item) ? null : MenuImages.PublicUrl(x.Item.ImageFile, menu.ListingStyle),
+                noPicture = IsPlain(x.Item),
                 soldOut = x.Item.IsSoldOut,
             }),
             hasMore = rows.Count > size,
@@ -187,12 +191,14 @@ public static partial class MenuEndpoints
             {
                 id = s.Id, name = s.Name, isHidden = s.IsHidden, linked = s.PosKey != null, itemCount = countOf.GetValueOrDefault(s.Id),
                 description = s.Description, imageUrl = s.ImageFile is null ? null : "/m/img/" + s.ImageFile, pictureAs = s.PictureAs,
+                showItemPictures = s.ShowItemPictures,
             })
             .ToList();
         var known = sections.Select(s => s.id).ToHashSet();
         var looseCount = counts.Where(c => c.Key is null || !known.Contains(c.Key.Value)).Sum(c => c.Count);
-        // For the editor's home page: items customers see with no picture yet.
-        var noPictureCount = await db.MenuItems.CountAsync(i => i.MenuId == menu.Id && !i.IsHidden && i.ImageFile == null);
+        // For the editor's home page: items customers see with no picture yet (not those in a section that shows none).
+        var noPictureCount = await db.MenuItems.CountAsync(i => i.MenuId == menu.Id && !i.IsHidden && i.ImageFile == null
+            && !db.MenuSections.Any(s => s.Id == i.SectionId && !s.ShowItemPictures));
         var branches = (await db.MenuBranches.Where(b => b.MenuId == menu.Id).OrderBy(b => b.SortOrder).ThenBy(b => b.Id)
             .Select(b => new { b.SiteId, b.Slug, b.Site.Name, b.CatalogAt, b.PosArranged, b.Address, b.MapUrl, b.Phone, b.Hours }).ToListAsync())
             .Select(b => new
@@ -646,7 +652,7 @@ public static partial class MenuEndpoints
 
     // ---- sections ----
 
-    public sealed record SectionRequest(string? Name, bool? IsHidden, string? Description = null, string? PictureAs = null);
+    public sealed record SectionRequest(string? Name, bool? IsHidden, string? Description = null, string? PictureAs = null, bool? ShowItemPictures = null);
 
     private static async Task<IResult> AddSection(SectionRequest body, HttpContext http, ControlDbContext db, TimeProvider time, int? client)
     {
@@ -659,6 +665,7 @@ public static partial class MenuEndpoints
         {
             MenuId = menu!.Id, Name = name, SortOrder = next + 1, Description = MenuRules.Clean(body.Description, 200),
             PictureAs = MenuSectionPicture.IsValid(body.PictureAs) ? body.PictureAs! : MenuSectionPicture.Banner,
+            ShowItemPictures = body.ShowItemPictures ?? true,
         };
         db.MenuSections.Add(section);
         await db.SaveChangesAsync();
@@ -685,6 +692,7 @@ public static partial class MenuEndpoints
             if (!MenuSectionPicture.IsValid(body.PictureAs)) return Error(StatusCodes.Status400BadRequest, "bad_picture", "Show the picture as a banner or an icon.");
             section.PictureAs = body.PictureAs;
         }
+        if (body.ShowItemPictures is { } pictures) section.ShowItemPictures = pictures;
         if (body.IsHidden is { } hidden) section.IsHidden = hidden;
         return await Saved(db, menu!, time, editor!, http);
     }

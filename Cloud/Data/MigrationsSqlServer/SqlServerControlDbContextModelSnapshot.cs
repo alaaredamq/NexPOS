@@ -957,6 +957,11 @@ namespace Cloud.Data.MigrationsSqlServer
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<bool>("ShowItemPictures")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 

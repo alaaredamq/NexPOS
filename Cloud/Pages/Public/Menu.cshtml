@@ -167,7 +167,7 @@ else
   var secPic = g.Section?.ImageFile;
   // A banner behind the heading, or a small logo before the name: the owner picks per section.
   var asIcon = secPic is not null && g.Section!.PictureAs == Cloud.Data.MenuSectionPicture.Icon;
-  <section class="sec@(secPic is null ? "" : asIcon ? " has-icon" : " has-pic")" id="s@(g.Key)" aria-labelledby="h@(g.Key)">
+  <section class="sec@(secPic is null ? "" : asIcon ? " has-icon" : " has-pic")@(g.ShowsPictures ? "" : " no-pics")" id="s@(g.Key)" aria-labelledby="h@(g.Key)">
     <header class="sh">
       @if (secPic is not null)
       {
@@ -186,8 +186,11 @@ else
       {
       var desc = i.Description ?? i.PosDescription;
       @* The same markup as itemNode() in menu-page.js. The name is a button stretched over the whole item, so tapping anywhere opens the item. *@
-      <li class="item@(i.IsSoldOut ? " out" : "")" data-id="@i.Id" data-price="@Model.Amount(i)" data-cur="@Model.CurrencyOf(i)">
-        @if (i.ImageFile is not null)
+      <li class="item@(i.IsSoldOut ? " out" : "")@(g.ShowsPictures ? "" : " no-pic")" data-id="@i.Id" data-price="@Model.Amount(i)" data-cur="@Model.CurrencyOf(i)">
+        @if (!g.ShowsPictures)
+        {
+        }
+        else if (i.ImageFile is not null)
         {
         <img class="pic" src="@MenuImages.PublicUrl(i.ImageFile, Model.Style)" alt="" loading="lazy" decoding="async" width="300" height="300">
         }

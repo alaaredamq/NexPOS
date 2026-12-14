@@ -109,6 +109,8 @@ public class MenuSection
     public string? ImageFile { get; set; }
     /// <summary>How <see cref="ImageFile"/> shows: a banner behind the heading, or a small logo before its name. See <see cref="MenuSectionPicture"/>.</summary>
     public string PictureAs { get; set; } = MenuSectionPicture.Banner;
+    /// <summary>Off = the menu lists this section's items by name and price only, even those that have a picture (the pictures are kept).</summary>
+    public bool ShowItemPictures { get; set; } = true;
     public int SortOrder { get; set; }
     public bool IsHidden { get; set; }
     /// <summary>Set when a POS made it: what it mirrors at the branch that made it (<c>s12</c> = online-menu section 12, <c>c5</c> =

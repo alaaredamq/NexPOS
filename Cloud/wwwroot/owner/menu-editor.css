@@ -288,6 +288,9 @@ fieldset.styles legend{padding:0}
 .sh .sth{width:40px;height:40px;border-radius:9px;flex:none}
 .pic .th.wide{width:132px;height:72px}
 
+/* A switch in a dialog with a line under it saying what it does. */
+.swf .hint{display:block;margin-top:6px;padding-inline-start:52px;font-size:12.5px;color:var(--muted)}
+
 /* ---- section picture: background or small logo, each with a tiny drawing of how it looks ---- */
 .picas{border:0;padding:0;margin:0}
 .picas legend{font-size:13px;font-weight:500;color:var(--muted);padding:0;margin-bottom:5px}

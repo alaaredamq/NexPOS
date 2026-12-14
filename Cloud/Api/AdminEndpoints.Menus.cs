@@ -31,9 +31,14 @@ public static partial class AdminEndpoints
         var ids = menus.Values.Select(m => m.Id).ToList();
         var items = (await db.MenuItems.Where(i => ids.Contains(i.MenuId))
                 .GroupBy(i => i.MenuId)
-                .Select(g => new { g.Key, Count = g.Count(), Hidden = g.Count(i => i.IsHidden), NoPicture = g.Count(i => !i.IsHidden && i.ImageFile == null) })
+                .Select(g => new { g.Key, Count = g.Count(), Hidden = g.Count(i => i.IsHidden) })
                 .ToListAsync())
             .ToDictionary(x => x.Key);
+        // Shown items still without a picture, leaving out sections the owner lists without pictures.
+        var noPicture = (await db.MenuItems.Where(i => ids.Contains(i.MenuId) && !i.IsHidden && i.ImageFile == null
+                    && !db.MenuSections.Any(s => s.Id == i.SectionId && !s.ShowItemPictures))
+                .GroupBy(i => i.MenuId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync())
+            .ToDictionary(x => x.Key, x => x.Count);
         var sections = (await db.MenuSections.Where(s => ids.Contains(s.MenuId)).GroupBy(s => s.MenuId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync())
             .ToDictionary(x => x.Key, x => x.Count);
         var fromPos = (await db.MenuBranches.Where(b => ids.Contains(b.MenuId)).Select(b => b.MenuId).Distinct().ToListAsync()).ToHashSet();
@@ -52,7 +57,7 @@ public static partial class AdminEndpoints
                     menu = m is null ? null : new
                     {
                         title = m.Title, slug = m.Slug, url = origin + "/m/" + m.Slug, previewUrl = origin + "/m/" + m.Slug + "?preview=" + m.PreviewKey,
-                        sections = sections.GetValueOrDefault(m.Id), items = count?.Count ?? 0, hidden = count?.Hidden ?? 0, noPicture = count?.NoPicture ?? 0,
+                        sections = sections.GetValueOrDefault(m.Id), items = count?.Count ?? 0, hidden = count?.Hidden ?? 0, noPicture = noPicture.GetValueOrDefault(m.Id),
                         fromPos = fromPos.Contains(m.Id), currency = m.Currency,
                         updatedAtUtc = DateTime.SpecifyKind(m.UpdatedAt, DateTimeKind.Utc),
                     },

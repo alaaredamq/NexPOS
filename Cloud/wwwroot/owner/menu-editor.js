@@ -83,7 +83,7 @@
       days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
       brDetails: 'Address and hours', brDlg: 'Branch: {0}', brDlgP: 'Leave a field empty to use the shop\'s own. Hours with every day closed = the shop\'s hours.',
       brOwnHours: 'This branch has its own hours',
-      secEdit: 'Edit section', secFromPos: 'The name comes from the POS. Change it there.', secDesc: 'Line under the heading (optional)', secDescHint: 'For example: served until noon, or all burgers come with fries.', secPic: 'Section picture', secPicHint: 'Also shown on the button for this section at the top of the menu.', picAs: 'Show the picture as', picBanner: 'Background', picBannerD: 'A wide photo behind the section name.', picIcon: 'Small logo', picIconD: 'A small square before the name, for a logo or an icon.',
+      secEdit: 'Edit section', secFromPos: 'The name comes from the POS. Change it there.', secDesc: 'Line under the heading (optional)', secDescHint: 'For example: served until noon, or all burgers come with fries.', secPic: 'Section picture', secPicHint: 'Also shown on the button for this section at the top of the menu.', picAs: 'Show the picture as', picBanner: 'Background', picBannerD: 'A wide photo behind the section name.', picIcon: 'Small logo', picIconD: 'A small square before the name, for a logo or an icon.', itemPics: 'Show item pictures', itemPicsD: 'Off: the items in this section show only their name, description and price. Their pictures are kept.', itemPicsClassic: 'Your menu uses the "{0}" layout, which never shows item pictures.',
       omH: 'Taking orders', omP: 'What happens when a customer taps the button on their order.',
       om_show: 'Show to staff', om_show_d: 'The order stays on the phone. The customer shows it to a waiter.',
       om_request: 'Send to me', om_request_d: 'The order comes here, to the list below. You accept it and mark it ready.',
@@ -174,7 +174,7 @@
       days: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
       brDetails: 'العنوان والساعات', brDlg: 'الفرع: {0}', brDlgP: 'اترك الحقل فارغاً لاستخدام بيانات المحل. الساعات مع كل الأيام مغلقة = ساعات المحل.',
       brOwnHours: 'لهذا الفرع ساعاته الخاصة',
-      secEdit: 'تعديل القسم', secFromPos: 'الاسم من نقطة البيع. غيّره هناك.', secDesc: 'سطر تحت العنوان (اختياري)', secDescHint: 'مثلاً: يُقدَّم حتى الظهر، أو كل البرغر مع بطاطا.', secPic: 'صورة القسم', secPicHint: 'تظهر أيضاً على زر القسم في أعلى القائمة.', picAs: 'اعرض الصورة كـ', picBanner: 'خلفية', picBannerD: 'صورة عريضة خلف اسم القسم.', picIcon: 'شعار صغير', picIconD: 'مربع صغير قبل الاسم، لشعار أو أيقونة.',
+      secEdit: 'تعديل القسم', secFromPos: 'الاسم من نقطة البيع. غيّره هناك.', secDesc: 'سطر تحت العنوان (اختياري)', secDescHint: 'مثلاً: يُقدَّم حتى الظهر، أو كل البرغر مع بطاطا.', secPic: 'صورة القسم', secPicHint: 'تظهر أيضاً على زر القسم في أعلى القائمة.', picAs: 'اعرض الصورة كـ', picBanner: 'خلفية', picBannerD: 'صورة عريضة خلف اسم القسم.', picIcon: 'شعار صغير', picIconD: 'مربع صغير قبل الاسم، لشعار أو أيقونة.', itemPics: 'إظهار صور الأصناف', itemPicsD: 'عند الإيقاف تظهر أصناف هذا القسم بالاسم والوصف والسعر فقط. تبقى صورها محفوظة.', itemPicsClassic: 'قائمتك بنمط «{0}» الذي لا يعرض صور الأصناف أبداً.',
       omH: 'استقبال الطلبات', omP: 'ماذا يحدث عندما يضغط الزبون الزر في طلبه.',
       om_show: 'عرض على العامل', om_show_d: 'يبقى الطلب على الهاتف. يعرضه الزبون على النادل.',
       om_request: 'أرسله إليّ', om_request_d: 'يصل الطلب هنا، إلى القائمة في الأسفل. تقبله وتعلّمه جاهزاً.',
@@ -1247,11 +1247,13 @@
           var on = (s && s.pictureAs || 'banner') === k;
           return '<label class="opt pa-' + k + '"><input type="radio" name="d-pa" value="' + k + '"' + (on ? ' checked' : '') + '><span class="pv"><i class="pi"></i><i class="pl"></i></span><b>' + t(k === 'banner' ? 'picBanner' : 'picIcon') + '</b><span>' + t(k === 'banner' ? 'picBannerD' : 'picIconD') + '</span></label>';
         }).join('') + '</div></fieldset>' +
+      '<div class="full swf"><label class="switch"><input type="checkbox" id="d-ip"' + (s && s.showItemPictures === false ? '' : ' checked') + '><span>' + t('itemPics') + '</span></label>' +
+      '<span class="hint">' + (S.menu.listingStyle === 'classic' ? esc(t('itemPicsClassic', t('ls_classic'))) : t('itemPicsD')) + '</span></div>' +
       '</div><p class="err" hidden></p>' +
       '<div class="foot"><button type="button" class="btn" data-close>' + t('cancel') + '</button><button class="btn pri">' + t('save') + '</button></div></form>',
       function () {
         var pa = document.querySelector('#dlg input[name=d-pa]:checked');
-        var body = { description: $('#d-sd').value, pictureAs: pa ? pa.value : 'banner' };
+        var body = { description: $('#d-sd').value, pictureAs: pa ? pa.value : 'banner', showItemPictures: $('#d-ip').checked };
         if (!linked) body.name = $('#d-sn').value;
         return (s ? api('PUT', '/sections/' + s.id, body) : api('POST', '/sections', body)).then(function (state) {
           apply(state);

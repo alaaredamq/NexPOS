@@ -136,6 +136,61 @@ public class OnlineMenuProfileTests : IClassFixture<CloudFactory>
         Assert.Equal(HttpStatusCode.NotFound, (await _cloud.CreateClient().GetAsync(pic)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_section_can_list_its_items_without_their_pictures()
+    {
+        var owner = await OwnerAsync("profile-nopics");
+        await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Shop N" }));
+        async Task<int> Made(string path, object body)
+        {
+            var made = await owner.PostAsJsonAsync(path, body);
+            made.EnsureSuccessStatusCode();
+            return int.Parse(made.Headers.GetValues("X-Created-Id").Single());
+        }
+        var food = await Made("/menu/v1/sections", new { name = "Food" });
+        var extras = await Made("/menu/v1/sections", new { name = "Extras" });
+        var zinger = await Made("/menu/v1/items", new { name = "Zinger plate", price = 5, sectionId = food });
+        var sauce = await Made("/menu/v1/items", new { name = "Zinger sauce", price = 1, sectionId = extras });
+        await Made("/menu/v1/items", new { name = "Pickles", price = 1, sectionId = extras });
+        await Ok(owner.PutAsync($"/menu/v1/items/{zinger}/image", new ByteArrayContent(Png)));
+        await Ok(owner.PutAsync($"/menu/v1/items/{sauce}/image", new ByteArrayContent(Png)));
+        var state = await Ok(owner.PutAsJsonAsync("/menu/v1/settings", new { isPublished = true }));
+        var slug = state.GetProperty("menu").GetProperty("slug").GetString();
+        JsonElement Section(int id) => state.GetProperty("sections").EnumerateArray().Single(s => s.GetProperty("id").GetInt32() == id);
+        int Pics(string html) => html.Split("class=\"pic\"").Length - 1;
+
+        // On unless the owner turns it off.
+        Assert.True(Section(extras).GetProperty("showItemPictures").GetBoolean());
+        Assert.Equal(1, state.GetProperty("noPictureCount").GetInt32());
+        var html = await _cloud.CreateClient().GetStringAsync("/m/" + slug);
+        Assert.Equal(2, Pics(html));
+        Assert.DoesNotContain("no-pic", html);
+
+        state = await Ok(owner.PutAsJsonAsync($"/menu/v1/sections/{extras}", new { showItemPictures = false }));
+        Assert.False(Section(extras).GetProperty("showItemPictures").GetBoolean());
+        Assert.True(Section(food).GetProperty("showItemPictures").GetBoolean());
+        // Pickles has no picture, but none is needed there.
+        Assert.Equal(0, state.GetProperty("noPictureCount").GetInt32());
+        html = await _cloud.CreateClient().GetStringAsync("/m/" + slug);
+        Assert.Equal(1, Pics(html));
+        Assert.DoesNotContain("pic blank", html);
+        Assert.Contains("class=\"sec no-pics\"", html);
+
+        // A search mixes sections: each item follows its own.
+        var found = (await _cloud.CreateClient().GetFromJsonAsync<JsonElement>($"/m/{slug}/items?q=zinger")).GetProperty("items").EnumerateArray()
+            .ToDictionary(i => i.GetProperty("id").GetInt32());
+        Assert.False(found[zinger].GetProperty("noPicture").GetBoolean());
+        Assert.NotEqual(JsonValueKind.Null, found[zinger].GetProperty("imageUrl").ValueKind);
+        Assert.True(found[sauce].GetProperty("noPicture").GetBoolean());
+        Assert.True(!found[sauce].TryGetProperty("imageUrl", out var url) || url.ValueKind == JsonValueKind.Null);
+
+        // Changing something else leaves it off; turning it on brings the pictures back, as they were kept.
+        state = await Ok(owner.PutAsJsonAsync($"/menu/v1/sections/{extras}", new { description = "On the side" }));
+        Assert.False(Section(extras).GetProperty("showItemPictures").GetBoolean());
+        await Ok(owner.PutAsJsonAsync($"/menu/v1/sections/{extras}", new { showItemPictures = true }));
+        Assert.Equal(2, Pics(await _cloud.CreateClient().GetStringAsync("/m/" + slug)));
+    }
+
     [Theory]
     [InlineData("2026-11-16 10:00", true, "until 23:00")]   // Monday, inside 09:00-23:00
     [InlineData("2026-11-16 07:30", false, "opens 09:00")]  // Monday, before opening

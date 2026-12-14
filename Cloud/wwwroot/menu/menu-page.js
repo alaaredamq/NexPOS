@@ -52,10 +52,12 @@
   }
   var PLUS = 'M12 5v14M5 12h14', MINUS = 'M5 12h14';
   function itemNode(i) {
-    var li = el('li', 'item' + (i.soldOut ? ' out' : ''));
+    var li = el('li', 'item' + (i.soldOut ? ' out' : '') + (i.noPicture ? ' no-pic' : ''));
     li.dataset.id = i.id; li.dataset.price = i.price; li.dataset.cur = i.currency || '';
     // Same markup as the server renders: picture (or a letter where there is none) first, then the words. menu.css lays it out per style.
-    if (i.imageUrl) {
+    // An item of a section that shows no pictures has neither.
+    if (i.noPicture) { /* words only */ }
+    else if (i.imageUrl) {
       var img = el('img', 'pic'); img.src = i.imageUrl; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 300; img.height = 300;
       li.appendChild(img);
     } else {
@@ -217,7 +219,7 @@
       id: +li.dataset.id, name: li.querySelector('h3').textContent.trim(), desc: p ? p.textContent : '',
       img: img ? img.currentSrc || img.src : null, letter: blank ? blank.textContent : '',
       priceText: li.querySelector('.price span').textContent, cents: centsOf(li.dataset.price), cur: li.dataset.cur || '',
-      out: li.classList.contains('out')
+      out: li.classList.contains('out'), noPic: li.classList.contains('no-pic')
     };
   }
 
@@ -330,7 +332,8 @@
     noteBox.value = line ? noteOf(line) : '';
     var pic = $('item-pic'); pic.textContent = '';
     if (picked.img) { var img = el('img'); img.src = picked.img; img.alt = ''; pic.appendChild(img); }
-    else pic.appendChild(el('div', 'blank', picked.letter));
+    else if (!picked.noPic) pic.appendChild(el('div', 'blank', picked.letter));
+    itemSheet.classList.toggle('no-pic', !!picked.noPic);
     $('item-name').textContent = picked.name;
     $('item-desc').textContent = picked.desc;
     $('item-price').textContent = picked.priceText;

@@ -27,6 +27,8 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
     {
         public int Key => Section?.Id ?? 0;
         public int Remaining => Total - Items.Count;
+        /// <summary>Whether the section's items show their pictures (the owner can turn them off per section).</summary>
+        public bool ShowsPictures => Section?.ShowItemPictures ?? true;
     }
 
     public sealed record BranchChoice(string Slug, string Name, string? Address, string? Status, bool? Open);
@@ -177,7 +179,7 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
     public string? ShareImage =>
         Menu.CoverFile is not null ? $"{Origin}/m/img/{Menu.CoverFile}"
         : Menu.LogoFile is not null ? $"{Origin}/m/img/{Menu.LogoFile}"
-        : Groups.SelectMany(g => g.Items).FirstOrDefault(i => i.ImageFile is not null) is { } first ? $"{Origin}/m/img/{first.ImageFile}"
+        : Groups.Where(g => g.ShowsPictures).SelectMany(g => g.Items).FirstOrDefault(i => i.ImageFile is not null) is { } first ? $"{Origin}/m/img/{first.ImageFile}"
         : null;
 
     public string Description =>

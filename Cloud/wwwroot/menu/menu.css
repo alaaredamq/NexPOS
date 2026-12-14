@@ -191,12 +191,21 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 @keyframes pulse{50%{opacity:.55}}
 .more.err{height:auto;background:none;opacity:1;color:var(--soft);text-align:center;padding:20px 0;cursor:pointer;animation:none}
 
+/* A section the owner lists without item pictures: while it loads, its placeholder is lines of words, not picture blocks. */
+.sec.no-pics .more{--row:76px;border-radius:0;
+  background-image:linear-gradient(to bottom,transparent 0 16px,var(--none) 16px 30px,transparent 30px),linear-gradient(to bottom,transparent 0 40px,var(--none) 40px 50px,transparent 50px);
+  background-size:60% var(--row),38% var(--row);background-position:0 0,0 0;background-repeat:repeat-y}
+[dir=rtl] .sec.no-pics .more{background-position:100% 0,100% 0}
+.style-grid .sec.no-pics .more{--row:56px}
+.style-classic .sec.no-pics .more{--row:62px}
+
 /* ---- compact: rows on one card per section, square thumbnail, price and add on the end (the default) ---- */
 .style-compact .sec ul{background:var(--card);border-radius:22px;padding:2px 16px;box-shadow:var(--shadow)}
 .style-compact .item{display:grid;grid-template-columns:68px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);--r:14px}
 .style-compact .open::after{inset:2px -10px}
 .style-compact .item:last-of-type{border-bottom:0}
 .style-compact .pic{width:68px;height:68px;border-radius:16px}
+.style-compact .item.no-pic{grid-template-columns:minmax(0,1fr)}
 /* Name, description and price stack in the first column; only the add button (or "sold out") takes the end column. A long price
    ("1,250,000 L.L.") beside the name left the name a sliver on a phone, and words like "American" ran into the price. The .price box
    dissolves so its parts become cells of this grid; a browser without display:contents keeps it as one row under the name. */
@@ -289,10 +298,17 @@ html[dir=rtl] .item h3,html[dir=rtl] .item p{text-align:right}
 .style-rails .item h3{font-size:15px}
 .style-rails .item p{display:none}
 .style-rails .price{margin-top:6px;flex-wrap:wrap;row-gap:8px}
+/* Without a picture the words need a card of their own, and the room goes to the description. */
+.style-rails .item.no-pic{display:flex;background:var(--card);border-radius:20px;box-shadow:var(--shadow)}
+.style-rails .no-pic .open::after{inset:0}
+.style-rails .no-pic .txt{flex:1;min-width:0;display:flex;flex-direction:column;padding:13px 14px}
+.style-rails .item.no-pic p{display:-webkit-box;font-size:13px}
+.style-rails .no-pic .price{margin-top:auto;padding-top:10px}
 .style-rails .add{width:36px;height:36px}
 .style-rails .more{flex:none;--row:184px;height:172px;width:min(calc(var(--n,1) * var(--row)), calc(10 * var(--row)));border-radius:20px;
   background:repeating-linear-gradient(to right,var(--none) 0 172px,transparent 172px var(--row))}
 .style-rails .sec.has-pic .sh{min-height:120px}
+.style-rails .sec.no-pics .more{--row:184px;height:auto;min-height:104px;border-radius:20px;background:repeating-linear-gradient(to right,var(--none) 0 172px,transparent 172px var(--row))}
 /* Search results are a plain two-column grid in this style. */
 .style-rails #results ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;margin:0;padding:0}
 .style-rails #results .item,.style-rails #results .pic{width:100%}
@@ -380,6 +396,10 @@ html.ordering .foot{padding-bottom:calc(108px + env(safe-area-inset-bottom))}
 .d-pic .blank{display:grid;place-items:center;aspect-ratio:16/7;font:800 72px/1 var(--display);color:var(--faint)}
 .item-sheet.out .d-pic img{filter:grayscale(1);opacity:.6}
 .item-sheet .grab{background:rgb(255 255 255 / .85)}
+/* An item of a section without pictures: no photo and no big letter, just room for the handle and the close button. */
+.item-sheet.no-pic .d-pic{background:none;height:14px}
+.item-sheet.no-pic .grab{background:var(--line);box-shadow:none}
+.item-sheet.no-pic .d-body h2{padding-inline-end:48px}
 .d-body{padding:20px 20px 12px}
 .d-body h2{font:700 28px/1.08 var(--display);letter-spacing:-.025em;margin:0;padding-inline-end:8px;text-wrap:balance}
 [dir=rtl] .d-body h2{letter-spacing:0;line-height:1.3}

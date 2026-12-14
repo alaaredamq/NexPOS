@@ -252,6 +252,7 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Description).HasMaxLength(200);
             e.Property(x => x.ImageFile).HasMaxLength(60);
             e.Property(x => x.PictureAs).HasMaxLength(8).HasDefaultValue(MenuSectionPicture.Banner);
+            e.Property(x => x.ShowItemPictures).HasDefaultValue(true).HasSentinel(true);
             e.HasIndex(x => new { x.MenuId, x.SortOrder });
         });
 
