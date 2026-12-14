@@ -1,7 +1,7 @@
 namespace Core.Entities.Products;
 
 /// <summary>
-/// Defines the unit types for products (piece, kilo, litre, etc.)
+/// Defines the unit types for products (piece, kilo, litre, square meter, etc.)
 /// </summary>
 public static class ProductUnit
 {
@@ -12,20 +12,40 @@ public static class ProductUnit
     public const string Gallon = "gallon";
     public const string Box = "box";
     public const string Pack = "pack";
+    /// <summary>Stored with the real "²", because receipts and lists print the stored unit as it is.</summary>
+    public const string SquareMeter = "m\u00b2";
+
+    /// <summary>The units a product can be given today. Pound, gallon, box and pack are no longer offered (a pack is a product of its own,
+    /// see <see cref="Product.SharesSingleStock"/>), but a product that already has one keeps it and sells as before.</summary>
+    public static string[] GetOfferedUnits() => new[] { Piece, Kilogram, Liter, SquareMeter };
     
     /// <summary>
-    /// Gets all available unit types
+    /// Gets every unit a product may hold, the retired ones included
     /// </summary>
     public static string[] GetAllUnits() => new[]
     {
         Piece,
         Kilogram,
         Liter,
+        SquareMeter,
         Pound,
         Gallon,
         Box,
         Pack
     };
+
+    private static readonly HashSet<string> SquareMeterSpellings = new(StringComparer.OrdinalIgnoreCase)
+        { SquareMeter, "m2", "sqm", "sq m", "square meter", "square metre" };
+
+    /// <summary>
+    /// Checks if the unit is an area (square meter), however it is spelled
+    /// </summary>
+    public static bool IsAreaUnit(string? unit) => unit is not null && SquareMeterSpellings.Contains(unit.Trim());
+
+    /// <summary>
+    /// The unit as it is stored: "m2" typed in a file or sent by another program is the square meter; anything else stays as given
+    /// </summary>
+    public static string? Normalize(string? unit) => IsAreaUnit(unit) ? SquareMeter : unit;
     
     /// <summary>
     /// Checks if the unit is a weight-based unit (kg, lb)
@@ -40,10 +60,10 @@ public static class ProductUnit
         unit == Liter || unit == Gallon;
     
     /// <summary>
-    /// Checks if the unit requires decimal quantities (weight/volume units)
+    /// Checks if the unit requires decimal quantities (weight/volume/area units)
     /// </summary>
     public static bool RequiresDecimalQuantity(string? unit) => 
-        IsWeightUnit(unit) || IsVolumeUnit(unit);
+        IsWeightUnit(unit) || IsVolumeUnit(unit) || IsAreaUnit(unit);
     
     /// <summary>
     /// Validates if the provided unit is a valid unit type

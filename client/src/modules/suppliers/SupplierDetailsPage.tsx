@@ -15,6 +15,8 @@ import { Pagination } from '@/ui/Pagination'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
 import { usePurchaseList, type PurchaseListItem, type PurchaseListParams } from '../purchases/api'
+import { VoucherDialog } from '../_shared/vouchers/VoucherDialog'
+import { VouchersCard } from '../_shared/vouchers/VouchersCard'
 import { SupplierDebtDialog } from './SupplierDebtDialog'
 import { SupplierFormModal } from './SupplierFormModal'
 import { balanceSign, useDeleteSupplier, useSupplier, useSupplierLedger, type DebtEntry, type DebtKind } from './api'
@@ -22,8 +24,9 @@ import styles from './suppliers.module.css'
 
 const LEDGER_PAGE_SIZE = 20
 const RECENT_PURCHASES: PurchaseListParams = { q: '', page: 1, pageSize: 5, sort: 'date', dir: 'desc', status: '', from: '', to: '', supplierId: null }
-const KIND_LABEL: Record<DebtKind, string> = { purchase: 'TypePurchase', payment: 'TypePayment', adjustment: 'TypeAdjustment' }
-const kindOf = (value: string): DebtKind => (value === 'purchase' || value === 'payment' ? value : 'adjustment')
+const KIND_LABEL: Record<DebtKind, string> = { purchase: 'TypePurchase', payment: 'TypePayment', paymentCancelled: 'TypePaymentCancelled', adjustment: 'TypeAdjustment' }
+const KIND_TONE = { purchase: 'info', payment: 'success', paymentCancelled: 'danger', adjustment: 'neutral' } as const
+const kindOf = (value: string): DebtKind => (value === 'purchase' || value === 'payment' || value === 'paymentCancelled' ? value : 'adjustment')
 
 /** `/app/suppliers/:id` - the supplier, what is owed either way, and the debt ledger. */
 export default function SupplierDetailsPage() {
@@ -32,6 +35,8 @@ export default function SupplierDetailsPage() {
   const navigate = useNavigate()
   const canEdit = useCan(Permissions.Suppliers_Edit)
   const canDelete = useCan(Permissions.Suppliers_Delete)
+  const canPay = useCan(Permissions.Suppliers_Pay)
+  const canAdjust = useCan(Permissions.Suppliers_AdjustDebt)
   const query = useSupplier(id)
   const remove = useDeleteSupplier()
   const [page, setPage] = useState(1)
@@ -41,6 +46,7 @@ export default function SupplierDetailsPage() {
   const purchases = usePurchaseList({ ...RECENT_PURCHASES, supplierId: Number.isInteger(id) && id > 0 ? id : null }, canViewPurchases && Number.isInteger(id) && id > 0)
   const [editing, setEditing] = useState(false)
   const [addingDebt, setAddingDebt] = useState(false)
+  const [paying, setPaying] = useState(false)
 
   if (!Number.isInteger(id) || id < 1 || (isApiError(query.error) && query.error.status === 404)) return <NotFoundPage />
   if (query.isPending) return <Loader fullSection label={t('Loading', { ns: 'common' })} />
@@ -81,7 +87,7 @@ export default function SupplierDetailsPage() {
     {
       key: 'kind',
       header: t('Type'),
-      cell: (e) => <StatusBadge tone={kindOf(e.kind) === 'payment' ? 'success' : kindOf(e.kind) === 'purchase' ? 'info' : 'neutral'} label={t(KIND_LABEL[kindOf(e.kind)])} />,
+      cell: (e) => <StatusBadge tone={KIND_TONE[kindOf(e.kind)]} label={t(KIND_LABEL[kindOf(e.kind)])} />,
     },
     { key: 'note', header: t('Note'), hideBelow: 700, cell: (e) => (e.note ? <bdi>{e.note}</bdi> : <span className={styles.muted}>-</span>) },
     { key: 'user', header: t('EnteredBy'), hideBelow: 900, cell: (e) => (e.userName ? <bdi>{e.userName}</bdi> : <span className={styles.muted}>-</span>) },
@@ -93,6 +99,11 @@ export default function SupplierDetailsPage() {
       cell: (e) => (
         <span className={styles.balance} data-sign={e.amount > 0 ? 'owe' : 'owed'}>
           {ltrIsolate(`${e.amount > 0 ? '+' : ''}${money(e.amount)}`)}
+          {e.currencyCode && e.currencyAmount != null && (
+            <small className={styles.paidIn}>
+              {formatNumber(Math.abs(e.currencyAmount), e.currencyCode === 'LBP' ? 0 : 2)} {e.currencyCode}
+            </small>
+          )}
         </span>
       ),
     },
@@ -218,8 +229,15 @@ export default function SupplierDetailsPage() {
                 <Link className={styles.link} to={`/suppliers/${supplier.id}/statement`}>
                   {t('Stmt_Button', { ns: 'common' })}
                 </Link>
-                {canEdit && (
-                  <Button onClick={() => setAddingDebt(true)}>{t('AddTransaction')}</Button>
+                {canAdjust && (
+                  <Button variant="ghost" onClick={() => setAddingDebt(true)}>
+                    {t('CorrectBalance')}
+                  </Button>
+                )}
+                {canPay && (
+                  <Button variant="primary" onClick={() => setPaying(true)}>
+                    {t('PayTitle', { ns: 'vouchers' })}
+                  </Button>
                 )}
               </span>
             </div>
@@ -261,6 +279,8 @@ export default function SupplierDetailsPage() {
               }
             />
           </section>
+
+          <VouchersCard account={{ kind: 'suppliers', id: supplier.id }} canCancel={canAdjust} className={styles.card} titleClassName={styles.cardTitle} />
         </div>
 
         <div className={styles.column}>
@@ -307,6 +327,9 @@ export default function SupplierDetailsPage() {
       </div>
 
       {editing && <SupplierFormModal supplier={supplier} onClose={() => setEditing(false)} />}
+      {paying && (
+        <VoucherDialog account={{ kind: 'suppliers', id: supplier.id }} name={supplier.name} balance={supplier.balance} accountCurrencyId={supplier.currencyId} onClose={() => setPaying(false)} />
+      )}
       {addingDebt && <SupplierDebtDialog supplier={supplier} onClose={() => setAddingDebt(false)} />}
     </div>
   )

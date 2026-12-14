@@ -1,5 +1,6 @@
 using Application.IServices.Base;
 using Application.IServices.Products;
+using Application.Services.Sales;
 using Core.Auditing;
 using Core.Entities.Finance;
 using Core.Entities.Logging;
@@ -109,8 +110,8 @@ public sealed class DonationService(
 
             if (drawer is not null)
             {
-                // The drawer counts in the shop's main currency, whatever the money was given in.
-                var drop = new CashDrop(drawer.Id, userId, inMain, $"Donation {donation.Number}", Label(donation));
+                // The drop is worth so much in the shop's main currency, and takes the notes the money was given in.
+                var drop = await new CashDrop(drawer.Id, userId, inMain, $"Donation {donation.Number}", Label(donation)).TakenInAsync(db, request.CurrencyId, amount);
                 db.Set<CashDrop>().Add(drop);
                 await db.SaveChangesAsync();
                 donation.CashDropId = drop.Id;

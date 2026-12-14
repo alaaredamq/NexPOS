@@ -1,6 +1,7 @@
 using System.Globalization;
 using Core.Entities.Configuration;
 using Core.Entities.Sales;
+using Core.Printing;
 using Core.Time;
 using Core.Vat;
 
@@ -25,6 +26,8 @@ internal sealed record ReceiptContent
     public ReceiptRow? TaxNumber { get; private init; }
 
     public required string Number { get; init; }
+    /// <summary>The sale's number as the Orders page shows it (ORD-000042). Null when there is no order, or when <see cref="Number"/> already is it.</summary>
+    public ReceiptRow? Order { get; private init; }
     public required string Date { get; init; }
     /// <summary>Customer and cashier, the ones that are known.</summary>
     public IReadOnlyList<ReceiptRow> People { get; private init; } = [];
@@ -35,7 +38,10 @@ internal sealed record ReceiptContent
     public IReadOnlyList<ReceiptRow> Sums { get; private init; } = [];
     public required string Total { get; init; }
 
-    /// <summary>The VAT inside the total; empty for a shop that is not registered.</summary>
+    /// <summary>
+    /// The VAT inside the total (for a registered shop), then the total in Lebanese pounds and the rate it was worked out at, for a sale
+    /// in another currency: the law asks a dollar invoice to show both. Empty when neither applies.
+    /// </summary>
     public IReadOnlyList<ReceiptRow> Vat { get; private init; } = [];
     public IReadOnlyList<string> VatNotes { get; private init; } = [];
 
@@ -45,7 +51,7 @@ internal sealed record ReceiptContent
     public IReadOnlyList<string> Footer { get; private init; } = [];
 
     /// <summary>Every name and number row above the items, the receipt number first.</summary>
-    public IReadOnlyList<ReceiptRow> Meta => [new("Receipt #", Number), new("Date", Date), .. People];
+    public IReadOnlyList<ReceiptRow> Meta => [new("Receipt #", Number), .. Order is null ? [] : new[] { Order }, new("Date", Date), .. People];
 
     public static ReceiptContent Of(Receipt receipt, StoreSettings? store)
     {
@@ -54,6 +60,7 @@ internal sealed record ReceiptContent
         static IReadOnlyList<string> Filled(params string?[] lines) => lines.Where(l => !string.IsNullOrEmpty(l)).Select(l => l!).ToList();
 
         var vat = ReceiptVat.Of(receipt);
+        var order = $"ORD-{receipt.OrderId:D6}";
 
         return new ReceiptContent
         {
@@ -62,6 +69,7 @@ internal sealed record ReceiptContent
             Phone = string.IsNullOrEmpty(store?.Phone) ? null : store.Phone,
             TaxNumber = string.IsNullOrEmpty(store?.TaxId) ? null : new(receipt.TaxIncluded ? "VAT No" : "Tax ID", store.TaxId),
             Number = receipt.ReceiptNumber,
+            Order = receipt.OrderId <= 0 || receipt.ReceiptNumber == order ? null : new("Order #", order),
             Date = receipt.ReceiptDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv),
             People = PeopleOf(receipt),
             Items = receipt.ReceiptItems.Select(item =>
@@ -80,7 +88,7 @@ internal sealed record ReceiptContent
             }).ToList(),
             Sums = SumsOf(receipt, vat, Money),
             Total = Money(receipt.TotalAmount),
-            Vat = vat is null ? [] : VatRows(receipt, vat, Money),
+            Vat = [.. vat is null ? [] : VatRows(receipt, vat, Money), .. LbpRows(receipt)],
             VatNotes = vat is null ? [] : Filled(
                 string.Join(", ", Filled(vat.HasZeroRated ? "Z = zero-rated" : null, vat.HasExempt ? "E = no VAT" : null)),
                 "Prices include VAT"),
@@ -133,6 +141,14 @@ internal sealed record ReceiptContent
         return rows;
     }
 
+    /// <summary>"Total in LBP" and "Rate" for a sale in another currency whose pound rate was saved; nothing otherwise.</summary>
+    internal static List<ReceiptRow> LbpRows(Receipt receipt)
+    {
+        if (receipt.Currency is not { } currency || currency.Code == "LBP" || receipt.LbpRate is not (> 0 and var rate)) return [];
+        var total = Math.Round(receipt.TotalAmount * rate, 0, MidpointRounding.AwayFromZero);
+        return [new("Total in LBP", $"{total.ToString("N0", Inv)} LBP"), new("Rate", $"1 {currency.Code} = {rate.ToString("#,##0.##", Inv)} LBP")];
+    }
+
     private static List<ReceiptRow> PaymentsOf(Receipt receipt, Func<decimal, string> money)
     {
         var rows = new List<ReceiptRow>();
@@ -150,6 +166,15 @@ internal sealed record ReceiptContent
             .Select(p => p.ReferenceNumber)
             .FirstOrDefault(r => !string.IsNullOrWhiteSpace(r) && !r.StartsWith("TXN-", StringComparison.Ordinal));
         if (reference != null) rows.Add(new("Ref", reference));
+        // The notes themselves, when they say more than the amount paid: a second currency, or change given back.
+        if (receipt.Cash.Any(c => c.ChangeGiven > 0 || c.CurrencyId != receipt.CurrencyId))
+        {
+            string Notes(ReceiptCash cash, decimal amount) => cash.CurrencyId == receipt.CurrencyId ? money(amount) : CashText.Money(amount, cash.Currency);
+            var notes = receipt.Cash.OrderByDescending(c => c.CurrencyId == receipt.CurrencyId).ThenBy(c => c.CurrencyId).ToList();
+            rows.AddRange(notes.Where(c => c.Received > 0).Select(c => new ReceiptRow("Paid", Notes(c, c.Received))));
+            rows.AddRange(notes.Where(c => c.ChangeGiven > 0).Select(c => new ReceiptRow("Change", Notes(c, c.ChangeGiven))));
+            return rows;
+        }
         if (receipt.AmountPaid > 0 && !split) rows.Add(new("Paid", money(receipt.AmountPaid)));
         if (receipt.ChangeAmount > 0) rows.Add(new("Change", money(receipt.ChangeAmount)));
         return rows;

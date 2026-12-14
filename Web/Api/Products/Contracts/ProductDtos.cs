@@ -184,6 +184,7 @@ public sealed class ProductSaveRequest
     [Range(0.01, double.MaxValue, ErrorMessage = "Selling price must be greater than 0")]
     public decimal SellingPrice { get; set; }
 
+    /// <summary>Ignored for a pack: its stock is worked out from the single product's.</summary>
     [Range(0, double.MaxValue)]
     public decimal StockQuantity { get; set; }
 

@@ -78,7 +78,8 @@ public sealed class OnlineApiTests : CatalogApiTestBase
     [Theory]
     [InlineData("this is not a link", "enroll_link_invalid", HttpStatusCode.BadRequest)]
     [InlineData("http://cloud.example.com/enroll/AAAA-AAAA-AAAA", "cloud_insecure_url", HttpStatusCode.BadRequest)]
-    [InlineData("https://nexpos-cloud.invalid/enroll/AAAA-AAAA-AAAA", "cloud_unreachable", HttpStatusCode.BadGateway)]
+    [InlineData("https://nexpos-cloud.invalid/enroll/AAAA-AAAA-AAAA", "cloud_other_server", HttpStatusCode.BadRequest)] // only its own cloud is accepted
+    [InlineData("https://localhost:1/enroll/AAAA-AAAA-AAAA", "cloud_unreachable", HttpStatusCode.BadGateway)] // this computer is always accepted; nothing listens there
     public async Task A_refused_link_answers_with_a_stable_code_and_connects_nothing(string link, string code, HttpStatusCode status)
     {
         var admin = await Admin();

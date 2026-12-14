@@ -49,7 +49,10 @@ public class ProductService : IProductService
 
     public async Task<Product> CreateAsync(Product product)
     {
+        // A new pack starts with what the single product's stock can fill, whatever figure came with it.
+        if (product.SharesSingleStock) product.StockQuantity = 0;
         var created = await _repo.SaveAsync(product);
+        if (created.SharesSingleStock) await _repo.SyncPackStockAsync(created.SingleProductId!.Value);
         await _history.RecordCreatedAsync(created);
         await _cache.ClearPOSCachesAsync();
         return created;
@@ -59,6 +62,7 @@ public class ProductService : IProductService
     {
         // Callers edit the tracked product and pass it back, so "before" has to come from the row itself.
         var before = await _repo.GetSnapshotAsync(id);
+        var wantedStock = product.StockQuantity;
 
         var existing = await _repo.GetByIdAsync(id);
         existing.Name = product.Name;
@@ -66,7 +70,9 @@ public class ProductService : IProductService
         existing.Barcode = product.Barcode;
         existing.CostPrice = product.CostPrice;
         existing.SellingPrice = product.SellingPrice;
-        existing.StockQuantity = product.StockQuantity;
+        // A pack's stock is the single product's: a change of it is made there, below, once the rest is saved.
+        var sharesStock = existing.SharesSingleStock && before != null;
+        existing.StockQuantity = sharesStock ? before!.StockQuantity : wantedStock;
         existing.MinimumStock = product.MinimumStock;
         existing.BrandId = product.BrandId;
         existing.CategoryId = product.CategoryId;
@@ -77,6 +83,19 @@ public class ProductService : IProductService
         existing.UpdatedAt = DateTime.UtcNow;
         await _repo.SaveAsync(existing);
         if (before != null) await _history.RecordChangesAsync(before, existing, context);
+
+        if (sharesStock)
+        {
+            var change = wantedStock - before!.StockQuantity;
+            if (change > 0) await _repo.RestoreStockAsync(id, change);
+            else if (change < 0) await _repo.ForceDeductStockAsync(id, -change);
+            if (change != 0)
+                await _history.RecordMovementAsync(id, context?.StockType ?? ProductHistoryType.StockSet, change, reason: context?.Reason);
+        }
+        else if (before == null || before.StockQuantity != wantedStock)
+        {
+            await _repo.SyncPackStockAsync(id);
+        }
         await _cache.ClearPOSCachesAsync();
     }
 

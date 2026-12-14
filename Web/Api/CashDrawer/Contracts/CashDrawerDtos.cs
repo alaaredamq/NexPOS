@@ -15,7 +15,61 @@ public sealed record CurrentDrawerDto
     public DrawerSessionDto? Session { get; init; }
 }
 
-/// <summary>A drawer session (a shift). Open ones carry the running figures; closed ones what was stored when they were closed.</summary>
+/// <summary>A currency the drawer is opened, counted and emptied in.</summary>
+public sealed record DrawerCurrencyDto
+{
+    public required int Id { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Notation { get; init; }
+
+    /// <summary>The shop's main currency, which every single figure of the drawer is worked out in.</summary>
+    public required bool IsMain { get; init; }
+
+    /// <summary>How many units of this currency one US dollar buys.</summary>
+    public required decimal RateToUsd { get; init; }
+}
+
+/// <summary>One currency of a session, in its own notes.</summary>
+public sealed record DrawerCashDto
+{
+    public required int CurrencyId { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Notation { get; init; }
+
+    public required bool IsMain { get; init; }
+
+    public required decimal Opening { get; init; }
+
+    /// <summary>Cash taken on sales less the change given; negative when only change went out in this currency.</summary>
+    public required decimal Sales { get; init; }
+
+    public required decimal Drops { get; init; }
+
+    /// <summary>Opening + sales - drops.</summary>
+    public required decimal Expected { get; init; }
+
+    /// <summary>What was counted; null while the drawer is open.</summary>
+    public decimal? Actual { get; init; }
+
+    /// <summary>Actual - expected: positive is a surplus, negative a shortage.</summary>
+    public decimal? Difference { get; init; }
+}
+
+/// <summary>An amount of notes in one currency.</summary>
+public sealed record DrawerAmountDto
+{
+    public int CurrencyId { get; init; }
+
+    [Range(0, 1_000_000_000_000)]
+    public decimal Amount { get; init; }
+}
+
+/// <summary>A drawer session (a shift). The single figures are in the shop's main currency, all the drawer's currencies together;
+/// <see cref="Cash"/> has each currency in its own notes. Open ones carry the running figures; closed ones what was stored when they were closed.</summary>
 public sealed record DrawerSessionDto
 {
     public required int Id { get; init; }
@@ -50,6 +104,12 @@ public sealed record DrawerSessionDto
     public required decimal TotalAdjustments { get; init; }
 
     public required decimal TotalCashDrops { get; init; }
+
+    /// <summary>The main currency, which the single figures are in.</summary>
+    public required string Notation { get; init; }
+
+    /// <summary>The drawer currency by currency, the main one first.</summary>
+    public required IReadOnlyList<DrawerCashDto> Cash { get; init; }
 
     public string? OpeningNotes { get; init; }
 
@@ -87,7 +147,10 @@ public sealed record CashDropDto
 {
     public required int Id { get; init; }
 
+    /// <summary>In the notes that were taken out (<see cref="Notation"/>).</summary>
     public required decimal Amount { get; init; }
+
+    public required string Notation { get; init; }
 
     public required DateTime DroppedAt { get; init; }
 
@@ -99,9 +162,13 @@ public sealed record CashDropDto
 /// <summary>Opens the signed-in user's drawer.</summary>
 public sealed record OpenDrawerRequest
 {
-    /// <summary>The starting float counted into the drawer; 0 is allowed.</summary>
+    /// <summary>The starting float counted into the drawer, in the main currency; 0 is allowed.</summary>
     [Range(0, 1_000_000_000)]
     public decimal OpeningCash { get; init; }
+
+    /// <summary>The float in the drawer's other currencies (<c>GET cash-drawer/currencies</c>).</summary>
+    [MaxLength(10)]
+    public IReadOnlyList<DrawerAmountDto>? Others { get; init; }
 
     [MaxLength(1000)]
     public string? Notes { get; init; }
@@ -110,9 +177,13 @@ public sealed record OpenDrawerRequest
 /// <summary>Closes a session against what was counted.</summary>
 public sealed record CloseDrawerRequest
 {
-    /// <summary>The cash counted in the drawer; 0 is allowed (everything was dropped).</summary>
+    /// <summary>The cash counted in the drawer in the main currency; 0 is allowed (everything was dropped).</summary>
     [Range(0, 1_000_000_000)]
     public decimal ActualCash { get; init; }
+
+    /// <summary>What was counted in the other currencies. One left out counts as none.</summary>
+    [MaxLength(10)]
+    public IReadOnlyList<DrawerAmountDto>? Others { get; init; }
 
     [MaxLength(1000)]
     public string? Notes { get; init; }
@@ -121,8 +192,11 @@ public sealed record CloseDrawerRequest
 /// <summary>Takes cash out of an open drawer (to the safe or the bank).</summary>
 public sealed record CashDropRequest
 {
-    [Range(0.01, 1_000_000_000)]
+    [Range(0.01, 1_000_000_000_000)]
     public decimal Amount { get; init; }
+
+    /// <summary>The notes taken out; null is the main currency.</summary>
+    public int? CurrencyId { get; init; }
 
     /// <summary>Free text; the page offers Safe Deposit, Bank Deposit, Excess Cash and Other.</summary>
     [MaxLength(200)]
@@ -172,6 +246,12 @@ public sealed record ZReportDto
 
     public required decimal CashDifference { get; init; }
 
+    /// <summary>The main currency, which the single figures are in.</summary>
+    public required string Notation { get; init; }
+
+    /// <summary>The count, currency by currency, the main one first.</summary>
+    public required IReadOnlyList<DrawerCashDto> Cash { get; init; }
+
     public required IReadOnlyList<CashDropDto> CashDrops { get; init; }
 
     public required IReadOnlyList<ZReportOrderDto> Orders { get; init; }
@@ -189,7 +269,10 @@ public sealed record ZReportOrderDto
     /// <summary>The customer's name; empty for a walk-in (the page says "Walk-in").</summary>
     public required string CustomerName { get; init; }
 
+    /// <summary>In the currency the sale was made in (<see cref="Notation"/>).</summary>
     public required decimal TotalAmount { get; init; }
+
+    public required string Notation { get; init; }
 
     public required string PaymentMethod { get; init; }
 }

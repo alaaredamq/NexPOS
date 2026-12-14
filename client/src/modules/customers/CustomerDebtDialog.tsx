@@ -36,10 +36,10 @@ interface FormValues {
 }
 
 /**
- * "Add debt transaction" - the debt ledger dialog of the Customers pages, exported for the POS (track P4) to reuse.
- * Two sign-marked cards choose the direction (balance up = the customer owes more; down = the customer paid, or the business owes them),
- * then the amount and an optional note. Needs `Customers.Edit`: gate the button that opens it with `useCan`.
- * There is no cap on a payment: paying more than is owed leaves the customer in credit, and the dialog says so before saving.
+ * "Correct balance" - a hand correction of what a customer owes, for an old notebook debt or a mistake; money that is really paid goes
+ * through "Collect payment" instead, which moves the drawer and prints a receipt voucher. Two sign-marked cards choose the direction
+ * (up = the customer owes more; down = less, or the business owes them), then the amount and the reason, which is required and goes in
+ * the audit log. Needs `Customers.AdjustDebt`: gate the button that opens it with `useCan`.
  */
 export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSaved }: CustomerDebtDialogProps) {
   const { t } = useTranslation(['customers', 'common'])
@@ -53,7 +53,7 @@ export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSave
     () =>
       z.object({
         amount: z.number({ error: t('DebtAmountRequired', { ns: 'customers' }) }).min(0.01, t('DebtAmountRequired', { ns: 'customers' })).nullable().refine((v) => v !== null, t('DebtAmountRequired', { ns: 'customers' })),
-        note: z.string().max(500, t('DebtNoteTooLong', { ns: 'customers' })),
+        note: z.string().trim().min(3, t('DebtReasonRequired', { ns: 'customers' })).max(500, t('DebtNoteTooLong', { ns: 'customers' })),
       }),
     [t],
   )
@@ -70,7 +70,7 @@ export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSave
     try {
       const result = await add.mutateAsync({
         customerId: customer.id,
-        input: { amount: values.amount!, customerOwesMore: owesMore, note: values.note.trim() || null },
+        input: { amount: values.amount!, customerOwesMore: owesMore, note: values.note.trim() },
       })
       toast.success(t('DebtSaved', { ns: 'customers' }))
       onSaved?.(result)
@@ -97,7 +97,7 @@ export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSave
   )
 
   return (
-    <Modal onClose={onClose} width={460} title={t('AddDebtTransaction', { ns: 'customers' })}>
+    <Modal onClose={onClose} width={460} title={t('CorrectBalance', { ns: 'customers' })}>
       <form onSubmit={submit} noValidate>
         <ModalBody>
           <div className={styles.form}>
@@ -105,9 +105,10 @@ export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSave
               <bdi>{customer.name}</bdi>
             </p>
             <FormError messages={formErrors} />
+            <p className={styles.effect}>{t('CorrectBalanceHint', { ns: 'customers' })}</p>
             <div role="radiogroup" aria-label={t('DebtDirection', { ns: 'customers' })} className={styles.dirGroup}>
               {card(true, '+', t('DebtCustomerOwesMe', { ns: 'customers' }), t('DebtCustomerOwesMeSub', { ns: 'customers' }))}
-              {card(false, '−', t('DebtIGotPaid', { ns: 'customers' }), t('DebtIGotPaidSub', { ns: 'customers' }))}
+              {card(false, '−', t('DebtOwesLess', { ns: 'customers' }), t('DebtOwesLessSub', { ns: 'customers' }))}
             </div>
             <MoneyField<FormValues> control={form.control} name="amount" label={t('Amount', { ns: 'common' })} required currency={notation} autoFocus selectOnFocus />
             <p className={styles.effect} data-direction={owesMore ? 'plus' : 'minus'} aria-live="polite">
@@ -121,7 +122,7 @@ export function CustomerDebtDialog({ customer, currencyNotation, onClose, onSave
                   : t('DebtBalanceAfter', { ns: 'customers', amount: formatMoney(balanceAfter, notation) })}
               </p>
             )}
-            <TextField<FormValues> control={form.control} name="note" label={t('Cust_Note', { ns: 'common' })} placeholder={t('DebtNotePlaceholder', { ns: 'customers' })} maxLength={500} />
+            <TextField<FormValues> control={form.control} name="note" label={t('DebtReason', { ns: 'customers' })} required placeholder={t('DebtReasonPlaceholder', { ns: 'customers' })} maxLength={500} />
           </div>
         </ModalBody>
         <ModalFooter>

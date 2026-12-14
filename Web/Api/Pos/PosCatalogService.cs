@@ -196,6 +196,7 @@ public sealed class PosCatalogService : IPosCatalogService
         if (string.IsNullOrEmpty(u)) return "count";
         if (WeightUnits.Contains(u)) return "weight";
         if (VolumeUnits.Contains(u)) return "volume";
+        if (Core.Entities.Products.ProductUnit.IsAreaUnit(u)) return "area";
         return "count";
     }
 }

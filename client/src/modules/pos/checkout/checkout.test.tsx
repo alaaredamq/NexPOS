@@ -30,7 +30,9 @@ const COLA = {
   singleProductId: null,
   canChangePrice: true,
 }
-const USD = { id: 1, code: 'USD', name: 'US Dollar', notation: '$', rateToUsd: 1, isDefault: true }
+const USD = { id: 1, code: 'USD', name: 'US Dollar', notation: '$', rateToUsd: 1, isDefault: true, inDrawer: true }
+const LBP = { id: 3, code: 'LBP', name: 'Lebanese Pound', notation: 'LBP', rateToUsd: 89500, isDefault: false, inDrawer: true }
+const EUR = { id: 2, code: 'EUR', name: 'Euro', notation: '€', rateToUsd: 0.9, isDefault: false, inDrawer: false }
 const METHODS = [
   { id: 10, name: 'Cash', isDefault: true, requiresChange: true },
   { id: 11, name: 'Card', isDefault: false, requiresChange: false },
@@ -45,6 +47,7 @@ interface CheckoutBody {
   totalAmount: number
   allowInsufficientStock: boolean
   notes: string | null
+  cash: { currencyId: number; received: number; change: number }[] | null
 }
 
 let api: FakeApi
@@ -69,6 +72,8 @@ const saleFor = (body: CheckoutBody, overrides: Record<string, unknown> = {}) =>
   addedToDebt: body.addToDebt,
   replayed: false,
   receiptPrinted: true,
+  // What the server answers with: each currency that moved, named.
+  cash: (body.cash ?? []).map((c) => ({ ...c, code: c.currencyId === 3 ? 'LBP' : 'USD', notation: c.currencyId === 3 ? 'LBP' : '$' })),
   lines: [{ productId: 1, name: 'Cola', quantity: 3, unitPrice: 2, lineTotal: 6 }],
   ...overrides,
 })
@@ -130,7 +135,7 @@ beforeAll(async () => {
   stubMatchMedia()
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 })
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 800 })
-  await loadNamespaces('common', 'pos', 'print')
+  await loadNamespaces('common', 'pos', 'print', 'vouchers')
 })
 
 beforeEach(async () => {
@@ -195,6 +200,66 @@ describe('checkout', () => {
     // the change is shown big on the success screen
     expect(dialog()).toHaveTextContent('Change due')
     expect(dialog()).toHaveTextContent('$ 4.00')
+  })
+
+  it('takes dollars and pounds together and sends both, with the change', async () => {
+    open()
+    api.routes['GET /api/v1/pos/currencies'] = () => json([USD, EUR, LBP])
+    await pay()
+
+    // One field per currency the drawer keeps: euros are not among them.
+    const dollars = within(dialog()).getByLabelText('Amount received USD')
+    const pounds = within(dialog()).getByLabelText('Amount received LBP')
+    expect(within(dialog()).queryByLabelText('Amount received EUR')).toBeNull()
+
+    fireEvent.change(dollars, { target: { value: '5' } })
+    expect(plain(dialog())).toMatch(/Still to pay\s*\$ 1\.00/)
+    expect(complete()).toBeDisabled()
+
+    // 100,000 pounds is 1.12 dollars: 12 cents over, which is 10,500 pounds, handed back as 11,000 (or 10,000).
+    fireEvent.change(pounds, { target: { value: '100000' } })
+    expect(plain(dialog())).toMatch(/Change due\s*LBP 1[01],000/)
+    fireEvent.click(complete())
+
+    await screen.findByText('Sale Complete!')
+    const [body] = bodies()
+    expect(body!.cash!.map((c) => [c.currencyId, c.received])).toEqual([[1, 5], [3, 100_000]])
+    expect(plain(dialog())).toMatch(/Change due\s*LBP 1[01],000/)
+    expect(plain(dialog())).toMatch(/Amount received\s*\$ 5\.00 \+ LBP 100,000/)
+  })
+
+  it('gives the change in either currency, as the cashier chooses', async () => {
+    open()
+    api.routes['GET /api/v1/pos/currencies'] = () => json([USD, LBP])
+    await pay()
+    fireEvent.change(within(dialog()).getByLabelText('Amount received USD'), { target: { value: '10' } })
+    expect(plain(dialog())).toMatch(/Change due\s*\$ 4\.00/)
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'All LBP' }))
+    expect(plain(dialog())).toMatch(/Change due\s*LBP 358,000/)
+
+    // Only three dollar notes in the drawer: the rest follows in pounds.
+    fireEvent.change(within(dialog()).getByLabelText('Change in USD'), { target: { value: '3' } })
+    expect(plain(dialog())).toMatch(/Change due\s*\$ 3\.00 \+ LBP (89|90),000/)
+
+    fireEvent.click(complete())
+    await screen.findByText('Sale Complete!')
+    expect(bodies()[0]!.cash).toEqual([
+      { currencyId: 1, received: 10, change: 3 },
+      { currencyId: 3, received: 0, change: 90_000 },
+    ])
+  })
+
+  it('one tap adds what is missing, in either currency', async () => {
+    open()
+    api.routes['GET /api/v1/pos/currencies'] = () => json([USD, LBP])
+    await pay()
+    fireEvent.change(within(dialog()).getByLabelText('Amount received USD'), { target: { value: '5' } })
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: /^\+ .*LBP/ }))
+
+    expect(within(dialog()).getByLabelText('Amount received LBP')).toHaveValue('90000')
+    expect(complete()).toBeEnabled()
   })
 
   it('does not ask for an amount received on a card payment', async () => {
@@ -542,5 +607,43 @@ describe('last sales', () => {
     await screen.findByRole('button', { name: /Cola/ })
 
     expect(screen.queryByTestId('quick-recent')).not.toBeInTheDocument()
+  })
+})
+
+describe('collect payment at the till', () => {
+  it('finds the customer, takes the payment off their account, and leaves the cart alone', async () => {
+    open(makeSession({ permissions: ['Customers.CollectPayment', 'Customers.View'] }))
+    const voucher = {
+      id: 9, number: 'RV-000009', kind: 'receipt', date: '2026-12-13T09:00:00Z', customerId: 3, accountName: 'Rana Haddad', amount: 12, currencyId: 1,
+      currencyCode: 'USD', currencyNotation: '$', accountAmount: 12, accountNotation: '$', method: 'card', reference: null, madeBy: 'sara', isCancelled: false,
+    }
+    api.routes['POST /api/v1/customers/3/payments'] = () => json({ voucher, balance: 0 }, 201)
+    await screen.findByRole('button', { name: /Cola/ })
+
+    fireEvent.click(screen.getByTestId('quick-collect'))
+    const picker = await screen.findByRole('dialog', { name: 'Collect payment' })
+    const who = within(picker).getByRole('combobox', { name: 'Who is paying?' })
+    fireEvent.focus(who)
+    fireEvent.click(who)
+    fireEvent.click(await screen.findByRole('option', { name: /Rana Haddad/ }))
+    fireEvent.click(within(picker).getByRole('button', { name: 'Next' }))
+
+    const pay = await screen.findByRole('dialog', { name: 'Collect payment' })
+    expect(await within(pay).findByText(/Owes .*12\.00/)).toBeInTheDocument()
+    fireEvent.click(within(pay).getByRole('button', { name: /All of it/ }))
+    fireEvent.click(within(pay).getByRole('button', { name: 'Card' }))
+    fireEvent.click(within(pay).getByRole('button', { name: 'Save payment' }))
+
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'POST' && c.url === '/api/v1/customers/3/payments')?.body).toEqual({ amount: 12, currencyId: 1, method: 'card', reference: null, notes: null }),
+    )
+    expect(await within(pay).findByText('RV-000009')).toBeInTheDocument()
+  })
+
+  it('hides the button from a user who may not take account payments', async () => {
+    open(makeSession({ permissions: ['Orders.View'] }))
+    await screen.findByRole('button', { name: /Cola/ })
+
+    expect(screen.queryByTestId('quick-collect')).not.toBeInTheDocument()
   })
 })

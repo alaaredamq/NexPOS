@@ -9,6 +9,7 @@ import { Field } from '@/ui/form/Field'
 import { FormError } from '@/ui/form/FormError'
 import { NumberField } from '@/ui/form/NumberField'
 import { SelectField } from '@/ui/form/SelectField'
+import { SwitchField } from '@/ui/form/SwitchField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
 import { Loader } from '@/ui/Loader'
 import { Select } from '@/ui/Select'
@@ -16,7 +17,7 @@ import { toast } from '@/ui/toast'
 import { zodResolver } from '../_shared/zodResolver'
 import { getPrinterName, setPrinterName } from '../products/labels/stickerLabel'
 import { ChipGroup } from '@/ui/ChipGroup'
-import { useInstalledPrinters, usePrintingSettings, useSavePrintingSettings, useSetPrinterMode, useTestPrinter, type PrintingSettings } from './api'
+import { useInstalledPrinters, usePrintingSettings, useSavePrintingSettings, useSetPrinterMode, useTestDrawer, useTestPrinter, type PrintingSettings } from './api'
 import { SettingsLayout } from './SettingsLayout'
 import styles from './settings.module.css'
 
@@ -26,6 +27,7 @@ const HEIGHT = { min: 10, max: 150 } as const
 
 interface FormValues {
   receiptPrinterName: string | null
+  openDrawerOnCashSales: boolean
   stickerWidthMm: number | null
   stickerHeightMm: number | null
 }
@@ -45,6 +47,7 @@ export default function PrintersPage() {
 
 const toValues = (s: PrintingSettings): FormValues => ({
   receiptPrinterName: s.receiptPrinterName || null,
+  openDrawerOnCashSales: s.openDrawerOnCashSales,
   stickerWidthMm: s.stickerWidthMm,
   stickerHeightMm: s.stickerHeightMm,
 })
@@ -53,6 +56,7 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
   const { t } = useTranslation(['settings', 'common'])
   const save = useSavePrintingSettings()
   const test = useTestPrinter()
+  const testDrawer = useTestDrawer()
   const installed = useInstalledPrinters()
   const [formErrors, setFormErrors] = useState<string[]>([])
 
@@ -60,6 +64,7 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
     () =>
       z.object({
         receiptPrinterName: z.string().max(200).nullable(),
+        openDrawerOnCashSales: z.boolean(),
         stickerWidthMm: z
           .number({ error: t('StickerWidthRange', { ns: 'settings', ...WIDTH }) })
           .nullable()
@@ -89,6 +94,7 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
     try {
       const saved = await save.mutateAsync({
         receiptPrinterName: values.receiptPrinterName ?? '',
+        openDrawerOnCashSales: values.openDrawerOnCashSales,
         stickerWidthMm: values.stickerWidthMm as number,
         stickerHeightMm: values.stickerHeightMm as number,
       })
@@ -99,17 +105,17 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
     }
   })
 
-  const runTest = async () => {
+  const runTest = async (what: typeof test, failed: string) => {
     if (!chosen) {
       toast.warning(t('Set_SelectPrinterFirst', { ns: 'common' }))
       return
     }
     try {
-      const result = await test.mutateAsync(chosen)
+      const result = await what.mutateAsync(chosen)
       if (result.printed) toast.success(result.message)
       else toast.error(result.message)
     } catch {
-      toast.error(t('Set_TestFailed', { ns: 'common' }))
+      toast.error(failed)
     }
   }
 
@@ -132,9 +138,18 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
           clearable
         />
         {chosen && <PrinterModeSwitch printerName={chosen} />}
+        <SwitchField<FormValues>
+          control={form.control}
+          name="openDrawerOnCashSales"
+          label={t('OpenDrawerOnCashSales', { ns: 'settings' })}
+          hint={t('OpenDrawerOnCashSalesHint', { ns: 'settings' })}
+        />
         <div className={styles.actions}>
-          <Button onClick={() => void runTest()} loading={test.isPending} title={t('Set_TestTooltip', { ns: 'common' })}>
+          <Button onClick={() => void runTest(test, t('Set_TestFailed', { ns: 'common' }))} loading={test.isPending} title={t('Set_TestTooltip', { ns: 'common' })}>
             {t('Set_Test', { ns: 'common' })}
+          </Button>
+          <Button onClick={() => void runTest(testDrawer, t('TestDrawerFailed', { ns: 'settings' }))} loading={testDrawer.isPending}>
+            {t('TestDrawer', { ns: 'settings' })}
           </Button>
           <Button variant="ghost" onClick={() => void installed.refetch()} loading={installed.isFetching}>
             {t('RefreshPrinters', { ns: 'settings' })}

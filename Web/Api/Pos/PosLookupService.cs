@@ -54,6 +54,7 @@ public sealed class PosLookupService : IPosLookupService
             .Select(c => new PosCurrencyDto
             {
                 Id = c.Id, Code = c.Code, Name = c.Name, Notation = c.Notation, RateToUsd = (decimal)c.RateToUSD, IsDefault = c.IsDefault,
+                InDrawer = Application.Services.Sales.DrawerMoney.IsKept(c),
             })
             .ToList();
 

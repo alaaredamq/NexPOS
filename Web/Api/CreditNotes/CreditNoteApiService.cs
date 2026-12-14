@@ -187,14 +187,27 @@ public sealed class CreditNoteApiService(
             n.CreditDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv),
             [
                 ("Receipt", receipt?.ReceiptNumber ?? ""),
+                ("Invoice", receipt?.InvoiceNumber ?? ""),
                 ("Sale date", receipt is null ? "" : receipt.ReceiptDate.UtcToLocal().ToString("yyyy-MM-dd", Inv)),
                 ("Customer", customer ?? ""),
                 ("Phone", phone ?? ""),
             ],
             items,
             totals,
-            [("Given back by", RefundLabel(n.RefundMethod)), ("Made by", madeBy)],
+            [.. LbpRows(n), ("Given back by", RefundLabel(n.RefundMethod)), ("Made by", madeBy)],
             n.Reason);
+    }
+
+    /// <summary>What a return in dollars gives back in pounds, at its sale's rate; nothing for a return in pounds or from before rates were kept.</summary>
+    private static List<(string Label, string Value)> LbpRows(CreditNote n)
+    {
+        if (n.Currency?.Code is not { } code || code == "LBP" || n.Receipt?.LbpRate is not > 0) return [];
+        var rate = n.Receipt.LbpRate.Value;
+        return
+        [
+            ("Total in LBP", $"{Math.Round(n.Total * rate, 0, MidpointRounding.AwayFromZero).ToString("N0", Inv)} LBP"),
+            ("Rate", $"1 {code} = {rate.ToString("#,##0.##", Inv)} LBP"),
+        ];
     }
 
     private static string RefundLabel(CreditRefundMethod method) => method switch

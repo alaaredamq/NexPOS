@@ -35,6 +35,7 @@ const product = (id: number, overrides: Partial<PosProduct> = {}): PosProduct =>
 })
 
 const cola = product(1, { name: 'Cola', sellingPrice: 2 })
+const carpet = product(3, { name: 'Carpet', unit: 'm²', unitKind: 'area', sellingPrice: 20 })
 const cheese = product(2, { name: 'Cheese', unit: 'kg', unitKind: 'weight', sellingPrice: 10 })
 
 /** A tiny pricer: default price × quantity (or weight). Enough to see what the screen sends and what it shows from the answer. */
@@ -205,6 +206,45 @@ describe('cart panel', () => {
 
     expect(useCartStore.getState().lines[0]).toMatchObject({ weightOrVolume: 0.3, displayValue: 300, displayUnit: 'g' })
     await waitFor(() => expect(lastPriceBody()).toEqual({ currencyId: 1, lines: [{ productId: 2, quantity: 1, weightOrVolume: 0.3 }] }))
+  })
+
+  it('asks a carpet for its length and width and sells the square meters', async () => {
+    setup()
+    await screen.findByText('Cart is Empty')
+    let added: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      added = addToCart(carpet)
+    })
+    const dialog = await screen.findByRole('dialog', { name: 'Carpet' })
+    const box = (name: string) => within(dialog).getByRole('textbox', { name })
+    fireEvent.change(box('Length'), { target: { value: '2.5' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to cart' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter the length and width, or the area.')
+
+    fireEvent.change(box('Width'), { target: { value: '3' } })
+    expect(box('Area')).toHaveValue('7.5')
+    expect(within(dialog).getByText(/\$ 150\.00/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to cart' }))
+    expect(await added).toBe(true)
+
+    expect(useCartStore.getState().lines[0]).toMatchObject({ weightOrVolume: 7.5, displayValue: 7.5, displayUnit: 'm²' })
+    await waitFor(() => expect(lastPriceBody()).toEqual({ currencyId: 1, lines: [{ productId: 3, quantity: 1, weightOrVolume: 7.5 }] }))
+  })
+
+  it('takes the sides in centimeters, or the area typed on its own', async () => {
+    setup()
+    await screen.findByText('Cart is Empty')
+    act(() => void addToCart(carpet))
+    const dialog = await screen.findByRole('dialog', { name: 'Carpet' })
+    const box = (name: string) => within(dialog).getByRole('textbox', { name })
+    fireEvent.change(box('Length'), { target: { value: '150' } })
+    fireEvent.change(box('Width'), { target: { value: '80' } })
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Unit of the length and width' }), { target: { value: 'cm' } })
+    expect(box('Area')).toHaveValue('1.2')
+
+    fireEvent.change(box('Area'), { target: { value: '4' } })
+    expect(box('Length')).toHaveValue('')
+    expect(within(dialog).getByText(/\$ 80\.00/)).toBeInTheDocument()
   })
 
   it('adds nothing when the weight prompt is cancelled', async () => {

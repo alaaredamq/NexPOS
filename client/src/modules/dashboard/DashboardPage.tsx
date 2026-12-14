@@ -15,6 +15,7 @@ import { DonutChart } from '../_shared/charts/DonutChart'
 import { TrendPanel } from '../_shared/charts/TrendPanel'
 import { STATUS_KEYS, STATUS_TONES } from '../orders/api'
 import { useDashboard, useSalesTrend, type Dashboard, type DashboardOrder } from './api'
+import { VatThresholdNotice } from '../reports/VatThresholdNotice'
 import { NavTarget } from './NavTarget'
 import { fillTrend, PERIODS, pointLabel, type Period } from './trend'
 import styles from './dashboard.module.css'
@@ -235,6 +236,7 @@ export default function DashboardPage() {
     <div className={styles.page}>
       <PageHeader title={t('Dashboard')} />
       <p className={styles.subtitle}>{t('DashboardSubtitle')}</p>
+      <VatThresholdNotice />
 
       {overview.isError && !overview.data ? (
         <div className={styles.error} role="alert">

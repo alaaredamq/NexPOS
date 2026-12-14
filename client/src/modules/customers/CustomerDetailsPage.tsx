@@ -17,6 +17,8 @@ import { Pagination } from '@/ui/Pagination'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
 import { LEDGER_PAGE_SIZE, useCustomer, useDebtTransactions, useDeleteCustomer, type CustomerOrder, type DebtTransaction } from './api'
+import { VoucherDialog } from '../_shared/vouchers/VoucherDialog'
+import { VouchersCard } from '../_shared/vouchers/VouchersCard'
 import { Balance } from './Balance'
 import { CustomerDebtDialog } from './CustomerDebtDialog'
 import { CustomerFormModal } from './CustomerFormModal'
@@ -25,10 +27,12 @@ import styles from './customers.module.css'
 type Tone = 'success' | 'neutral' | 'warning' | 'danger' | 'info'
 
 const ORDER_TONE: Record<string, Tone> = { Pending: 'warning', Processing: 'info', Shipped: 'info', Delivered: 'success', Cancelled: 'danger', Returned: 'neutral' }
-const LEDGER_TONE: Record<string, Tone> = { Sale: 'info', Payment: 'success', SaleReversal: 'warning', SaleReturn: 'warning', ManualAdjustment: 'neutral' }
+const LEDGER_TONE: Record<string, Tone> = { Sale: 'info', Payment: 'success', PaymentCancelled: 'danger', SaleReversal: 'warning', SaleReturn: 'warning', SaleTransfer: 'neutral', ManualAdjustment: 'neutral' }
 const LEDGER_LABEL: Record<string, string> = {
   Sale: 'Cust_TypeSale',
   Payment: 'Cust_TypePayment',
+  PaymentCancelled: 'Cust_TypePaymentCancelled',
+  SaleTransfer: 'Cust_TypeTransfer',
   SaleReversal: 'Cust_TypeReversal',
   SaleReturn: 'Cust_TypeReturn',
   ManualAdjustment: 'Cust_TypeAdjustment',
@@ -48,6 +52,8 @@ export default function CustomerDetailsPage() {
   const navigate = useNavigate()
   const id = Number(useParams().id)
   const canEdit = useCan(Permissions.Customers_Edit)
+  const canCollect = useCan(Permissions.Customers_CollectPayment)
+  const canAdjust = useCan(Permissions.Customers_AdjustDebt)
   const canDelete = useCan(Permissions.Customers_Delete)
   const canSeeOrders = useCan(Permissions.Orders_View)
   const ordersHref = flattenNav(useSession().nav).find((item) => item.key === 'Orders')?.href
@@ -57,6 +63,7 @@ export default function CustomerDetailsPage() {
   const ledger = useDebtTransactions(id, ledgerPage)
   const [editing, setEditing] = useState(false)
   const [addingDebt, setAddingDebt] = useState(false)
+  const [collecting, setCollecting] = useState(false)
 
   if (!Number.isInteger(id) || id < 1 || (isApiError(query.error) && query.error.status === 404)) return <NotFoundPage />
   if (query.isPending) return <Loader fullSection label={t('Loading', { ns: 'common' })} />
@@ -100,7 +107,12 @@ export default function CustomerDetailsPage() {
     {
       key: 'type',
       header: t('Type', { ns: 'common' }),
-      cell: (r) => <StatusBadge tone={LEDGER_TONE[r.type] ?? 'neutral'} label={t(LEDGER_LABEL[r.type] ?? 'Cust_TypeAdjustment', { ns: 'common' })} />,
+      cell: (r) => (
+        <StatusBadge
+          tone={LEDGER_TONE[r.type] ?? 'neutral'}
+          label={r.type === 'PaymentCancelled' || r.type === 'SaleTransfer' ? t(LEDGER_LABEL[r.type]!, { ns: 'customers' }) : t(LEDGER_LABEL[r.type] ?? 'Cust_TypeAdjustment', { ns: 'common' })}
+        />
+      ),
     },
     {
       key: 'note',
@@ -117,6 +129,11 @@ export default function CustomerDetailsPage() {
         <span className={styles.balance} data-direction={r.amount > 0 ? 'owes-me' : 'i-owe'}>
           {r.amount > 0 ? '+' : ''}
           {formatMoney(r.amount, notation)}
+          {r.currencyCode && r.currencyAmount != null && (
+            <small className={styles.paidIn}>
+              {formatNumber(Math.abs(r.currencyAmount), r.currencyCode === 'LBP' ? 0 : 2)} {r.currencyCode}
+            </small>
+          )}
         </span>
       ),
     },
@@ -175,6 +192,12 @@ export default function CustomerDetailsPage() {
                 <dt>{t('Address', { ns: 'common' })}</dt>
                 <dd>{customer.address ? <bdi>{place}</bdi> : <span className={styles.muted}>{t('Cust_NoAddress', { ns: 'common' })}</span>}</dd>
               </div>
+              {customer.vatNumber && (
+                <div>
+                  <dt>{t('VatNumber', { ns: 'customers' })}</dt>
+                  <dd><bdi dir="ltr">{customer.vatNumber}</bdi></dd>
+                </div>
+              )}
               <div>
                 <dt>{t('Status', { ns: 'common' })}</dt>
                 <dd><StatusBadge tone={customer.isActive ? 'success' : 'danger'} label={customer.isActive ? t('Active', { ns: 'customers' }) : t('Inactive', { ns: 'customers' })} /></dd>
@@ -193,9 +216,14 @@ export default function CustomerDetailsPage() {
                 <Link className={styles.link} to={`/customers/${customer.id}/statement`}>
                   {t('Stmt_Button', { ns: 'common' })}
                 </Link>
-                {canEdit && (
-                  <Button variant="primary" onClick={() => setAddingDebt(true)}>
-                    {t('Cust_AddTransaction', { ns: 'common' })}
+                {canAdjust && (
+                  <Button variant="ghost" onClick={() => setAddingDebt(true)}>
+                    {t('CorrectBalance', { ns: 'customers' })}
+                  </Button>
+                )}
+                {canCollect && (
+                  <Button variant="primary" onClick={() => setCollecting(true)}>
+                    {t('CollectTitle', { ns: 'vouchers' })}
                   </Button>
                 )}
               </span>
@@ -243,6 +271,8 @@ export default function CustomerDetailsPage() {
               }
             />
           </section>
+
+          <VouchersCard account={{ kind: 'customers', id: customer.id }} canCancel={canAdjust} className={styles.card} titleClassName={styles.cardTitle} />
 
           <section className={styles.card} aria-labelledby="orders-title">
             <h2 className={styles.cardTitle} id="orders-title">{t('Cust_OrderHistory', { ns: 'common' })}</h2>
@@ -322,6 +352,9 @@ export default function CustomerDetailsPage() {
       </div>
 
       {editing && <CustomerFormModal customer={customer} onClose={() => setEditing(false)} />}
+      {collecting && (
+        <VoucherDialog account={{ kind: 'customers', id: customer.id }} name={name} balance={customer.balance} onClose={() => setCollecting(false)} />
+      )}
       {addingDebt && <CustomerDebtDialog customer={{ id: customer.id, name, balance: customer.balance }} currencyNotation={notation} onClose={() => setAddingDebt(false)} />}
     </div>
   )

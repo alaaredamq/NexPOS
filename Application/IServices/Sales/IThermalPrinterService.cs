@@ -8,7 +8,15 @@ public interface IThermalPrinterService
 {
     bool IsPrinterAvailable(string? printerName = null);
     /// <param name="quickFail">The automatic print after a sale: don't make the cashier wait on a printer that just failed (see <c>IPrinterTransport.SendBytes</c>).</param>
-    Task<bool> PrintReceiptAsync(Receipt receipt, string? printerName = null, bool quickFail = false);
+    /// <param name="cashSale">The receipt of a cash sale that was just made: it also opens the cash drawer plugged into the printer, unless the
+    /// shop turned that off. Never set for a reprint - the drawer opens on cash sales only.</param>
+    Task<bool> PrintReceiptAsync(Receipt receipt, string? printerName = null, bool quickFail = false, bool cashSale = false);
+
+    /// <summary>Opens the drawer for a cash sale whose receipt is not printed (no-op when the shop turned it off). Never throws.</summary>
+    Task<bool> OpenDrawerForCashSaleAsync();
+
+    /// <summary>Opens the drawer plugged into this printer, so a shop can check it from Settings. False when the printer did not take it.</summary>
+    Task<bool> TestDrawerAsync(string printerName);
     Task<bool> PrintTextAsync(string text, string? printerName = null);
     Task<bool> PrintDirectReceiptAsync(Order order, string? printerName = null);
     string PreviewReceiptContent(Order order);

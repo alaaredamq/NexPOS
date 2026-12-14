@@ -42,6 +42,13 @@ public sealed class CashDrawerController : ApiControllerBase
     [SwaggerOperation(OperationId = "getCurrentDrawer")]
     public async Task<CurrentDrawerDto> Current() => await _drawer.GetCurrentAsync(CurrentUserId);
 
+    /// <summary>The currencies the drawer is opened and counted in: the shop's main currency first, then dollars and pounds when the shop uses them.</summary>
+    [HttpGet("currencies")]
+    [RequireAnyPermission(PermissionHelper.Permissions.Sales_View, PermissionHelper.Permissions.Sales_Manage)]
+    [ProducesResponseType<IReadOnlyList<DrawerCurrencyDto>>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "listDrawerCurrencies")]
+    public async Task<IReadOnlyList<DrawerCurrencyDto>> Currencies() => await _drawer.GetCurrenciesAsync();
+
     /// <summary>Opens the signed-in user's drawer with a starting float. 409 <c>drawer_already_open</c> when one is open.</summary>
     [HttpPost("open")]
     [RequireAnyPermission(PermissionHelper.Permissions.Sales_View, PermissionHelper.Permissions.Sales_Manage)]

@@ -7,8 +7,9 @@ using static CoduoStudio.Ui.Theme;
 namespace CoduoStudio;
 
 /// <summary>
-/// The Installer page: set the version, choose live or test, and build a new Coduo POS installer.
-/// It writes the version into package.json and runs build-electron.ps1 in the repository, showing its output as it goes.
+/// The Installer page: choose live or test, set the version, and build a new Coduo POS installer.
+/// Live and test are numbered separately ("version" and "testVersion" in package.json), so test builds never use up live numbers.
+/// It writes the chosen one into package.json and runs build-electron.ps1 in the repository, showing its output as it goes.
 /// </summary>
 internal sealed class InstallerPage : StudioPage
 {
@@ -16,6 +17,7 @@ internal sealed class InstallerPage : StudioPage
     private const string TestServer = "nexpos.tryasp.net";
     private static readonly string RepoSettingPath = Path.Combine(MainForm.SettingsFolder, "repository.txt");
     private static readonly Regex VersionInPackage = new(@"(""version""\s*:\s*"")([^""]*)("")", RegexOptions.Compiled);
+    private static readonly Regex TestVersionInPackage = new(@"(""testVersion""\s*:\s*"")([^""]*)("")", RegexOptions.Compiled);
     private static readonly Regex ThreeNumbers = new(@"^\d+\.\d+\.\d+$", RegexOptions.Compiled);
     private static readonly Regex AnsiCodes = new(@"\x1B\[[0-9;?]*[A-Za-z]", RegexOptions.Compiled);
 
@@ -47,7 +49,7 @@ internal sealed class InstallerPage : StudioPage
     public override string Glyph => GlyphPackage;
     public override string Title => "Installer";
     public override string Note => "Build a new POS setup";
-    public override string Subtitle => "Set the version, pick live or test, and build. The build runs build-electron.ps1 in the repository.";
+    public override string Subtitle => "Pick live or test, set its version, and build. The build runs build-electron.ps1 in the repository.";
 
     public InstallerPage()
     {
@@ -56,6 +58,11 @@ internal sealed class InstallerPage : StudioPage
         UseRepository(FindRepository());
         RefreshServerHint();
     }
+
+    private bool IsTest => _server.SelectedIndex == 1;
+    /// <summary>Live or test; the snapshots switch it.</summary>
+    internal Segmented Server => _server;
+    private string Channel => IsTest ? "test" : "live";
 
     public override IButtonControl DefaultButton => _build;
 
@@ -102,8 +109,8 @@ internal sealed class InstallerPage : StudioPage
 
         var form = Kit.Stack(
             Kit.Caption("Repository"), repoRow, _repoHint,
-            Kit.Caption("Version"), versionLine, _versionHint,
             Kit.Caption("Server"), _server, _serverHint,
+            Kit.Caption("Version"), versionLine, _versionHint,
             Kit.Caption("Package"), _package,
             actions, _status);
         form.Controls[0].Margin = S(0, 0, 0, 2);
@@ -128,7 +135,11 @@ internal sealed class InstallerPage : StudioPage
         foreach (var bump in new[] { _nextPatch, _nextMinor, _nextMajor })
             bump.Click += (s, _) => _version.Text = ((Button)s!).Tag as string ?? _version.Text;
         _version.TextChanged += (_, _) => RefreshVersionHint();
-        _server.SelectedIndexChanged += (_, _) => RefreshServerHint();
+        _server.SelectedIndexChanged += (_, _) =>
+        {
+            RefreshServerHint();
+            UseRepository(_repo.Text); // live and test each have their own number
+        };
         _build.Click += async (_, _) => await BuildAsync();
         _stop.Click += (_, _) => Stop();
         _openFolder.Click += (_, _) => OpenDist();
@@ -189,20 +200,23 @@ internal sealed class InstallerPage : StudioPage
         }
 
         _build.Enabled = !IsBuilding;
-        var current = ReadVersion(path!);
+        var current = ReadVersion(path!, IsTest);
         var branch = ReadBranch(path!);
-        var last = LatestInstaller(path!);
+        var last = LatestInstaller(path!, IsTest);
         _repoHint.ForeColor = Muted;
         _repoHint.Text = (branch is null ? "" : $"Branch {branch}.  ")
-                         + (last is null ? "No installer built yet." : $"Last installer: {last.Name} ({last.LastWriteTime:yyyy-MM-dd HH:mm}).");
+                         + (last is null ? $"No {Channel} installer built yet." : $"Last {Channel} installer: {last.Name} ({last.LastWriteTime:yyyy-MM-dd HH:mm}).");
 
         SuggestVersions(current);
         _version.Text = _nextPatch.Tag as string ?? current ?? "";
     }
 
-    private static string? ReadVersion(string repo)
+    /// <summary>The last live or test number. A package.json from before they were separate has only one, so test starts from that.</summary>
+    private static string? ReadVersion(string repo, bool test)
     {
-        var match = VersionInPackage.Match(File.ReadAllText(Path.Combine(repo, "package.json")));
+        var text = File.ReadAllText(Path.Combine(repo, "package.json"));
+        var match = test ? TestVersionInPackage.Match(text) : VersionInPackage.Match(text);
+        if (test && !match.Success) match = VersionInPackage.Match(text);
         return match.Success ? match.Groups[2].Value : null;
     }
 
@@ -216,15 +230,17 @@ internal sealed class InstallerPage : StudioPage
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private static FileInfo? LatestInstaller(string repo)
+    private static FileInfo? LatestInstaller(string repo, bool test)
     {
         var dist = new DirectoryInfo(Path.Combine(repo, "dist"));
-        return dist.Exists ? dist.GetFiles("*.exe").OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault() : null;
+        return dist.Exists ? dist.GetFiles("*.exe")
+            .Where(f => Path.GetFileNameWithoutExtension(f.Name).EndsWith(" TEST", StringComparison.OrdinalIgnoreCase) == test)
+            .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault() : null;
     }
 
     // ---- version --------------------------------------------------------------------------
 
-    private string? CurrentVersion => IsRepository(_repo.Text) ? ReadVersion(_repo.Text) : null;
+    private string? CurrentVersion => IsRepository(_repo.Text) ? ReadVersion(_repo.Text, IsTest) : null;
 
     private void SuggestVersions(string? current)
     {
@@ -258,7 +274,7 @@ internal sealed class InstallerPage : StudioPage
 
         var notHigher = current is not null && Version.TryParse(current, out var now) && Version.Parse(text) <= now;
         _versionHint.ForeColor = notHigher ? Warn : Muted;
-        _versionHint.Text = (current is null ? "" : notHigher ? $"Not higher than the current {current}. " : $"Now {current}. ")
+        _versionHint.Text = (current is null ? "" : notHigher ? $"Not higher than the last {Channel} version, {current}. " : $"Last {Channel} version: {current}. ")
                             + $"Build date will be {DateTime.Now:yyyy-MM-dd}: Full licences whose updates ended before that will not run it.";
     }
 
@@ -280,14 +296,16 @@ internal sealed class InstallerPage : StudioPage
         }
     }
 
-    /// <summary>Writes the new version into package.json, changing nothing else in the file.</summary>
-    private static void WriteVersion(string repo, string version)
+    /// <summary>Writes the new live or test version into package.json, changing nothing else in the file.</summary>
+    private static void WriteVersion(string repo, string version, bool test)
     {
         var path = Path.Combine(repo, "package.json");
         var bytes = File.ReadAllBytes(path);
         var hasBom = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
         var text = new UTF8Encoding(false).GetString(bytes, hasBom ? 3 : 0, bytes.Length - (hasBom ? 3 : 0));
-        var updated = VersionInPackage.Replace(text, m => m.Groups[1].Value + version + m.Groups[3].Value, 1);
+        var updated = test && !TestVersionInPackage.IsMatch(text)
+            ? VersionInPackage.Replace(text, m => $"{m.Value},{(text.Contains("\r\n") ? "\r\n" : "\n")}  \"testVersion\": \"{version}\"", 1)
+            : (test ? TestVersionInPackage : VersionInPackage).Replace(text, m => m.Groups[1].Value + version + m.Groups[3].Value, 1);
         File.WriteAllText(path, updated, new UTF8Encoding(hasBom));
     }
 
@@ -310,20 +328,20 @@ internal sealed class InstallerPage : StudioPage
             return;
         }
 
-        var current = ReadVersion(repo);
+        var test = IsTest;
+        var current = ReadVersion(repo, test);
         if (current is not null && Version.TryParse(current, out var now) && Version.Parse(version) <= now)
         {
-            var again = MessageBox.Show(this, $"{version} is not higher than the current version {current}.\n\nBuild it anyway?", MainForm.AppName,
+            var again = MessageBox.Show(this, $"{version} is not higher than the last {Channel} version, {current}.\n\nBuild it anyway?", MainForm.AppName,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             if (again != DialogResult.Yes) return;
         }
 
-        var test = _server.SelectedIndex == 1;
         var type = _package.SelectedIndex switch { 1 => "win-portable", 2 => "win", _ => "win-installer" };
 
         try
         {
-            if (version != current) WriteVersion(repo, version);
+            WriteVersion(repo, version, test);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -333,7 +351,7 @@ internal sealed class InstallerPage : StudioPage
 
         _log.Clear();
         AppendLog($"Coduo POS {version} - {(test ? "TEST build for " + TestServer : "live build for " + LiveServer)} - {_package.SelectedTitle}");
-        AppendLog(current == version ? $"package.json already says {version}." : $"package.json: {current} -> {version}");
+        AppendLog(current == version ? $"The {Channel} version in package.json already is {version}." : $"The {Channel} version in package.json: {current} -> {version}");
         AppendLog("");
 
         var command = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
@@ -374,11 +392,11 @@ internal sealed class InstallerPage : StudioPage
             var took = clock.Elapsed.TotalMinutes >= 1 ? $"{(int)clock.Elapsed.TotalMinutes}m {clock.Elapsed.Seconds}s" : $"{clock.Elapsed.Seconds}s";
             if (_stopped)
             {
-                SetStatus(Warn, $"Stopped after {took}. package.json stays at {version}.");
+                SetStatus(Warn, $"Stopped after {took}. The {Channel} version stays at {version}.");
             }
             else if (process.ExitCode != 0)
             {
-                SetStatus(Bad, $"The build failed after {took} (exit code {process.ExitCode}). The log says why. package.json stays at {version}.");
+                SetStatus(Bad, $"The build failed after {took} (exit code {process.ExitCode}). The log says why. The {Channel} version stays at {version}.");
             }
             else
             {

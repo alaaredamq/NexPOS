@@ -1,6 +1,7 @@
 {
   "name": "nexpos-desktop-app",
-  "version": "2.6.16",
+  "version": "2.6.7",
+  "testVersion": "2.6.21",
   "description": "Coduo POS Desktop Application",
   "main": "electron-main.js",
   "scripts": {
@@ -10,6 +11,9 @@
     "build:win": "electron-builder --win",
     "build:win-portable": "electron-builder --win portable",
     "build:win-installer": "electron-builder --win nsis --x64",
+    "build:win-test": "electron-builder --win --config electron-builder.test.js",
+    "build:win-portable-test": "electron-builder --win portable --config electron-builder.test.js",
+    "build:win-installer-test": "electron-builder --win nsis --x64 --config electron-builder.test.js",
     "publish": "electron-builder --publish=always"
   },
   "keywords": [

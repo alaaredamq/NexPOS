@@ -15,6 +15,7 @@ import { StatTile } from '@/ui/StatTile'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
 import { PAGE_SIZES, useListParams } from '../_shared/useListParams'
+import { VoucherDialog } from '../_shared/vouchers/VoucherDialog'
 import { SupplierDebtDialog } from './SupplierDebtDialog'
 import { SupplierFormModal } from './SupplierFormModal'
 import { balanceSign, downloadSuppliersCsv, useDeleteSupplier, useSupplierSummary, useSuppliers, type Supplier } from './api'
@@ -29,6 +30,9 @@ export default function SuppliersPage() {
   const canCreate = useCan(Permissions.Suppliers_Create)
   const canEdit = useCan(Permissions.Suppliers_Edit)
   const canDelete = useCan(Permissions.Suppliers_Delete)
+  const canPay = useCan(Permissions.Suppliers_Pay)
+  const canAdjust = useCan(Permissions.Suppliers_AdjustDebt)
+  const [payTo, setPayTo] = useState<Supplier | null>(null)
 
   const { params, sort, update } = useListParams(DEFAULT_SORT)
   const list = useSuppliers(params)
@@ -157,10 +161,11 @@ export default function SuppliersPage() {
         emptyMessage={params.q ? undefined : t('NoSuppliersMessage')}
         rowActionsLabel={t('Actions')}
         rowActions={
-          canEdit || canDelete
+          canEdit || canDelete || canPay || canAdjust
             ? (s) => (
                 <>
-                  {canEdit && <IconButton icon="plus" label={t('AddTransaction')} onClick={() => setDebtFor(s)} />}
+                  {canPay && <IconButton icon="cash" label={t('PayTitle', { ns: 'vouchers' })} onClick={() => setPayTo(s)} />}
+                  {canAdjust && <IconButton icon="plus" label={t('CorrectBalance')} onClick={() => setDebtFor(s)} />}
                   {canEdit && <IconButton icon="edit" label={t('Edit', { ns: 'common' })} onClick={() => setEditing(s)} />}
                   {canDelete && <IconButton icon="trash" tone="danger" label={t('Delete', { ns: 'common' })} onClick={() => void askDelete(s)} />}
                 </>
@@ -181,6 +186,9 @@ export default function SuppliersPage() {
       />
 
       {editing && <SupplierFormModal supplier={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {payTo && (
+        <VoucherDialog account={{ kind: 'suppliers', id: payTo.id }} name={payTo.name} balance={payTo.balance} accountCurrencyId={payTo.currencyId} onClose={() => setPayTo(null)} />
+      )}
       {debtFor && <SupplierDebtDialog supplier={debtFor} onClose={() => setDebtFor(null)} />}
     </div>
   )

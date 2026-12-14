@@ -12,6 +12,10 @@
   "BalanceIOwe": "أنا مدين لهذا العميل",
   "BalanceOwesMe": "هذا العميل مدين لي",
   "CompanyCustomers": "عملاء الشركات",
+  "CorrectBalance": "تصحيح الرصيد",
+  "CorrectBalanceHint": "لدين قديم أو خطأ. المال المدفوع فعلاً يُسجَّل من «قبض دفعة» فيدخل الصندوق ويُطبع سند قبض.",
+  "Cust_TypePaymentCancelled": "دفعة ملغاة",
+  "Cust_TypeTransfer": "نُقلت إلى زبون آخر",
   "CustomerCreated": "تم إنشاء العميل بنجاح!",
   "CustomerDeleted": "تم حذف العميل بنجاح!",
   "CustomerNotFound": "هذا العميل لم يعد موجوداً.",
@@ -34,6 +38,11 @@
   "DebtNotePlaceholder": "ملاحظة اختيارية",
   "DebtNoteTooLong": "يمكن أن تصل الملاحظة إلى 500 حرف.",
   "DebtOverpaid": "هذا أكثر مما عليه: سيصبح الرصيد -{{amount}}، أي أنك ستكون مديناً للعميل.",
+  "DebtOwesLess": "عليه أقل",
+  "DebtOwesLessSub": "خطأ أو حسم، أو المحل مدين له",
+  "DebtReason": "السبب",
+  "DebtReasonPlaceholder": "مثلاً: دين قديم من الدفتر، أُدخل مرتين",
+  "DebtReasonRequired": "اكتب سبب تصحيح الرصيد (3 أحرف على الأقل).",
   "DebtSaved": "تم تحديث الدين بنجاح!",
   "DebtTheAmount": "المبلغ",
   "Email": "البريد الإلكتروني",
@@ -61,5 +70,8 @@
   "TotalCustomers": "إجمالي العملاء",
   "TotalRevenue": "إجمالي الإيرادات",
   "TotalSales": "إجمالي المبيعات",
-  "TotalSpent": "إجمالي الإنفاق"
+  "TotalSpent": "إجمالي الإنفاق",
+  "VatNumber": "الرقم الضريبي",
+  "VatNumberHint": "للعميل صاحب النشاط التجاري. يُطبع على فواتيره.",
+  "VatNumberTooLong": "يمكن أن يصل الرقم الضريبي إلى 50 حرفاً."
 }

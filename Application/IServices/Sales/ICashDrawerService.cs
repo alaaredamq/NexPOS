@@ -5,8 +5,13 @@ namespace Application.IServices.Sales;
 public interface ICashDrawerService
 {
     // Session Management
-    Task<CashDrawerSession> OpenDrawerAsync(int userId, decimal openingCash, string? notes = null);
-    Task<CashDrawerSession> CloseDrawerAsync(int sessionId, decimal actualCash, string? notes = null);
+    /// <param name="openingCash">The float in the shop's main currency.</param>
+    /// <param name="others">The float in the drawer's other currencies, each in its own notes.</param>
+    Task<CashDrawerSession> OpenDrawerAsync(int userId, decimal openingCash, string? notes = null, IReadOnlyCollection<DrawerCash>? others = null);
+
+    /// <param name="actualCash">What was counted in the shop's main currency.</param>
+    /// <param name="others">What was counted in the drawer's other currencies. One that is left out counts as none.</param>
+    Task<CashDrawerSession> CloseDrawerAsync(int sessionId, decimal actualCash, string? notes = null, IReadOnlyCollection<DrawerCash>? others = null);
     Task<CashDrawerSession?> GetOpenSessionByUserIdAsync(int userId);
 
     /// <summary>
@@ -19,16 +24,42 @@ public interface ICashDrawerService
     Task<bool> HasOpenSessionAsync(int userId);
     
     // Cash Drop Management
-    Task<CashDrop> AddCashDropAsync(int sessionId, int userId, decimal amount, string? reason = null, string? notes = null);
+    /// <param name="currencyId">The currency of <paramref name="amount"/>; null is the shop's main one.</param>
+    Task<CashDrop> AddCashDropAsync(int sessionId, int userId, decimal amount, string? reason = null, string? notes = null, int? currencyId = null);
     Task<List<CashDrop>> GetSessionCashDropsAsync(int sessionId);
     Task<decimal> GetTotalCashDropsAsync(int sessionId);
     
     // Session Calculations
+    /// <summary>What the drawer should hold, all currencies together, in the shop's main currency.</summary>
     Task<decimal> CalculateExpectedCashAsync(int sessionId);
+
+    /// <summary>The session currency by currency, the main one first: running figures while it is open, the stored ones once it is closed.</summary>
+    Task<IReadOnlyList<DrawerCurrencyCash>> GetCashAsync(int sessionId);
+
+    /// <summary>The currencies the drawer is opened and counted in.</summary>
+    Task<IReadOnlyList<Currency>> GetDrawerCurrenciesAsync();
     Task<SessionSummary> GetSessionSummaryAsync(int sessionId);
     
     // Z-Report
     Task<ZReport> GenerateZReportAsync(int sessionId);
+}
+
+/// <summary>An amount of notes in one currency.</summary>
+public sealed record DrawerCash(int CurrencyId, decimal Amount);
+
+/// <summary>One currency of a drawer session, in its own notes.</summary>
+public sealed record DrawerCurrencyCash
+{
+    public required int CurrencyId { get; init; }
+    public required string Code { get; init; }
+    public required string Notation { get; init; }
+    public required bool IsMain { get; init; }
+    public decimal Opening { get; init; }
+    public decimal Sales { get; init; }
+    public decimal Drops { get; init; }
+    public decimal Expected { get; init; }
+    public decimal? Actual { get; init; }
+    public decimal? Difference => Actual - Expected;
 }
 
 public class SessionSummary
@@ -48,6 +79,7 @@ public class SessionSummary
     public decimal TotalSales { get; set; }
     public decimal TotalDiscounts { get; set; }
     public decimal TotalAdjustments { get; set; }
+    public IReadOnlyList<DrawerCurrencyCash> Cash { get; set; } = [];
 }
 
 public class ZReport
@@ -80,6 +112,13 @@ public class ZReport
     public decimal ActualCash { get; set; }
     public decimal CashDifference { get; set; }
     
+    /// <summary>The count, currency by currency. The single figures above are the same shift in the main currency.</summary>
+    public IReadOnlyList<DrawerCurrencyCash> Cash { get; set; } = [];
+
+    /// <summary>The main currency, which every figure outside <see cref="Cash"/>, the orders and the drops is in.</summary>
+    public string MainCode { get; set; } = string.Empty;
+    public string MainNotation { get; set; } = string.Empty;
+
     // Orders
     public List<ZReportOrder> Orders { get; set; } = new();
     public List<ZReportCashDrop> CashDrops { get; set; } = new();
@@ -91,7 +130,10 @@ public class ZReportOrder
     public string OrderNumber { get; set; } = string.Empty;
     public DateTime OrderDate { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    /// <summary>In the currency the sale was made in.</summary>
     public decimal TotalAmount { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string CurrencyNotation { get; set; } = string.Empty;
     public string PaymentMethod { get; set; } = string.Empty;
 }
 
@@ -99,7 +141,10 @@ public class ZReportCashDrop
 {
     public int Id { get; set; }
     public DateTime DroppedAt { get; set; }
+    /// <summary>In the notes that were taken out.</summary>
     public decimal Amount { get; set; }
+    public string CurrencyCode { get; set; } = string.Empty;
+    public string CurrencyNotation { get; set; } = string.Empty;
     public string? Reason { get; set; }
     public string? Notes { get; set; }
 }

@@ -32,6 +32,8 @@ class CustomerPage extends StatelessWidget {
         LedgerKind.adjustment => context.tr('Correction', 'تصحيح'),
         LedgerKind.reversal => context.tr('Sale cancelled', 'إلغاء بيع'),
         LedgerKind.transfer => context.tr('Moved between customers', 'نقل بين الزبائن'),
+        LedgerKind.returned => context.tr('Items returned', 'إرجاع بضاعة'),
+        LedgerKind.paymentCancelled => context.tr('Payment cancelled', 'دفعة ملغاة'),
       };
 
   Widget _body(BuildContext context, CustomerDetail d) {

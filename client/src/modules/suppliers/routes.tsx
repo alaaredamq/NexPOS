@@ -5,7 +5,7 @@ import { RequirePermission } from '@/core/permissions/permissions'
 import { RequirePlan } from '@/shell/pages/pages'
 
 async function loadSupplierStrings() {
-  await loadNamespaces('suppliers', 'purchases')
+  await loadNamespaces('suppliers', 'purchases', 'vouchers')
   return null
 }
 

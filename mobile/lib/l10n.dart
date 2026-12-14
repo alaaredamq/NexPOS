@@ -47,7 +47,8 @@ String friendlyField(BuildContext context, String field) {
 }
 
 /// The units a product can be sold by, as the till offers them (`Prod_Unit_*`). The stored value is the key.
-const productUnits = ['piece', 'kg', 'lb', 'liter', 'gallon', 'box', 'pack'];
+/// Pound, gallon, box and pack are no longer offered, but a product that has one keeps it (so they keep their names below).
+const productUnits = ['piece', 'kg', 'liter', 'm²'];
 
 /// The full name for a unit, for the picker ("Kilogram", "كيلوغرام"). A unit the shop typed itself is shown as it is.
 String unitName(BuildContext context, String unit) {
@@ -59,6 +60,7 @@ String unitName(BuildContext context, String unit) {
     'gallon': ('Gallon', 'غالون'),
     'box': ('Box', 'صندوق'),
     'pack': ('Pack', 'عبوة'),
+    'm²': ('Square meter (m²)', 'متر مربع (م²)'),
   };
   final hit = names[unit.toLowerCase()];
   return hit == null ? unit : context.tr(hit.$1, hit.$2);
@@ -67,6 +69,6 @@ String unitName(BuildContext context, String unit) {
 /// The short form shown after a quantity ("24 piece", "24 قطعة"). English keeps the stored word; Arabic gets the Arabic word.
 String unitShort(BuildContext context, String unit) {
   if (unit.isEmpty || !context.isArabic) return unit;
-  const short = {'piece': 'قطعة', 'kg': 'كغ', 'lb': 'رطل', 'liter': 'لتر', 'gallon': 'غالون', 'box': 'صندوق', 'pack': 'عبوة'};
+  const short = {'piece': 'قطعة', 'kg': 'كغ', 'lb': 'رطل', 'liter': 'لتر', 'gallon': 'غالون', 'box': 'صندوق', 'pack': 'عبوة', 'm²': 'م²'};
   return short[unit.toLowerCase()] ?? unit;
 }

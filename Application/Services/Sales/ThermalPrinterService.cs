@@ -26,6 +26,8 @@ public class ThermalPrinterService : IThermalPrinterService
     /// </summary>
     private const string FallbackPrinter = "POSPrinter POS80";
     private const string ReceiptPrinterSettingKey = "ReceiptPrinterName";
+    /// <summary>On unless the shop turned it off; a shop without a drawer loses nothing, the signal goes to an empty socket.</summary>
+    public const string OpenDrawerSettingKey = "OpenDrawerOnCashSales";
 
     public ThermalPrinterService(
         IPrinterTransport printer,
@@ -84,8 +86,28 @@ public class ThermalPrinterService : IThermalPrinterService
     public bool IsPrinterAvailable(string? printerName = null)
         => _printer.IsAvailable(printerName ?? FallbackPrinter);
 
-    public async Task<bool> PrintReceiptAsync(Receipt receipt, string? printerName = null, bool quickFail = false)
-        => await PrintDocumentAsync(await GetReceiptDocumentAsync(receipt), printerName, "POS Receipt", quickFail);
+    public async Task<bool> PrintReceiptAsync(Receipt receipt, string? printerName = null, bool quickFail = false, bool cashSale = false)
+        => await PrintAsync(await GetReceiptDocumentAsync(receipt), printerName, "POS Receipt", quickFail, cashSale && await OpensDrawerAsync());
+
+    private async Task<bool> OpensDrawerAsync() => await _systemSettingsService.GetSettingValueAsync(OpenDrawerSettingKey, true);
+
+    public async Task<bool> OpenDrawerForCashSaleAsync()
+    {
+        try
+        {
+            return await OpensDrawerAsync() && await SendPulseAsync(await ResolveDefaultPrinterAsync(), quickFail: true);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[THERMAL SERVICE ERROR] Opening the cash drawer failed: {ex.Message}");
+            return false; // the sale is done: a drawer that stays shut is opened with its key
+        }
+    }
+
+    public Task<bool> TestDrawerAsync(string printerName) => SendPulseAsync(printerName.Trim(), quickFail: false);
+
+    private async Task<bool> SendPulseAsync(string printerName, bool quickFail)
+        => _printer.SendBytes(printerName, _escPos.BuildDrawerPulse(await GetPrinterModeAsync(printerName)), "Open cash drawer", quickFail);
 
     public async Task<PrintDocument> GetReceiptDocumentAsync(Receipt receipt)
     {
@@ -105,15 +127,21 @@ public class ThermalPrinterService : IThermalPrinterService
     public async Task<PrintDocument> GetOrderReceiptDocumentAsync(Order order)
         => await GetReceiptDocumentAsync(await GetReceiptForOrderAsync(order));
 
-    public async Task<bool> PrintDocumentAsync(PrintDocument document, string? printerName = null, string jobName = "Coduo POS Document", bool quickFail = false)
+    public Task<bool> PrintDocumentAsync(PrintDocument document, string? printerName = null, string jobName = "Coduo POS Document", bool quickFail = false)
+        => PrintAsync(document, printerName, jobName, quickFail, openDrawer: false);
+
+    private async Task<bool> PrintAsync(PrintDocument document, string? printerName, string jobName, bool quickFail, bool openDrawer)
     {
         try
         {
             printerName ??= await ResolveDefaultPrinterAsync();
             // A 2-in-1 printer set to label mode ignores receipt commands: send it the slip as a label-printer picture instead.
-            var bytes = await GetPrinterModeAsync(printerName) == PrinterMode.Label
+            var mode = await GetPrinterModeAsync(printerName);
+            var bytes = mode == PrinterMode.Label
                 ? _escPos.BuildLabelModeJob(document)
                 : _escPos.BuildPrintJob(document);
+            // First in the same job, so the drawer is open while the receipt prints, and opens even if the paper runs out.
+            if (openDrawer) bytes = [.. _escPos.BuildDrawerPulse(mode), .. bytes];
             return _printer.SendBytes(printerName, bytes, jobName, quickFail);
         }
         catch (Exception ex)

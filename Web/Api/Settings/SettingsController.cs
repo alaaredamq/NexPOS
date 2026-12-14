@@ -98,6 +98,13 @@ public sealed class SettingsController : ApiControllerBase
     [SwaggerOperation(OperationId = "testPrinter")]
     public async Task<PrinterTestResultDto> TestPrinter(PrinterTestRequest request) => await _settings.TestPrinterAsync(request.PrinterName);
 
+    /// <summary>Opens the cash drawer plugged into the printer, to check it. <c>printed</c> says the printer took the signal; whether a drawer opened only the shop can see.</summary>
+    [HttpPost("printers/test-drawer")]
+    [ProducesResponseType<PrinterTestResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "testDrawer")]
+    public async Task<PrinterTestResultDto> TestDrawer(PrinterTestRequest request) => await _settings.TestDrawerAsync(request.PrinterName);
+
     // ---- branding --------------------------------------------------------------------------------------------------
 
     /// <summary>The custom app name, logo and favicon (and what the defaults are).</summary>

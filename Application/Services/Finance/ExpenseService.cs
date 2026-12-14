@@ -1,5 +1,6 @@
 using Application.IServices.Base;
 using Application.IServices.Finance;
+using Application.Services.Sales;
 using Application.Services.Vat;
 using Core.Auditing;
 using Core.Entities.Finance;
@@ -91,10 +92,10 @@ public sealed class ExpenseService(ErpDbContext db, ICurrencyConversionService c
             var label = expense.Payee is null ? $"{expense.Number} {category}" : $"{expense.Number} {category} - {expense.Payee}";
             if (drawer is not null)
             {
-                // The drawer counts in the shop's main currency, whatever the expense was paid in.
+                // The drop is worth so much in the shop's main currency, and takes the notes the expense was paid with.
                 var mainCurrencyId = await conversion.GetSystemDefaultCurrencyIdAsync();
                 var inMain = Math.Round(await conversion.ConvertAmountAsync(amount, request.CurrencyId, mainCurrencyId), MoneyDecimals);
-                var drop = new CashDrop(drawer.Id, userId, inMain, $"Expense {expense.Number}", label);
+                var drop = await new CashDrop(drawer.Id, userId, inMain, $"Expense {expense.Number}", label).TakenInAsync(db, request.CurrencyId, amount);
                 db.Set<CashDrop>().Add(drop);
                 await db.SaveChangesAsync();
                 expense.CashDropId = drop.Id;

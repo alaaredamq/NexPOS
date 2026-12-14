@@ -114,6 +114,9 @@ public class OrderService : IOrderService
                 quantityToDeduct, product.Unit ?? "units", product.Id, product.Name);
 
             productIdsToCheck.Add(product.Id);
+            // Selling a pack takes the units from its single product, so that one may have run low too.
+            var (sourceId, _) = await _productRepo.GetStockSourceAsync(product.Id);
+            if (sourceId > 0 && sourceId != product.Id) productIdsToCheck.Add(sourceId);
         }
 
         // For POS sales, orders are immediately completed (Delivered status)
@@ -141,7 +144,7 @@ public class OrderService : IOrderService
 
         // Check for stock alerts after all database operations are complete
         // This prevents DbContext threading issues
-        foreach (var productId in productIdsToCheck)
+        foreach (var productId in productIdsToCheck.Distinct())
         {
             try
             {

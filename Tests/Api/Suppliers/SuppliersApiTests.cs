@@ -43,7 +43,7 @@ public sealed class SuppliersApiTests : CatalogApiTestBase
         return ((await Body(response)).GetProperty("id").GetInt32(), name);
     }
 
-    private static Task<HttpResponseMessage> AddDebt(HttpClient client, int id, decimal amount, bool iOweMore, string? note = null)
+    private static Task<HttpResponseMessage> AddDebt(HttpClient client, int id, decimal amount, bool iOweMore, string? note = "Opening balance")
         => client.SendAsync(Json(HttpMethod.Post, $"/api/v1/suppliers/{id}/debt-transactions", new { amount, iOweMore, note }));
 
     private static async Task<decimal> BalanceAsync(HttpClient client, int id)

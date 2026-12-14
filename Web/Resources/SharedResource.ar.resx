@@ -2219,6 +2219,9 @@
   <data name="Prod_PhUnit" xml:space="preserve">
     <value>اختر الوحدة</value>
   </data>
+  <data name="Prod_Unit_m2" xml:space="preserve">
+    <value>متر مربع (م²)</value>
+  </data>
   <data name="Prod_Unit_piece" xml:space="preserve">
     <value>قطعة</value>
   </data>
@@ -2429,6 +2432,7 @@
   <data name="Pos_OrderNotFound" xml:space="preserve"><value>لم يتم العثور على عملية البيع.</value></data>
   <data name="Pos_PhoneInvalid" xml:space="preserve"><value>أدخل رقم هاتف صالحاً (20 حرفاً كحد أقصى).</value></data>
   <data name="Pos_PaymentMethodInvalid" xml:space="preserve"><value>اختر طريقة دفع.</value></data>
+  <data name="Pos_CashMismatch" xml:space="preserve"><value>النقد المستلم ناقص الباقي لا يساوي المبلغ المستحق.</value></data>
   <data name="Pos_PaidNowCoversTotal" xml:space="preserve"><value>المبلغ المدفوع الآن يغطي المجموع كاملًا: أكمل البيع كمدفوع.</value></data>
   <data name="Pos_PriceBelowMinimum" xml:space="preserve"><value>السعر {1} للمنتج {0} أقل من الحد الأدنى {2}.</value></data>
   <data name="Pos_PriceNotAvailable" xml:space="preserve"><value>السعر المحدد غير متاح للمنتج {0}.</value></data>
@@ -2494,6 +2498,7 @@
   <data name="Role_NameTooLong" xml:space="preserve"><value>يجب ألا يزيد اسم الدور على 100 حرف.</value></data>
   <data name="Role_NameTaken" xml:space="preserve"><value>يوجد دور بهذا الاسم بالفعل.</value></data>
   <data name="Set_StoreNameRequired" xml:space="preserve"><value>يجب إدخال اسم المتجر.</value></data>
+  <data name="Set_DrawerTestSent" xml:space="preserve"><value>أُرسلت الإشارة. يجب أن يكون الدرج مفتوحًا الآن؛ إن بقي مغلقًا فتحقق من كابله الموصول بالطابعة.</value></data>
   <data name="Set_TestSent" xml:space="preserve"><value>تم إرسال صفحة الاختبار بنجاح</value></data>
   <data name="Set_TestUnreachable" xml:space="preserve"><value>تعذّرت الطباعة على '{0}'. تأكد من أن الطابعة متصلة ومشغّلة.</value></data>
   <data name="Set_NameTooLong" xml:space="preserve"><value>يجب ألا يزيد اسم التطبيق على {0} حرفًا.</value></data>
@@ -2568,4 +2573,14 @@
   <data name="VatFiling_already_reopened" xml:space="preserve"><value>أُعيد فتح هذه الفترة من قبل.</value></data>
   <data name="VatFiling_reason_required" xml:space="preserve"><value>اذكر سبب إعادة فتح الفترة.</value></data>
   <data name="VatFiling_bad_credit" xml:space="preserve"><value>لا يمكن أن يكون الرصيد المدور سالباً.</value></data>
+  <data name="Voucher_bad_amount" xml:space="preserve"><value>يجب أن يكون المبلغ أكبر من صفر.</value></data>
+  <data name="Voucher_unknown_currency" xml:space="preserve"><value>اختر عملة المبلغ.</value></data>
+  <data name="Voucher_account_not_found" xml:space="preserve"><value>هذا الزبون أو المورّد لم يعد موجوداً.</value></data>
+  <data name="Voucher_drawer_not_open" xml:space="preserve"><value>افتح درج النقد أولاً: النقد يمرّ عبره.</value></data>
+  <data name="Voucher_no_whish_wallet" xml:space="preserve"><value>أعدّ محفظة Whish الخاصة بالمتجر أولاً.</value></data>
+  <data name="Voucher_already_cancelled" xml:space="preserve"><value>هذا السند ملغى من قبل.</value></data>
+  <data name="Voucher_reason_required" xml:space="preserve"><value>اذكر سبب إلغاء السند.</value></data>
+  <data name="Debt_reason_required" xml:space="preserve"><value>اذكر سبب تصحيح الرصيد.</value></data>
+  <data name="Supplier_currency_has_balance" xml:space="preserve"><value>لهذا المورّد رصيد قدره {0}. سوِّه قبل تغيير عملته، وإلا تغيّر معنى الرصيد.</value></data>
+  <data name="Voucher_bad_method" xml:space="preserve"><value>اختر طريقة الدفع.</value></data>
 </root>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PosCartInput } from '../store/cartStore'
-import { changeDue, forgetAttempt, isTotalAcceptable, keyForSale, shortBy, tenderSuggestions, totalTolerance, typedDiscount } from './tender'
+import { forgetAttempt, isTotalAcceptable, keyForSale, shortBy, tenderSuggestions, totalTolerance, typedDiscount } from './tender'
 
 const cart = (quantity = 1): PosCartInput => ({ currencyId: 1, lines: [{ productId: 1, quantity }] })
 const sale = (overrides: Partial<Parameters<typeof keyForSale>[0]> = {}) => ({
@@ -40,6 +40,14 @@ describe('idempotency key', () => {
     expect(keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 1 }))).not.toBe(part)
     const three = keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 1 }))
     expect(keyForSale(sale({ addToDebt: true, customerId: 3, paidNow: 3, paymentMethodId: 2 }))).not.toBe(three)
+  })
+
+  it('tells apart the notes handed over, but not a sale where none were typed', () => {
+    const exact = keyForSale(sale())
+    expect(keyForSale(sale({ cash: null }))).toBe(exact)
+    const ten = keyForSale(sale({ cash: [{ currencyId: 1, received: 10, change: 4 }] }))
+    expect(ten).not.toBe(exact)
+    expect(keyForSale(sale({ cash: [{ currencyId: 1, received: 10, change: 0 }, { currencyId: 3, received: 0, change: 358_000 }] }))).not.toBe(ten)
   })
 
   it('is new after a sale went through, even for an identical cart', () => {
@@ -89,12 +97,9 @@ describe('typed total', () => {
 })
 
 describe('cash', () => {
-  it('works out the change and the shortfall, never negative', () => {
-    expect(changeDue(20, 13.5)).toBe(6.5)
-    expect(changeDue(10, 13.5)).toBe(0)
+  it('works out the shortfall, never negative', () => {
     expect(shortBy(10, 13.5)).toBe(3.5)
     expect(shortBy(20, 13.5)).toBe(0)
-    expect(changeDue(null, 13.5)).toBe(0)
   })
 
   it('suggests the exact amount, then round figures above it', () => {

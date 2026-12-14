@@ -21,9 +21,19 @@ public class CustomerDebtTransaction : BaseEntity, IEntityBase<int>
     public int? OrderId { get; set; }
     public Order? Order { get; set; }
 
+    /// <summary>Always in the shop's main currency, like <see cref="Customer.Balance"/>.</summary>
     public decimal Amount { get; set; }
     public CustomerDebtTransactionType Type { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>The currency the money was really in, when it was not the main one (a sale on account in LBP); null = main currency.</summary>
+    public int? CurrencyId { get; set; }
+
+    /// <summary>The amount in <see cref="CurrencyId"/>, same sign as <see cref="Amount"/>; null when <see cref="CurrencyId"/> is.</summary>
+    public decimal? CurrencyAmount { get; set; }
+
+    /// <summary>The receipt voucher this row is the payment (or the cancelled payment) of.</summary>
+    public int? VoucherId { get; set; }
 
     public CustomerDebtTransaction(int customerId, int userId, decimal amount, CustomerDebtTransactionType type, string? note = null, int? orderId = null)
     {

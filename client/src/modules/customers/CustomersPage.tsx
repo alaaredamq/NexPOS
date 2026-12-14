@@ -17,6 +17,7 @@ import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
 import { customersApi, useCustomers, useCustomerSummary, useDeleteCustomer, type Customer } from './api'
 import { Balance } from './Balance'
+import { VoucherDialog } from '../_shared/vouchers/VoucherDialog'
 import { CustomerDebtDialog } from './CustomerDebtDialog'
 import { CustomerFormModal } from './CustomerFormModal'
 import { PAGE_SIZES, useListParams } from './useListParams'
@@ -40,6 +41,9 @@ export default function CustomersPage() {
   const remove = useDeleteCustomer()
   const [editing, setEditing] = useState<Customer | 'new' | null>(null)
   const [debtFor, setDebtFor] = useState<Customer | null>(null)
+  const [collectFrom, setCollectFrom] = useState<Customer | null>(null)
+  const canCollect = useCan(Permissions.Customers_CollectPayment)
+  const canAdjust = useCan(Permissions.Customers_AdjustDebt)
   const [exporting, setExporting] = useState(false)
 
   const notation = summary.data?.currencyNotation ?? ''
@@ -160,10 +164,11 @@ export default function CustomersPage() {
         emptyMessage={params.q ? undefined : t('NoCustomersMessage', { ns: 'customers' })}
         rowActionsLabel={t('Actions', { ns: 'customers' })}
         rowActions={
-          canEdit || canDelete
+          canEdit || canDelete || canCollect || canAdjust
             ? (c) => (
                 <>
-                  {canEdit && <IconButton icon="plus" label={t('AddDebtTransaction', { ns: 'customers' })} onClick={() => setDebtFor(c)} />}
+                  {canCollect && <IconButton icon="cash" label={t('CollectTitle', { ns: 'vouchers' })} onClick={() => setCollectFrom(c)} />}
+                  {canAdjust && <IconButton icon="plus" label={t('CorrectBalance', { ns: 'customers' })} onClick={() => setDebtFor(c)} />}
                   {canEdit && <IconButton icon="edit" label={t('Edit', { ns: 'common' })} onClick={() => setEditing(c)} />}
                   {canDelete && <IconButton icon="trash" tone="danger" label={t('Delete', { ns: 'common' })} onClick={() => void askDelete(c)} />}
                 </>
@@ -184,6 +189,9 @@ export default function CustomersPage() {
       />
 
       {editing && <CustomerFormModal customer={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {collectFrom && (
+        <VoucherDialog account={{ kind: 'customers', id: collectFrom.id }} name={fullName(collectFrom)} balance={collectFrom.balance} onClose={() => setCollectFrom(null)} />
+      )}
       {debtFor && <CustomerDebtDialog customer={{ id: debtFor.id, name: fullName(debtFor), balance: debtFor.balance }} currencyNotation={notation || undefined} onClose={() => setDebtFor(null)} />}
     </div>
   )

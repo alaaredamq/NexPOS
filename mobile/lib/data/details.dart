@@ -85,7 +85,7 @@ SaleDetail? saleDetail(ShopData data, int receiptId) {
 
 // ---- one customer ----
 
-enum LedgerKind { sale, payment, adjustment, reversal, transfer }
+enum LedgerKind { sale, payment, adjustment, reversal, transfer, returned, paymentCancelled }
 
 class LedgerLine {
   LedgerLine({required this.when, required this.amount, required this.kind, required this.note});
@@ -142,6 +142,8 @@ CustomerDetail? customerDetail(ShopData data, int id) {
             2 => LedgerKind.adjustment,
             3 => LedgerKind.reversal,
             4 => LedgerKind.transfer,
+            5 => LedgerKind.returned,
+            6 => LedgerKind.paymentCancelled,
             _ => LedgerKind.sale,
           },
           note: text(e.value['Note']),

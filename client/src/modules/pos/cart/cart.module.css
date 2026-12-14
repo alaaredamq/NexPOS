@@ -486,6 +486,24 @@
   gap: var(--space-2);
 }
 
+/* Length × width and their unit on one row; the boxes share what is left. */
+.sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.sides .select {
+  inline-size: auto;
+  min-inline-size: 76px;
+}
+
+.times {
+  padding-block-end: 10px;
+  color: var(--color-muted);
+}
+
 .inline > :first-child {
   flex: 1 1 auto;
   min-inline-size: 0;

@@ -61,12 +61,15 @@ public sealed class WalletApiService : IWalletApiService
     private readonly IWalletService _wallets;
     private readonly IWalletPaymentService _payments;
     private readonly Application.IServices.Licensing.ILicenseService _license;
+    private readonly Application.IServices.Finance.IVoucherService? _vouchers;
 
-    public WalletApiService(IWalletService wallets, IWalletPaymentService payments, Application.IServices.Licensing.ILicenseService license)
+    public WalletApiService(IWalletService wallets, IWalletPaymentService payments, Application.IServices.Licensing.ILicenseService license,
+        Application.IServices.Finance.IVoucherService? vouchers = null)
     {
         _wallets = wallets;
         _payments = payments;
         _license = license;
+        _vouchers = vouchers;
     }
 
     public async Task<WalletDto?> SetOnlineAsync(int walletId, WalletOnlineRequest request)
@@ -147,6 +150,17 @@ public sealed class WalletApiService : IWalletApiService
             if (date > today) throw new ArgumentException("The date cannot be in the future.", "date");
             // An earlier day is recorded at midday of that day, so it never slides into the day before or after when shown in local time.
             if (date < today) occurredAt = date.ToDateTime(new TimeOnly(12, 0)).LocalToUtc();
+        }
+
+        // A Whish payment to a known supplier is a payment voucher: it lowers what the shop owes them, in the same transaction as the
+        // wallet row (before, the wallet showed the money out and the supplier still showed it owed).
+        if (type == WalletTransactionType.SupplierPayment && request.SupplierId is { } supplierId && _vouchers is not null)
+        {
+            var voucher = await _vouchers.PaySupplierAsync(supplierId,
+                new Application.IServices.Finance.NewVoucher(amount, request.CurrencyId, Core.Entities.Finance.VoucherMethod.Whish, request.Reference, request.Notes),
+                userId, walletId, occurredAt);
+            var paid = await _wallets.GetTransactionAsync(walletId, voucher.WalletTransactionId ?? 0);
+            return ToDto(paid.Rows.First(), paid.ReceiptNumbers);
         }
 
         var row = await _wallets.AddMovementAsync(walletId, new WalletMovement(type.Value, moneyIn ? amount : -amount, request.CurrencyId,

@@ -22,11 +22,7 @@ internal sealed class KeysPage : StudioPage
     private readonly Label _untilCaption = Kit.Caption("Expires on");
     private readonly Label _untilHint = Kit.Hint();
     // Any day on the calendar: the type only suggests its usual length until a day is picked by hand.
-    private readonly DateTimePicker _until = new()
-    {
-        Format = DateTimePickerFormat.Custom, CustomFormat = "d MMM yyyy",
-        MinDate = DateTime.Today, MaxDate = DateTime.Today.AddYears(10), Value = DateTime.Today.AddDays(45),
-    };
+    private readonly DateField _until = new(DateTime.Today, DateTime.Today.AddYears(10), DateTime.Today.AddDays(45));
     private bool _untilPicked;
     private bool _settingUntil;
     private readonly NumericUpDown _seats = new() { Minimum = 1, Maximum = LicenseCodec.MaxSeats, Value = 1 };
@@ -71,6 +67,9 @@ internal sealed class KeysPage : StudioPage
         RefreshPassphraseState();
     }
 
+    /// <summary>The end date; the snapshots open its calendar.</summary>
+    internal DateField Until => _until;
+
     private void BuildLayout()
     {
         var browse = new PillButton("Browse", ButtonLook.Secondary, GlyphFolder) { Margin = S(8, 4, 0, 4) };
@@ -78,7 +77,7 @@ internal sealed class KeysPage : StudioPage
 
         // Left: who and what.
         var licence = new Card("The licence", "Who it is for and what it allows");
-        var untilStack = Kit.Stack(_untilCaption, new Field(_until), _untilHint);
+        var untilStack = Kit.Stack(_untilCaption, _until, _untilHint);
         var seatsStack = Kit.Stack(Kit.Caption("PCs in the package"), new Field(_seats), _seatsHint);
         var form = Kit.Stack(
             Kit.Caption("Server Machine ID"), new Field(_machine) { Height = S(46) }, _machineHint,

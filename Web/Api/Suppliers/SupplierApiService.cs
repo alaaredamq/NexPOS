@@ -184,12 +184,14 @@ public sealed class SupplierApiService : ISupplierApiService
         if (await FindAsync(id) is null) return null;
 
         var entries = await _debt.GetTransactionsAsync(id);
-        return PagedResult<SupplierDebtEntryDto>.From(entries.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).Select(ToEntry), query);
+        var codes = (await _currencies.GetAllAsync()).ToDictionary(c => c.Id, c => c.Code);
+        return PagedResult<SupplierDebtEntryDto>.From(entries.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).Select(t => ToEntry(t, codes)), query);
     }
 
     public async Task<SupplierDebtResultDto?> AddDebtAsync(int id, int userId, SupplierDebtRequest request)
     {
         if (await FindAsync(id) is null) return null;
+        Web.Api.Customers.DebtReasonRequiredException.ThrowIfMissing(request.Note);
 
         var signed = request.IOweMore ? request.Amount : -request.Amount;
         var saved = await _debt.AddManualTransactionAsync(id, userId, signed, Clean(request.Note));
@@ -197,7 +199,7 @@ public sealed class SupplierApiService : ISupplierApiService
         // The saved row has no user loaded; the ledger read brings it with its name.
         var entry = (await _debt.GetTransactionsAsync(id)).FirstOrDefault(t => t.Id == saved.Id) ?? saved;
         var supplier = await FindAsync(id);
-        return new SupplierDebtResultDto { Entry = ToEntry(entry), Balance = supplier?.Balance ?? 0 };
+        return new SupplierDebtResultDto { Entry = ToEntry(entry, (await _currencies.GetAllAsync()).ToDictionary(c => c.Id, c => c.Code)), Balance = supplier?.Balance ?? 0 };
     }
 
     // ---- helpers -----------------------------------------------------------------------------------------------
@@ -259,7 +261,7 @@ public sealed class SupplierApiService : ISupplierApiService
         };
     }
 
-    private static SupplierDebtEntryDto ToEntry(SupplierDebtTransaction t) => new()
+    private static SupplierDebtEntryDto ToEntry(SupplierDebtTransaction t, IReadOnlyDictionary<int, string> codes) => new()
     {
         Id = t.Id,
         CreatedAt = t.CreatedAt,
@@ -267,11 +269,15 @@ public sealed class SupplierApiService : ISupplierApiService
         {
             SupplierDebtTransactionType.Purchase => SupplierDebtKind.Purchase,
             SupplierDebtTransactionType.Payment => SupplierDebtKind.Payment,
+            SupplierDebtTransactionType.PaymentCancelled => SupplierDebtKind.PaymentCancelled,
             _ => SupplierDebtKind.Adjustment,
         },
         Amount = t.Amount,
         Note = t.Note,
         UserName = t.User is null ? null : DisplayName(t.User),
+        CurrencyCode = t.CurrencyId is { } id && t.CurrencyAmount is not null ? codes.GetValueOrDefault(id) : null,
+        CurrencyAmount = t.CurrencyId is not null ? t.CurrencyAmount : null,
+        VoucherId = t.VoucherId,
     };
 
     private static string DisplayName(Core.Entities.Users.User user)

@@ -44,6 +44,10 @@ public static class AuditActions
     public const string PurchaseCancelled = "PurchaseCancelled";
     public const string ExpenseRecorded = "ExpenseRecorded";
     public const string ExpenseCancelled = "ExpenseCancelled";
+    public const string VoucherRecorded = "VoucherRecorded";
+    public const string VoucherCancelled = "VoucherCancelled";
+    public const string InvoiceIssued = "InvoiceIssued";
+    public const string DebtAdjusted = "DebtAdjusted";
     public const string CreditNoteCreated = "CreditNoteCreated";
     public const string VatPeriodFiled = "VatPeriodFiled";
     public const string VatPeriodReopened = "VatPeriodReopened";

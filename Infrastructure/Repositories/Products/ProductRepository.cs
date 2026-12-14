@@ -132,43 +132,83 @@ public class ProductRepository : Repository<Product>, IProductRepository {
             .ToListAsync();
     }
 
+    // A pack has no stock of its own (see PackStock): the three moves below take from or add to the single product it is made of,
+    // in singles, and then recount the packs made of that single.
+
     public async Task<bool> TryDeductStockAsync(int productId, decimal quantity)
     {
+        var source = await PackStock.SourceAsync(_Context, productId);
+        if (source.ProductId != productId && !await IsLiveAsync(productId)) return false;
+        var units = quantity * source.UnitsEach;
+
+        // The single of a pack may itself be archived (a shop that only sells the pack), so only the sold product has to be live.
+        var isPack = source.ProductId != productId;
         var rowsAffected = await _Entities
-            .Where(p => p.Id == productId && !p.IsDeleted && p.StockQuantity >= quantity)
+            .Where(p => p.Id == source.ProductId && (isPack || !p.IsDeleted) && p.StockQuantity >= units)
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(p => p.StockQuantity, p => p.StockQuantity - quantity)
+                .SetProperty(p => p.StockQuantity, p => p.StockQuantity - units)
                 .SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
 
+        if (rowsAffected > 0) await StockMovedAsync(source.ProductId, isPack);
         return rowsAffected > 0;
     }
 
     public async Task<bool> ForceDeductStockAsync(int productId, decimal quantity)
     {
+        var source = await PackStock.SourceAsync(_Context, productId);
+        if (source.ProductId != productId && !await IsLiveAsync(productId)) return false;
+        var units = quantity * source.UnitsEach;
+        var isPack = source.ProductId != productId;
+
         var rowsAffected = await _Entities
-            .Where(p => p.Id == productId && !p.IsDeleted)
+            .Where(p => p.Id == source.ProductId && (isPack || !p.IsDeleted))
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(p => p.StockQuantity, p => p.StockQuantity >= quantity ? p.StockQuantity - quantity : 0)
+                .SetProperty(p => p.StockQuantity, p => p.StockQuantity >= units ? p.StockQuantity - units : 0)
                 .SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
 
+        if (rowsAffected > 0) await StockMovedAsync(source.ProductId, isPack);
         return rowsAffected > 0;
     }
 
     public async Task<bool> RestoreStockAsync(int productId, decimal quantity)
     {
+        var source = await PackStock.SourceAsync(_Context, productId);
+        var units = quantity * source.UnitsEach;
+
         var rowsAffected = await _Entities
-            .Where(p => p.Id == productId)
+            .Where(p => p.Id == source.ProductId)
             .ExecuteUpdateAsync(setters => setters
-                .SetProperty(p => p.StockQuantity, p => p.StockQuantity + quantity)
+                .SetProperty(p => p.StockQuantity, p => p.StockQuantity + units)
                 .SetProperty(p => p.UpdatedAt, DateTime.UtcNow));
 
+        if (rowsAffected > 0) await StockMovedAsync(source.ProductId, source.ProductId != productId);
         return rowsAffected > 0;
     }
+
+    private Task<bool> IsLiveAsync(int productId) => _Entities.AsNoTracking().AnyAsync(p => p.Id == productId && !p.IsDeleted);
+
+    private async Task StockMovedAsync(int sourceId, bool throughPack)
+    {
+        if (throughPack) await PackStock.RefreshTrackedAsync(_Context, sourceId);
+        await PackStock.SyncPacksAsync(_Context, sourceId);
+    }
+
+    public async Task<(int ProductId, decimal UnitsEach)> GetStockSourceAsync(int productId)
+    {
+        var source = await PackStock.SourceAsync(_Context, productId);
+        return (source.ProductId, source.UnitsEach);
+    }
+
+    public Task SyncPackStockAsync(int productId) => PackStock.SyncPacksAsync(_Context, productId);
 
     public async Task SaveRangeAsync(IEnumerable<Product> added)
     {
         _Entities.AddRange(added);
+        var restocked = _Context.ChangeTracker.Entries<Product>()
+            .Where(e => e.State == EntityState.Modified && e.Property(p => p.StockQuantity).IsModified)
+            .Select(e => e.Entity.Id).ToList();
         await SaveChangesAsync();
+        foreach (var id in restocked) await PackStock.SyncPacksAsync(_Context, id);
     }
 
 

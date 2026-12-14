@@ -39,7 +39,7 @@ public sealed record PosProductDto
     /// <summary>Supplier discount, 0-100. Informational (price check); a sale is priced from <see cref="SellingPrice"/>, a price tier or a custom price.</summary>
     public required double SupplierDiscountRate { get; init; }
 
-    /// <summary>On hand, in the product's unit (pieces, or kg / L).</summary>
+    /// <summary>On hand, in the product's unit (pieces, or kg / L / m2). For a pack: whole packs the single product's stock can fill.</summary>
     public required decimal StockQuantity { get; init; }
 
     /// <summary>The level at or below which the tile says "low stock"; null means the till's default of 5.</summary>
@@ -48,7 +48,8 @@ public sealed record PosProductDto
     /// <summary>The product's own unit as stored (<c>piece</c>, <c>kg</c>, <c>liter</c> ...). Null means pieces.</summary>
     public string? Unit { get; init; }
 
-    /// <summary><c>count</c>, <c>weight</c> or <c>volume</c>: whether the cashier types a weight/volume and <c>weightOrVolume</c> must be sent.</summary>
+    /// <summary><c>count</c>, <c>weight</c>, <c>volume</c> or <c>area</c>: whether the cashier types an amount and <c>weightOrVolume</c> must be sent
+    /// (square meters for an area).</summary>
     public required string UnitKind { get; init; }
 
     public required bool IsPack { get; init; }
@@ -146,6 +147,9 @@ public sealed record PosCurrencyDto
     public required decimal RateToUsd { get; init; }
 
     public required bool IsDefault { get; init; }
+
+    /// <summary>Kept in the cash drawer: the shop's main currency, dollars and pounds. These can be taken and given as change on one sale.</summary>
+    public required bool InDrawer { get; init; }
 }
 
 public sealed record PosPaymentMethodDto
@@ -376,6 +380,12 @@ public sealed class PosCheckoutRequest
     [Range(0, 1_000_000_000)]
     public decimal? PaidNow { get; set; }
 
+    /// <summary>For cash: the notes handed over and the change given, one entry per currency ($10 and 800,000 LBP, change 88,000 LBP). What was
+    /// taken less the change must come to the amount paid now, give or take the notes there are (about a dollar). Leave it out for the exact
+    /// amount in the cart's currency. Ignored when the method is not cash.</summary>
+    [MaxLength(10)]
+    public List<PosCashInput>? Cash { get; set; }
+
     /// <summary>The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
     /// method has <c>asksReference</c>; optional, but it is what lets the owner match the sale in the Whish app later.</summary>
     [StringLength(100)]
@@ -402,6 +412,32 @@ public sealed class PosCheckoutRequest
     /// <summary>Refuse the sale with 409 <c>drawer_not_open</c> while the cashier has no open cash drawer. Off by default: the old till sold anyway
     /// and the sale simply was not part of any drawer's Z report.</summary>
     public bool RequireOpenDrawer { get; set; }
+}
+
+/// <summary>Cash in one currency, as the cashier typed it.</summary>
+public sealed class PosCashInput
+{
+    public int CurrencyId { get; set; }
+
+    [Range(0, 1_000_000_000_000)]
+    public decimal Received { get; set; }
+
+    [Range(0, 1_000_000_000_000)]
+    public decimal Change { get; set; }
+}
+
+/// <summary>Cash that changed hands in one currency.</summary>
+public sealed record PosCashDto
+{
+    public required int CurrencyId { get; init; }
+
+    public required string Code { get; init; }
+
+    public required string Notation { get; init; }
+
+    public required decimal Received { get; init; }
+
+    public required decimal Change { get; init; }
 }
 
 public sealed record PosSaleLineDto
@@ -448,6 +484,9 @@ public sealed record PosSaleDto
     public required decimal Paid { get; init; }
 
     public required decimal Change { get; init; }
+
+    /// <summary>The notes taken and given back, per currency; empty unless (part of) the sale was paid in cash.</summary>
+    public required IReadOnlyList<PosCashDto> Cash { get; init; }
 
     public required string PaymentMethod { get; init; }
 

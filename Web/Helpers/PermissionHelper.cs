@@ -40,6 +40,10 @@ public static class PermissionHelper
         public const string Customers_Edit = "Customers.Edit";
         public const string Customers_Delete = "Customers.Delete";
         public const string Customers_Manage = "Customers.Manage";
+        /// <summary>Take a customer's payment towards what they owe (a receipt voucher; cash goes into the drawer).</summary>
+        public const string Customers_CollectPayment = "Customers.CollectPayment";
+        /// <summary>Correct a customer's balance by hand, and cancel receipt vouchers. Kept apart: it changes money owed without money moving.</summary>
+        public const string Customers_AdjustDebt = "Customers.AdjustDebt";
 
         // Supplier Management
         public const string Suppliers_View = "Suppliers.View";
@@ -47,6 +51,10 @@ public static class PermissionHelper
         public const string Suppliers_Edit = "Suppliers.Edit";
         public const string Suppliers_Delete = "Suppliers.Delete";
         public const string Suppliers_Manage = "Suppliers.Manage";
+        /// <summary>Pay a supplier towards what the shop owes (a payment voucher; cash comes out of the drawer).</summary>
+        public const string Suppliers_Pay = "Suppliers.Pay";
+        /// <summary>Correct a supplier's balance by hand, and cancel payment vouchers.</summary>
+        public const string Suppliers_AdjustDebt = "Suppliers.AdjustDebt";
 
         // Purchases (goods bought from suppliers; saving one adds to stock)
         public const string Purchases_View = "Purchases.View";
@@ -223,6 +231,10 @@ public static class PermissionHelper
             Permissions.Products_Manage,
             Permissions.Categories_Manage,
             Permissions.Customers_Manage,
+            Permissions.Customers_CollectPayment,
+            Permissions.Customers_AdjustDebt,
+            Permissions.Suppliers_Pay,
+            Permissions.Suppliers_AdjustDebt,
             Permissions.Suppliers_Manage,
             Permissions.Purchases_View,
             Permissions.Purchases_Create,
@@ -306,6 +318,10 @@ public static class PermissionHelper
             Permissions.Products_Manage,
             Permissions.Categories_Manage,
             Permissions.Customers_Manage,
+            Permissions.Customers_CollectPayment,
+            Permissions.Customers_AdjustDebt,
+            Permissions.Suppliers_Pay,
+            Permissions.Suppliers_AdjustDebt,
             Permissions.Suppliers_Manage,
             Permissions.Purchases_View,
             Permissions.Purchases_Create,
@@ -342,6 +358,7 @@ public static class PermissionHelper
             Permissions.Categories_View,
             Permissions.Customers_View,
             Permissions.Customers_Create,
+            Permissions.Customers_CollectPayment, // a customer paying off their account at the counter
             Permissions.Sales_Manage,
             Permissions.Orders_View,
             Permissions.Dashboard_View,

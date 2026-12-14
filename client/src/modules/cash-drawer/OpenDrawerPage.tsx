@@ -10,14 +10,17 @@ import { FormError } from '@/ui/form/FormError'
 import { MoneyField } from '@/ui/form/MoneyField'
 import { TextField } from '@/ui/form/TextField'
 import { applyServerErrors } from '@/ui/form/serverErrors'
+import { Loader } from '@/ui/Loader'
 import { PageHeader } from '@/ui/PageHeader'
 import { toast } from '@/ui/toast'
 import { zodResolver } from '../_shared/zodResolver'
-import { DRAWER_CURRENCY, useOpenDrawer } from './api'
+import { countDecimals, useDrawerCurrencies, useOpenDrawer } from './api'
 import styles from './cashDrawer.module.css'
 
 interface FormValues {
   openingCash: number | null
+  /** The float in the drawer's other currencies, by currency id. */
+  others: Record<string, number | null | undefined>
   notes: string
 }
 
@@ -30,23 +33,31 @@ export default function OpenDrawerPage() {
   const navigate = useNavigate()
   const [search] = useSearchParams()
   const open = useOpenDrawer()
+  const currencies = useDrawerCurrencies()
+  const main = currencies.data?.find((c) => c.isMain)
+  const others = currencies.data?.filter((c) => !c.isMain) ?? []
   const [formErrors, setFormErrors] = useState<string[]>([])
 
   const schema = useMemo(
     () =>
       z.object({
         openingCash: z.number({ message: t('PleaseEnterAValidOpeningCashAmount', { ns: 'cashDrawer' }) }).min(0, t('PleaseEnterAValidOpeningCashAmount', { ns: 'cashDrawer' })),
+        others: z.record(z.string(), z.number().min(0).nullish()),
         notes: z.string().max(1000),
       }),
     [t],
   )
 
-  const form = useForm<FormValues>({ resolver: zodResolver<FormValues>(schema), defaultValues: { openingCash: null, notes: '' } })
+  const form = useForm<FormValues>({ resolver: zodResolver<FormValues>(schema), defaultValues: { openingCash: null, others: {}, notes: '' } })
 
   const submit = form.handleSubmit(async (values) => {
     setFormErrors([])
     try {
-      await open.mutateAsync({ openingCash: values.openingCash ?? 0, notes: values.notes.trim() || null })
+      await open.mutateAsync({
+        openingCash: values.openingCash ?? 0,
+        notes: values.notes.trim() || null,
+        ...(others.length > 0 && { others: others.map((c) => ({ currencyId: c.id, amount: values.others[c.id] ?? 0 })) }),
+      })
       toast.success(t('CashDrawerOpenedSuccessfully', { ns: 'cashDrawer' }))
       void navigate(safeReturnTo(search.get('returnTo')) ?? '/cash-drawer')
     } catch (error) {
@@ -55,6 +66,9 @@ export default function OpenDrawerPage() {
       )
     }
   })
+
+  // The fields depend on the currencies: drawing the form first would swap them under the cashier's typing.
+  if (currencies.isPending) return <Loader fullSection label={t('Loading', { ns: 'common' })} />
 
   return (
     <div className={styles.page}>
@@ -66,13 +80,26 @@ export default function OpenDrawerPage() {
           <MoneyField<FormValues>
             control={form.control}
             name="openingCash"
-            label={t('StartingCashAmount', { ns: 'cashDrawer' })}
-            hint={t('CountAllBillsAndCoinsInYourDrawer', { ns: 'cashDrawer' })}
-            currency={DRAWER_CURRENCY}
+            label={others.length > 0 && main ? t('StartingCashIn', { ns: 'cashDrawer', currency: main.code }) : t('StartingCashAmount', { ns: 'cashDrawer' })}
+            hint={others.length > 0 ? undefined : t('CountAllBillsAndCoinsInYourDrawer', { ns: 'cashDrawer' })}
+            currency={main?.notation}
+            decimals={countDecimals(main?.code ?? '')}
             required
             autoFocus
             selectOnFocus
           />
+          {others.map((c, index) => (
+            <MoneyField<FormValues>
+              key={c.id}
+              control={form.control}
+              name={`others.${c.id}`}
+              label={t('StartingCashIn', { ns: 'cashDrawer', currency: c.code })}
+              hint={index === others.length - 1 ? t('CountEachCurrency', { ns: 'cashDrawer' }) : undefined}
+              currency={c.notation}
+              decimals={countDecimals(c.code)}
+              selectOnFocus
+            />
+          ))}
           <TextField<FormValues>
             control={form.control}
             name="notes"

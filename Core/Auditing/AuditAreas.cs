@@ -40,15 +40,16 @@ public static class AuditAreas
     {
         [AuditArea.Sales] = new(
             [AuditActions.SaleCompleted, AuditActions.SaleFailed, AuditActions.ReceiptFailed, AuditActions.ReceiptVoided,
-             AuditActions.OrderCancelled, AuditActions.SaleCustomerChanged, AuditActions.ExpenseRecorded, AuditActions.ExpenseCancelled],
-            ["Order", "Receipt", "ReceiptItem", "ReceiptPayment", "Discount", "PaymentMethod", "Currency", "ExchangeRate", "Tax", "TaxRate", "Expense"],
+             AuditActions.OrderCancelled, AuditActions.SaleCustomerChanged, AuditActions.ExpenseRecorded, AuditActions.ExpenseCancelled,
+             AuditActions.VoucherRecorded, AuditActions.VoucherCancelled, AuditActions.DebtAdjusted, AuditActions.InvoiceIssued],
+            ["Order", "Receipt", "ReceiptItem", "ReceiptPayment", "ReceiptCash", "Discount", "PaymentMethod", "Currency", "ExchangeRate", "Tax", "TaxRate", "Expense", "MoneyVoucher"],
             ["/api/v1/orders", "/api/v1/receipts", "/api/v1/discounts", "/api/v1/payment-methods", "/api/v1/currencies",
              "/api/v1/exchange-rates", "/api/v1/taxes", "/api/v1/expenses", "/app/orders", "/app/receipts", "/app/discounts", "/app/expenses",
              "/Orders", "/Receipts", "/Discounts", "/PaymentMethods", "/Currency", "/ExchangeRates", "/Tax"]),
 
         [AuditArea.Pos] = new(
             [],
-            ["Cart", "CartItem", "CartSession", "CartSessionItem", "CustomerCart", "CashDrawerSession", "CashDrop"],
+            ["Cart", "CartItem", "CartSession", "CartSessionItem", "CustomerCart", "CashDrawerSession", "CashDrawerCount", "CashDrop"],
             ["/api/v1/pos", "/api/v1/carts", "/api/v1/cash-drawer", "/app/pos", "/app/cash-drawer", "/POS", "/Carts", "/CashDrawer"]),
 
         [AuditArea.Inventory] = new(

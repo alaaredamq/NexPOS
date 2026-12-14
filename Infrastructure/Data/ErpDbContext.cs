@@ -24,6 +24,11 @@ public class ErpDbContext : DbContext
     public DbSet<Purchase> Purchases { get; set; }
     public DbSet<PurchaseItem> PurchaseItems { get; set; }
     public DbSet<Core.Entities.Finance.Expense> Expenses { get; set; }
+    public DbSet<Core.Entities.Finance.MoneyVoucher> MoneyVouchers { get; set; }
+    public DbSet<Core.Entities.Books.LedgerAccount> LedgerAccounts { get; set; }
+    public DbSet<Core.Entities.Books.JournalEntry> JournalEntries { get; set; }
+    public DbSet<Core.Entities.Books.JournalLine> JournalLines { get; set; }
+    public DbSet<Core.Entities.Books.FinancialYear> FinancialYears { get; set; }
     public DbSet<CreditNote> CreditNotes { get; set; }
     public DbSet<CreditNoteItem> CreditNoteItems { get; set; }
     public DbSet<Core.Entities.Finance.VatFiling> VatFilings { get; set; }
@@ -75,6 +80,8 @@ public class ErpDbContext : DbContext
         public DbSet<Receipt> Receipts { get; set; }
         public DbSet<ReceiptItem> ReceiptItems { get; set; }
         public DbSet<ReceiptPayment> ReceiptPayments { get; set; }
+        public DbSet<ReceiptCash> ReceiptCash { get; set; }
+        public DbSet<CashDrawerCount> CashDrawerCounts { get; set; }
         public DbSet<ReceiptAttachment> ReceiptAttachments { get; set; }
         public DbSet<ProductImage> ProductImages { get; set; }
 
@@ -277,6 +284,65 @@ public class ErpDbContext : DbContext
             entity.Ignore(e => e.Number);
         });
 
+        // Receipt vouchers (customer payments) and payment vouchers (supplier payments): numbered papers that never go away.
+        modelBuilder.Entity<Core.Entities.Finance.MoneyVoucher>(entity =>
+        {
+            entity.ToTable("MoneyVouchers");
+            entity.HasOne(v => v.Currency).WithMany().HasForeignKey(v => v.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(v => v.User).WithMany().HasForeignKey(v => v.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(v => v.Customer).WithMany().HasForeignKey(v => v.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(v => v.Supplier).WithMany().HasForeignKey(v => v.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(v => v.Reference).HasMaxLength(100);
+            entity.Property(v => v.Notes).HasMaxLength(500);
+            entity.Property(v => v.CancelReason).HasMaxLength(500);
+            entity.HasIndex(v => new { v.Kind, v.Sequence }).IsUnique();
+            entity.HasIndex(v => v.VoucherDate);
+            entity.HasIndex(v => v.CustomerId);
+            entity.HasIndex(v => v.SupplierId);
+            entity.Ignore(v => v.Number);
+        });
+
+        // The books: chart of accounts, general journal (made from the documents, never edited), closed years.
+        modelBuilder.Entity<Core.Entities.Books.LedgerAccount>(entity =>
+        {
+            entity.ToTable("LedgerAccounts");
+            entity.Property(a => a.Code).HasMaxLength(20).IsRequired();
+            entity.Property(a => a.NameEn).HasMaxLength(150).IsRequired();
+            entity.Property(a => a.NameAr).HasMaxLength(150).IsRequired();
+            entity.Property(a => a.Role).HasMaxLength(80);
+            entity.HasIndex(a => a.Code).IsUnique();
+            entity.HasIndex(a => a.Role).IsUnique();
+        });
+        modelBuilder.Entity<Core.Entities.Books.JournalEntry>(entity =>
+        {
+            entity.ToTable("JournalEntries");
+            entity.Property(e => e.Number).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(300).IsRequired();
+            entity.Property(e => e.Source).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.SourceNumber).HasMaxLength(50);
+            entity.HasIndex(e => e.Number).IsUnique();
+            entity.HasIndex(e => new { e.Year, e.Sequence }).IsUnique();
+            // One entry per document and event: a second posting run racing the first fails instead of doubling the books.
+            entity.HasIndex(e => new { e.Source, e.SourceId }).IsUnique();
+            entity.HasIndex(e => e.EntryDate);
+            entity.HasMany(e => e.Lines).WithOne(l => l.JournalEntry).HasForeignKey(l => l.JournalEntryId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<Core.Entities.Books.JournalLine>(entity =>
+        {
+            entity.ToTable("JournalLines");
+            entity.HasOne(l => l.Account).WithMany().HasForeignKey(l => l.AccountId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(l => l.Memo).HasMaxLength(200);
+            entity.HasIndex(l => l.AccountId);
+            entity.HasIndex(l => l.CustomerId);
+            entity.HasIndex(l => l.SupplierId);
+        });
+        modelBuilder.Entity<Core.Entities.Books.FinancialYear>(entity =>
+        {
+            entity.ToTable("FinancialYears");
+            entity.Property(y => y.ReopenReason).HasMaxLength(500);
+            entity.HasIndex(y => y.Year);
+        });
+
         // Staff and their pay (salary, advance, bonus paid as an expense; deductions move no money).
         modelBuilder.Entity<Core.Entities.Finance.Employee>(entity =>
         {
@@ -359,6 +425,10 @@ public class ErpDbContext : DbContext
             entity.Property(e => e.ReceiptNumber).HasMaxLength(50).IsRequired();
 
             entity.HasIndex(e => e.ReceiptNumber).IsUnique();
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(30);
+            entity.HasIndex(e => e.InvoiceNumber).IsUnique();
+            // One place per year in the invoice series: a second invoice racing for the same number fails rather than doubling it.
+            entity.HasIndex(e => new { e.InvoiceYear, e.InvoiceSequence }).IsUnique();
             entity.HasIndex(e => e.OrderId);
             entity.HasIndex(e => e.CustomerId);
             entity.HasIndex(e => e.CashierId);
@@ -436,6 +506,22 @@ public class ErpDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(e => e.PaymentMethodId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<ReceiptCash>(entity =>
+        {
+            entity.ToTable("ReceiptCash");
+            entity.HasIndex(e => new { e.ReceiptId, e.CurrencyId }).IsUnique();
+            entity.HasOne(e => e.Receipt).WithMany(r => r.Cash).HasForeignKey(e => e.ReceiptId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CashDrawerCount>(entity =>
+        {
+            entity.ToTable("CashDrawerCounts");
+            entity.HasIndex(e => new { e.CashDrawerSessionId, e.CurrencyId }).IsUnique();
+            entity.HasOne(e => e.CashDrawerSession).WithMany(s => s.Counts).HasForeignKey(e => e.CashDrawerSessionId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Currency).WithMany().HasForeignKey(e => e.CurrencyId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Files kept with a receipt (the signed paper). Own table: listing receipts never reads the bytes.
@@ -885,6 +971,11 @@ public class ErpDbContext : DbContext
             .HasOne(cd => cd.User)
             .WithMany()
             .HasForeignKey(cd => cd.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<CashDrop>()
+            .HasOne(cd => cd.Currency)
+            .WithMany()
+            .HasForeignKey(cd => cd.CurrencyId)
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<BackupRecord>(entity =>

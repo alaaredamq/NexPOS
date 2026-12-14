@@ -47,6 +47,7 @@
   "actions": "إجراءات",
   "type_Sale": "بيع",
   "type_SaleReversal": "بيع ملغى",
+  "type_CustomerPayment": "دفعة من زبون",
   "type_Deposit": "مال داخل",
   "type_Withdrawal": "سحب نقدي",
   "type_SupplierPayment": "دفع لمورّد",

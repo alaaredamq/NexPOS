@@ -14,7 +14,7 @@ export type DebtLedger = Schemas['SupplierDebtEntryDtoPagedResult']
 export type DebtInput = Schemas['SupplierDebtRequest']
 export type DebtResult = Schemas['SupplierDebtResultDto']
 
-export type DebtKind = 'purchase' | 'payment' | 'adjustment'
+export type DebtKind = 'purchase' | 'payment' | 'paymentCancelled' | 'adjustment'
 
 export interface SupplierListParams {
   page: number

@@ -61,6 +61,7 @@ const detail = {
   totalAmount: 18,
   amountPaid: 20,
   changeAmount: 2,
+  cash: [],
   isFullyPaid: true,
   notes: null,
   isVoid: false,
@@ -255,6 +256,21 @@ describe('receipt details', () => {
     expect(screen.getByRole('link', { name: 'ORD-000041' })).toHaveAttribute('href', '/orders/41')
     expect(await screen.findByRole('button', { name: 'Void Receipt' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Return items' })).toBeInTheDocument()
+  })
+
+  it('asks the server for the A4 invoice and shows its refusal', async () => {
+    open('/receipts/1', ...ADMIN)
+    api.routes['GET /api/v1/receipts/1/invoice/pdf'] = () => problem(409, 'receipt_already_void', 'Receipt RCP-20261031-001 is already void.')
+    fireEvent.click(await screen.findByRole('button', { name: 'Invoice (A4)' }))
+    await waitFor(() => expect(api.calls.some((c) => c.url === '/api/v1/receipts/1/invoice/pdf')).toBe(true))
+    expect(await screen.findByText('Receipt RCP-20261031-001 is already void.')).toBeInTheDocument() // voided on another PC meanwhile
+  })
+
+  it('has no invoice button on a voided sale', async () => {
+    open('/receipts/1', ...ADMIN)
+    api.routes['GET /api/v1/receipts/1'] = () => json({ ...detail, isVoid: true, voidReason: 'Wrong customer' })
+    expect(await screen.findByRole('button', { name: 'Delivery note' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Invoice (A4)' })).not.toBeInTheDocument()
   })
 
   it('a sale in a filed VAT period cannot be voided, only returned, and lists its returns', async () => {

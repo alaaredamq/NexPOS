@@ -102,6 +102,24 @@ public sealed class ReceiptsController : PosControllerBase
         return File(pdf, "application/pdf", fileName);
     }
 
+    /// <summary>The sale's invoice as an A4 PDF: the shop and the customer with their VAT numbers, the lines, the VAT and how it was settled.</summary>
+    /// <remarks>
+    /// Titled "Tax invoice" for a sale made while the shop was VAT-registered, "Invoice" otherwise. It carries the receipt's number, so one sale
+    /// has one number in the books. 409 <c>receipt_already_void</c>: a voided sale has no invoice.
+    /// </remarks>
+    [HttpGet("{id:int}/invoice/pdf")]
+    [RequirePermission(PermissionHelper.Permissions.Sales_View)]
+    [SwaggerOperation(OperationId = "getInvoicePdf")]
+    [Produces("application/pdf", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status409Conflict, ApiProblem.ContentType)]
+    public async Task<IActionResult> InvoicePdf(int id)
+    {
+        var (pdf, fileName) = await _receipts.GetInvoicePdfAsync(id);
+        return File(pdf, "application/pdf", fileName);
+    }
+
     /// <summary>Prints the sale's delivery note (items and quantities, no prices, lines to sign). <c>printed: false</c> when the printer is unavailable.</summary>
     [HttpPost("{id:int}/delivery-note/print")]
     [RequirePermission(PermissionHelper.Permissions.Sales_View)]

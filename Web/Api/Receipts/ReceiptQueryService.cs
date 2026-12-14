@@ -3,6 +3,7 @@ using Application.IServices.Sales;
 using Core.Auditing;
 using Core.Entities.Logging;
 using Core.Entities.Sales;
+using Core.IRepositories.PrinterTransport;
 using Core.IRepositories.Sales;
 using Core.Printing;
 using Core.Time;
@@ -55,6 +56,9 @@ public interface IReceiptQueryService
 
     /// <summary>The sale's delivery note as an A4 PDF.</summary>
     Task<(byte[] Pdf, string FileName)> GetDeliveryNotePdfAsync(int id);
+
+    /// <summary>The sale's A4 invoice. 409 <c>receipt_already_void</c> for a voided receipt.</summary>
+    Task<(byte[] Pdf, string FileName)> GetInvoicePdfAsync(int id);
 }
 
 public sealed class ReceiptQueryService : IReceiptQueryService
@@ -70,12 +74,17 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     private readonly IStringLocalizer<SharedResource> _text;
     private readonly Application.IServices.Settings.IStoreSettingsService _store;
     private readonly Application.Services.Sales.ICreditNoteService _creditNotes;
+    private readonly IInvoicePdfBuilder _invoices;
+    private readonly Application.Services.Sales.IInvoiceNumbers _invoiceNumbers;
 
     public ReceiptQueryService(
         IReceiptRepository receiptRepo, IReceiptService receipts, ISaleReversalService reversal, ISaleCustomerService saleCustomer,
         IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text,
-        Application.IServices.Settings.IStoreSettingsService store, Application.Services.Sales.ICreditNoteService creditNotes)
+        Application.IServices.Settings.IStoreSettingsService store, Application.Services.Sales.ICreditNoteService creditNotes,
+        IInvoicePdfBuilder invoices, Application.Services.Sales.IInvoiceNumbers invoiceNumbers)
     {
+        _invoices = invoices;
+        _invoiceNumbers = invoiceNumbers;
         _creditNotes = creditNotes;
         _receiptRepo = receiptRepo;
         _receipts = receipts;
@@ -186,6 +195,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         {
             Id = r.Id,
             ReceiptNumber = r.ReceiptNumber,
+            InvoiceNumber = r.InvoiceNumber,
             OrderId = r.OrderId,
             ReceiptDate = Utc(r.ReceiptDate),
             CustomerId = r.Customer != null ? r.CustomerId : null,
@@ -214,6 +224,9 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             TotalAmount = r.TotalAmount,
             AmountPaid = r.AmountPaid,
             ChangeAmount = r.ChangeAmount,
+            Cash = r.Cash.OrderByDescending(c => c.CurrencyId == r.CurrencyId).ThenBy(c => c.CurrencyId)
+                .Select(c => new ReceiptCashDto { CurrencyId = c.CurrencyId, Notation = c.Currency?.Notation ?? "", Received = c.Received, Change = c.ChangeGiven })
+                .ToList(),
             IsFullyPaid = r.IsFullyPaid(),
             Notes = string.IsNullOrWhiteSpace(r.Notes) ? null : r.Notes,
             IsVoid = r.IsVoid,
@@ -346,6 +359,27 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             entityLabel: document.Title,
             details: new { document.Title, document.FileName, paper = nameof(PdfPaper.A4), bytes = pdf.Length, receiptId = id });
         return (pdf, $"{document.FileName}.pdf");
+    }
+
+    public async Task<(byte[] Pdf, string FileName)> GetInvoicePdfAsync(int id)
+    {
+        var receipt = await FindAsync(id);
+        if (receipt.IsVoid)
+            throw new PosRuleException(StatusCodes.Status409Conflict, SalesCodes.ReceiptAlreadyVoid, "Sales_ReceiptAlreadyVoid", null, receipt.ReceiptNumber);
+
+        // The first invoice of a sale takes the next number of its year's series; later copies carry the same number.
+        var issued = receipt.InvoiceNumber is null;
+        receipt.InvoiceNumber = await _invoiceNumbers.IssueAsync(id);
+        if (issued)
+            _audit.LogBusiness(AuditActions.InvoiceIssued, $"Invoice {receipt.InvoiceNumber} issued for receipt {receipt.ReceiptNumber}", nameof(Receipt),
+                entityId: id, entityLabel: receipt.InvoiceNumber, details: new { receipt.InvoiceNumber, receipt.ReceiptNumber });
+
+        var invoice = InvoiceSheet.Of(receipt, await _store.GetStoreSettingsEntityAsync(), Application.Services.Sales.POSCheckoutService.DebtPaymentMethodName);
+        var pdf = _invoices.Build(invoice);
+        _audit.LogBusiness(AuditActions.PdfGenerated, $"PDF generated: '{invoice.FileName}'", "PrintJob",
+            entityLabel: invoice.FileName,
+            details: new { invoice.Title, invoice.FileName, paper = nameof(PdfPaper.A4), bytes = pdf.Length, receiptId = id });
+        return (pdf, $"{invoice.FileName}.pdf");
     }
 
     /// <summary>The delivery note of a sale: who it goes to, and every line with its quantity - no prices.</summary>

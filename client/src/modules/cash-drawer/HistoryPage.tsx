@@ -10,7 +10,7 @@ import { formatDateTime, formatNumber, toDateInputValue } from '@/ui/format'
 import { PageHeader } from '@/ui/PageHeader'
 import { Pagination } from '@/ui/Pagination'
 import { StatusBadge } from '@/ui/StatusBadge'
-import { useDrawerHistory, type DrawerHistoryRow } from './api'
+import { useDrawerCurrencies, useDrawerHistory, type DrawerHistoryRow } from './api'
 import { money, signedMoney } from './money'
 import styles from './cashDrawer.module.css'
 
@@ -32,14 +32,15 @@ export default function HistoryPage() {
   const [range, setRange] = useState<DateRangeValue>(lastThirtyDays)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
+  const notation = useDrawerCurrencies().data?.find((c) => c.isMain)?.notation ?? ''
   const query = useDrawerHistory({ page, pageSize, from: range.from, to: range.to })
 
   const columns: Column<DrawerHistoryRow>[] = [
     { key: 'id', header: t('SessionId', { ns: 'cashDrawer' }), required: true, cell: (s) => `#${s.id}` },
     { key: 'opened', header: t('OpenedAt', { ns: 'cashDrawer' }), cell: (s) => formatDateTime(s.openedAt) },
     { key: 'closed', header: t('ClosedAt', { ns: 'cashDrawer' }), hideBelow: 900, cell: (s) => (s.closedAt ? formatDateTime(s.closedAt) : '-') },
-    { key: 'opening', header: t('OpeningCash', { ns: 'cashDrawer' }), align: 'end', cell: (s) => money(s.openingCash) },
-    { key: 'sales', header: t('TotalSales', { ns: 'cashDrawer' }), align: 'end', cell: (s) => (s.totalSales ? money(s.totalSales) : '-') },
+    { key: 'opening', header: t('OpeningCash', { ns: 'cashDrawer' }), align: 'end', cell: (s) => money(s.openingCash, notation) },
+    { key: 'sales', header: t('TotalSales', { ns: 'cashDrawer' }), align: 'end', cell: (s) => (s.totalSales ? money(s.totalSales, notation) : '-') },
     { key: 'count', header: t('Transactions', { ns: 'cashDrawer' }), align: 'center', hideBelow: 800, cell: (s) => (s.totalTransactions ? formatNumber(s.totalTransactions, 0) : '-') },
     {
       key: 'difference',
@@ -50,7 +51,7 @@ export default function HistoryPage() {
           '-'
         ) : (
           <span className={s.cashDifference > 0 ? styles.gain : styles.loss}>
-            {signedMoney(s.cashDifference)}
+            {signedMoney(s.cashDifference, notation)}
           </span>
         ),
     },

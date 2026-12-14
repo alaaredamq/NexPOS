@@ -50,7 +50,7 @@ public sealed class ReceiptStylesTests
         string[] expected =
         [
             "Corner Shop", "Hamra St", "Beirut", "Phone: 01 234 567", "VAT No: 123456-601", // the shop
-            "RCP-9", "2026-05-01", "Rana K",
+            "RCP-9", "Order #", "ORD-000001", "2026-05-01", "Rana K",
             "Shampoo", "$7.30", "$14.10", "-$0.50", "Bread (E)", "1.5 kg", "$2.97", "$4.45",
             "Subtotal", "$18.55", "Discount (10.78%)", "-$2.00", "Adjustment", "-$0.05", "$16.50",
             "Total excl. VAT", "$15.40", "VAT 11%", "$1.10", "98,450 LBP", "E = no VAT", "Prices include VAT",
@@ -58,6 +58,19 @@ public sealed class ReceiptStylesTests
             "Come again", "No refunds", "Open daily",
         ];
         Assert.All(expected, part => Assert.Contains(part, text));
+    }
+
+    /// <summary>A sale that never got a receipt prints under its order number already; saying it twice would only confuse.</summary>
+    [Theory]
+    [InlineData("ORD-000007", 7)]
+    [InlineData("RCP-1", 0)]
+    public void The_order_number_is_left_out_when_it_says_nothing_new(string number, int orderId)
+    {
+        foreach (var style in ReceiptStyles.All)
+        {
+            var receipt = new Receipt(number, orderId, null, 1, 0, 0, 0, 0, 1, 1);
+            Assert.DoesNotContain("Order #", AllText(_builder.BuildReceiptDocument(receipt, Store(style))));
+        }
     }
 
     [Theory]

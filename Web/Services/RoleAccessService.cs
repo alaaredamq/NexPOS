@@ -190,6 +190,9 @@ public class RoleAccessService : IRoleAccessService
         ("RoleDefaultsGranted.Employees", [PermissionHelper.Permissions.Employees_View, PermissionHelper.Permissions.Employees_Manage]),
         // Admin lacked Settings.View that Manager has, and people can only hand out roles they hold all of (Users page).
         ("RoleDefaultsGranted.AdminSettingsView", [PermissionHelper.Permissions.Settings_View]),
+        // Payments became numbered vouchers and hand corrections got their own permission (Dec 2026).
+        ("RoleDefaultsGranted.Vouchers", [PermissionHelper.Permissions.Customers_CollectPayment, PermissionHelper.Permissions.Customers_AdjustDebt,
+            PermissionHelper.Permissions.Suppliers_Pay, PermissionHelper.Permissions.Suppliers_AdjustDebt]),
     ];
 
     private async Task GrantAddedLaterAsync(Dictionary<string, Permission> permissions)

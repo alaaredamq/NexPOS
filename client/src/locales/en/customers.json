@@ -12,6 +12,10 @@
   "BalanceIOwe": "I owe this customer",
   "BalanceOwesMe": "This customer owes me",
   "CompanyCustomers": "Company Customers",
+  "CorrectBalance": "Correct balance",
+  "CorrectBalanceHint": "For an old debt or a mistake. Money really paid goes through Collect payment, which puts it in the drawer and prints a receipt voucher.",
+  "Cust_TypePaymentCancelled": "Payment cancelled",
+  "Cust_TypeTransfer": "Moved to another customer",
   "CustomerCreated": "Customer created successfully!",
   "CustomerDeleted": "Customer deleted successfully!",
   "CustomerNotFound": "This customer no longer exists.",
@@ -34,6 +38,11 @@
   "DebtNotePlaceholder": "Optional note",
   "DebtNoteTooLong": "The note can be up to 500 characters.",
   "DebtOverpaid": "That is more than they owe: the balance becomes -{{amount}}, so you will owe the customer.",
+  "DebtOwesLess": "They owe less",
+  "DebtOwesLessSub": "A mistake, a discount, or the shop owes them",
+  "DebtReason": "Reason",
+  "DebtReasonPlaceholder": "e.g. Old notebook debt, typed twice",
+  "DebtReasonRequired": "Say why the balance is corrected (3 characters at least).",
   "DebtSaved": "Debt updated successfully!",
   "DebtTheAmount": "the amount",
   "Email": "Email",
@@ -61,5 +70,8 @@
   "TotalCustomers": "Total Customers",
   "TotalRevenue": "Total Revenue",
   "TotalSales": "Total sales",
-  "TotalSpent": "Total Spent"
+  "TotalSpent": "Total Spent",
+  "VatNumber": "VAT number",
+  "VatNumberHint": "For a business customer. Printed on their invoices.",
+  "VatNumberTooLong": "The VAT number can be up to 50 characters."
 }

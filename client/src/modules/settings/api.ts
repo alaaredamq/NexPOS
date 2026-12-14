@@ -95,6 +95,11 @@ export function useTestPrinter() {
   return useMutation({ mutationFn: (printerName: string) => http.post<PrinterTestResult>('/settings/printers/test', { printerName }) })
 }
 
+/** Opens the cash drawer plugged into this receipt printer. */
+export function useTestDrawer() {
+  return useMutation({ mutationFn: (printerName: string) => http.post<PrinterTestResult>('/settings/printers/test-drawer', { printerName }) })
+}
+
 export function useBrandingSettings() {
   return useQuery({ queryKey: settingsKeys.branding, queryFn: ({ signal }) => http.get<BrandingSettings>('/settings/branding', { signal }) })
 }

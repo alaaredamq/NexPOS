@@ -96,6 +96,9 @@ public class ReceiptService : IReceiptService
                 receipt.ReceiptPayments.Add(receiptPayment);
             }
 
+            foreach (var cash in request.Cash)
+                receipt.Cash.Add(new ReceiptCash { CurrencyId = cash.CurrencyId, Received = cash.Received, ChangeGiven = cash.Change });
+
             receipt.CalculateChangeAmount();
             
                 return await _receiptRepository.SaveAsync(receipt);

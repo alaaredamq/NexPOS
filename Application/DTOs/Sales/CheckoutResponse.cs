@@ -21,6 +21,9 @@ namespace Application.DTOs.Sales
         /// for printing (<see cref="CheckoutRequest.PrintReceipt"/> false).
         /// </summary>
         public bool? ReceiptPrinted { get; set; }
+
+        /// <summary>The cash that changed hands, per currency; empty when nothing was paid in cash.</summary>
+        public List<CashPart> Cash { get; set; } = new();
         public List<CheckoutItemResponse> Items { get; set; } = new List<CheckoutItemResponse>();
     }
     

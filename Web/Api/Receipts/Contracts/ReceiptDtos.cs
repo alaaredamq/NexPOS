@@ -140,6 +140,9 @@ public sealed record ReceiptDetailDto
 
     public required string ReceiptNumber { get; init; }
 
+    /// <summary>The sale's number in the yearly invoice series (INV-2026-000123); null until its A4 invoice is first made.</summary>
+    public string? InvoiceNumber { get; init; }
+
     public required int OrderId { get; init; }
 
     public required DateTime ReceiptDate { get; init; }
@@ -182,6 +185,9 @@ public sealed record ReceiptDetailDto
     public required decimal AmountPaid { get; init; }
 
     public required decimal ChangeAmount { get; init; }
+
+    /// <summary>For cash: the notes handed over and given back, per currency. Empty for other payments and for receipts from before this was kept.</summary>
+    public required IReadOnlyList<ReceiptCashDto> Cash { get; init; }
 
     /// <summary>True when the payments cover the total.</summary>
     public required bool IsFullyPaid { get; init; }
@@ -247,4 +253,16 @@ public sealed record ReceiptVatDto
     public required bool HasZeroRated { get; init; }
 
     public required bool HasExempt { get; init; }
+}
+
+/// <summary>Cash that changed hands for a sale, in one currency.</summary>
+public sealed record ReceiptCashDto
+{
+    public required int CurrencyId { get; init; }
+
+    public required string Notation { get; init; }
+
+    public required decimal Received { get; init; }
+
+    public required decimal Change { get; init; }
 }

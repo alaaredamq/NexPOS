@@ -201,6 +201,24 @@ public sealed class ProductReportService(ErpDbContext db) : IProductReportServic
         var inPeriod = moves.Where(m => m.CreatedAt <= toUtc).ToList();
         var closing = product.StockQuantity - after;
         var opening = closing - inPeriod.Sum(m => m.Change);
+        var elsewhere = 0m;
+
+        // A pack's stock also moves when its single product does, with no line in the pack's own history: the single's history gives the true
+        // figures at both ends, and what the pack's own lines do not explain counts as adjusted.
+        if (product.SharesSingleStock)
+        {
+            var (sourceId, each) = await PackStock.SourceAsync(db, product.Id);
+            var single = await db.ProductHistories.AsNoTracking()
+                .Where(h => h.ProductId == sourceId && h.QuantityChange != null && h.CreatedAt >= fromUtc)
+                .Select(h => new { Change = h.QuantityChange!.Value, h.CreatedAt })
+                .ToListAsync();
+            var now = await db.Products.AsNoTracking().Where(p => p.Id == sourceId).Select(p => p.StockQuantity).FirstOrDefaultAsync();
+            var atEnd = now - single.Where(m => m.CreatedAt > toUtc).Sum(m => m.Change);
+            var atStart = atEnd - single.Where(m => m.CreatedAt <= toUtc).Sum(m => m.Change);
+            closing = Math.Max(0, Math.Floor(atEnd / each));
+            opening = Math.Max(0, Math.Floor(atStart / each));
+            elsewhere = closing - opening - inPeriod.Sum(m => m.Change);
+        }
 
         decimal Sum(Func<ProductHistoryType, bool> type, int sign) =>
             inPeriod.Where(m => type(m.Type) && Math.Sign(m.Change) == sign).Sum(m => Math.Abs(m.Change));
@@ -208,8 +226,8 @@ public sealed class ProductReportService(ErpDbContext db) : IProductReportServic
         var received = Sum(t => t == ProductHistoryType.Received, 1);
         var sold = Sum(t => t == ProductHistoryType.Sold, -1);
         var returned = Sum(t => t == ProductHistoryType.SaleReturned, 1);
-        var adjustedIn = inPeriod.Sum(m => m.Change > 0 ? m.Change : 0) - received - returned;
-        var adjustedOut = inPeriod.Sum(m => m.Change < 0 ? -m.Change : 0) - sold;
+        var adjustedIn = inPeriod.Sum(m => m.Change > 0 ? m.Change : 0) - received - returned + Math.Max(0, elsewhere);
+        var adjustedOut = inPeriod.Sum(m => m.Change < 0 ? -m.Change : 0) - sold + Math.Max(0, -elsewhere);
         return new ProductStockMovement(opening, received, sold, returned, adjustedIn, adjustedOut, closing);
     }
 

@@ -15,6 +15,9 @@ public static class SupplierDebtKind
 
     /// <summary>A manual correction typed in by staff (everything entered through this API).</summary>
     public const string Adjustment = "adjustment";
+
+    /// <summary>A payment voucher taken back: what the shop owes comes back.</summary>
+    public const string PaymentCancelled = "paymentCancelled";
 }
 
 /// <summary>One supplier, as the list and the details page show it.</summary>
@@ -150,6 +153,15 @@ public sealed record SupplierDebtEntryDto
 
     /// <summary>Who entered it.</summary>
     public string? UserName { get; init; }
+
+    /// <summary>The currency the money really moved in, when not the account's (paid in LBP, kept in USD); null otherwise.</summary>
+    public string? CurrencyCode { get; init; }
+
+    /// <summary>The amount in <see cref="CurrencyCode"/>, same sign as the amount.</summary>
+    public decimal? CurrencyAmount { get; init; }
+
+    /// <summary>The voucher of a payment row (and of its cancellation).</summary>
+    public int? VoucherId { get; init; }
 }
 
 /// <summary>Body of a manual debt entry.</summary>

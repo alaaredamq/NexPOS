@@ -35,6 +35,37 @@ public sealed class PosCheckoutTests
 
     private async Task<(HttpClient Till, int UserId)> Till() => await Cashier(Selling(_factory));
 
+    // ---- packs -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Selling_a_pack_takes_its_units_from_the_single_product()
+    {
+        const int bottle = 1, sixPack = 2; // demo data: "Mineral Water 500ml" and its 6-pack at 2.60
+        var (till, _) = await Till();
+        var bottles = await StockOf(till, bottle);
+        Assert.Equal(Math.Floor(bottles / 6), await StockOf(till, sixPack));
+
+        await Sold(await Sell(till, Checkout(Cart(Usd, [Line(sixPack, quantity: 2)]), 5.20m, Cash)));
+
+        Assert.Equal(bottles - 12, await StockOf(till, bottle));
+        Assert.Equal(Math.Floor((bottles - 12) / 6), await StockOf(till, sixPack));
+    }
+
+    [Fact]
+    public async Task A_pack_and_its_single_on_one_cart_are_checked_against_the_same_shelf()
+    {
+        const int bottle = 1, sixPack = 2;
+        var (till, _) = await Till();
+        var bottles = (int)await StockOf(till, bottle);
+
+        // Every bottle, and a six-pack: each is in stock alone, both together are not.
+        var cart = await Price(till, Cart(Usd, [Line(bottle, quantity: bottles), Line(sixPack)]));
+        Assert.True(cart.GetProperty("hasInsufficientStock").GetBoolean());
+
+        var fits = await Price(till, Cart(Usd, [Line(bottle, quantity: bottles - 6), Line(sixPack)]));
+        Assert.False(fits.GetProperty("hasInsufficientStock").GetBoolean());
+    }
+
     // ---- the happy path ----------------------------------------------------------------------------------------------
 
     [Fact]

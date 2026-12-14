@@ -14,7 +14,8 @@ public class Product : ISSoftDeletable, IEntityBase<int>
     public int BrandId { get; set; }
     public int SupplierId { get; set; }
     /// <summary>
-    /// Stock quantity in the product's unit (pieces for piece products, kg/L for weight/volume products)
+    /// Stock quantity in the product's unit (pieces for piece products, kg/L/m2 for measured products). For a pack
+    /// (<see cref="SharesSingleStock"/>) it is worked out: how many whole packs the single product's stock can fill.
     /// </summary>
     public decimal StockQuantity { get; set; }
     public decimal? MinimumStock { get; set; }
@@ -36,6 +37,9 @@ public class Product : ISSoftDeletable, IEntityBase<int>
     public bool IsPack { get; set; }
     public int? PackSize { get; set; } // Number of single products in this pack
     public int? SingleProductId { get; set; } // Reference to the single product this pack contains
+
+    /// <summary>A pack has no stock of its own: its units are the single product's, so leave it out of any total of stock.</summary>
+    public bool SharesSingleStock => IsPack && PackSize > 0 && SingleProductId != null;
 
     #region Navigation Properties
 

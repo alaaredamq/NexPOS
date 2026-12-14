@@ -4,7 +4,7 @@ import { loadNamespaces } from '@/core/i18n'
 import { RequirePermission } from '@/core/permissions/permissions'
 
 async function loadCustomerStrings() {
-  await loadNamespaces('customers')
+  await loadNamespaces('customers', 'vouchers')
   return null
 }
 

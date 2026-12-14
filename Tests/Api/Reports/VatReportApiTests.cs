@@ -190,4 +190,40 @@ public sealed class VatReportApiTests
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+    [Fact]
+    public async Task The_declaration_prints_as_an_a4_worksheet()
+    {
+        var (admin, _) = await SignedIn(Selling(_factory), ApiFactory.AdminUser, ApiFactory.AdminPin);
+
+        var pdf = await admin.GetAsync($"/api/v1/reports/vat/form.pdf?from={Today}&to={Today}");
+
+        Assert.True(pdf.StatusCode == HttpStatusCode.OK, await pdf.Content.ReadAsStringAsync());
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]));
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync($"/api/v1/reports/vat/form.pdf?from={Today}&to=2000-01-01")).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_registration_threshold_counts_a_years_sales_in_pounds()
+    {
+        var (admin, _) = await SignedIn(Selling(_factory), ApiFactory.AdminUser, ApiFactory.AdminPin);
+        await SetAsync(registered: false, exempt: null);
+
+        var status = await Body(await admin.GetAsync("/api/v1/reports/vat/threshold"));
+
+        Assert.False(status.GetProperty("registered").GetBoolean());
+        Assert.Equal(5_000_000_000m, status.GetProperty("thresholdLbp").GetDecimal());
+        Assert.True(status.GetProperty("turnoverLbp").GetDecimal() > 0); // the shared database has sales
+        Assert.Equal(DateTime.Now.ToString("yyyy-MM-dd"), status.GetProperty("to").GetString());
+        Assert.Equal(DateTime.Now.AddDays(1).AddYears(-1).ToString("yyyy-MM-dd"), status.GetProperty("from").GetString());
+    }
+
+    [Theory]
+    [InlineData(false, 3_000_000_000, "ok")]
+    [InlineData(false, 4_000_000_000, "near")]
+    [InlineData(false, 5_000_000_001, "over")]
+    [InlineData(true, 9_000_000_000, "ok")]
+    public void The_warning_starts_at_80_percent_for_a_shop_that_is_not_registered(bool registered, long turnover, string level)
+        => Assert.Equal(level, new Application.Services.Vat.VatThresholdStatus(registered, turnover, 5_000_000_000m, default, default, 0).Level);
 }

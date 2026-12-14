@@ -11,6 +11,7 @@ import { SaleCompleteDialog } from '../receipt/SaleCompleteDialog'
 import { posBus } from '../slots'
 import { resetCart, useCartStore } from '../store/cartStore'
 import { useAfterSale, type PosSale } from './api'
+import { moneyParts } from './cash'
 import { useCheckoutUi, type CheckoutSnapshot } from './checkoutUi'
 import { PaymentDialog } from './PaymentDialog'
 import { getShowSaleComplete } from './saleCompletePref'
@@ -86,7 +87,7 @@ export default function CheckoutSlot() {
     return () => offs.forEach((off) => off())
   }, [])
 
-  const sold = (sale: PosSale, received: number | null, change: number) => {
+  const sold = (sale: PosSale) => {
     const heldCartId = useCartStore.getState().heldCartId
     forgetAttempt()
     resetCart()
@@ -99,20 +100,21 @@ export default function CheckoutSlot() {
         .then(() => latest.current.afterSale())
     }
     if (getShowSaleComplete()) {
-      useCheckoutUi.getState().open({ kind: 'done', finished: { sale, received, change } })
+      useCheckoutUi.getState().open({ kind: 'done', sale })
       return
     }
     // The popup is switched off on this computer: close the payment dialog and say it in a toast. What the popup would have flagged
     // (change to hand back, a receipt that did not print) still reaches the cashier.
     const { t: tr } = latest.current
     const notation = sale.currencyNotation
+    const change = moneyParts(sale.cash.map((c) => ({ amount: c.change, notation: c.notation })))
     close()
-    toast.success(change > 0 ? tr('saleCompleteToastChange', { total: money(sale.total, notation), change: money(change, notation) }) : tr('saleCompleteToast', { total: money(sale.total, notation) }))
+    toast.success(change ? tr('saleCompleteToastChange', { total: money(sale.total, notation), change }) : tr('saleCompleteToast', { total: money(sale.total, notation) }))
     if (sale.receiptPrinted === false) toast.warning(tr('receiptNotPrinted'), 8000)
   }
 
   if (!dialog) return null
   if (dialog.kind === 'pay') return <PaymentDialog snapshot={dialog.snapshot} onSold={sold} onClose={close} />
-  if (dialog.kind === 'done') return <SaleCompleteDialog finished={dialog.finished} onClose={close} />
+  if (dialog.kind === 'done') return <SaleCompleteDialog sale={dialog.sale} onClose={close} />
   return <RecentSalesDialog onClose={close} />
 }

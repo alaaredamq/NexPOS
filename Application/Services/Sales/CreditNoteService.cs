@@ -321,10 +321,10 @@ public sealed class CreditNoteService(
             {
                 var drawer = await db.Set<CashDrawerSession>().AsNoTracking().FirstOrDefaultAsync(s => s.UserId == userId && s.IsOpen && !s.IsDeleted)
                     ?? throw new CreditNoteRuleException(CreditNoteRuleException.DrawerNotOpen, "Open your cash drawer first to refund cash from it.");
-                // The drawer counts in the shop's main currency, whatever the sale was in.
+                // The drop is worth so much in the shop's main currency, and takes the notes the sale was made in.
                 var mainCurrencyId = await conversion.GetSystemDefaultCurrencyIdAsync();
                 var inMain = Math.Round(await conversion.ConvertAmountAsync(note.Total, note.CurrencyId, mainCurrencyId), MoneyDecimals);
-                var drop = new CashDrop(drawer.Id, userId, inMain, "Refund", $"Return on receipt {receipt.ReceiptNumber}");
+                var drop = await new CashDrop(drawer.Id, userId, inMain, "Refund", $"Return on receipt {receipt.ReceiptNumber}").TakenInAsync(db, note.CurrencyId, note.Total);
                 db.Set<CashDrop>().Add(drop);
                 await db.SaveChangesAsync();
                 note.CashDropId = drop.Id;
@@ -336,12 +336,18 @@ public sealed class CreditNoteService(
                     throw new CreditNoteRuleException(CreditNoteRuleException.AccountNeedsCustomer, "A walk-in sale has no account to credit: refund it another way.");
                 var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId)
                     ?? throw new CreditNoteRuleException(CreditNoteRuleException.AccountNeedsCustomer, "The sale's customer no longer exists.");
-                // The account is in the default currency: give back what the sale put on it, at the sale's own rate.
+                // The balance is in the main currency: give back what the sale put on it at the sale's own rate, and what was really paid at
+                // today's. The row keeps the money of the return beside it.
                 var before = await db.CreditNotes.Where(n => n.ReceiptId == receipt.Id && n.RefundMethod == CreditRefundMethod.Account).Select(n => n.Total).ToListAsync();
                 var credit = await CustomerAccountMoney.OfReturnAsync(db, receipt, note.Total, before.Sum());
                 if (credit == 0) break; // worth less than a cent
+                var otherCurrency = note.CurrencyId != await conversion.GetSystemDefaultCurrencyIdAsync();
                 // Not linked to the order: voiding and moving the sale's own debt stay about the sale.
-                var entry = new CustomerDebtTransaction(customerId, userId, -credit, CustomerDebtTransactionType.SaleReturn, $"Return on receipt {receipt.ReceiptNumber}");
+                var entry = new CustomerDebtTransaction(customerId, userId, -credit, CustomerDebtTransactionType.SaleReturn, $"Return on receipt {receipt.ReceiptNumber}")
+                {
+                    CurrencyId = otherCurrency ? note.CurrencyId : null,
+                    CurrencyAmount = otherCurrency ? -note.Total : null,
+                };
                 db.CustomerDebtTransactions.Add(entry);
                 customer.Balance -= credit;
                 await db.SaveChangesAsync();

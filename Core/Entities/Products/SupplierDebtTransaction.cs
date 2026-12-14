@@ -18,9 +18,19 @@ public class SupplierDebtTransaction : BaseEntity, IEntityBase<int>
     public int UserId { get; set; }
     public User User { get; set; } = null!;
 
+    /// <summary>Always in the supplier's own currency, like <see cref="Supplier.Balance"/>.</summary>
     public decimal Amount { get; set; }
     public SupplierDebtTransactionType Type { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>The currency the money was really paid in, when it was not the supplier's (paid in LBP, supplier in USD); null = the supplier's.</summary>
+    public int? CurrencyId { get; set; }
+
+    /// <summary>The amount in <see cref="CurrencyId"/>, same sign as <see cref="Amount"/>; null when <see cref="CurrencyId"/> is.</summary>
+    public decimal? CurrencyAmount { get; set; }
+
+    /// <summary>The payment voucher this row is the payment (or the cancelled payment) of.</summary>
+    public int? VoucherId { get; set; }
 
     public SupplierDebtTransaction(int supplierId, int userId, decimal amount, SupplierDebtTransactionType type, string? note = null)
     {

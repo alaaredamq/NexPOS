@@ -9,15 +9,14 @@ export type DrawerSession = Schemas['DrawerSessionDto']
 export type DrawerHistoryRow = Schemas['DrawerHistoryRowDto']
 export type DrawerHistoryPage = Schemas['DrawerHistoryRowDtoPagedResult']
 export type CashDrop = Schemas['CashDropDto']
+export type DrawerCurrency = Schemas['DrawerCurrencyDto']
+export type DrawerCash = Schemas['DrawerCashDto']
 export type ZReport = Schemas['ZReportDto']
 export type ZReportOrder = Schemas['ZReportOrderDto']
 export type ZReportPrintResult = Schemas['ZReportPrintResultDto']
 export type OpenDrawerInput = Schemas['OpenDrawerRequest']
 export type CloseDrawerInput = Schemas['CloseDrawerRequest']
 export type CashDropInput = Schemas['CashDropRequest']
-
-/** The drawer is dollar-denominated, as the Razor pages, the receipt printer and the shell chip all print it. */
-export const DRAWER_CURRENCY = '$'
 
 /** The running figures of an open session are refetched this often (the Razor page polled every 30 s). */
 export const RUNNING_REFRESH_MS = 30_000
@@ -34,6 +33,7 @@ const root = ['cash-drawer'] as const
 export const drawerKeys = {
   all: root,
   current: [...root, 'current'] as const,
+  currencies: [...root, 'currencies'] as const,
   history: (params: HistoryParams) => [...root, 'history', params] as const,
   session: (id: number) => [...root, 'session', id] as const,
   zReport: (id: number) => [...root, 'z-report', id] as const,
@@ -46,6 +46,18 @@ export function useCurrentDrawer() {
     refetchInterval: RUNNING_REFRESH_MS,
   })
 }
+
+/** The currencies the drawer is opened and counted in: the shop's main one first, then dollars and pounds. */
+export function useDrawerCurrencies() {
+  return useQuery({
+    queryKey: drawerKeys.currencies,
+    queryFn: ({ signal }) => http.get<DrawerCurrency[]>('/cash-drawer/currencies', { signal }),
+    staleTime: 60_000,
+  })
+}
+
+/** Pounds are counted in whole notes, everything else to the cent. */
+export const countDecimals = (code: string) => (code === 'LBP' ? 0 : 2)
 
 export function useDrawerHistory(params: HistoryParams) {
   return useQuery({

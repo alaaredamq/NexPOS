@@ -34,7 +34,7 @@ let api: FakeApi
 
 beforeAll(async () => {
   stubMatchMedia()
-  await loadNamespaces('common', 'suppliers', 'purchases')
+  await loadNamespaces('common', 'suppliers', 'purchases', 'vouchers')
 })
 
 beforeEach(async () => {
@@ -44,7 +44,14 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const ADMIN = [Permissions.Suppliers_View, Permissions.Suppliers_Create, Permissions.Suppliers_Edit, Permissions.Suppliers_Delete]
+const ADMIN = [
+  Permissions.Suppliers_View,
+  Permissions.Suppliers_Create,
+  Permissions.Suppliers_Edit,
+  Permissions.Suppliers_Delete,
+  Permissions.Suppliers_Pay,
+  Permissions.Suppliers_AdjustDebt,
+]
 
 function open(path: string, ...permissions: string[]) {
   api = fakeApi(sessionWith(...permissions))
@@ -85,7 +92,8 @@ describe('suppliers list', () => {
     expect(screen.queryByRole('button', { name: 'Add Supplier' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add Transaction' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Correct balance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pay supplier' })).not.toBeInTheDocument()
   })
 
   it('without Suppliers.View the route bounces to the forbidden page', async () => {
@@ -168,12 +176,12 @@ describe('create and edit', () => {
   })
 })
 
-describe('debt dialog', () => {
+describe('balance correction', () => {
   const openDebt = async () => {
     open('/suppliers', ...ADMIN)
     await screen.findByRole('link', { name: 'Acme' })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add Transaction' })[0]!)
-    return screen.findByRole('dialog', { name: 'Add Transaction' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Correct balance' })[0]!)
+    return screen.findByRole('dialog', { name: 'Correct balance' })
   }
 
   it('previews the balance and posts "I owe them more" as iOweMore: true', async () => {
@@ -182,24 +190,25 @@ describe('debt dialog', () => {
 
     fireEvent.change(within(dialog).getByLabelText(/increases by/), { target: { value: '25' } })
     expect(within(dialog).getByRole('status')).toHaveTextContent(/65\.00/)
-    fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: ' Delivery ' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: ' Delivery ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 25, iOweMore: true, note: 'Delivery' }))
     expect(await screen.findByText('Debt updated successfully!')).toBeInTheDocument()
   })
 
-  it('"I paid them" lowers the balance, even below zero, and posts iOweMore: false', async () => {
+  it('"I owe them less" lowers the balance, even below zero, and posts iOweMore: false', async () => {
     const dialog = await openDebt()
     api.routes['POST /api/v1/suppliers/1/debt-transactions'] = () => json({ entry: { id: 2, createdAt: '2026-01-01T00:00:00Z', kind: 'adjustment', amount: -100, note: null, userName: null }, balance: -60 }, 201)
 
-    fireEvent.click(within(dialog).getByRole('button', { name: /I paid them/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /I owe them less/ }))
     fireEvent.change(within(dialog).getByLabelText(/decreases by/), { target: { value: '100' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Credit note 77' } })
     expect(within(dialog).getByRole('status')).toHaveTextContent(/60\.00/)
     expect(within(dialog).getByRole('status').textContent).toMatch(/[−-]/)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 100, iOweMore: false, note: null }))
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 100, iOweMore: false, note: 'Credit note 77' }))
   })
 
   it('refuses a zero amount without calling the API', async () => {
@@ -209,6 +218,40 @@ describe('debt dialog', () => {
 
     expect(await within(dialog).findByText('Enter an amount greater than zero.')).toBeInTheDocument()
     expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
+  it('refuses a correction without a reason', async () => {
+    const dialog = await openDebt()
+
+    fireEvent.change(within(dialog).getByLabelText(/increases by/), { target: { value: '25' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(await within(dialog).findByText(/Say why the balance is corrected/)).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+})
+
+describe('pay supplier', () => {
+  it('pays from the list in the supplier currency and shows the payment voucher', async () => {
+    open('/suppliers', ...ADMIN)
+    api.routes['GET /api/v1/pos/currencies'] = () => json([{ id: 1, code: 'USD', name: 'Dollar', notation: '$', rateToUsd: 1, isDefault: true, inDrawer: true }])
+    const voucher = {
+      id: 2, number: 'PV-000002', kind: 'payment', date: '2026-03-03T09:00:00Z', supplierId: 1, accountName: 'Acme', amount: 40, currencyId: 1,
+      currencyCode: 'USD', currencyNotation: '$', accountAmount: 40, accountNotation: '$', method: 'bank', reference: null, madeBy: 'layla', isCancelled: false,
+    }
+    api.routes['POST /api/v1/suppliers/1/payments'] = () => json({ voucher, balance: 0 }, 201)
+    await screen.findByRole('link', { name: 'Acme' })
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pay supplier' })[0]!)
+    const dialog = await screen.findByRole('dialog', { name: 'Pay supplier' })
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Currency' })).toHaveValue('USD ($)'))
+    fireEvent.click(within(dialog).getByRole('button', { name: /All of it/ }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Bank transfer' }))
+    expect(within(dialog).getByText('Nothing owed either way')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save payment' }))
+
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 40, currencyId: 1, method: 'bank', reference: null, notes: null }))
+    expect(await within(dialog).findByText('PV-000002')).toBeInTheDocument()
   })
 })
 

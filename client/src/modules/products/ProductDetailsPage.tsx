@@ -15,7 +15,7 @@ import { flattenNav } from '@/shell/nav'
 import { ProductExpiryCard } from '../expiry/ProductExpiryCard'
 import { productReportHref } from '../reports/productReportHref'
 import { useDeleteProduct, useProduct, type ProductDetail } from './api'
-import { describeUnit, UNITS } from './form'
+import { describeUnit, unitNameKey } from './form'
 import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { NotFoundCard } from './NotFoundCard'
@@ -66,7 +66,8 @@ function Details({ product: p }: { product: ProductDetail }) {
   const stockTone = p.stockLevel === 'ok' ? 'success' : p.stockLevel === 'low' ? 'warning' : 'danger'
   // Weighed / measured products show stock and prices in their unit (12.5 kg, $4.00 / kg); counted ones in "units".
   const unit = describeUnit(p.unit)
-  const unitName = (UNITS as readonly string[]).includes(unit.key) ? t(`Prod_Unit_${unit.key}`, { ns: 'common' }) : (p.unit ?? '')
+  const unitKey = unitNameKey(unit.key)
+  const unitName = unitKey ? t(unitKey, { ns: 'common' }) : (p.unit ?? '')
   const qty = (amount: number) =>
     unit.measured ? `${formatQty(amount)} ${unit.measured}` : t('details.units', { count: formatQty(amount) })
   const perUnit = unit.measured ? ` / ${unit.measured}` : ''
@@ -129,6 +130,7 @@ function Details({ product: p }: { product: ProductDetail }) {
             {p.isPack && (
               <Item label={t('Prod_IsPack', { ns: 'common' })} wide>
                 {t('form.packReadOnly', { size: p.packSize ?? 0, name: p.singleProductName ?? '' })}
+                <div className={styles.hint}>{t('form.packStockHint')}</div>
               </Item>
             )}
           </dl>
@@ -187,7 +189,8 @@ function Details({ product: p }: { product: ProductDetail }) {
             </dl>
           </section>
 
-          <ProductExpiryCard productId={p.id} cardClassName={styles.card} titleClassName={styles.cardTitle} />
+          {/* A pack's units, and so their dates, are on its single product. */}
+          {!p.isPack && <ProductExpiryCard productId={p.id} cardClassName={styles.card} titleClassName={styles.cardTitle} />}
 
           <section className={styles.card} aria-label={t('QuickActions', { ns: 'common' })}>
             <h2 className={styles.cardTitle}>{t('QuickActions', { ns: 'common' })}</h2>

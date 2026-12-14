@@ -51,6 +51,9 @@ public sealed class ExpiryBatchService(ErpDbContext db) : IExpiryBatchService
     public async Task AddAsync(int productId, DateOnly expiry, decimal quantity, int? purchaseId = null, string? note = null)
     {
         if (quantity <= 0) return;
+        // Packs received with a date are that many singles with the date: the stock is the single product's.
+        (productId, var each) = await PackStock.SourceAsync(db, productId);
+        quantity *= each;
         var date = expiry.ToDateTime(TimeOnly.MinValue);
 
         // Units added by hand with a date that already has a batch join it; a purchase keeps its own batch (cancelling it takes those back).
@@ -84,6 +87,8 @@ public sealed class ExpiryBatchService(ErpDbContext db) : IExpiryBatchService
     public async Task AssignAsync(int productId, DateOnly expiry, decimal quantity, string? note = null)
     {
         if (quantity <= 0) throw new ExpiryBatchException("invalid_quantity", "Enter how many units expire on that day.");
+        (productId, var each) = await PackStock.SourceAsync(db, productId);
+        quantity *= each;
         var stock = await StockAsync(productId) ?? throw new ExpiryBatchException("product_not_found", "The product does not exist.");
         var dated = await db.ProductBatches.Where(b => b.ProductId == productId).SumAsync(b => (decimal?)b.Quantity) ?? 0;
         var undated = Math.Max(0, stock - dated);

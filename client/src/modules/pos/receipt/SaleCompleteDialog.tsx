@@ -6,12 +6,13 @@ import { Icon } from '@/ui/Icon'
 import { Modal, ModalBody, ModalFooter } from '@/ui/Modal'
 import { useReceiptPrinting } from '../../_shared/receiptActions'
 import { money } from '../cart/cartUi'
-import type { FinishedSale } from '../checkout/checkoutUi'
+import type { PosSale } from '../checkout/api'
+import { moneyParts } from '../checkout/cash'
 import { salePaths } from './paths'
 import styles from '../checkout/checkout.module.css'
 
 interface Props {
-  finished: FinishedSale
+  sale: PosSale
   /** "New sale": closes the dialog; the till is already empty. */
   onClose: () => void
 }
@@ -21,13 +22,15 @@ interface Props {
  * change to hand back. A receipt that did not reach the printer is said out loud, with the way to retry or save the PDF; the sale itself is
  * saved either way.
  */
-export function SaleCompleteDialog({ finished, onClose }: Props) {
+export function SaleCompleteDialog({ sale, onClose }: Props) {
   const { t } = useTranslation('pos')
-  const { sale, change } = finished
   const canReprint = useCan(Permissions.Orders_View)
   const printing = useReceiptPrinting()
   const paths = salePaths(sale.orderId)
   const notation = sale.currencyNotation
+  const change = moneyParts(sale.cash.map((c) => ({ amount: c.change, notation: c.notation })))
+  // Only worth a line when it says more than the total: a second currency, or change given back.
+  const received = change || sale.cash.length > 1 ? moneyParts(sale.cash.map((c) => ({ amount: c.received, notation: c.notation }))) : ''
 
   // The retry after a receipt that did not print: once it works there is nothing left to say, so the popup closes (a plain extra copy keeps it open).
   const printReceipt = async () => {
@@ -56,10 +59,10 @@ export function SaleCompleteDialog({ finished, onClose }: Props) {
             </span>
           </div>
 
-          {change > 0 && (
+          {change && (
             <div className={styles.callout} data-tone="change">
               <span>{t('changeDue')}</span>
-              <strong dir="ltr">{money(change, notation)}</strong>
+              <strong dir="ltr">{change}</strong>
             </div>
           )}
 
@@ -68,6 +71,12 @@ export function SaleCompleteDialog({ finished, onClose }: Props) {
               <dt>{t('receipt')}</dt>
               <dd dir="ltr">{sale.receiptNumber ?? sale.orderNumber}</dd>
             </div>
+            {received && (
+              <div>
+                <dt>{t('amountReceived')}</dt>
+                <dd dir="ltr">{received}</dd>
+              </div>
+            )}
             {sale.customerName && !sale.addedToDebt && (
               <div>
                 <dt>{t('customerLabel')}</dt>

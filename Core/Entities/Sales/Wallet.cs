@@ -83,6 +83,9 @@ public enum WalletTransactionType
 
     /// <summary>A correction, in or out, so the balance matches the provider's app (also the opening balance).</summary>
     Adjustment = 7,
+
+    /// <summary>A customer paying what they owe, by Whish (a receipt voucher; positive amount).</summary>
+    CustomerPayment = 8,
 }
 
 /// <summary>

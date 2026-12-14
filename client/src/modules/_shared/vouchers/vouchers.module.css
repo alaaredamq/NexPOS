@@ -1,0 +1,111 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.for {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.muted {
+  color: var(--color-faint);
+  font-weight: 500;
+}
+
+.quick {
+  margin-block-start: calc(var(--space-3) * -1);
+}
+
+/* What the payment does to the balance, under the method. */
+.effect {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-canvas);
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+}
+
+.effect strong[data-direction='owed'] {
+  color: var(--color-ink);
+}
+
+.effect strong[data-direction='credit'] {
+  color: var(--color-success);
+}
+
+/* After saving: the voucher number large, the amount, and what the account stands at. */
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  text-align: center;
+}
+
+.doneNumber {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+}
+
+.doneAmount {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.number {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.number[data-cancelled='true'],
+.amount[data-cancelled='true'] {
+  text-decoration: line-through;
+  color: var(--color-faint);
+}
+
+.amount {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.amount small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-faint);
+}
+
+.actions {
+  display: inline-flex;
+  gap: var(--space-1);
+}

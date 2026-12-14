@@ -120,7 +120,7 @@ public sealed class InventoryApiService : IInventoryApiService
             TotalProducts = products.Count,
             LowStockCount = products.Count(IsAtOrBelowMinimum),
             OutOfStockCount = products.Count(p => p.StockQuantity <= 0),
-            TotalStockValue = products.Sum(UnitValue),
+            TotalStockValue = products.Where(p => !p.SharesSingleStock).Sum(UnitValue), // a pack's units are counted in its single product
             CurrencyNotation = notation,
         };
     }
@@ -327,7 +327,7 @@ public sealed class InventoryApiService : IInventoryApiService
         var fallback = await DefaultNotationAsync();
 
         return products
-            .Where(p => p.IsActive)
+            .Where(p => p.IsActive && !p.SharesSingleStock) // a pack's units are counted in its single product
             .Select(p =>
             {
                 var unitCost = p.CostPrice ?? p.SellingPrice;

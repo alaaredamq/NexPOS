@@ -330,3 +330,68 @@
     box-shadow: none;
   }
 }
+
+/* ---- one column per currency ---- */
+
+.cashScroll {
+  overflow-x: auto;
+}
+
+.cashTable {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.cashTable th,
+.cashTable td {
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--color-border);
+  text-align: end;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.cashTable thead th {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+}
+
+.cashTable tbody th {
+  text-align: start;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.cashTable [data-total] td,
+.cashTable [data-total] th {
+  background: var(--color-neutral-bg);
+}
+
+.cashTable [data-total] td {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.cashTable [data-total] .gain {
+  color: var(--color-success);
+}
+
+.cashTable [data-total] .loss {
+  color: var(--color-danger);
+}
+
+.together {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-muted);
+}
+
+.countRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

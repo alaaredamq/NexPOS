@@ -93,6 +93,9 @@ public sealed record PrintingSettingsDto
     /// <summary>Windows printer name; empty = receipts are not sent to a printer by the server.</summary>
     public required string ReceiptPrinterName { get; init; }
 
+    /// <summary>The cash drawer plugged into the receipt printer opens on every cash sale.</summary>
+    public required bool OpenDrawerOnCashSales { get; init; }
+
     /// <summary>Barcode sticker width in millimetres (15 - 150).</summary>
     public required int StickerWidthMm { get; init; }
 
@@ -123,6 +126,9 @@ public sealed record PrintingSettingsRequest
     /// <summary>Empty clears the receipt printer. A printer that is not installed right now is accepted (it may just be unplugged).</summary>
     [StringLength(200)]
     public string? ReceiptPrinterName { get; init; }
+
+    /// <summary>Null leaves it as it is.</summary>
+    public bool? OpenDrawerOnCashSales { get; init; }
 
     [Range(15, 150)]
     public required int StickerWidthMm { get; init; }

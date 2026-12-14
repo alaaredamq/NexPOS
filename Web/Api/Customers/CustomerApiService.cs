@@ -42,6 +42,19 @@ public sealed class CustomerRuleException : Exception
 }
 
 /// <summary>The customer has an outstanding balance (either direction): settle it, or deactivate the customer.</summary>
+/// <summary>A hand correction of a balance without a reason (three characters at least): money owed changes with no money moving.</summary>
+public sealed class DebtReasonRequiredException : Exception
+{
+    public DebtReasonRequiredException() : base("Say why the balance is corrected.")
+    {
+    }
+
+    public static void ThrowIfMissing(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note) || note.Trim().Length < 3) throw new DebtReasonRequiredException();
+    }
+}
+
 public sealed class CustomerHasBalanceException : Exception
 {
     public CustomerHasBalanceException(string message) : base(message)
@@ -143,6 +156,7 @@ public sealed class CustomerApiService : ICustomerApiService
         var (first, last) = CleanNames(request);
         var customer = new Customer(first, last, CleanEmail(request.Email), Clean(request.PhoneNumber), Clean(request.Address))
         {
+            VatNumber = Clean(request.VatNumber),
             IsActive = request.IsActive,
         };
 
@@ -161,6 +175,7 @@ public sealed class CustomerApiService : ICustomerApiService
         existing.Email = CleanEmail(request.Email);
         existing.PhoneNumber = Clean(request.PhoneNumber);
         existing.Address = Clean(request.Address);
+        existing.VatNumber = Clean(request.VatNumber);
         existing.IsActive = request.IsActive;
 
         // City / country / postal code are not editable anywhere in the UI; the service copies them back unchanged.
@@ -199,12 +214,14 @@ public sealed class CustomerApiService : ICustomerApiService
         if (await FindAsync(id) is null) return null;
 
         var ledger = await _debts.GetTransactionsAsync(id);
-        return PagedResult<CustomerDebtTransactionDto>.From(ledger.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).Select(ToDto), query);
+        var codes = await CurrencyCodesAsync();
+        return PagedResult<CustomerDebtTransactionDto>.From(ledger.OrderByDescending(t => t.CreatedAt).ThenByDescending(t => t.Id).Select(t => ToDto(t, codes)), query);
     }
 
     public async Task<CustomerDebtResultDto?> AddDebtTransactionAsync(int id, int userId, CustomerDebtRequest request)
     {
         if (await FindAsync(id) is null) return null;
+        DebtReasonRequiredException.ThrowIfMissing(request.Note);
 
         var signed = request.CustomerOwesMore ? request.Amount : -request.Amount;
         var saved = await _debts.AddManualTransactionAsync(id, userId, signed, Clean(request.Note));
@@ -212,7 +229,7 @@ public sealed class CustomerApiService : ICustomerApiService
         // Re-read: the ledger entry with its author, and the balance the debt service just moved.
         var entry = (await _debts.GetTransactionsAsync(id)).First(t => t.Id == saved.Id);
         var balance = (await FindAsync(id))!.Balance;
-        return new CustomerDebtResultDto { Transaction = ToDto(entry), Balance = balance };
+        return new CustomerDebtResultDto { Transaction = ToDto(entry, await CurrencyCodesAsync()), Balance = balance };
     }
 
     // The repository throws ArgumentNullException (not null) for an unknown or deleted id.
@@ -256,6 +273,7 @@ public sealed class CustomerApiService : ICustomerApiService
             Email = string.IsNullOrWhiteSpace(c.Email) ? null : c.Email,
             PhoneNumber = c.PhoneNumber,
             Address = c.Address,
+            VatNumber = c.VatNumber,
             IsActive = c.IsActive,
             Balance = c.Balance,
             OrdersCount = t.OrdersCount,
@@ -264,7 +282,10 @@ public sealed class CustomerApiService : ICustomerApiService
         };
     }
 
-    private static CustomerDebtTransactionDto ToDto(CustomerDebtTransaction t) => new()
+    private async Task<IReadOnlyDictionary<int, string>> CurrencyCodesAsync()
+        => (await _currencies.GetAllAsync()).ToDictionary(c => c.Id, c => c.Code);
+
+    private static CustomerDebtTransactionDto ToDto(CustomerDebtTransaction t, IReadOnlyDictionary<int, string> codes) => new()
     {
         Id = t.Id,
         CreatedAt = t.CreatedAt,
@@ -273,6 +294,9 @@ public sealed class CustomerApiService : ICustomerApiService
         Note = t.Note,
         OrderId = t.OrderId,
         RecordedBy = t.User?.Username,
+        CurrencyCode = t.CurrencyId is { } id && t.CurrencyAmount is not null ? codes.GetValueOrDefault(id) : null,
+        CurrencyAmount = t.CurrencyId is not null ? t.CurrencyAmount : null,
+        VoucherId = t.VoucherId,
     };
 
     private static IEnumerable<CustomerDto> Sort(IEnumerable<CustomerDto> rows, PagedQuery query)

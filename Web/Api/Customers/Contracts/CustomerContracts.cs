@@ -18,6 +18,9 @@ public sealed record CustomerDto
 
     public string? Address { get; init; }
 
+    /// <summary>The customer's own VAT registration number (a business customer); printed on their invoices.</summary>
+    public string? VatNumber { get; init; }
+
     /// <summary>Inactive customers stay on their old sales but are meant to be left alone.</summary>
     public required bool IsActive { get; init; }
 
@@ -108,7 +111,7 @@ public sealed record CustomerDebtTransactionDto
     /// <summary>UTC.</summary>
     public required DateTime CreatedAt { get; init; }
 
-    /// <summary><c>Sale</c> (a sale put on the account), <c>Payment</c>, <c>ManualAdjustment</c> or <c>SaleReversal</c> (a voided sale).</summary>
+    /// <summary><c>Sale</c> (a sale put on the account), <c>Payment</c> (a receipt voucher), <c>PaymentCancelled</c>, <c>ManualAdjustment</c>, <c>SaleReversal</c> (a voided sale), <c>SaleTransfer</c> or <c>SaleReturn</c>. Amounts are in the main currency.</summary>
     public required string Type { get; init; }
 
     public required decimal Amount { get; init; }
@@ -120,6 +123,15 @@ public sealed record CustomerDebtTransactionDto
 
     /// <summary>Username of the staff member who recorded it.</summary>
     public string? RecordedBy { get; init; }
+
+    /// <summary>The currency the money really moved in, when not the account's (paid in LBP, kept in USD); null otherwise.</summary>
+    public string? CurrencyCode { get; init; }
+
+    /// <summary>The amount in <see cref="CurrencyCode"/>, same sign as the amount.</summary>
+    public decimal? CurrencyAmount { get; init; }
+
+    /// <summary>The voucher of a payment row (and of its cancellation).</summary>
+    public int? VoucherId { get; init; }
 }
 
 /// <summary>The recorded entry and the balance after it.</summary>
@@ -152,6 +164,10 @@ public sealed record CustomerRequest
 
     [StringLength(500)]
     public string? Address { get; init; }
+
+    /// <summary>The customer's own VAT registration number (optional).</summary>
+    [StringLength(50)]
+    public string? VatNumber { get; init; }
 
     public bool IsActive { get; init; } = true;
 }

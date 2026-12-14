@@ -477,7 +477,7 @@ public class DashboardService : IDashboardService
             var activeProducts = products.Count(p => p.IsActive);
             var lowStockProducts = products.Count(p => p.StockQuantity <= (p.MinimumStock ?? 0));
             var outOfStockProducts = products.Count(p => p.StockQuantity == 0);
-            var totalInventoryValue = products.Sum(p => p.StockQuantity * p.SellingPrice);
+            var totalInventoryValue = products.Where(p => !p.SharesSingleStock).Sum(p => p.StockQuantity * p.SellingPrice);
 
             var lowStockItems = products
                 .Where(p => p.StockQuantity <= (p.MinimumStock ?? 0))

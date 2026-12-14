@@ -26,6 +26,7 @@ public class CashDrawerServiceTests
     public async Task CalculateExpectedCashAsync_OpeningCashPlusSales_MinusDrops()
     {
         var session = NewOpenSession(openingCash: 100m, 25m, 40m); // opening 100 + sales 65 = 165
+        session.CashDrops.Add(new CashDrop(1, 1, 20m));
 
         var sessionRepo = new Mock<ICashDrawerSessionRepository>();
         sessionRepo.Setup(r => r.GetSessionWithDetailsAsync(1)).ReturnsAsync(session);
@@ -37,7 +38,7 @@ public class CashDrawerServiceTests
             sessionRepo.Object,
             cashDropRepo.Object,
             Mock.Of<IOrderRepository>(),
-            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>());
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>(), Mock.Of<ICurrencyRepository>());
 
         var expected = await sut.CalculateExpectedCashAsync(1);
 
@@ -63,7 +64,7 @@ public class CashDrawerServiceTests
             sessionRepo.Object,
             cashDropRepo.Object,
             Mock.Of<IOrderRepository>(),
-            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>());
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>(), Mock.Of<ICurrencyRepository>());
 
         var expected = await sut.CalculateExpectedCashAsync(1);
 
@@ -86,7 +87,7 @@ public class CashDrawerServiceTests
             sessionRepo.Object,
             cashDropRepo.Object,
             Mock.Of<IOrderRepository>(),
-            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>());
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>(), Mock.Of<ICurrencyRepository>());
 
         var expected = await sut.CalculateExpectedCashAsync(1);
 
@@ -103,7 +104,7 @@ public class CashDrawerServiceTests
             sessionRepo.Object,
             Mock.Of<ICashDropRepository>(),
             Mock.Of<IOrderRepository>(),
-            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>());
+            Mock.Of<Microsoft.Extensions.Logging.ILogger<CashDrawerService>>(), Mock.Of<ICurrencyRepository>());
 
         await Assert.ThrowsAsync<ArgumentException>(() => sut.CalculateExpectedCashAsync(999));
     }
