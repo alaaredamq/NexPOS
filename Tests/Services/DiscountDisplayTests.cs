@@ -281,7 +281,7 @@ public class DiscountDisplayTests
         var cashDropRepo = new Mock<ICashDropRepository>();
         cashDropRepo.Setup(r => r.GetTotalDropsBySessionIdAsync(1)).ReturnsAsync(0m);
         var sut = new CashDrawerService(sessionRepo.Object, cashDropRepo.Object, Mock.Of<IOrderRepository>(),
-            NullLogger<CashDrawerService>.Instance);
+            NullLogger<CashDrawerService>.Instance, Mock.Of<ICurrencyRepository>());
 
         var summary = await sut.GetSessionSummaryAsync(1);
 

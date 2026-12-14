@@ -20,12 +20,13 @@ interface FormValues {
   email: string
   phoneNumber: string
   address: string
+  vatNumber: string
   isActive: boolean
 }
 
 interface Props {
   /** The customer being edited; omit to create one. */
-  customer?: Pick<Customer, 'id' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'address' | 'isActive'>
+  customer?: Pick<Customer, 'id' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'address' | 'vatNumber' | 'isActive'>
   onClose: () => void
   /** Called with the saved customer, after the dialog's own toast. */
   onSaved?: (customer: Customer) => void
@@ -47,6 +48,7 @@ export function CustomerFormModal({ customer, onClose, onSaved }: Props) {
       email: z.string().max(255, t('EmailTooLong', { ns: 'customers' })).refine((v) => v.trim() === '' || EMAIL.test(v.trim()), t('EmailInvalid', { ns: 'customers' })),
       phoneNumber: z.string().max(20, t('PhoneTooLong', { ns: 'customers' })),
       address: z.string().max(500, t('AddressTooLong', { ns: 'customers' })),
+      vatNumber: z.string().max(50, t('VatNumberTooLong', { ns: 'customers' })),
       isActive: z.boolean(),
     })
   }, [t])
@@ -59,6 +61,7 @@ export function CustomerFormModal({ customer, onClose, onSaved }: Props) {
       email: customer?.email ?? '',
       phoneNumber: customer?.phoneNumber ?? '',
       address: customer?.address ?? '',
+      vatNumber: customer?.vatNumber ?? '',
       isActive: customer?.isActive ?? true,
     },
   })
@@ -74,6 +77,7 @@ export function CustomerFormModal({ customer, onClose, onSaved }: Props) {
           email: values.email.trim() || null,
           phoneNumber: values.phoneNumber.trim() || null,
           address: values.address.trim() || null,
+          vatNumber: values.vatNumber.trim() || null,
           isActive: values.isActive,
         },
       })
@@ -106,6 +110,7 @@ export function CustomerFormModal({ customer, onClose, onSaved }: Props) {
               <TextField<FormValues> control={form.control} name="phoneNumber" type="tel" dir="ltr" label={t('Phone Number', { ns: 'common' })} maxLength={20} autoComplete="off" />
             </div>
             <TextField<FormValues> control={form.control} name="address" label={t('Address', { ns: 'common' })} multiline rows={3} maxLength={500} />
+            <TextField<FormValues> control={form.control} name="vatNumber" dir="ltr" label={t('VatNumber', { ns: 'customers' })} hint={t('VatNumberHint', { ns: 'customers' })} maxLength={50} autoComplete="off" />
             <SwitchField<FormValues> control={form.control} name="isActive" label={t('Cust_IsActive', { ns: 'common' })} />
           </div>
         </ModalBody>

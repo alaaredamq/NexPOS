@@ -246,7 +246,7 @@ public sealed class ProductCatalogService : IProductCatalogService
             SupplierId = request.SupplierId,
             CurrencyId = await ResolveCurrencyAsync(request.CurrencyId, fallback: 1),
             IsActive = request.IsActive,
-            Unit = request.Unit,
+            Unit = ProductUnit.Normalize(request.Unit),
             VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment),
         };
 
@@ -265,13 +265,14 @@ public sealed class ProductCatalogService : IProductCatalogService
         product.Barcode = request.Barcode;
         product.CostPrice = request.PurchasePrice;
         product.SellingPrice = request.SellingPrice;
-        product.StockQuantity = request.StockQuantity;
+        // A pack's stock follows its single product; the form does not edit it, so a figure that went stale meanwhile must not move anything.
+        if (!product.SharesSingleStock) product.StockQuantity = request.StockQuantity;
         product.MinimumStock = request.MinStockLevel;
         product.CategoryId = request.CategoryId;
         product.SupplierId = request.SupplierId;
         product.CurrencyId = await ResolveCurrencyAsync(request.CurrencyId, fallback: product.CurrencyId);
         product.IsActive = request.IsActive;
-        product.Unit = request.Unit;
+        product.Unit = ProductUnit.Normalize(request.Unit);
         product.VatTreatment = Core.Vat.VatNames.Parse(request.VatTreatment);
 
         await _products.UpdateAsync(id, product);

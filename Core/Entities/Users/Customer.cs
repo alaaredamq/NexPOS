@@ -25,6 +25,10 @@ public class Customer: ISSoftDeletable, IEntityBase<int>
     public string? PostalCode { get; set; }
 
     #endregion
+
+    /// <summary>The customer's own VAT registration number, for a business customer: printed on their invoices so they can reclaim the VAT.</summary>
+    public string? VatNumber { get; set; }
+
     public bool IsActive { get; set; }
 
     #region Navigation Properties

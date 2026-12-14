@@ -50,6 +50,12 @@ namespace Application.DTOs.Sales
         /// <summary>A paid online Whish payment request that pays for this sale (step 2). Linked to the order in the checkout transaction.</summary>
         public int? WalletPaymentRequestId { get; set; }
 
+        /// <summary>
+        /// For money paid in cash: the notes handed over and the change given, per currency ($10 and 800,000 LBP, change 88,000 LBP).
+        /// Null or empty means the exact amount in the sale's currency. Ignored when the sale is not paid in cash.
+        /// </summary>
+        public List<CashPart>? Cash { get; set; }
+
         public decimal? DiscountAmount { get; set; }
         
         public string? DiscountCode { get; set; }
@@ -70,6 +76,9 @@ namespace Application.DTOs.Sales
         public bool AllowInsufficientStock { get; set; }
     }
     
+    /// <summary>Cash in one currency: what the customer handed over and what they got back.</summary>
+    public sealed record CashPart(int CurrencyId, decimal Received, decimal Change);
+
     public class CheckoutItemRequest
     {
         public int ProductId { get; set; }

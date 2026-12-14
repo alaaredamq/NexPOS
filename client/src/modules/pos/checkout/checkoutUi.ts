@@ -21,14 +21,7 @@ export interface CheckoutSnapshot {
   lineCount: number
 }
 
-/** What the success dialog shows besides the server's sale: cash handed over (the server does not know it; it is for the change line). */
-export interface FinishedSale {
-  sale: PosSale
-  received: number | null
-  change: number
-}
-
-export type CheckoutDialog = { kind: 'pay'; snapshot: CheckoutSnapshot } | { kind: 'done'; finished: FinishedSale } | { kind: 'recent' }
+export type CheckoutDialog = { kind: 'pay'; snapshot: CheckoutSnapshot } | { kind: 'done'; sale: PosSale } | { kind: 'recent' }
 
 interface CheckoutUiState {
   dialog: CheckoutDialog | null

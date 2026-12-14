@@ -24,7 +24,7 @@ public static class SampleReceipt
         var vat = vatRatePercent is > 0 and var rate ? Math.Round(total * rate / (100 + rate), 2) : 0;
         const decimal lbpRate = 89_500m;
 
-        var receipt = new Receipt($"RCP-{DateTime.Now:yyyyMMdd}-001", 0, null, 0, subTotal, vat, discount, total, 0, 0)
+        var receipt = new Receipt($"RCP-{DateTime.Now:yyyyMMdd}-001", orderId: 42, null, 0, subTotal, vat, discount, total, 0, 0)
         {
             TaxIncluded = vatRatePercent is not null,
             TaxAmountLbp = vatRatePercent is null ? null : Math.Round(vat * lbpRate),

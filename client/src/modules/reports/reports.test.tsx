@@ -255,6 +255,17 @@ describe('VAT return', () => {
     expect(screen.getByRole('link', { name: 'Open Store settings' })).toHaveAttribute('href', '/settings/store')
   })
 
+  it('warns a shop that is not registered when a year of sales nears the registration threshold, and prints the Ministry form', async () => {
+    openVat({ ...vat, registered: false })
+    api.routes['GET /api/v1/reports/vat/threshold'] = () =>
+      json({ registered: false, turnoverLbp: 4_250_000_000, thresholdLbp: 5_000_000_000, from: '2025-12-14', to: '2026-12-13', level: 'near', atTodaysRate: 0 })
+    api.routes['GET /api/v1/reports/vat/form.pdf'] = () => new Response(new Blob(['%PDF']), { headers: { 'Content-Type': 'application/pdf' } })
+
+    expect(await screen.findByTestId('vat-threshold')).toHaveTextContent(/4,250,000,000 LBP.*85%.*5,000,000,000 LBP/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ministry form (A4)' }))
+    await waitFor(() => expect(api.calls.some((c) => c.url.includes('/reports/vat/form.pdf?') && c.url.includes('from=2026-10-01'))).toBe(true))
+  })
+
   it('takes returns off the output VAT and lists them on their own', async () => {
     openVat({
       ...vat,

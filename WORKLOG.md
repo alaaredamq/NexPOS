@@ -124,6 +124,20 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-13 — Square meter, shorter unit list, packs sell from the single's stock
+
+- **Units**: products are offered Piece, Kilogram, Liter and Square meter (product form, owner's site, phone app, Excel
+  import). Pound, gallon, box and pack are retired: a product that has one keeps it and still sells.
+- **Square meter** is stored as `m²` (`ProductUnit.SquareMeter`; "m2" and "sqm" are read as it). The register asks for length
+  × width, in m or cm, or the area itself. Only the area is kept on the sale, to 3 decimals.
+- **Packs** have no stock of their own. Every stock move on a pack goes to its single product × pack size, and the pack's
+  `StockQuantity` is always whole packs left (`Infrastructure/Data/PackStock.cs`). Moves must go through
+  `IProductRepository` (TryDeduct / ForceDeduct / Restore) or `ProductService`; anything that writes `StockQuantity` directly
+  must call `SyncPackStockAsync`. Stock value totals leave packs out.
+- **Migration `PackStockFromSingle`** (data only): packs on hand are added to the single once, with a history line, and expiry
+  batches move too. A shop that had counted the same bottles in both places has to recount the single.
+- **Not done**: the carpet's length and width are not printed; receiving packs updates the pack's cost, not the single's.
+
 ### 2026-11-30 — Employees: attendance, shifts and the rota
 
 Follow-up to the Employees commit, which left attendance and shifts out.

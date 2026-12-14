@@ -64,6 +64,14 @@ public class EscPosBuilder : IEscPosBuilder
         return PrintsAsText(lines) ? EncodeLinesAsText(lines) : EncodeLinesAsImage(lines);
     }
 
+    /// <summary>
+    /// Both pins, one after the other: most drawers are wired to the first (pin 2), some to the second (pin 5), and the one nothing is
+    /// wired to does nothing. 50 ms on, 500 ms off - the timing drawer makers ask for.
+    /// </summary>
+    public byte[] BuildDrawerPulse(PrinterMode? mode) => mode == PrinterMode.Label
+        ? Encoding.ASCII.GetBytes("CASHDRAWER 0,25,250\r\nCASHDRAWER 1,25,250\r\n")
+        : [0x1B, 0x40, 0x1B, 0x70, 0x00, 25, 250, 0x1B, 0x70, 0x01, 25, 250]; // ESC @, ESC p 0, ESC p 1
+
     /// <summary>Only plain lines in letters the printer has itself; anything else goes out as a picture.</summary>
     private static bool PrintsAsText(IReadOnlyList<PrintLine> lines)
         => lines.All(l => l.Look is null && l.Cells is null && CanPrintAsText(l.Text) && CanPrintAsText(l.Right));

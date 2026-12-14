@@ -86,8 +86,9 @@ public sealed class CategoryApiService : ICategoryApiService
         {
             Category = ToDto(category, products.Count),
             ActiveProducts = products.Count(p => p.IsActive),
-            TotalStock = products.Sum(p => p.StockQuantity),
-            TotalValue = products.Sum(p => p.StockQuantity * p.SellingPrice),
+            // A pack's units are counted in its single product.
+            TotalStock = products.Where(p => !p.SharesSingleStock).Sum(p => p.StockQuantity),
+            TotalValue = products.Where(p => !p.SharesSingleStock).Sum(p => p.StockQuantity * p.SellingPrice),
             CurrencyNotation = notation,
             Products = products.OrderBy(p => p.Name).Take(DetailsProductLimit).Select(p => new CategoryProductDto
             {

@@ -8,8 +8,8 @@ namespace Application.Services.Statements;
 /// One line of a statement. <see cref="Amount"/> is signed the way the ledger is: positive adds to what is owed (a sale on account, goods
 /// bought on credit), negative takes off it (a payment, a reversal). <see cref="Balance"/> is the running balance after this line.
 /// </summary>
-/// <param name="Kind">The ledger type: Sale, Payment, ManualAdjustment, SaleReversal, SaleTransfer (customers); Purchase, Payment,
-/// ManualAdjustment (suppliers).</param>
+/// <param name="Kind">The ledger type: Sale, Payment, PaymentCancelled, ManualAdjustment, SaleReversal, SaleTransfer, SaleReturn (customers);
+/// Purchase, Payment, PaymentCancelled, ManualAdjustment (suppliers).</param>
 /// <param name="Reference">The receipt number of the sale a customer line belongs to, when there is one.</param>
 public sealed record StatementEntry(int Id, DateTime AtUtc, string Kind, string? Reference, string? Note, int? OrderId, decimal Amount, decimal Balance);
 

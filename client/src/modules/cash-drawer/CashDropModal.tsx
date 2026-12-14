@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { isApiError } from '@/api/http'
 import { Button } from '@/ui/Button'
+import { ChipGroup } from '@/ui/ChipGroup'
 import { FormError } from '@/ui/form/FormError'
 import { MoneyField } from '@/ui/form/MoneyField'
 import { SelectField } from '@/ui/form/SelectField'
@@ -12,7 +13,7 @@ import { applyServerErrors } from '@/ui/form/serverErrors'
 import { Modal, ModalBody, ModalFooter } from '@/ui/Modal'
 import { toast } from '@/ui/toast'
 import { zodResolver } from '../_shared/zodResolver'
-import { DRAWER_CURRENCY, useAddCashDrop } from './api'
+import { countDecimals, useAddCashDrop, type DrawerCash } from './api'
 import { dropReasonOptions } from './reasons'
 import styles from './cashDrawer.module.css'
 
@@ -24,14 +25,18 @@ interface FormValues {
 
 interface Props {
   sessionId: number
+  /** The session's currencies, the main one first: cash is taken out of one of them. */
+  cash: DrawerCash[]
   onClose: () => void
 }
 
 /** "Record cash drop": take cash out of the open drawer to the safe or the bank. The reason values are the English words the old page stored. */
-export function CashDropModal({ sessionId, onClose }: Props) {
+export function CashDropModal({ sessionId, cash, onClose }: Props) {
   const { t } = useTranslation(['cashDrawer', 'common'])
   const add = useAddCashDrop()
   const [formErrors, setFormErrors] = useState<string[]>([])
+  const [currencyId, setCurrencyId] = useState(cash[0]?.currencyId ?? 0)
+  const currency = cash.find((c) => c.currencyId === currencyId)
   const reasons = useMemo(() => dropReasonOptions(t), [t])
 
   const schema = useMemo(
@@ -52,7 +57,7 @@ export function CashDropModal({ sessionId, onClose }: Props) {
   const submit = form.handleSubmit(async (values) => {
     setFormErrors([])
     try {
-      await add.mutateAsync({ id: sessionId, amount: values.amount ?? 0, reason: values.reason || null, notes: values.notes.trim() || null })
+      await add.mutateAsync({ id: sessionId, amount: values.amount ?? 0, ...(currency && !currency.isMain && { currencyId }), reason: values.reason || null, notes: values.notes.trim() || null })
       toast.success(t('CashDropRecordedSuccess', { ns: 'cashDrawer' }))
       onClose()
     } catch (error) {
@@ -68,7 +73,25 @@ export function CashDropModal({ sessionId, onClose }: Props) {
         <ModalBody>
           <div className={styles.form}>
             <FormError messages={formErrors} />
-            <MoneyField<FormValues> control={form.control} name="amount" label={t('Amount', { ns: 'cashDrawer' })} currency={DRAWER_CURRENCY} required autoFocus selectOnFocus />
+            {cash.length > 1 && (
+              <ChipGroup
+                aria-label={t('DropCurrency', { ns: 'cashDrawer' })}
+                options={cash.map((c) => ({ value: String(c.currencyId), label: c.code || c.notation }))}
+                value={String(currencyId)}
+                onChange={(id) => setCurrencyId(Number(id))}
+              />
+            )}
+            <MoneyField<FormValues>
+              key={currencyId}
+              control={form.control}
+              name="amount"
+              label={t('Amount', { ns: 'cashDrawer' })}
+              currency={currency?.notation}
+              decimals={countDecimals(currency?.code ?? '')}
+              required
+              autoFocus
+              selectOnFocus
+            />
             <SelectField<FormValues, string> control={form.control} name="reason" label={t('Reason', { ns: 'cashDrawer' })} options={reasons} />
             <TextField<FormValues> control={form.control} name="notes" label={t('Notes', { ns: 'cashDrawer' })} multiline rows={3} maxLength={1000} />
           </div>

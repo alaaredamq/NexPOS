@@ -77,6 +77,7 @@ public sealed class PosPricingService : IPosPricingService
 
         var priced = new List<PosPricedLine>(cart.Lines.Count);
         var lines = new List<PosPricedLineDto>(cart.Lines.Count);
+        var shortOfStock = await ShortStockAsync(cart);
 
         foreach (var input in cart.Lines)
         {
@@ -129,7 +130,7 @@ public sealed class PosPricingService : IPosPricingService
                 LineTotal = PosPricingMath.LineTotal(unit, input.Quantity, input.WeightOrVolume),
                 MinUnitPrice = minUnit,
                 StockQuantity = product.StockQuantity,
-                InsufficientStock = product.StockQuantity < need,
+                InsufficientStock = product.StockQuantity < need || shortOfStock.Contains(product.Id),
             });
         }
 
@@ -149,6 +150,36 @@ public sealed class PosPricingService : IPosPricingService
             HasInsufficientStock = lines.Any(l => l.InsufficientStock),
         };
         return new PosPricing(result, priced);
+    }
+
+    /// <summary>
+    /// A pack and its single product sell from the same shelf: each may be in stock on its own while the two together are not. Returns the
+    /// products on the cart whose shared stock cannot cover all of them.
+    /// </summary>
+    private async Task<HashSet<int>> ShortStockAsync(PosCartInput cart)
+    {
+        var needs = new List<(int ProductId, int SourceId, decimal Units, decimal Stock)>();
+        foreach (var input in cart.Lines)
+        {
+            var product = await _products.GetByIdAsync(input.ProductId);
+            if (product is null) continue; // refused by name in the pricing loop
+
+            var (source, each) = (product, 1m);
+            for (var depth = 0; depth < 5 && source is { IsPack: true, PackSize: > 0, SingleProductId: not null }; depth++)
+            {
+                var single = await _products.GetByIdAsync(source.SingleProductId.Value);
+                if (single is null) break; // the single is not for sale on its own, so nothing else on the cart can be it
+                each *= source.PackSize.Value;
+                source = single;
+            }
+            var amount = input.WeightOrVolume is > 0 ? input.WeightOrVolume.Value : input.Quantity;
+            needs.Add((product.Id, source.Id, amount * each, source.StockQuantity));
+        }
+
+        return needs.GroupBy(n => n.SourceId)
+            .Where(g => g.Count() > 1 && g.Sum(n => n.Units) > g.First().Stock)
+            .SelectMany(g => g.Select(n => n.ProductId))
+            .ToHashSet();
     }
 
     private static DiscountBreakdown ResolveDiscount(decimal subtotal, PosCartInput cart)

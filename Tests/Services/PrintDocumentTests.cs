@@ -99,16 +99,18 @@ public class PrintDocumentTests
 
         Assert.Equal("CreditNote-CN-000042", doc.FileName);
         Assert.Contains("CREDIT NOTE", text);
+        Assert.Contains("إشعار دائن", text); // in Arabic too
         Assert.Contains("VAT No. 123456-601", text);
-        Assert.Contains("Receipt: RCP-20261230-004", text);
+        Assert.Contains("Receipt / الإيصال: RCP-20261230-004", text);
         Assert.Contains("Bread (exempt)", text);
         Assert.Contains("x 1.5 kg $3.00", text);
-        Assert.Contains("VAT in LBP: 198,690 LBP", text);
-        Assert.Contains("Given back by: Cash", text);
+        Assert.Contains("VAT 11% / الضريبة على القيمة المضافة: $2.22", text);
+        Assert.Contains("VAT in LBP / الضريبة بالليرة اللبنانية: 198,690 LBP", text);
+        Assert.Contains("Given back by / طريقة الرد: Cash", text);
         Assert.Contains("Leaking bottle", text);
-        Assert.DoesNotContain("Phone:", text); // empty rows are left out
-        Assert.DoesNotContain("Made by:", text);
-        Assert.True(doc.Lines.Single(l => l.Text == "TOTAL GIVEN BACK:").Kind == PrintLineKind.Bold);
+        Assert.DoesNotContain("Phone", text); // empty rows are left out
+        Assert.DoesNotContain("Made by", text);
+        Assert.True(doc.Lines.Single(l => l.Text == "TOTAL GIVEN BACK / المبلغ المردود:").Kind == PrintLineKind.Bold);
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString(_builder.BuildPdf(doc, PdfPaper.A4)[..4]));
     }
 

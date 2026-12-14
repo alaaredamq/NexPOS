@@ -24,6 +24,9 @@ public interface IEscPosBuilder
     /// <summary>The document for a 2-in-1 printer in label mode (it ignores ESC/POS there): its picture as TSPL on continuous paper.</summary>
     byte[] BuildLabelModeJob(PrintDocument document);
 
+    /// <summary>The signal that opens the cash drawer plugged into the printer, in the language the printer is listening for. Goes in front of a job, or alone.</summary>
+    byte[] BuildDrawerPulse(PrinterMode? mode);
+
     /// <summary>
     /// The document as a PDF with the same layout (and Arabic shaping) as the printed slip.
     /// Receipt paper gives one receipt-width page; A4 paginates long reports.

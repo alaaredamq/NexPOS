@@ -1,5 +1,6 @@
 import type { PosCartInput } from '../store/cartStore'
 import { roundHalfEven } from '@/ui/format'
+import type { CashRow } from './cash'
 
 /**
  * Pure checkout logic (no React, no network): the idempotency key of an attempt, the discount a lowered total amounts to, the same
@@ -19,13 +20,15 @@ export interface SaleFingerprintInput {
   walletPaymentRequestId?: number | null
   /** A sale on account part paid now: how much was paid (by `paymentMethodId`). */
   paidNow?: number | null
+  /** The notes handed over and given back, when the cashier typed them: other notes are another sale to the drawer. */
+  cash?: CashRow[] | null
 }
 
 /** What makes two attempts "the same sale": everything that changes money (the server fingerprints the same fields). */
 export function saleFingerprint(sale: SaleFingerprintInput): string {
   const paysPart = sale.addToDebt && !!sale.paidNow
   const base = [sale.cart, sale.customerId, sale.addToDebt && !paysPart ? 0 : sale.paymentMethodId, sale.addToDebt, sale.totalAmount]
-  const extra = [...(sale.walletPaymentRequestId ? [sale.walletPaymentRequestId] : []), ...(paysPart ? [{ paidNow: sale.paidNow }] : [])]
+  const extra = [...(sale.walletPaymentRequestId ? [sale.walletPaymentRequestId] : []), ...(paysPart ? [{ paidNow: sale.paidNow }] : []), ...(sale.cash ? [{ cash: sale.cash }] : [])]
   return JSON.stringify([...base, ...extra])
 }
 
@@ -79,12 +82,6 @@ export function typedDiscount(typed: number, serverTotal: number, subtotal: numb
 }
 
 // ---- cash ------------------------------------------------------------------------------------------------------------------
-
-/** Change due for a cash payment. Never negative: a smaller amount than the total is "short", not a negative change. */
-export function changeDue(received: number | null, total: number): number {
-  if (received === null || !Number.isFinite(received)) return 0
-  return Math.max(0, roundHalfEven(received - total, 2))
-}
 
 export function shortBy(received: number | null, total: number): number {
   if (received === null || !Number.isFinite(received)) return 0

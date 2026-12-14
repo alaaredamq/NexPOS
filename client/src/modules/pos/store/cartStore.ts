@@ -19,7 +19,7 @@ export type PosPricedCart = Schemas['PosPricedCartDto']
 export type PosPricedLine = Schemas['PosPricedLineDto']
 export type PosCartInput = Schemas['PosCartInput']
 
-export type UnitKind = 'count' | 'weight' | 'volume'
+export type UnitKind = 'count' | 'weight' | 'volume' | 'area'
 
 /**
  * How a line is priced. `amount` is a unit price in `currencyId` (the currency it was chosen or parked in); it is converted to
@@ -128,7 +128,7 @@ export const initialCartState = (): CartState => ({
 })
 
 function unitKindOf(product: PosProduct): UnitKind {
-  return product.unitKind === 'weight' || product.unitKind === 'volume' ? product.unitKind : 'count'
+  return product.unitKind === 'weight' || product.unitKind === 'volume' || product.unitKind === 'area' ? product.unitKind : 'count'
 }
 
 /** A new line for `product`. Exported for resumed carts, which rebuild lines from a product fetch. */

@@ -131,6 +131,7 @@ namespace Application.Services.Settings
             var functional = new[]
             {
                 nameof(AppSettingsDTO.ReceiptPrinterName),
+                nameof(AppSettingsDTO.OpenDrawerOnCashSales),
                 nameof(AppSettingsDTO.StickerWidthMm),
                 nameof(AppSettingsDTO.StickerHeightMm),
             };
@@ -358,6 +359,7 @@ namespace Application.Services.Settings
                 new() { SettingKey = "EnableDiscounts", SettingValue = "true", SettingType = "bool", Category = "POS", Description = "Enable Discounts", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
                 new() { SettingKey = "MaxDiscountPercentage", SettingValue = "50", SettingType = "decimal", Category = "POS", Description = "Max Discount Percentage", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
                 new() { SettingKey = "ReceiptPrinterName", SettingValue = "", SettingType = "string", Category = "POS", Description = "Receipt Printer", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
+                new() { SettingKey = "OpenDrawerOnCashSales", SettingValue = "true", SettingType = "bool", Category = "POS", Description = "Open Cash Drawer on Cash Sales", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
                 new() { SettingKey = "RequireCustomerForSale", SettingValue = "false", SettingType = "bool", Category = "POS", Description = "Require Customer for Sale", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
                 new() { SettingKey = "StickerWidthMm", SettingValue = "40", SettingType = "int", Category = "POS", Description = "Sticker Width (mm)", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
                 new() { SettingKey = "StickerHeightMm", SettingValue = "25", SettingType = "int", Category = "POS", Description = "Sticker Height (mm)", IsEditable = true, CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow },
@@ -444,6 +446,8 @@ namespace Application.Services.Settings
                         "int" => int.Parse(value),
                         "bool" => bool.Parse(value),
                         "decimal" => decimal.Parse(value),
+                        // A setting first saved after the shop was set up is stored as a string, whatever it holds.
+                        _ when property.PropertyType == typeof(bool) => bool.Parse(value),
                         _ => value
                     };
                     property.SetValue(appSettings, convertedValue);

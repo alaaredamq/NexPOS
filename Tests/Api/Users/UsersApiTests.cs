@@ -350,7 +350,7 @@ public sealed class UsersApiTests : CatalogApiTestBase
         // A ledger entry the user recorded points back at them.
         var customer = await staff.SendAsync(Json(HttpMethod.Post, "/api/v1/customers", new { firstName = "Hist", lastName = Unique("Ory") }));
         var customerId = (await Body(customer)).GetProperty("id").GetInt32();
-        Assert.Equal(HttpStatusCode.Created, (await staff.SendAsync(Json(HttpMethod.Post, $"/api/v1/customers/{customerId}/debt-transactions", new { amount = 5, customerOwesMore = true }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await staff.SendAsync(Json(HttpMethod.Post, $"/api/v1/customers/{customerId}/debt-transactions", new { amount = 5, customerOwesMore = true, note = "Opening balance" }))).StatusCode);
 
         await AssertProblem(await admin.SendAsync(Json(HttpMethod.Delete, $"/api/v1/users/{id}")), HttpStatusCode.Conflict, "user_in_use");
 

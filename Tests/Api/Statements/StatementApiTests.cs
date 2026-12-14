@@ -27,7 +27,7 @@ public sealed class StatementApiTests : CatalogApiTestBase
         return (await Body(response)).GetProperty("id").GetInt32();
     }
 
-    private static async Task CustomerDebtAsync(HttpClient admin, int id, decimal amount, bool owesMore, string? note = null)
+    private static async Task CustomerDebtAsync(HttpClient admin, int id, decimal amount, bool owesMore, string? note = "Opening balance")
         => Assert.Equal(HttpStatusCode.Created, (await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/customers/{id}/debt-transactions",
             new { amount, customerOwesMore = owesMore, note }))).StatusCode);
 
@@ -115,7 +115,7 @@ public sealed class StatementApiTests : CatalogApiTestBase
         var id = (await Body(created)).GetProperty("id").GetInt32();
         foreach (var (amount, iOweMore) in new[] { (100m, true), (40m, false) })
             Assert.Equal(HttpStatusCode.Created, (await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/suppliers/{id}/debt-transactions",
-                new { amount, iOweMore, note = (string?)null }))).StatusCode);
+                new { amount, iOweMore, note = "Opening balance" }))).StatusCode);
 
         var s = await StatementAsync(admin, "suppliers", id);
 

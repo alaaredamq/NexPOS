@@ -56,7 +56,9 @@ public enum CustomerDebtTransactionType
     /// <summary>A debt sale moved to another customer: negative on the old customer, positive on the new one.</summary>
     SaleTransfer = 4,
     /// <summary>Items returned (a credit note) and their money given back as credit on the account (negative amount).</summary>
-    SaleReturn = 5
+    SaleReturn = 5,
+    /// <summary>A receipt voucher cancelled: puts back what its payment took off (positive amount).</summary>
+    PaymentCancelled = 6
 }
 
 /// <summary>
@@ -70,5 +72,7 @@ public enum SupplierDebtTransactionType
     /// <summary>A payment made to the supplier settling part of the balance (negative amount).</summary>
     Payment = 1,
     /// <summary>A manual correction entered by staff (either sign).</summary>
-    ManualAdjustment = 2
+    ManualAdjustment = 2,
+    /// <summary>A payment voucher cancelled: puts back what its payment took off (positive amount).</summary>
+    PaymentCancelled = 3
 }

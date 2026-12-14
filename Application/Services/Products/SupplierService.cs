@@ -5,6 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services.Products;
 
+/// <summary>A supplier's currency cannot change while they have a balance (owed either way).</summary>
+public sealed class SupplierCurrencyLockedException(decimal balance)
+    : InvalidOperationException("Settle the supplier's balance before changing their currency.")
+{
+    public decimal Balance { get; } = balance;
+}
+
 public class SupplierService : ISupplierService
 {
     private readonly ISupplierRepository _repo;
@@ -32,6 +39,9 @@ public class SupplierService : ISupplierService
     public async Task UpdateAsync(int id, Supplier supplier)
     {
         var existing = await _repo.GetByIdAsync(id);
+        // The balance is a number in the supplier's currency: switching the currency under it would turn $500 owed into 500 LBP.
+        if (existing.CurrencyId != supplier.CurrencyId && existing.Balance != 0)
+            throw new SupplierCurrencyLockedException(existing.Balance);
         existing.Name = supplier.Name;
         existing.Email = supplier.Email;
         existing.Phone = supplier.Phone;

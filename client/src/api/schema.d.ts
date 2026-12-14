@@ -497,6 +497,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cash-drawer/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The currencies the drawer is opened and counted in: the shop's main currency first, then dollars and pounds when the shop uses them. */
+        get: operations["listDrawerCurrencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cash-drawer/open": {
         parameters: {
             query?: never;
@@ -1055,10 +1072,100 @@ export interface paths {
         get: operations["listCustomerDebtTransactions"];
         put?: never;
         /**
-         * Records a manual debt entry (staff editing what a customer owes, or logging a payment) and returns the new balance.
-         *     There is no cap: paying more than is owed leaves a negative balance (the business owes the customer), as on the Razor page.
+         * Corrects the balance by hand (a mistake, an old debt brought in). Not for payments: those are receipt vouchers
+         *     (`POST {id}/payments`), which move the money and print a paper. A reason is required and the entry is audited.
+         *     There is no cap: going below zero leaves the business owing the customer.
          */
         post: operations["addCustomerDebtTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The customer's receipt vouchers (payments), newest first, cancelled ones included. */
+        get: operations["listCustomerPayments"];
+        put?: never;
+        /**
+         * The customer pays towards what they owe: a receipt voucher (RV-000001). Cash goes into the open drawer of whoever records it,
+         *     Whish into the shop's wallet; money in another currency counts at today's rate. 409 `drawer_not_open` / `no_whish_wallet`.
+         */
+        post: operations["collectCustomerPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/payments/{voucherId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One receipt voucher of the customer. */
+        get: operations["getCustomerPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/payments/{voucherId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a receipt voucher: the debt comes back and so does the money (off the drawer or wallet). The voucher and its number stay. */
+        post: operations["cancelCustomerPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/payments/{voucherId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prints the receipt voucher on the receipt printer. `printed: false` (with the PDF link) when the printer is unavailable. */
+        post: operations["printCustomerPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{id}/payments/{voucherId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The receipt voucher as an A4 PDF. */
+        get: operations["getCustomerPaymentPdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4029,6 +4136,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receipts/{id}/invoice/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sale's invoice as an A4 PDF: the shop and the customer with their VAT numbers, the lines, the VAT and how it was settled.
+         * @description Titled "Tax invoice" for a sale made while the shop was VAT-registered, "Invoice" otherwise. It carries the receipt's number, so one sale
+         *     has one number in the books. 409 `receipt_already_void`: a voided sale has no invoice.
+         */
+        get: operations["getInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/receipts/{id}/delivery-note/print": {
         parameters: {
             query?: never;
@@ -4163,6 +4291,40 @@ export interface paths {
         };
         /** The VAT return as a CSV for the accountant: the totals, then every sale and purchase of the period with its split. */
         get: operations["downloadVatReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat/form.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The declaration's boxes (form Q1-2) as a one-page A4 worksheet in English and Arabic, to copy onto the Ministry's form. */
+        get: operations["downloadVatFormPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/vat/threshold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Turnover over the last four quarters in pounds against the LBP 5 billion at which VAT registration becomes compulsory. */
+        get: operations["getVatThreshold"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4479,6 +4641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/printers/test-drawer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens the cash drawer plugged into the printer, to check it. `printed` says the printer took the signal; whether a drawer opened only the shop can see. */
+        post: operations["testDrawer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/branding": {
         parameters: {
             query?: never;
@@ -4561,7 +4740,10 @@ export interface paths {
         };
         /** One supplier with its balance. */
         get: operations["getSupplier"];
-        /** Edits a supplier. The balance is not editable here: use the debt ledger. */
+        /**
+         * Edits a supplier. The balance is not editable here: use the debt ledger. 409 `supplier_currency_has_balance` when the currency
+         *     changes while the supplier has a balance (it is a number in their currency).
+         */
         put: operations["updateSupplier"];
         post?: never;
         /** Deletes a supplier. 409 `supplier_has_balance` while money is owed either way; 409 `supplier_in_use` while products (even deleted ones) or ledger rows point at it. */
@@ -4581,8 +4763,100 @@ export interface paths {
         /** The supplier's debt ledger, newest first. */
         get: operations["listSupplierDebtTransactions"];
         put?: never;
-        /** Records a manual debt entry: the business owes more, or pays something off. */
+        /**
+         * Corrects the balance by hand (a mistake, an opening balance). Not for payments: those are payment vouchers (`POST {id}/payments`),
+         *     which move the money and print a paper. A reason is required and the entry is audited.
+         */
         post: operations["addSupplierDebtTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The supplier's payment vouchers, newest first, cancelled ones included. */
+        get: operations["listSupplierPayments"];
+        put?: never;
+        /**
+         * The shop pays the supplier: a payment voucher (PV-000001). Cash comes out of the open drawer of whoever records it, Whish out of the
+         *     shop's wallet; money in another currency is converted to the supplier's. 409 `drawer_not_open` / `no_whish_wallet`.
+         */
+        post: operations["paySupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments/{voucherId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One payment voucher of the supplier. */
+        get: operations["getSupplierPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments/{voucherId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a payment voucher: what the shop owes comes back and so does the money (into the drawer or wallet). The voucher and its number stay. */
+        post: operations["cancelSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments/{voucherId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prints the payment voucher on the receipt printer. `printed: false` (with the PDF link) when the printer is unavailable. */
+        post: operations["printSupplierPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{id}/payments/{voucherId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The payment voucher as an A4 PDF. */
+        get: operations["getSupplierPaymentPdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5551,8 +5825,12 @@ export interface components {
         CashDropDto: {
             /** Format: int32 */
             id: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description In the notes that were taken out (Web.Api.CashDrawer.Contracts.CashDropDto.Notation).
+             */
             amount: number;
+            notation: string;
             /** Format: date-time */
             droppedAt: string;
             reason?: string | null;
@@ -5562,6 +5840,11 @@ export interface components {
         CashDropRequest: {
             /** Format: double */
             amount?: number;
+            /**
+             * Format: int32
+             * @description The notes taken out; null is the main currency.
+             */
+            currencyId?: number | null;
             /** @description Free text; the page offers Safe Deposit, Bank Deposit, Excess Cash and Other. */
             reason?: string | null;
             notes?: string | null;
@@ -5670,9 +5953,11 @@ export interface components {
         CloseDrawerRequest: {
             /**
              * Format: double
-             * @description The cash counted in the drawer; 0 is allowed (everything was dropped).
+             * @description The cash counted in the drawer in the main currency; 0 is allowed (everything was dropped).
              */
             actualCash?: number;
+            /** @description What was counted in the other currencies. One left out counts as none. */
+            others?: components["schemas"]["DrawerAmountDto"][] | null;
             notes?: string | null;
         };
         /** @description A code list with its values. */
@@ -5999,7 +6284,7 @@ export interface components {
              * @description UTC.
              */
             createdAt: string;
-            /** @description `Sale` (a sale put on the account), `Payment`, `ManualAdjustment` or `SaleReversal` (a voided sale). */
+            /** @description `Sale` (a sale put on the account), `Payment` (a receipt voucher), `PaymentCancelled`, `ManualAdjustment`, `SaleReversal` (a voided sale), `SaleTransfer` or `SaleReturn`. Amounts are in the main currency. */
             type: string;
             /** Format: double */
             amount: number;
@@ -6011,6 +6296,18 @@ export interface components {
             orderId?: number | null;
             /** @description Username of the staff member who recorded it. */
             recordedBy?: string | null;
+            /** @description The currency the money really moved in, when not the account's (paid in LBP, kept in USD); null otherwise. */
+            currencyCode?: string | null;
+            /**
+             * Format: double
+             * @description The amount in Web.Api.Customers.Contracts.CustomerDebtTransactionDto.CurrencyCode, same sign as the amount.
+             */
+            currencyAmount?: number | null;
+            /**
+             * Format: int32
+             * @description The voucher of a payment row (and of its cancellation).
+             */
+            voucherId?: number | null;
         };
         /** @description What every list endpoint returns. */
         CustomerDebtTransactionDtoPagedResult: {
@@ -6061,6 +6358,8 @@ export interface components {
             email?: string | null;
             phoneNumber?: string | null;
             address?: string | null;
+            /** @description The customer's own VAT registration number (a business customer); printed on their invoices. */
+            vatNumber?: string | null;
             /** @description Inactive customers stay on their old sales but are meant to be left alone. */
             isActive: boolean;
             /**
@@ -6122,6 +6421,8 @@ export interface components {
             /** Format: tel */
             phoneNumber?: string | null;
             address?: string | null;
+            /** @description The customer's own VAT registration number (optional). */
+            vatNumber?: string | null;
             isActive?: boolean;
         };
         /** @description The four tiles above the customers list (all customers, not just the current page). */
@@ -6426,6 +6727,59 @@ export interface components {
              */
             paidFrom?: string | null;
         };
+        /** @description An amount of notes in one currency. */
+        DrawerAmountDto: {
+            /** Format: int32 */
+            currencyId?: number;
+            /** Format: double */
+            amount?: number;
+        };
+        /** @description One currency of a session, in its own notes. */
+        DrawerCashDto: {
+            /** Format: int32 */
+            currencyId: number;
+            code: string;
+            notation: string;
+            isMain: boolean;
+            /** Format: double */
+            opening: number;
+            /**
+             * Format: double
+             * @description Cash taken on sales less the change given; negative when only change went out in this currency.
+             */
+            sales: number;
+            /** Format: double */
+            drops: number;
+            /**
+             * Format: double
+             * @description Opening + sales - drops.
+             */
+            expected: number;
+            /**
+             * Format: double
+             * @description What was counted; null while the drawer is open.
+             */
+            actual?: number | null;
+            /**
+             * Format: double
+             * @description Actual - expected: positive is a surplus, negative a shortage.
+             */
+            difference?: number | null;
+        };
+        /** @description A currency the drawer is opened, counted and emptied in. */
+        DrawerCurrencyDto: {
+            /** Format: int32 */
+            id: number;
+            code: string;
+            notation: string;
+            /** @description The shop's main currency, which every single figure of the drawer is worked out in. */
+            isMain: boolean;
+            /**
+             * Format: double
+             * @description How many units of this currency one US dollar buys.
+             */
+            rateToUsd: number;
+        };
         /** @description One line of the session history (the signed-in user's own sessions). Figures are what was stored at closing, so an open session has none. */
         DrawerHistoryRowDto: {
             /** Format: int32 */
@@ -6465,7 +6819,10 @@ export interface components {
             /** Format: int32 */
             pageSize: number;
         };
-        /** @description A drawer session (a shift). Open ones carry the running figures; closed ones what was stored when they were closed. */
+        /**
+         * @description A drawer session (a shift). The single figures are in the shop's main currency, all the drawer's currencies together;
+         *                 Web.Api.CashDrawer.Contracts.DrawerSessionDto.Cash has each currency in its own notes. Open ones carry the running figures; closed ones what was stored when they were closed.
+         */
         DrawerSessionDto: {
             /** Format: int32 */
             id: number;
@@ -6504,6 +6861,10 @@ export interface components {
             totalAdjustments: number;
             /** Format: double */
             totalCashDrops: number;
+            /** @description The main currency, which the single figures are in. */
+            notation: string;
+            /** @description The drawer currency by currency, the main one first. */
+            cash: components["schemas"]["DrawerCashDto"][];
             openingNotes?: string | null;
             closingNotes?: string | null;
             /** @description The session's cash drops, oldest first. */
@@ -7458,9 +7819,11 @@ export interface components {
         OpenDrawerRequest: {
             /**
              * Format: double
-             * @description The starting float counted into the drawer; 0 is allowed.
+             * @description The starting float counted into the drawer, in the main currency; 0 is allowed.
              */
             openingCash?: number;
+            /** @description The float in the drawer's other currencies (`GET cash-drawer/currencies`). */
+            others?: components["schemas"]["DrawerAmountDto"][] | null;
             notes?: string | null;
         };
         /** @description Everything the order page shows. */
@@ -7779,6 +8142,26 @@ export interface components {
             /** @description What the receipt calls the discount (a stored discount's name, or empty). Never grants anything by itself. */
             discountLabel?: string | null;
         };
+        /** @description Cash that changed hands in one currency. */
+        PosCashDto: {
+            /** Format: int32 */
+            currencyId: number;
+            code: string;
+            notation: string;
+            /** Format: double */
+            received: number;
+            /** Format: double */
+            change: number;
+        };
+        /** @description Cash in one currency, as the cashier typed it. */
+        PosCashInput: {
+            /** Format: int32 */
+            currencyId?: number;
+            /** Format: double */
+            received?: number;
+            /** Format: double */
+            change?: number;
+        };
         PosCategoryDto: {
             /** Format: int32 */
             id: number;
@@ -7815,6 +8198,12 @@ export interface components {
              *                 account. Null or 0 puts the whole sale on the account; it must be less than the total. Not with an online Whish payment.
              */
             paidNow?: number | null;
+            /**
+             * @description For cash: the notes handed over and the change given, one entry per currency ($10 and 800,000 LBP, change 88,000 LBP). What was
+             *                 taken less the change must come to the amount paid now, give or take the notes there are (about a dollar). Leave it out for the exact
+             *                 amount in the cart's currency. Ignored when the method is not cash.
+             */
+            cash?: components["schemas"]["PosCashInput"][] | null;
             /**
              * @description The provider's number for this payment, e.g. the Whish transfer number from the customer's phone. Asked for when the
              *                 method has `asksReference`; optional, but it is what lets the owner match the sale in the Whish app later.
@@ -7855,6 +8244,8 @@ export interface components {
              */
             rateToUsd: number;
             isDefault: boolean;
+            /** @description Kept in the cash drawer: the shop's main currency, dollars and pounds. These can be taken and given as change on one sale. */
+            inDrawer: boolean;
         };
         PosCustomerDto: {
             /** Format: int32 */
@@ -8190,6 +8581,8 @@ export interface components {
             paid: number;
             /** Format: double */
             change: number;
+            /** @description The notes taken and given back, per currency; empty unless (part of) the sale was paid in cash. */
+            cash: components["schemas"]["PosCashDto"][];
             paymentMethod: string;
             /** Format: int32 */
             customerId?: number | null;
@@ -8267,6 +8660,8 @@ export interface components {
         PrintingSettingsDto: {
             /** @description Windows printer name; empty = receipts are not sent to a printer by the server. */
             receiptPrinterName: string;
+            /** @description The cash drawer plugged into the receipt printer opens on every cash sale. */
+            openDrawerOnCashSales: boolean;
             /**
              * Format: int32
              * @description Barcode sticker width in millimetres (15 - 150).
@@ -8289,6 +8684,8 @@ export interface components {
         PrintingSettingsRequest: {
             /** @description Empty clears the receipt printer. A printer that is not installed right now is accepted (it may just be unplugged). */
             receiptPrinterName?: string | null;
+            /** @description Null leaves it as it is. */
+            openDrawerOnCashSales?: boolean | null;
             /** Format: int32 */
             stickerWidthMm: number;
             /** Format: int32 */
@@ -9149,6 +9546,16 @@ export interface components {
             /** @description Where to read the file (inline, so a picture or PDF opens in the browser). */
             url: string;
         };
+        /** @description Cash that changed hands for a sale, in one currency. */
+        ReceiptCashDto: {
+            /** Format: int32 */
+            currencyId: number;
+            notation: string;
+            /** Format: double */
+            received: number;
+            /** Format: double */
+            change: number;
+        };
         /** @description Sales of one currency in the stats period. */
         ReceiptCurrencyStatsDto: {
             /** Format: int32 */
@@ -9177,6 +9584,8 @@ export interface components {
             /** Format: int32 */
             id: number;
             receiptNumber: string;
+            /** @description The sale's number in the yearly invoice series (INV-2026-000123); null until its A4 invoice is first made. */
+            invoiceNumber?: string | null;
             /** Format: int32 */
             orderId: number;
             /** Format: date-time */
@@ -9218,6 +9627,8 @@ export interface components {
             amountPaid: number;
             /** Format: double */
             changeAmount: number;
+            /** @description For cash: the notes handed over and given back, per currency. Empty for other payments and for receipts from before this was kept. */
+            cash: components["schemas"]["ReceiptCashDto"][];
             /** @description True when the payments cover the total. */
             isFullyPaid: boolean;
             notes?: string | null;
@@ -10105,6 +10516,18 @@ export interface components {
             note?: string | null;
             /** @description Who entered it. */
             userName?: string | null;
+            /** @description The currency the money really moved in, when not the account's (paid in LBP, kept in USD); null otherwise. */
+            currencyCode?: string | null;
+            /**
+             * Format: double
+             * @description The amount in Web.Api.Suppliers.Contracts.SupplierDebtEntryDto.CurrencyCode, same sign as the amount.
+             */
+            currencyAmount?: number | null;
+            /**
+             * Format: int32
+             * @description The voucher of a payment row (and of its cancellation).
+             */
+            voucherId?: number | null;
         };
         /** @description What every list endpoint returns. */
         SupplierDebtEntryDtoPagedResult: {
@@ -10733,6 +11156,111 @@ export interface components {
             filedThrough?: string | null;
             form: components["schemas"]["VatFormDto"];
         };
+        /**
+         * @description The shop's turnover over the last four quarters in pounds, against the LBP 5 billion at which VAT registration becomes compulsory.
+         *     `level`: `over` past it, `near` from 80%, else `ok` (always `ok` for a registered shop).
+         */
+        VatThresholdDto: {
+            registered: boolean;
+            /** Format: double */
+            turnoverLbp: number;
+            /** Format: double */
+            thresholdLbp: number;
+            /** @description First local day counted, yyyy-MM-dd. */
+            from: string;
+            /** @description Last local day counted (today), yyyy-MM-dd. */
+            to: string;
+            level: string;
+            /**
+             * Format: int32
+             * @description Sales that kept no pound rate of their day, converted at today's rate.
+             */
+            atTodaysRate: number;
+        };
+        VoucherCancelRequest: {
+            reason: string;
+        };
+        /** @description A receipt voucher (a customer's payment) or a payment voucher (a payment to a supplier). */
+        VoucherDto: {
+            /** Format: int32 */
+            id: number;
+            /** @description `RV-000001` (receipt voucher) or `PV-000001` (payment voucher). */
+            number: string;
+            /** @description `receipt` or `payment`. */
+            kind: string;
+            /**
+             * Format: date-time
+             * @description UTC.
+             */
+            date: string;
+            /** Format: int32 */
+            customerId?: number | null;
+            /** Format: int32 */
+            supplierId?: number | null;
+            /** @description The customer's or supplier's name. */
+            accountName: string;
+            /**
+             * Format: double
+             * @description What was handed over, in Web.Api.Vouchers.Contracts.VoucherDto.CurrencyCode.
+             */
+            amount: number;
+            /** Format: int32 */
+            currencyId: number;
+            currencyCode: string;
+            currencyNotation: string;
+            /**
+             * Format: double
+             * @description What it took off the balance, in the account's currency (the main one for a customer, the supplier's own for a supplier).
+             */
+            accountAmount: number;
+            accountNotation: string;
+            /** @description `cash`, `whish`, `card`, `bank`, `cheque` or `other`. */
+            method: string;
+            reference?: string | null;
+            notes?: string | null;
+            madeBy: string;
+            isCancelled: boolean;
+            /** Format: date-time */
+            cancelledAt?: string | null;
+            cancelReason?: string | null;
+        };
+        /** @description What every list endpoint returns. */
+        VoucherDtoPagedResult: {
+            items: components["schemas"]["VoucherDto"][];
+            /**
+             * Format: int32
+             * @description Rows matching the filter across all pages.
+             */
+            total: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+        };
+        /** @description Body of "collect payment" and "pay supplier". */
+        VoucherRequest: {
+            /** Format: double */
+            amount: number;
+            /**
+             * Format: int32
+             * @description The currency of the money handed over (it may differ from the account's: it is converted at today's rate).
+             */
+            currencyId: number;
+            /** @description `cash` (through the cash drawer, which must be open), `whish` (the shop's Whish wallet), `card`, `bank`, `cheque` or `other`. */
+            method: string;
+            /** @description Cheque number, transfer or Whish reference. */
+            reference?: string | null;
+            notes?: string | null;
+        };
+        /** @description The voucher just recorded and the balance it left. */
+        VoucherSavedDto: {
+            voucher: components["schemas"]["VoucherDto"];
+            /**
+             * Format: double
+             * @description The account's balance after it, in the account's currency (customer: positive = they still owe; supplier: positive = the shop still owes).
+             */
+            balance: number;
+        };
         WalletBalanceDto: {
             /** Format: int32 */
             currencyId: number;
@@ -10934,6 +11462,10 @@ export interface components {
             actualCash: number;
             /** Format: double */
             cashDifference: number;
+            /** @description The main currency, which the single figures are in. */
+            notation: string;
+            /** @description The count, currency by currency, the main one first. */
+            cash: components["schemas"]["DrawerCashDto"][];
             cashDrops: components["schemas"]["CashDropDto"][];
             orders: components["schemas"]["ZReportOrderDto"][];
         };
@@ -10946,8 +11478,12 @@ export interface components {
             orderDate: string;
             /** @description The customer's name; empty for a walk-in (the page says "Walk-in"). */
             customerName: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description In the currency the sale was made in (Web.Api.CashDrawer.Contracts.ZReportOrderDto.Notation).
+             */
             totalAmount: number;
+            notation: string;
             paymentMethod: string;
         };
         /** @description Outcome of sending the Z report to the receipt printer. Printing never fails the request: offer Web.Api.CashDrawer.Contracts.ZReportPrintResultDto.PdfUrl when Web.Api.CashDrawer.Contracts.ZReportPrintResultDto.Printed is false. */
@@ -12555,6 +13091,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentDrawerDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listDrawerCurrencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrawerCurrencyDto"][];
                 };
             };
             /** @description Unauthorized */
@@ -15145,6 +15719,344 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listCustomerPayments: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherDtoPagedResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    collectCustomerPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherSavedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getCustomerPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelCustomerPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoucherCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherSavedDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printCustomerPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptPrintResultDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getCustomerPaymentPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
@@ -24834,6 +25746,69 @@ export interface operations {
             };
         };
     };
+    getInvoicePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     printDeliveryNote: {
         parameters: {
             query?: never;
@@ -25231,6 +26206,98 @@ export interface operations {
                 };
                 content: {
                     "text/csv": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    downloadVatFormPdf: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getVatThreshold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VatThresholdDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
@@ -26345,6 +27412,57 @@ export interface operations {
             };
         };
     };
+    testDrawer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PrinterTestRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterTestResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
     getBrandingSettings: {
         parameters: {
             query?: never;
@@ -26733,6 +27851,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
         };
     };
     deleteSupplier: {
@@ -26907,6 +28034,344 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listSupplierPayments: {
+        parameters: {
+            query?: {
+                /** @description 1-based page number. */
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                /** @description `asc` (default) or `desc`. */
+                dir?: string;
+                q?: string;
+                Descending?: boolean;
+                Skip?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherDtoPagedResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    paySupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoucherRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherSavedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getSupplierPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    cancelSupplierPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VoucherCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoucherSavedDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    printSupplierPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptPrintResultDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getSupplierPaymentPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                voucherId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/json": string;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": components["schemas"]["ApiProblemDetails"];
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };

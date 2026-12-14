@@ -57,6 +57,7 @@ public sealed class ProductImagesController : ApiControllerBase
     /// <summary>The picture itself. Any signed-in user may read it (cashiers see it on the till's keys).</summary>
     /// <remarks>The address carries a version (<c>?v=</c>) that changes with every new picture, so it is cached for a year.</remarks>
     [HttpGet("{id:int}/image")]
+    [AnySignedInUser]
     [Produces("image/webp", "application/json")]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "image/webp")]
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]

@@ -195,3 +195,21 @@ public sealed record VatReopenRequest
     [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(500)]
     public string Reason { get; init; } = "";
 }
+
+/// <summary>
+/// The shop's turnover over the last four quarters in pounds, against the LBP 5 billion at which VAT registration becomes compulsory.
+/// <c>level</c>: <c>over</c> past it, <c>near</c> from 80%, else <c>ok</c> (always <c>ok</c> for a registered shop).
+/// </summary>
+public sealed record VatThresholdDto
+{
+    public required bool Registered { get; init; }
+    public required decimal TurnoverLbp { get; init; }
+    public required decimal ThresholdLbp { get; init; }
+    /// <summary>First local day counted, yyyy-MM-dd.</summary>
+    public required string From { get; init; }
+    /// <summary>Last local day counted (today), yyyy-MM-dd.</summary>
+    public required string To { get; init; }
+    public required string Level { get; init; }
+    /// <summary>Sales that kept no pound rate of their day, converted at today's rate.</summary>
+    public required int AtTodaysRate { get; init; }
+}

@@ -26,8 +26,10 @@ interface Props {
 }
 
 /**
- * Records a manual debt entry: "I owe them more" raises the balance, "I paid them" lowers it (past zero it means they owe the
- * shop). The new balance is previewed, but the server computes and returns the real one.
+ * "Correct balance" - a hand correction of what the shop owes a supplier (an opening balance, a mistake, a discount they gave). Money
+ * really paid goes through "Pay supplier", which moves the drawer or wallet and prints a payment voucher. "I owe them more" raises the
+ * balance, "I owe them less" lowers it (past zero it means they owe the shop). The reason is required and goes in the audit log. The new
+ * balance is previewed, but the server computes and returns the real one. Needs `Suppliers.AdjustDebt`.
  */
 export function SupplierDebtDialog({ supplier, onClose }: Props) {
   const { t } = useTranslation(['suppliers', 'common'])
@@ -39,7 +41,7 @@ export function SupplierDebtDialog({ supplier, onClose }: Props) {
     () =>
       z.object({
         amount: z.number({ message: t('AmountRequired', { ns: 'suppliers' }) }).gt(0, t('AmountRequired', { ns: 'suppliers' })),
-        note: z.string().max(500, t('NoteTooLong', { ns: 'suppliers' })),
+        note: z.string().trim().min(3, t('ReasonRequired', { ns: 'suppliers' })).max(500, t('NoteTooLong', { ns: 'suppliers' })),
       }),
     [t],
   )
@@ -50,7 +52,7 @@ export function SupplierDebtDialog({ supplier, onClose }: Props) {
   const submit = form.handleSubmit(async (values) => {
     setFormErrors([])
     try {
-      await add.mutateAsync({ supplierId: supplier.id, input: { amount: values.amount ?? 0, iOweMore, note: values.note.trim() || null } })
+      await add.mutateAsync({ supplierId: supplier.id, input: { amount: values.amount ?? 0, iOweMore, note: values.note.trim() } })
       toast.success(t('DebtUpdated', { ns: 'suppliers' }))
       onClose()
     } catch (error) {
@@ -64,7 +66,7 @@ export function SupplierDebtDialog({ supplier, onClose }: Props) {
   })
 
   return (
-    <Modal onClose={onClose} width={520} title={t('AddTransaction', { ns: 'suppliers' })}>
+    <Modal onClose={onClose} width={520} title={t('CorrectBalance', { ns: 'suppliers' })}>
       <form onSubmit={submit} noValidate>
         <ModalBody>
           <div className={styles.form}>
@@ -78,8 +80,8 @@ export function SupplierDebtDialog({ supplier, onClose }: Props) {
                 <span>{t('DebtDialogPlusSub', { ns: 'suppliers' })}</span>
               </button>
               <button type="button" className={styles.direction} aria-pressed={!iOweMore} onClick={() => setIOweMore(false)}>
-                <strong>{t('DebtDialogMinusTitle', { ns: 'suppliers' })}</strong>
-                <span>{t('DebtDialogMinusSub', { ns: 'suppliers' })}</span>
+                <strong>{t('DebtDialogLessTitle', { ns: 'suppliers' })}</strong>
+                <span>{t('DebtDialogLessSub', { ns: 'suppliers' })}</span>
               </button>
             </div>
             <NumberField<FormValues>
@@ -93,7 +95,7 @@ export function SupplierDebtDialog({ supplier, onClose }: Props) {
               autoFocus
               selectOnFocus
             />
-            <TextField<FormValues> control={form.control} name="note" label={t('Note', { ns: 'suppliers' })} multiline rows={2} maxLength={500} />
+            <TextField<FormValues> control={form.control} name="note" label={t('Reason', { ns: 'suppliers' })} required placeholder={t('ReasonPlaceholder', { ns: 'suppliers' })} multiline rows={2} maxLength={500} />
             <div className={styles.preview} role="status">
               <span>{t('BalanceAfter', { ns: 'suppliers' })}</span>
               <strong>{formatMoney(after, supplier.currencyNotation)}</strong>

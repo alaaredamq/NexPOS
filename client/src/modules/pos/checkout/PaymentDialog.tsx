@@ -18,13 +18,15 @@ import type { CheckoutSnapshot } from './checkoutUi'
 import { customerName } from './customerNames'
 import { Switch } from '@/ui/form/SwitchField'
 import { roundHalfEven } from '@/ui/format'
-import { changeDue, isTotalAcceptable, keyForSale, shortBy, tenderSuggestions, totalTolerance, typedDiscount } from './tender'
+import { cashRows, getChangeMode, setChangeMode, shortOf, splitChange, totalReceived, type CashCurrency, type ChangeMode, type Received } from './cash'
+import { CashTender } from './CashTender'
+import { isTotalAcceptable, keyForSale, shortBy, totalTolerance, typedDiscount } from './tender'
 import styles from './checkout.module.css'
 
 interface Props {
   snapshot: CheckoutSnapshot
-  /** The sale went through. `received` is the cash handed over (null = exact / not cash). */
-  onSold: (sale: PosSale, received: number | null, change: number) => void
+  /** The sale went through. `sale.cash` has the notes taken and the change to hand back. */
+  onSold: (sale: PosSale) => void
   onClose: () => void
 }
 
@@ -45,10 +47,12 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
   const drawer = useDrawerStatus()
   const customerId = useCartStore((s) => s.customerId)
   const setCustomerId = useCartStore((s) => s.setCustomerId)
-  const [notes, setNotes] = useState(() => useCartStore.getState().notes)
+  const [saleNotes, setNotes] = useState(() => useCartStore.getState().notes)
   const [chosenMethod, setMethodId] = useState<number | null>(null)
   const [amount, setAmount] = useState<number | null>(snapshot.total)
-  const [received, setReceived] = useState<number | null>(null)
+  const [received, setReceived] = useState<Received>({})
+  const [changeMode, setMode] = useState<ChangeMode>(getChangeMode)
+  const [strongNotes, setStrongNotes] = useState<number | null>(null)
   const [reference, setReference] = useState('')
   // "Pay part now": some of the total by the chosen method (cash: the amount received), the rest on the customer's account.
   const [partMode, setPartMode] = useState(false)
@@ -80,12 +84,18 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
   const owedNow = amountOk ? typed : total
   // Part paid now: only with a customer to owe the rest, and not for an online Whish payment (that pays a request of a set amount).
   const partial = partMode && customerId !== null && !online
-  const paidNow = partial ? (cash ? received : paidPart) : null
+  // What cash can be taken in: the currencies the drawer keeps (dollars and pounds) and the one the sale is in.
+  const tenders = useMemo(
+    () => snapshot.currencies.filter((c) => c.inDrawer || c.id === snapshot.currencyId).sort((a, b) => a.rateToUsd - b.rateToUsd),
+    [snapshot],
+  )
+  const saleCurrency: CashCurrency = tenders.find((c) => c.id === snapshot.currencyId) ?? { id: snapshot.currencyId, code: '', notation, rateToUsd: 1 }
+  const taken = totalReceived(received, tenders, saleCurrency)
+  const paidNow = partial ? (cash ? (taken === null ? null : roundHalfEven(taken, 2)) : paidPart) : null
   const partOk = paidNow !== null && paidNow > 0 && roundHalfEven(paidNow, 2) < roundHalfEven(owedNow, 2)
   const rest = partOk ? shortBy(paidNow, owedNow) : 0
-  const receivedShort = cash && !partial && received !== null && received < owedNow ? shortBy(received, owedNow) : 0
-  const change = cash && !partial && received !== null && received >= owedNow ? changeDue(received, owedNow) : 0
-  const suggestions = useMemo(() => (cash && !partial ? tenderSuggestions(owedNow) : []), [cash, partial, owedNow])
+  const receivedShort = cash && !partial ? shortOf(received, tenders, saleCurrency, owedNow) : 0
+  const change = cash && !partial && taken !== null && receivedShort === 0 ? splitChange(taken - owedNow, saleCurrency, tenders, changeMode, strongNotes) : {}
   const others = snapshot.currencies.filter((c) => c.id !== snapshot.currencyId)
 
   const submit = async (
@@ -99,6 +109,7 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
     const cart = snapshot.input
     const walletPaymentRequestId = addToDebt ? null : onlineRequestId
     const paidNowSent = paysPart ? roundHalfEven(partPaid, 2) : null
+    const cashSent = cash && (!addToDebt || paysPart) ? cashRows(received, addToDebt ? {} : change, tenders) : null
     const payment = {
       cart,
       customerId,
@@ -107,6 +118,7 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
       totalAmount: amount,
       walletPaymentRequestId,
       paidNow: paidNowSent,
+      cash: cashSent,
     }
     const request: PosCheckoutRequest = {
       idempotencyKey: keyForSale(payment),
@@ -115,8 +127,9 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
       paymentMethodId: payment.paymentMethodId,
       addToDebt,
       paidNow: paidNowSent,
+      cash: cashSent,
       totalAmount: amount,
-      notes: notes.trim() || null,
+      notes: saleNotes.trim() || null,
       paymentReference: (!addToDebt || paysPart) && asksReference && walletPaymentRequestId === null ? reference.trim() || null : null,
       walletPaymentRequestId,
       printReceipt: true,
@@ -128,7 +141,7 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
     setFailure(null)
     try {
       const sale = await postCheckout(request)
-      onSold(sale, !addToDebt && cash ? received : null, !addToDebt ? change : 0)
+      onSold(sale)
     } catch (error) {
       setSending(false)
       if (!isApiError(error)) throw error
@@ -310,47 +323,31 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
             )}
 
             {cash && (
-              <div className={styles.fieldGroup}>
-                <label htmlFor={receivedId} className={styles.fieldLabel}>
-                  {partial ? t('paidNowBy', { method: method?.name ?? '' }) : t('amountReceived')}
-                </label>
-                <NumericInput
-                  id={receivedId}
-                  value={received}
-                  onChange={setReceived}
-                  decimals={2}
-                padDecimals
-                  min={0}
-                  prefix={notation}
-                  selectOnFocus
+              <>
+                <CashTender
+                  label={partial ? t('paidNowBy', { method: method?.name ?? '' }) : t('amountReceived')}
+                  currencies={tenders}
+                  sale={saleCurrency}
+                  due={owedNow}
+                  received={received}
+                  onReceived={(next) => {
+                    setReceived(next)
+                    setStrongNotes(null)
+                  }}
+                  short={receivedShort}
+                  change={change}
+                  mode={changeMode}
+                  onMode={(mode) => {
+                    setMode(mode)
+                    setChangeMode(mode)
+                    setStrongNotes(null)
+                  }}
+                  onStrongNotes={setStrongNotes}
+                  partial={partial}
                   disabled={sending}
-                  placeholder={money(owedNow, notation)}
                 />
-                <div className={styles.chips}>
-                  {suggestions.map((figure) => (
-                    <button key={figure} type="button" className={styles.chip} onClick={() => setReceived(figure)} disabled={sending}>
-                      {figure === owedNow ? t('cashExact') : money(figure, notation)}
-                    </button>
-                  ))}
-                </div>
-                {partial ? (
-                  <RestCallout ok={partOk} rest={rest} owner={owner} notation={notation} />
-                ) : (
-                  <div className={styles.callout} data-tone={receivedShort > 0 ? 'short' : change > 0 ? 'change' : undefined} aria-live="polite">
-                    {receivedShort > 0 ? (
-                      <>
-                        <span>{t('receivedShort')}</span>
-                        <strong dir="ltr">{money(receivedShort, notation)}</strong>
-                      </>
-                    ) : (
-                      <>
-                        <span>{t('changeDue')}</span>
-                        <strong dir="ltr">{money(change, notation)}</strong>
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+                {partial && <RestCallout ok={partOk} rest={rest} owner={owner} notation={notation} />}
+              </>
             )}
 
             {online && amountOk && (
@@ -400,7 +397,7 @@ export function PaymentDialog({ snapshot, onSold, onClose }: Props) {
               <label htmlFor={notesId} className={styles.fieldLabel}>
                 {t('notesOptional')}
               </label>
-              <input id={notesId} className={styles.input} value={notes} maxLength={500} placeholder={t('addNotes')} onChange={(e) => setNotes(e.target.value)} disabled={sending} />
+              <input id={notesId} className={styles.input} value={saleNotes} maxLength={500} placeholder={t('addNotes')} onChange={(e) => setNotes(e.target.value)} disabled={sending} />
             </div>
           </div>
         </ModalBody>

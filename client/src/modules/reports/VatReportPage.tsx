@@ -31,6 +31,7 @@ import {
   type VatReportCurrency,
 } from './api'
 import { monthRange, quarterRange, useRangeParam } from './range'
+import { VatThresholdNotice } from './VatThresholdNotice'
 import styles from './reports.module.css'
 
 const lastMonth = () => monthRange(-1)
@@ -48,6 +49,18 @@ export default function VatReportPage() {
   const [range, setRange] = useRangeParam(lastMonth)
   const report = useVatReport(range)
   const [exporting, setExporting] = useState(false)
+  const [printingForm, setPrintingForm] = useState(false)
+
+  const downloadForm = async () => {
+    setPrintingForm(true)
+    try {
+      saveDownload(await vatReportApi.formPdf(range), `vat-form_${range.from}_${range.to}.pdf`)
+    } catch (e) {
+      toast.error(isApiError(e) ? e.message : t('ExportFailed'))
+    } finally {
+      setPrintingForm(false)
+    }
+  }
 
   const download = async () => {
     setExporting(true)
@@ -70,11 +83,15 @@ export default function VatReportPage() {
   return (
     <div className={styles.page}>
       <PageHeader title={t('Vat_Title')}>
+        <Button loading={printingForm} disabled={printingForm || !report.data} onClick={() => void downloadForm()}>
+          {t('Vat_FormPdf')}
+        </Button>
         <Button loading={exporting} disabled={exporting || !report.data} onClick={() => void download()}>
           {t('Vat_ExportCsv')}
         </Button>
       </PageHeader>
       <p className={styles.intro}>{t('Vat_Description')}</p>
+      <VatThresholdNotice />
 
       <section className={styles.filters} aria-label={t('Vat_Period')}>
         <h2 className={styles.cardTitle}>{t('Vat_Period')}</h2>

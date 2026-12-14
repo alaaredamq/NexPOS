@@ -24,7 +24,7 @@ const store = (overrides = {}) => ({
   ...overrides,
 })
 
-const printing = (overrides = {}) => ({ receiptPrinterName: '', stickerWidthMm: 40, stickerHeightMm: 25, ...overrides })
+const printing = (overrides = {}) => ({ receiptPrinterName: '', openDrawerOnCashSales: true, stickerWidthMm: 40, stickerHeightMm: 25, ...overrides })
 
 const branding = (overrides = {}) => ({
   appName: '',
@@ -221,7 +221,7 @@ describe('printers and labels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
 
     expect(await screen.findByText('Printer settings saved')).toBeInTheDocument()
-    expect(calls('PUT', '/api/v1/settings/printing')[0]!.body).toEqual({ receiptPrinterName: 'Back office', stickerWidthMm: 50, stickerHeightMm: 25 })
+    expect(calls('PUT', '/api/v1/settings/printing')[0]!.body).toEqual({ receiptPrinterName: 'Back office', openDrawerOnCashSales: true, stickerWidthMm: 50, stickerHeightMm: 25 })
   })
 
   it('refuses a sticker size outside the limits without calling the API', async () => {

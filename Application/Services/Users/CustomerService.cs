@@ -32,6 +32,7 @@ public class CustomerService : ICustomerService
         existing.City = customer.City;
         existing.Country = customer.Country;
         existing.PostalCode = customer.PostalCode;
+        existing.VatNumber = customer.VatNumber;
         existing.IsActive = customer.IsActive;
         await _repo.SaveAsync(existing);
     }

@@ -34,6 +34,7 @@ namespace Application.DTOs.Settings
         public bool EnableBarcodeScanner { get; set; } = true;
         public bool EnableReceiptPrinting { get; set; } = true;
         public string ReceiptPrinterName { get; set; } = string.Empty;
+        public bool OpenDrawerOnCashSales { get; set; } = true;
         public bool AutoPrintReceipt { get; set; } = false;
         public bool ShowProductImages { get; set; } = true;
         public int ProductsPerPage { get; set; } = 30;

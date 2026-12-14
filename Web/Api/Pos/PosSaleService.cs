@@ -62,13 +62,15 @@ public sealed class PosSaleService : IPosSaleService
     private readonly IStringLocalizer<SharedResource> _text;
     private readonly ILogger<PosSaleService> _logger;
     private readonly IWalletPaymentService _payments;
+    private readonly ICurrencyService _currencies;
 
     public PosSaleService(
         IPosPricingService pricing, ICartService carts, ICartRepository cartRepo, ICartItemRepository cartItems,
         IPOSCheckoutService checkout, ICustomerService customers, ICashDrawerService drawer, IReceiptRepository receipts, IOrderRepository orderRepo,
         IOrderService orders, IThermalPrinterService printer, IAuditTrail audit, IStringLocalizer<SharedResource> text,
-        ILogger<PosSaleService> logger, IWalletPaymentService payments)
+        ILogger<PosSaleService> logger, IWalletPaymentService payments, ICurrencyService currencies)
     {
+        _currencies = currencies;
         _payments = payments;
         _pricing = pricing;
         _carts = carts;
@@ -175,6 +177,8 @@ public sealed class PosSaleService : IPosSaleService
             onlineReference = paid.ExternalId.ToString();
         }
 
+        var cash = await CheckCashAsync(request, paysPartNow);
+
         var drawerSessionId = await _drawer.GetOpenSessionIdByUserIdAsync(userId);
         if (request.RequireOpenDrawer && drawerSessionId is null)
             throw new PosRuleException(StatusCodes.Status409Conflict, PosCodes.DrawerNotOpen, "Pos_DrawerNotOpen");
@@ -219,6 +223,7 @@ public sealed class PosSaleService : IPosSaleService
                 PaymentReference = onlineReference
                     ?? ((request.AddToDebt && !paysPartNow) || string.IsNullOrWhiteSpace(request.PaymentReference) ? null : request.PaymentReference.Trim()),
                 WalletPaymentRequestId = request.WalletPaymentRequestId,
+                Cash = cash,
                 DiscountAmount = built.DiscountAmount,
                 DiscountPercentage = built.DiscountPercentage,
                 DiscountCode = built.DiscountCode,
@@ -257,6 +262,33 @@ public sealed class PosSaleService : IPosSaleService
         }
     }
 
+    /// <summary>How far the notes may be from the amount due, in dollars: there is no 88,247 LBP in notes, and a shop rounds it its own way.</summary>
+    private const decimal CashToleranceUsd = 1m;
+
+    /// <summary>The cash the cashier typed, once it is sure that it pays for the sale: known currencies, once each, and notes taken less the change given
+    /// worth what is due. Null when none was typed, or the sale is not paid in cash.</summary>
+    private async Task<List<CashPart>?> CheckCashAsync(PosCheckoutRequest request, bool paysPartNow)
+    {
+        var typed = request.Cash?.Where(c => c.Received != 0 || c.Change != 0).ToList();
+        if (typed is not { Count: > 0 } || (request.AddToDebt && !paysPartNow)) return null;
+        var method = (await _checkout.GetPaymentMethodsAsync()).First(m => m.Id == request.PaymentMethodId);
+        if (PaymentKinds.Of(method.Name) != PaymentKind.Cash) return null;
+
+        var currencies = (await _currencies.GetAllAsync()).ToDictionary(c => c.Id);
+        // The notes the drawer is counted in, and the sale's own currency.
+        if (typed.Any(c => !currencies.TryGetValue(c.CurrencyId, out var currency)
+                           || !(c.CurrencyId == request.Cart.CurrencyId || Application.Services.Sales.DrawerMoney.IsKept(currency)))
+            || typed.GroupBy(c => c.CurrencyId).Any(g => g.Count() > 1))
+            throw new PosRuleException(StatusCodes.Status400BadRequest, PosCodes.CurrencyNotFound, "Pos_CurrencyNotFound", "cash");
+
+        decimal Usd(decimal amount, int currencyId) => amount / (decimal)currencies[currencyId].RateToUSD;
+        var due = Usd(paysPartNow ? request.PaidNow!.Value : request.TotalAmount, request.Cart.CurrencyId);
+        if (Math.Abs(typed.Sum(c => Usd(c.Received - c.Change, c.CurrencyId)) - due) > CashToleranceUsd)
+            throw new PosRuleException(StatusCodes.Status400BadRequest, PosCodes.InvalidAmount, "Pos_CashMismatch", "cash");
+
+        return typed.Select(c => new CashPart(c.CurrencyId, Math.Round(c.Received, 2), Math.Round(c.Change, 2))).ToList();
+    }
+
     private const string ApiValidation = "validation_failed";
 
     /// <summary>A refused sale leaves a half-built active cart behind; take it out of the way (never one an order already uses).</summary>
@@ -284,6 +316,7 @@ public sealed class PosSaleService : IPosSaleService
     private async Task<PosSaleDto> ToSaleAsync(CheckoutResponse response, PosPricedCartDto priced, Customer? customer, int? drawerSessionId, bool addedToDebt)
     {
         var receipt = (await _receipts.GetByOrderIdAsync(response.OrderId)).OrderByDescending(r => r.Id).FirstOrDefault();
+        var currencies = (await _currencies.GetAllAsync()).ToDictionary(c => c.Id);
         return new PosSaleDto
         {
             OrderId = response.OrderId,
@@ -300,6 +333,14 @@ public sealed class PosSaleService : IPosSaleService
             Total = response.TotalAmount,
             Paid = response.PaidAmount,
             Change = response.ChangeAmount,
+            Cash = response.Cash.Select(c => new PosCashDto
+            {
+                CurrencyId = c.CurrencyId,
+                Code = currencies.GetValueOrDefault(c.CurrencyId)?.Code ?? string.Empty,
+                Notation = currencies.GetValueOrDefault(c.CurrencyId)?.Notation ?? string.Empty,
+                Received = c.Received,
+                Change = c.Change,
+            }).ToList(),
             PaymentMethod = response.PaymentMethod,
             CustomerId = customer?.Id,
             CustomerName = customer is null ? null : $"{customer.FirstName} {customer.LastName}".Trim(),
@@ -329,7 +370,7 @@ public sealed class PosSaleService : IPosSaleService
     /// <summary>What makes two requests "the same sale" - everything that changes money, nothing that is a retry flag.</summary>
     private static string Fingerprint(PosCheckoutRequest r)
     {
-        var json = JsonSerializer.Serialize(new { r.Cart, r.CustomerId, r.PaymentMethodId, r.AddToDebt, r.TotalAmount, r.WalletPaymentRequestId, r.PaidNow });
+        var json = JsonSerializer.Serialize(new { r.Cart, r.CustomerId, r.PaymentMethodId, r.AddToDebt, r.TotalAmount, r.WalletPaymentRequestId, r.PaidNow, r.Cash });
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json)));
     }
 

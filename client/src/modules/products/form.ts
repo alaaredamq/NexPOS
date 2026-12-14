@@ -24,15 +24,25 @@ export interface ProductFormValues {
   priceTiers: { name: string; price: number | null }[]
 }
 
-/** The units the old form offered (labels are the `Prod_Unit_*` keys). */
-export const UNITS = ['piece', 'kg', 'lb', 'liter', 'gallon', 'box', 'pack'] as const
+/** The units a product can be given (the server's `ProductUnit.GetOfferedUnits`). */
+export const UNITS = ['piece', 'kg', 'liter', 'm²'] as const
+
+/** No longer offered; a product that already has one keeps it, so it still needs its name. */
+const RETIRED_UNITS = ['lb', 'gallon', 'box', 'pack']
+
+/** The `common` key of a unit's name, or null for a unit this app does not know (shown as it is stored). */
+export function unitNameKey(unit: string): string | null {
+  if (unit === 'm²') return 'Prod_Unit_m2'
+  return (UNITS as readonly string[]).includes(unit) || RETIRED_UNITS.includes(unit) ? `Prod_Unit_${unit}` : null
+}
 
 /** Units a product is weighed or measured in; every other unit (or none) is counted. */
-const MEASURED: Record<string, { family: 'weight' | 'volume'; short: string }> = {
+const MEASURED: Record<string, { family: 'weight' | 'volume' | 'area'; short: string }> = {
   kg: { family: 'weight', short: 'kg' },
   lb: { family: 'weight', short: 'lb' },
   liter: { family: 'volume', short: 'L' },
   gallon: { family: 'volume', short: 'gal' },
+  'm²': { family: 'area', short: 'm²' },
 }
 
 /**
@@ -41,7 +51,7 @@ const MEASURED: Record<string, { family: 'weight' | 'volume'; short: string }> =
  */
 export function describeUnit(unit: string | null | undefined): {
   key: string
-  family: 'weight' | 'volume' | 'count'
+  family: 'weight' | 'volume' | 'area' | 'count'
   measured: string | null
 } {
   const key = (unit ?? '').trim().toLowerCase() || 'piece'

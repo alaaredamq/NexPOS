@@ -54,6 +54,19 @@ export function useVatReport(range: Range) {
 
 export const vatReportApi = {
   csv: (range: Range) => http.download('/reports/vat.csv', { query: { ...range } }),
+  formPdf: (range: Range) => http.download('/reports/vat/form.pdf', { query: { ...range } }),
+}
+
+export type VatThreshold = Schemas['VatThresholdDto']
+
+/** Turnover over the last four quarters against the LBP 5 billion at which VAT registration becomes compulsory. */
+export function useVatThreshold(enabled = true) {
+  return useQuery({
+    queryKey: ['reports', 'vat', 'threshold'] as const,
+    queryFn: ({ signal }) => http.get<VatThreshold>('/reports/vat/threshold', { signal }),
+    enabled,
+    staleTime: 10 * 60_000,
+  })
 }
 
 export type VatFiling = Schemas['VatFilingDto']

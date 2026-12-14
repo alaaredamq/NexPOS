@@ -92,6 +92,27 @@ public sealed class ReportsController : ApiControllerBase
     public async Task<IActionResult> VatCsv([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
         => Range(from, to) is { } bad ? bad : File(await vat.CsvAsync(from, to), "text/csv", $"vat-return_{from:yyyyMMdd}_{to:yyyyMMdd}.csv");
 
+    /// <summary>The declaration's boxes (form Q1-2) as a one-page A4 worksheet in English and Arabic, to copy onto the Ministry's form.</summary>
+    [HttpGet("vat/form.pdf")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [Produces("application/pdf", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "downloadVatFormPdf")]
+    public async Task<IActionResult> VatFormPdf([FromServices] IVatReportApiService vat, [FromQuery, Required] DateOnly from, [FromQuery, Required] DateOnly to)
+    {
+        if (Range(from, to) is { } bad) return bad;
+        var (pdf, name) = await vat.FormPdfAsync(from, to);
+        return File(pdf, "application/pdf", name);
+    }
+
+    /// <summary>Turnover over the last four quarters in pounds against the LBP 5 billion at which VAT registration becomes compulsory.</summary>
+    [HttpGet("vat/threshold")]
+    [RequirePermission(PermissionHelper.Permissions.Reports_View)]
+    [ProducesResponseType<VatThresholdDto>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "getVatThreshold")]
+    public async Task<VatThresholdDto> VatThreshold([FromServices] IVatReportApiService vat) => await vat.ThresholdAsync();
+
     /// <summary>The VAT periods the shop filed, the latest first (reopened ones included). The latest one not reopened locks every day up to its end.</summary>
     [HttpGet("vat/filings")]
     [RequirePermission(PermissionHelper.Permissions.Reports_View)]

@@ -45,6 +45,15 @@ public interface IProductRepository : IRepository<Product>
     /// </summary>
     Task SaveRangeAsync(IEnumerable<Product> added);
 
+    /// <summary>
+    /// Where a product's units really are: the single product (and how many of it) for a pack, the product itself (and 1) for anything else.
+    /// The three stock moves above already follow it.
+    /// </summary>
+    Task<(int ProductId, decimal UnitsEach)> GetStockSourceAsync(int productId);
+
+    /// <summary>Recounts the packs made of a product whose stock was written directly (a product edit), not through the moves above.</summary>
+    Task SyncPackStockAsync(int productId);
+
     /// <summary>The stock figure as the database holds it right now (null when there is no such product).</summary>
     Task<decimal?> GetStockQuantityAsync(int productId);
 

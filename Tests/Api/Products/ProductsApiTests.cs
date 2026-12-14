@@ -274,6 +274,42 @@ public sealed class ProductsApiTests
     }
 
     [Fact]
+    public async Task A_carpet_is_sold_by_the_square_meter()
+    {
+        var admin = await Admin();
+        var request = await ValidRequest(admin, name: "Carpet");
+        request["unit"] = "m2"; // a program that cannot type the sign
+        request["stockQuantity"] = 40.5m;
+
+        var carpet = await Create(admin, request);
+        Assert.Equal("m\u00b2", carpet.GetProperty("unit").GetString());
+
+        var tile = await Body(await admin.GetAsync($"/api/v1/pos/products/{carpet.GetProperty("id").GetInt32()}"));
+        Assert.Equal("area", tile.GetProperty("unitKind").GetString());
+        Assert.Equal(40.5m, tile.GetProperty("stockQuantity").GetDecimal());
+    }
+
+    [Fact]
+    public async Task A_packs_stock_follows_its_single_product_and_the_form_cannot_set_it()
+    {
+        var admin = await Admin();
+        var single = await Create(admin, await ValidRequest(admin, name: "Can")); // 12 in stock
+        var request = await ValidRequest(admin, name: "Four cans");
+        request["isPack"] = true;
+        request["packSize"] = 4;
+        request["singleProductId"] = single.GetProperty("id").GetInt32();
+        request["stockQuantity"] = 500m;
+
+        var pack = await Create(admin, request);
+        Assert.Equal(3, pack.GetProperty("stockQuantity").GetDecimal());
+
+        var updated = await Body(await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/products/{pack.GetProperty("id").GetInt32()}", request)));
+        Assert.Equal(3, updated.GetProperty("stockQuantity").GetDecimal());
+        var can = await Body(await admin.GetAsync($"/api/v1/products/{single.GetProperty("id").GetInt32()}"));
+        Assert.Equal(12, can.GetProperty("stockQuantity").GetDecimal());
+    }
+
+    [Fact]
     public async Task Update_replaces_the_extra_prices_and_changes_stock_and_prices()
     {
         var admin = await Admin();

@@ -21,6 +21,7 @@ public class CashDrawerSession : BaseEntity, IEntityBase<int>
     public DateTime? ClosedAt { get; set; }
     public bool IsOpen { get; set; }
     
+    // Cash figures here are in the shop's main currency, all the drawer's currencies together; Counts has each one in its own notes.
     // Opening balance
     public decimal OpeningCash { get; set; }
     
@@ -53,6 +54,7 @@ public class CashDrawerSession : BaseEntity, IEntityBase<int>
     // Navigation properties
     public ICollection<CashDrop> CashDrops { get; set; } = new List<CashDrop>();
     public ICollection<Order> Orders { get; set; } = new List<Order>();
+    public ICollection<CashDrawerCount> Counts { get; set; } = new List<CashDrawerCount>();
     
     public CashDrawerSession(int userId, decimal openingCash, string? openingNotes = null)
     {

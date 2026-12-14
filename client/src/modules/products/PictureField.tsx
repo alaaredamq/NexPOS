@@ -11,7 +11,7 @@ interface PictureFieldProps {
   /** What the key shows now: the saved picture, a newly chosen one (an object URL), or null for the lettered tile. */
   imageUrl: string | null
   /** The product as the form holds it right now, so the preview key reads exactly like the till's. */
-  preview: { name: string; price: number; notation: string; categoryName: string; stock: number; minStock: number; unit: string | null }
+  preview: { name: string; price: number; notation: string; categoryName: string; stock: number; minStock: number; unit: string | null; unitKind: PosProduct['unitKind'] }
   /** True while a chosen file is being shrunk. */
   busy: boolean
   onPick: (file: File) => void
@@ -43,7 +43,7 @@ export function PictureField({ imageUrl, preview, busy, onPick, onRemove, onRemo
     stockQuantity: preview.stock,
     minimumStock: preview.minStock,
     unit: preview.unit,
-    unitKind: 'count',
+    unitKind: preview.unitKind,
     isPack: false,
     canChangePrice: true,
     imageUrl,

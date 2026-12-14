@@ -12,7 +12,8 @@ import { StatTile } from '@/ui/StatTile'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { useCurrentDrawer, type CashDrop } from './api'
 import { CashDropModal } from './CashDropModal'
-import { money } from './money'
+import { CashTable } from './CashTable'
+import { money as format } from './money'
 import { dropReasonLabel } from './reasons'
 import styles from './cashDrawer.module.css'
 
@@ -38,9 +39,12 @@ export default function DrawerPage() {
   }
 
   const session = query.data.session
+  // The single figures are in the shop's main currency; each currency's own notes are in the table.
+  const money = (amount: number) => format(amount, session?.notation ?? '')
   const dropColumns: Column<CashDrop>[] = [
     { key: 'time', header: t('Time', { ns: 'cashDrawer' }), cell: (d) => formatDateTime(d.droppedAt) },
-    { key: 'amount', header: t('Amount', { ns: 'cashDrawer' }), align: 'end', cell: (d) => money(d.amount) },
+    // A negative drop is money that came in (a customer paying off their account): shown as money in.
+    { key: 'amount', header: t('Amount', { ns: 'cashDrawer' }), align: 'end', cell: (d) => (d.amount < 0 ? t('DropIn', { ns: 'cashDrawer', amount: format(-d.amount, d.notation) }) : format(d.amount, d.notation)) },
     { key: 'reason', header: t('Reason', { ns: 'cashDrawer' }), cell: (d) => dropReasonLabel(t, d.reason) },
     { key: 'notes', header: t('Notes', { ns: 'cashDrawer' }), hideBelow: 700, cell: (d) => (d.notes ? <bdi>{d.notes}</bdi> : '-') },
   ]
@@ -100,6 +104,15 @@ export default function DrawerPage() {
             <StatTile label={t('CashDrops', { ns: 'cashDrawer' })} value={money(session.totalCashDrops)} />
           </div>
 
+          {session.cash.length > 1 && (
+            <section className={styles.card} aria-labelledby="cash-by-currency">
+              <h2 className={styles.cardTitle} id="cash-by-currency">
+                {t('CashByCurrency', { ns: 'cashDrawer' })}
+              </h2>
+              <CashTable cash={session.cash} label={t('CashByCurrency', { ns: 'cashDrawer' })} />
+            </section>
+          )}
+
           {session.cashDrops.length > 0 && (
             <DataTable<CashDrop>
               caption={t('CashDrops', { ns: 'cashDrawer' })}
@@ -120,7 +133,7 @@ export default function DrawerPage() {
         </div>
       )}
 
-      {dropping && session && <CashDropModal sessionId={session.id} onClose={() => setDropping(false)} />}
+      {dropping && session && <CashDropModal sessionId={session.id} cash={session.cash} onClose={() => setDropping(false)} />}
     </div>
   )
 }

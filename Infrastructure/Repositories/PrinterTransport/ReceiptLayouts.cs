@@ -166,7 +166,7 @@ internal static class ReceiptLayouts
         {
             Row(c.StoreName ?? "Receipt", c.Number, body with { Size = 38, RightSize = 24, Bold = true, RightBold = false, Spacing = 1.05f }),
         };
-        lines.AddRange(InPairs([.. StoreLines(c), c.Date, .. c.People.Select(p => $"{p.Label}: {p.Value}")], body));
+        lines.AddRange(InPairs([.. StoreLines(c), .. c.Order is null ? [] : new[] { Said(c.Order) }, c.Date, .. c.People.Select(Said)], body));
         lines.Add(Rule(rule));
 
         var (quantity, price, total, stacked) = NumberColumns(c, 0.0185f);

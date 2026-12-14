@@ -24,3 +24,21 @@ export function differenceOf(expected: number, counted: number): Difference {
 export function needsNotesConfirmation(difference: Difference, notes: string): boolean {
   return Math.abs(difference.amount) > NOTES_REQUIRED_DIFFERENCE && notes.trim() === ''
 }
+
+/**
+ * Every currency's difference added up in the main one, for that question only (the server stores the real figure). `rates` is units per US
+ * dollar by currency id; a currency whose rate is not known is left out.
+ */
+export function totalDifference(
+  cash: { currencyId: number; isMain: boolean; expected: number }[],
+  counted: Record<string, number | null | undefined>,
+  rates: Record<string, number>,
+): Difference {
+  const mainRate = rates[cash.find((c) => c.isMain)?.currencyId ?? 0] ?? 1
+  const amount = cash.reduce((sum, c) => {
+    const difference = (counted[c.currencyId] ?? 0) - c.expected
+    const rate = rates[c.currencyId]
+    return sum + (c.isMain ? difference : rate ? (difference / rate) * mainRate : 0)
+  }, 0)
+  return differenceOf(0, amount)
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableUnits, cleanAmount, convertUnit, defaultEntryUnit, formatUnit, normalizeUnit, unitFamily } from './units'
+import { availableUnits, cleanAmount, convertUnit, defaultEntryUnit, formatUnit, normalizeUnit, squareMeters, unitFamily } from './units'
 
 describe('units', () => {
   it('classifies units and their long names', () => {
@@ -43,6 +43,21 @@ describe('units', () => {
     expect(formatUnit('floz')).toBe('fl oz')
     expect(formatUnit(null)).toBe('piece')
     expect(normalizeUnit(' KG ')).toBe('kg')
+  })
+
+  it('knows the square meter, however it was typed', () => {
+    expect(unitFamily('m²')).toBe('area')
+    expect(unitFamily('M2')).toBe('area')
+    expect(normalizeUnit('sqm')).toBe('m²')
+    expect(formatUnit('m²')).toBe('m²')
+    expect(convertUnit(6, 'm²', 'm²')).toBe(6)
+    expect(availableUnits('m²')).toEqual(['m²'])
+  })
+
+  it('works out square meters from two sides, to 3 decimals', () => {
+    expect(squareMeters(2.5, 3)).toBe(7.5)
+    expect(squareMeters(2.35, 1.87)).toBe(4.395) // 4.3945
+    expect(squareMeters(1.1, 1.1)).toBe(1.21)
   })
 
   it('strips float noise', () => {

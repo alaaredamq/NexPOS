@@ -53,6 +53,8 @@ public class CreateReceiptRequest
     public string? CustomerPhone { get; set; }
     public List<ReceiptItemRequest> Items { get; set; } = new();
     public List<ReceiptPaymentRequest> Payments { get; set; } = new();
+    /// <summary>For cash: what was handed over and given back, per currency.</summary>
+    public List<Application.DTOs.Sales.CashPart> Cash { get; set; } = new();
 }
 
 public class ReceiptItemRequest

@@ -10,7 +10,7 @@ const routes: RouteObject[] = [
     children: [
       {
         path: 'dashboard',
-        loader: () => loadNamespaces('dashboard', 'orders', 'common').then(() => null),
+        loader: () => loadNamespaces('dashboard', 'orders', 'common', 'reports').then(() => null),
         lazy: async () => ({ Component: (await import('./DashboardPage')).default }),
       },
     ],

@@ -2,6 +2,7 @@ using Application.IServices.Base;
 using Application.IServices.Products;
 using Application.IServices.Purchasing;
 using Application.Services.Products;
+using Application.Services.Sales;
 using Application.Services.Vat;
 using Core.Auditing;
 using Core.Entities.Products;
@@ -182,7 +183,8 @@ public class PurchaseService : IPurchaseService
             {
                 var mainCurrencyId = await _conversion.GetSystemDefaultCurrencyIdAsync();
                 var inMain = Math.Round(await _conversion.ConvertAmountAsync(purchase.AmountPaid, purchase.CurrencyId, mainCurrencyId, supplier.Id), MoneyDecimals);
-                drop = new CashDrop(drawer.Id, userId, inMain, $"Supplier payment {number}", purchase.SupplierReference is null ? supplier.Name : $"{supplier.Name} ({purchase.SupplierReference})");
+                drop = await new CashDrop(drawer.Id, userId, inMain, $"Supplier payment {number}", purchase.SupplierReference is null ? supplier.Name : $"{supplier.Name} ({purchase.SupplierReference})")
+                    .TakenInAsync(_db, purchase.CurrencyId, purchase.AmountPaid);
                 _db.Set<CashDrop>().Add(drop);
             }
 
@@ -210,7 +212,8 @@ public class PurchaseService : IPurchaseService
         foreach (var (before, productId) in costChanges)
         {
             var after = await _db.Products.AsNoTracking().FirstAsync(p => p.Id == productId);
-            await _history.RecordChangesAsync(before, after, new ProductChangeContext(Reason: purchase.Number));
+            // Only the cost is news here: the units were recorded above (a pack and its single on one purchase move each other's stock).
+            await _history.RecordChangesAsync(before with { StockQuantity = after.StockQuantity }, after, new ProductChangeContext(Reason: purchase.Number));
         }
         await _cache.ClearPOSCachesAsync();
 

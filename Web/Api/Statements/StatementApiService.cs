@@ -173,9 +173,12 @@ public sealed class StatementApiService : IStatementApiService
             (true, "SaleTransfer") => e.Amount > 0 ? "Sale moved here" : "Sale moved away",
             (true, "SaleReturn") => "Items returned",
             (_, "Purchase") => "Purchase",
-            (_, "Payment") => "Payment",
-            (true, "ManualAdjustment") => e.Amount < 0 ? "Payment received" : "Charge",
-            (false, "ManualAdjustment") => e.Amount < 0 ? "Payment" : "Charge",
+            (true, "Payment") => "Payment received",
+            (false, "Payment") => "Payment",
+            (_, "PaymentCancelled") => "Payment cancelled",
+            // A hand correction: since vouchers came in, money paid is a Payment and these are corrections (older ones may be payments
+            // typed in by hand; their note says so).
+            (_, "ManualAdjustment") => e.Amount < 0 ? "Credit" : "Charge",
             _ => e.Kind,
         };
         var parts = new[] { what, e.Reference, e.Note }.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim());

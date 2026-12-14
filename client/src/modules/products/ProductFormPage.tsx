@@ -9,7 +9,7 @@ import { IconButton } from '@/ui/IconButton'
 import { Loader } from '@/ui/Loader'
 import { Modal } from '@/ui/Modal'
 import { PageHeader } from '@/ui/PageHeader'
-import { formatMoney, ltrIsolate } from '@/ui/format'
+import { formatMoney, formatQty, ltrIsolate } from '@/ui/format'
 import { FormError } from '@/ui/form/FormError'
 import { MoneyField } from '@/ui/form/MoneyField'
 import { NumberField } from '@/ui/form/NumberField'
@@ -22,6 +22,8 @@ import { useObjectUrl } from '@/ui/hooks/useObjectUrl'
 import { productsApi, useInvalidateProducts, useProduct, useProductLookups, useSaveProduct, type ProductDetail, type ProductLookups } from './api'
 import {
   UNITS,
+  describeUnit,
+  unitNameKey,
   emptyProductForm,
   formFromProduct,
   productFormSchema,
@@ -140,7 +142,18 @@ export function ProductForm({ lookups, product, embedded }: { lookups: ProductLo
     [lookups.suppliers, t],
   )
   const currencyOptions = useMemo(() => lookups.currencies.map((c) => ({ value: c.id, label: ltrIsolate(`${c.code} (${c.notation})`) })), [lookups.currencies])
-  const unitOptions = useMemo(() => UNITS.map((u) => ({ value: u, label: t(`Prod_Unit_${u}`, { ns: 'common' }) })), [t])
+  const ownUnit = product?.unit ?? null
+  const unitOptions = useMemo(() => {
+    // A product saved with a unit that is no longer offered (box, pound) keeps it until someone picks another.
+    const units: string[] = ownUnit && !(UNITS as readonly string[]).includes(ownUnit) ? [...UNITS, ownUnit] : [...UNITS]
+    return units.map((u) => {
+      const key = unitNameKey(u)
+      return { value: u, label: key ? t(key, { ns: 'common' }) : u }
+    })
+  }, [t, ownUnit])
+  const measured = describeUnit(unit)
+  const perUnit = measured.measured ? t('form.pricePerUnit', { unit: measured.measured }) : undefined
+  const sharesStock = editing ? product.isPack : isPack
   // Left empty, the product follows its category's VAT: the placeholder says which one that is.
   const categoryVat = lookups.categories.find((c) => c.id === categoryId)?.vatTreatment
   const vatPlaceholder = categoryVat ? t('Vat_SameAsCategoryIs', { ns: 'common', value: vatLabel(t, categoryVat) }) : t('Vat_SameAsCategory', { ns: 'common' })
@@ -264,8 +277,8 @@ export function ProductForm({ lookups, product, embedded }: { lookups: ProductLo
             <SelectField<ProductFormValues, string> name="vatTreatment" label={t('Vat_Label', { ns: 'common' })} options={vatOptions(t)} placeholder={vatPlaceholder} clearable />
 
             <div className={styles.row4}>
-              <MoneyField<ProductFormValues> name="purchasePrice" label={t('Purchase Price', { ns: 'common' })} currency={notation} placeholder="0.00" required />
-              <MoneyField<ProductFormValues> name="sellingPrice" label={t('Selling Price', { ns: 'common' })} currency={notation} placeholder="0.00" required />
+              <MoneyField<ProductFormValues> name="purchasePrice" label={t('Purchase Price', { ns: 'common' })} currency={notation} placeholder="0.00" hint={perUnit} required />
+              <MoneyField<ProductFormValues> name="sellingPrice" label={t('Selling Price', { ns: 'common' })} currency={notation} placeholder="0.00" hint={perUnit} required />
               <SelectField<ProductFormValues, number> name="currencyId" label={t('Currency', { ns: 'common' })} options={currencyOptions} placeholder={t('Prod_PhCurrency', { ns: 'common' })} />
               <SelectField<ProductFormValues, string> name="unit" label={t('Unit', { ns: 'common' })} options={unitOptions} placeholder={t('Prod_PhUnit', { ns: 'common' })} clearable />
             </div>
@@ -273,7 +286,15 @@ export function ProductForm({ lookups, product, embedded }: { lookups: ProductLo
             <PriceTiersEditor currency={notation} />
 
             <div className={styles.row}>
-              <NumberField<ProductFormValues> name="stockQuantity" label={editing ? t('Stock', { ns: 'common' }) : t('Initial Stock Quantity', { ns: 'common' })} min={0} placeholder="0" />
+              {sharesStock ? (
+                <div>
+                  <span className={styles.muted}>{t('Stock', { ns: 'common' })}</span>
+                  {editing && <div>{formatQty(product.stockQuantity)}</div>}
+                  <p className={styles.muted}>{t('form.packStockHint')}</p>
+                </div>
+              ) : (
+                <NumberField<ProductFormValues> name="stockQuantity" label={editing ? t('Stock', { ns: 'common' }) : t('Initial Stock Quantity', { ns: 'common' })} min={0} placeholder="0" />
+              )}
               <NumberField<ProductFormValues> name="minStockLevel" label={t('Minimum Stock Level', { ns: 'common' })} min={0} placeholder="0" />
             </div>
 
@@ -359,6 +380,7 @@ export function ProductForm({ lookups, product, embedded }: { lookups: ProductLo
                 stock: stock ?? 0,
                 minStock: minStock ?? 0,
                 unit: unit ?? null,
+                unitKind: measured.family,
               }}
             />
             <hr className={styles.rule} />

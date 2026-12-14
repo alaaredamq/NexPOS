@@ -61,9 +61,12 @@ export function describeEntry(party: StatementParty, e: StatementEntry, t: (key:
     case 'Purchase':
       return t('Stmt_KindPurchase')
     case 'Payment':
-      return t('Stmt_KindPayment')
+      return customer ? t('Stmt_KindPaymentReceived') : t('Stmt_KindPayment')
+    case 'PaymentCancelled':
+      return t('Stmt_KindPaymentCancelled')
     case 'ManualAdjustment':
-      return e.amount < 0 ? (customer ? t('Stmt_KindPaymentReceived') : t('Stmt_KindPayment')) : t('Stmt_KindCharge')
+      // A hand correction (money really paid is a Payment, with its voucher).
+      return e.amount < 0 ? t('Stmt_KindCredit') : t('Stmt_KindCharge')
     default:
       return e.kind
   }

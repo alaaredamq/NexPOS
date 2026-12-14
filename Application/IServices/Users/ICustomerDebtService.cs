@@ -15,9 +15,12 @@ public interface ICustomerDebtService : IBaseService
 
     /// <summary>
     /// Records a POS sale placed on the customer's account. Amount must be positive - a sale
-    /// always increases what the customer owes.
+    /// always increases what the customer owes. <paramref name="amount"/> is in the shop's main
+    /// currency (the balance's); a sale made in another currency also passes that currency and
+    /// what it was in it, so the ledger shows the real money.
     /// </summary>
-    Task<CustomerDebtTransaction> AddSaleTransactionAsync(int customerId, int userId, int orderId, decimal amount);
+    Task<CustomerDebtTransaction> AddSaleTransactionAsync(int customerId, int userId, int orderId, decimal amount,
+        int? currencyId = null, decimal? currencyAmount = null);
 
     /// <summary>
     /// Takes a voided/cancelled order off the customer's account: if the order was placed on debt

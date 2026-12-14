@@ -34,7 +34,7 @@ let api: FakeApi
 
 beforeAll(async () => {
   stubMatchMedia()
-  await loadNamespaces('common', 'customers')
+  await loadNamespaces('common', 'customers', 'vouchers')
 })
 
 beforeEach(async () => {
@@ -51,7 +51,14 @@ function open(path: string, ...permissions: string[]) {
   return mountModule(path, routes)
 }
 
-const ADMIN = [Permissions.Customers_View, Permissions.Customers_Create, Permissions.Customers_Edit, Permissions.Customers_Delete]
+const ADMIN = [
+  Permissions.Customers_View,
+  Permissions.Customers_Create,
+  Permissions.Customers_Edit,
+  Permissions.Customers_Delete,
+  Permissions.Customers_CollectPayment,
+  Permissions.Customers_AdjustDebt,
+]
 
 describe('customers list', () => {
   it('shows the rows, the balances and the four tiles', async () => {
@@ -83,7 +90,8 @@ describe('customers list', () => {
 
     expect(screen.getAllByRole('button', { name: 'Add Customer' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Add Debt Transaction' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Correct balance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Collect payment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
@@ -123,10 +131,11 @@ describe('create and edit', () => {
     fireEvent.change(within(dialog).getByLabelText(/First Name/), { target: { value: '  Lina ' } })
     fireEvent.change(within(dialog).getByLabelText(/Last Name/), { target: { value: 'Saad  ' } })
     fireEvent.change(within(dialog).getByLabelText(/Phone Number/), { target: { value: ' 71000000 ' } })
+    fireEvent.change(within(dialog).getByLabelText(/VAT number/), { target: { value: ' 987654-601 ' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     await waitFor(() =>
-      expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ firstName: 'Lina', lastName: 'Saad', email: null, phoneNumber: '71000000', address: null, isActive: true }),
+      expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ firstName: 'Lina', lastName: 'Saad', email: null, phoneNumber: '71000000', address: null, vatNumber: '987654-601', isActive: true }),
     )
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(listCalls()).toBeGreaterThan(before))
@@ -184,12 +193,12 @@ describe('delete', () => {
   })
 })
 
-describe('debt dialog from the list', () => {
+describe('balance correction from the list', () => {
   const openDialog = async () => {
     open('/customers', ...ADMIN)
     await screen.findByRole('link', { name: 'Mona Haddad' })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add Debt Transaction' })[0]!)
-    return await screen.findByRole('dialog', { name: 'Add Debt Transaction' })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Correct balance' })[0]!)
+    return await screen.findByRole('dialog', { name: 'Correct balance' })
   }
 
   it('refuses an empty amount without calling the API', async () => {
@@ -201,13 +210,23 @@ describe('debt dialog from the list', () => {
     expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
+  it('refuses a correction without a reason', async () => {
+    const dialog = await openDialog()
+
+    fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '20' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+    expect(await within(dialog).findByText(/Say why the balance is corrected/)).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+  })
+
   it('records "customer owes me" by default, with the typed note trimmed', async () => {
     const dialog = await openDialog()
     api.routes['POST /api/v1/customers/1/debt-transactions'] = () =>
       json({ transaction: { id: 5, createdAt: '2026-02-01T10:00:00Z', type: 'ManualAdjustment', amount: 20 }, balance: 65.5 }, 201)
 
     fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '20' } })
-    fireEvent.change(within(dialog).getByLabelText(/Note/), { target: { value: '  credit sale ' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: '  credit sale ' } })
     expect(within(dialog).getByText(/Balance after:.*65\.50/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
@@ -221,19 +240,20 @@ describe('debt dialog from the list', () => {
     api.routes['POST /api/v1/customers/1/debt-transactions'] = () =>
       json({ transaction: { id: 6, createdAt: '2026-02-01T10:00:00Z', type: 'ManualAdjustment', amount: -50 }, balance: -4.5 }, 201)
 
-    fireEvent.click(within(dialog).getByRole('radio', { name: /I got paid/ }))
+    fireEvent.click(within(dialog).getByRole('radio', { name: /They owe less/ }))
     fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '50' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Discount agreed' } })
 
     expect(within(dialog).getByText(/the balance becomes -.*4\.50.*so you will owe the customer/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 50, customerOwesMore: false, note: null }))
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 50, customerOwesMore: false, note: 'Discount agreed' }))
   })
 
   it('does not warn about an overpayment for a payment inside the balance', async () => {
     const dialog = await openDialog()
 
-    fireEvent.click(within(dialog).getByRole('radio', { name: /I got paid/ }))
+    fireEvent.click(within(dialog).getByRole('radio', { name: /They owe less/ }))
     fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '10' } })
 
     expect(within(dialog).getByText(/Balance after:.*35\.50/)).toBeInTheDocument()
@@ -243,7 +263,7 @@ describe('debt dialog from the list', () => {
 
 describe('CustomerDebtDialog as the POS reuses it', () => {
   it('works on its own: reads the currency from the API when none is passed, reports the new balance, and closes', async () => {
-    api = fakeApi(sessionWith(Permissions.Customers_Edit))
+    api = fakeApi(sessionWith(Permissions.Customers_AdjustDebt))
     api.routes['GET /api/v1/customers/summary'] = () => json(summary)
     api.routes['POST /api/v1/customers/7/debt-transactions'] = () =>
       json({ transaction: { id: 1, createdAt: '2026-02-01T10:00:00Z', type: 'ManualAdjustment', amount: 12 }, balance: 12 }, 201)
@@ -257,9 +277,10 @@ describe('CustomerDebtDialog as the POS reuses it', () => {
       </QueryClientProvider>,
     )
 
-    const dialog = await screen.findByRole('dialog', { name: 'Add Debt Transaction' })
+    const dialog = await screen.findByRole('dialog', { name: 'Correct balance' })
     expect(within(dialog).getByText('Walk In')).toBeInTheDocument()
     fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '12' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Opening balance' } })
     await waitFor(() => expect(api.calls.some((c) => c.url === '/api/v1/customers/summary')).toBe(true))
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
@@ -270,7 +291,7 @@ describe('CustomerDebtDialog as the POS reuses it', () => {
 
 describe('details', () => {
   const details = (balance: number, overrides = {}) => ({
-    customer: customer(1, 'Mona', { balance, ordersCount: 2, totalSpent: 30 }),
+    customer: customer(1, 'Mona', { balance, ordersCount: 2, totalSpent: 30, vatNumber: '987654-601' }),
     city: 'Beirut',
     country: 'Lebanon',
     postalCode: '1100',
@@ -313,6 +334,7 @@ describe('details', () => {
     expect(screen.getByText('Delivered')).toBeInTheDocument()
     expect(screen.getByText('Cancelled')).toBeInTheDocument()
     expect(screen.getByText('Hamra street, Beirut, Lebanon - 1100')).toBeInTheDocument()
+    expect(screen.getByText('987654-601')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Statement of account' })).toHaveAttribute('href', '/customers/1/statement')
   })
 
@@ -342,7 +364,8 @@ describe('details', () => {
 
     await screen.findByRole('heading', { name: 'Mona Haddad' })
 
-    expect(screen.queryByRole('button', { name: 'Add Transaction' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Correct balance' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Collect payment' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit Customer' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete Customer' })).not.toBeInTheDocument()
   })
@@ -355,12 +378,50 @@ describe('details', () => {
     const detailCalls = () => api.calls.filter((c) => c.url === '/api/v1/customers/1').length
     const before = detailCalls()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add Transaction' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Add Debt Transaction' })
+    fireEvent.click(screen.getByRole('button', { name: 'Correct balance' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Correct balance' })
     fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '5' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Old notebook debt' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(detailCalls()).toBeGreaterThan(before))
+  })
+
+  it('collects a payment in pounds, shows what it counts as, and offers the receipt voucher', async () => {
+    openDetails(45.5, ...ADMIN)
+    api.routes['GET /api/v1/pos/currencies'] = () =>
+      json([
+        { id: 1, code: 'USD', name: 'Dollar', notation: '$', rateToUsd: 1, isDefault: true, inDrawer: true },
+        { id: 3, code: 'LBP', name: 'Pound', notation: 'LBP', rateToUsd: 89500, isDefault: false, inDrawer: true },
+      ])
+    api.routes['GET /api/v1/customers/1/payments'] = () => json({ items: [], total: 0, page: 1, pageSize: 10 })
+    const voucher = {
+      id: 4, number: 'RV-000004', kind: 'receipt', date: '2026-03-03T09:00:00Z', customerId: 1, accountName: 'Mona Haddad', amount: 895000, currencyId: 3,
+      currencyCode: 'LBP', currencyNotation: 'LBP', accountAmount: 10, accountNotation: '$', method: 'cheque', reference: 'BLC 1', madeBy: 'layla', isCancelled: false,
+    }
+    api.routes['POST /api/v1/customers/1/payments'] = () => json({ voucher, balance: 35.5 }, 201)
+    await screen.findByRole('heading', { name: 'Mona Haddad' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collect payment' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Collect payment' })
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Currency' })).toHaveValue('USD ($)'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cheque' }))
+    fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '895000' } })
+    fireEvent.change(within(dialog).getByLabelText(/Reference/), { target: { value: 'BLC 1' } })
+    // Pick pounds from the currency list.
+    fireEvent.focus(within(dialog).getByRole('combobox', { name: 'Currency' }))
+    fireEvent.click(within(dialog).getByRole('combobox', { name: 'Currency' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'LBP (LBP)' }))
+    expect(await within(dialog).findByText(/Counts as .*10\.00.*on the account/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/After this: still owes .*35\.50/)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save payment' }))
+
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 895000, currencyId: 3, method: 'cheque', reference: 'BLC 1', notes: null }),
+    )
+    expect(await within(dialog).findByText('RV-000004')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Print' })).toBeInTheDocument()
+    expect(within(dialog).getByText(/Still owes .*35\.50/)).toBeInTheDocument()
   })
 
   it('deletes from the details page and returns to the list', async () => {
@@ -404,7 +465,7 @@ describe('statement of account', () => {
     openingBalance: 0,
     entries: [
       { id: 2, date: '2026-11-01T09:00:00Z', kind: 'Sale', reference: 'RCP-20261101-0007', note: null, orderId: 41, amount: 55.5, balance: 55.5 },
-      { id: 3, date: '2026-11-02T09:00:00Z', kind: 'ManualAdjustment', reference: null, note: 'Cash', orderId: null, amount: -10, balance: 45.5 },
+      { id: 3, date: '2026-11-02T09:00:00Z', kind: 'Payment', reference: null, note: 'RV-000003 (cash)', orderId: null, amount: -10, balance: 45.5 },
     ],
     increases: 55.5,
     decreases: 10,

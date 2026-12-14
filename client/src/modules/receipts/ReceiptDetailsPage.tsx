@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Permissions } from '@/api/permissions'
 import { isApiError } from '@/api/http'
 import { Can } from '@/core/permissions/permissions'
@@ -15,7 +16,7 @@ import { ReturnItemsDialog } from '../credit-notes/ReturnItemsDialog'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import sales from '../_shared/sales.module.css'
 import { ReceiptFiles } from './ReceiptFiles'
-import { useReceipt, type ReceiptDetail } from './api'
+import { receiptKeys, useReceipt, type ReceiptDetail } from './api'
 import { VoidReceiptDialog } from './VoidReceiptDialog'
 
 /** `/receipts/:id`: one receipt with its lines, totals, payments and history; reprint, PDF and void. */
@@ -51,6 +52,7 @@ function NotFound({ error }: { error?: unknown }) {
 function Details({ receipt: r }: { receipt: ReceiptDetail }) {
   const { t } = useTranslation('receipts')
   const printing = useReceiptPrinting()
+  const client = useQueryClient()
   const { t: tc } = useTranslation('common')
   const { t: tr } = useTranslation('creditNotes')
   const [voiding, setVoiding] = useState(false)
@@ -84,6 +86,18 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
             {t('PrintReceipt')}
           </Button>
           <Button onClick={() => void printing.downloadPdf(`/receipts/${r.id}/pdf`, `${r.receiptNumber}.pdf`)}>{t('DownloadPDF')}</Button>
+          {/* The formal paper for a business customer: A4 only, never on the receipt roll. A voided sale has none. */}
+          {!r.isVoid && (
+            <Button
+              onClick={async () => {
+                await printing.downloadPdf(`/receipts/${r.id}/invoice/pdf`, `Invoice-${r.invoiceNumber ?? r.receiptNumber}.pdf`)
+                // The first invoice of a sale gives it its number in the year's invoice series.
+                if (!r.invoiceNumber) void client.invalidateQueries({ queryKey: receiptKeys.detail(r.id) })
+              }}
+            >
+              {t('InvoicePdf')}
+            </Button>
+          )}
           {/* Items and quantities without prices, with lines to sign: for goods delivered or handed to someone other than the payer. */}
           <Button
             loading={printing.busy}
@@ -145,6 +159,11 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
               <Item label={t('Receipt')}>
                 <strong dir="ltr">{r.receiptNumber}</strong>
               </Item>
+              {r.invoiceNumber && (
+                <Item label={t('details.invoice')}>
+                  <span dir="ltr">{r.invoiceNumber}</span>
+                </Item>
+              )}
               <Item label={t('Date')}>{formatDateTime(r.receiptDate)}</Item>
               <Item label={t('details.order')}>
                 <Link className={sales.link} to={`/orders/${r.orderId}`}>
@@ -287,6 +306,17 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                   {money(r.amountPaid)}
                 </dd>
               </div>
+              {/* The notes themselves, when they say more than the amount paid: a second currency, or change given back. */}
+              {r.cash.some((c) => c.change > 0 || c.notation !== r.currencyNotation) &&
+                [
+                  ...r.cash.filter((c) => c.received > 0).map((c) => ({ key: `in-${c.currencyId}`, label: t('details.cashReceived'), amount: c.received, notation: c.notation })),
+                  ...r.cash.filter((c) => c.change > 0).map((c) => ({ key: `out-${c.currencyId}`, label: t('details.cashChange'), amount: c.change, notation: c.notation })),
+                ].map((row) => (
+                  <div key={row.key}>
+                    <dt>{row.label}</dt>
+                    <dd className="tabular-nums">{formatMoney(row.amount, row.notation, row.amount >= 1000 && Number.isInteger(row.amount) ? 0 : 2)}</dd>
+                  </div>
+                ))}
               {r.changeAmount > 0 && (
                 <div>
                   <dt>{t('details.change')}</dt>

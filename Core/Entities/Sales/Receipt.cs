@@ -39,6 +39,17 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
     /// <summary>Lebanese pounds for one unit of the receipt's currency on the day of the sale, for the VAT return's amounts in LBP; null when unknown.</summary>
     public decimal? LbpRate { get; set; }
 
+    /// <summary>
+    /// The sale's number in the yearly invoice series (INV-2026-000123), given the first time its A4 invoice is made and never again changed.
+    /// Null for a sale that never had an invoice. The receipt keeps its own number; the invoice names it.
+    /// </summary>
+    public string? InvoiceNumber { get; set; }
+    /// <summary>The year of the series <see cref="InvoiceNumber"/> belongs to: the year of the sale, in shop time.</summary>
+    public int? InvoiceYear { get; set; }
+    /// <summary>The place in that year's series, from 1 with no gaps.</summary>
+    public int? InvoiceSequence { get; set; }
+    public DateTime? InvoicedAt { get; set; }
+
     public string? Notes { get; set; }
     public string? CustomerName { get; set; }
     public string? CustomerPhone { get; set; }
@@ -61,6 +72,8 @@ public class Receipt : ISSoftDeletable, IEntityBase<int>
     public Currency Currency { get; set; } = null!;
     public ICollection<ReceiptItem> ReceiptItems { get; set; } = new List<ReceiptItem>();
     public ICollection<ReceiptPayment> ReceiptPayments { get; set; } = new List<ReceiptPayment>();
+    /// <summary>The cash handed over and given back, per currency (cash sales only).</summary>
+    public ICollection<ReceiptCash> Cash { get; set; } = new List<ReceiptCash>();
 
     #endregion
 

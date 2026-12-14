@@ -9,7 +9,8 @@ import { PageHeader } from '@/ui/PageHeader'
 import { NotFoundPage } from '@/shell/pages/pages'
 import { useZReport, type ZReport } from './api'
 import { differenceOf } from './drawerMath'
-import { money, signedMoney } from './money'
+import { CashTable } from './CashTable'
+import { money as format, signedMoney as signed } from './money'
 import { PrintMenu } from './PrintMenu'
 import { dropReasonLabel } from './reasons'
 import styles from './cashDrawer.module.css'
@@ -58,6 +59,10 @@ export default function ZReportPage() {
 
   const report: ZReport = query.data
   const difference = differenceOf(report.expectedCash, report.actualCash)
+  const money = (amount: number) => format(amount, report.notation)
+  const signedMoney = (amount: number) => signed(amount, report.notation)
+  // Only the currencies something happened in: a shop that took no pounds that day keeps the plain report.
+  const cash = report.cash.filter((c) => c.isMain || c.opening || c.sales || c.drops || c.actual)
   const hours = ((new Date(report.closedAt).getTime() - new Date(report.openedAt).getTime()) / 3_600_000).toFixed(1)
 
   return (
@@ -111,6 +116,12 @@ export default function ZReportPage() {
 
         <section className={styles.section}>
           <h3 className={styles.sectionTitle}>{t('ZReport.CashReconciliation', { ns: 'cashDrawer' })}</h3>
+          {cash.length > 1 && (
+            <>
+              <CashTable cash={cash} label={t('CashByCurrency', { ns: 'cashDrawer' })} />
+              <h4 className={styles.together}>{t('AllTogetherIn', { ns: 'cashDrawer', currency: cash[0]!.code })}</h4>
+            </>
+          )}
           <dl>
             <Row label={t('OpeningCash', { ns: 'cashDrawer' })} value={money(report.openingCash)} />
             <Row label={t('CashSales', { ns: 'cashDrawer' })} value={signedMoney(report.cashSales)} />
@@ -148,7 +159,7 @@ export default function ZReportPage() {
                 {report.cashDrops.map((drop) => (
                   <tr key={drop.id}>
                     <td>{formatDateTime(drop.droppedAt)}</td>
-                    <td className="tabular-nums">{money(drop.amount)}</td>
+                    <td className="tabular-nums">{format(drop.amount, drop.notation)}</td>
                     <td>{dropReasonLabel(t, drop.reason)}</td>
                     <td>{drop.notes ? <bdi>{drop.notes}</bdi> : '-'}</td>
                   </tr>
@@ -181,7 +192,7 @@ export default function ZReportPage() {
                     <td>{order.customerName ? <bdi>{order.customerName}</bdi> : t('WalkInCustomer', { ns: 'common' })}</td>
                     {/* the shared report always says "Cash" until payment methods are tracked per drawer */}
                     <td>{order.paymentMethod === 'Cash' ? t('Cash', { ns: 'cashDrawer' }) : order.paymentMethod}</td>
-                    <td className={`${styles.end} tabular-nums`}>{money(order.totalAmount)}</td>
+                    <td className={`${styles.end} tabular-nums`}>{format(order.totalAmount, order.notation)}</td>
                   </tr>
                 ))}
               </tbody>

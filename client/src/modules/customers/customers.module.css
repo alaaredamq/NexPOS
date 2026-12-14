@@ -381,3 +381,10 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+.paidIn {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-faint);
+}

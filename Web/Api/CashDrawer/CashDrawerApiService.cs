@@ -15,6 +15,9 @@ public interface ICashDrawerApiService
 {
     Task<CurrentDrawerDto> GetCurrentAsync(int userId);
 
+    /// <summary>The currencies the drawer is opened and counted in, the main one first.</summary>
+    Task<IReadOnlyList<DrawerCurrencyDto>> GetCurrenciesAsync();
+
     /// <summary>The user's own sessions whose opening falls in the local day range, newest first.</summary>
     Task<PagedResult<DrawerHistoryRowDto>> GetHistoryAsync(int userId, DateOnly? from, DateOnly? to, PagedQuery query);
 
@@ -67,9 +70,14 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
             {
                 IsOpen = true, SessionId = open.Id, OpeningCash = open.OpeningCash, CashInDrawer = summary.ExpectedCash, OpenedAt = open.OpenedAt,
             },
-            Session = ToDto(open, summary),
+            Session = await ToDtoAsync(open, summary),
         };
     }
+
+    public async Task<IReadOnlyList<DrawerCurrencyDto>> GetCurrenciesAsync()
+        => (await _drawer.GetDrawerCurrenciesAsync())
+            .Select(c => new DrawerCurrencyDto { Id = c.Id, Code = c.Code, Notation = c.Notation, IsMain = c.IsDefault, RateToUsd = (decimal)c.RateToUSD })
+            .ToList();
 
     public async Task<PagedResult<DrawerHistoryRowDto>> GetHistoryAsync(int userId, DateOnly? from, DateOnly? to, PagedQuery query)
     {
@@ -97,7 +105,7 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
     {
         var session = await FindAsync(sessionId);
         // An open session shows its running figures; a closed one what was stored when it was closed (an order voided later must not rewrite a closed day).
-        return ToDto(session, session.IsOpen ? await _drawer.GetSessionSummaryAsync(sessionId) : null);
+        return await ToDtoAsync(session, session.IsOpen ? await _drawer.GetSessionSummaryAsync(sessionId) : null);
     }
 
     public async Task<DrawerSessionDto> OpenAsync(int userId, OpenDrawerRequest request)
@@ -105,7 +113,7 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
         if (await _drawer.HasOpenSessionAsync(userId))
             throw new DrawerRuleException(StatusCodes.Status409Conflict, DrawerCodes.AlreadyOpen, "Drawer_AlreadyOpen");
 
-        var session = await _drawer.OpenDrawerAsync(userId, request.OpeningCash, Clean(request.Notes));
+        var session = await _drawer.OpenDrawerAsync(userId, request.OpeningCash, Clean(request.Notes), await OthersAsync(request.Others));
         return await GetSessionAsync(session.Id);
     }
 
@@ -114,7 +122,7 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
         var session = await FindAsync(sessionId);
         if (!session.IsOpen) throw Closed();
 
-        await _drawer.CloseDrawerAsync(sessionId, request.ActualCash, Clean(request.Notes));
+        await _drawer.CloseDrawerAsync(sessionId, request.ActualCash, Clean(request.Notes), await OthersAsync(request.Others, sessionId));
         return await GetSessionAsync(sessionId);
     }
 
@@ -124,8 +132,11 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
         var session = await FindAsync(sessionId);
         if (!session.IsOpen) throw Closed();
 
-        var drop = await _drawer.AddCashDropAsync(sessionId, userId, request.Amount, Clean(request.Reason), Clean(request.Notes));
-        return ToDto(drop);
+        var currencies = await _drawer.GetDrawerCurrenciesAsync();
+        if (request.CurrencyId is { } id && currencies.All(c => c.Id != id)) throw UnknownCurrency();
+
+        var drop = await _drawer.AddCashDropAsync(sessionId, userId, request.Amount, Clean(request.Reason), Clean(request.Notes), request.CurrencyId);
+        return ToDto(drop, currencies.ToDictionary(c => c.Id, c => c.Notation), currencies.FirstOrDefault(c => c.IsDefault)?.Notation ?? "$");
     }
 
     public async Task<ZReportDto> GetZReportAsync(int sessionId)
@@ -151,8 +162,10 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
             ExpectedCash = report.ExpectedCash,
             ActualCash = report.ActualCash,
             CashDifference = report.CashDifference,
+            Notation = report.MainNotation,
+            Cash = report.Cash.Select(ToDto).ToList(),
             CashDrops = report.CashDrops
-                .Select(d => new CashDropDto { Id = d.Id, Amount = d.Amount, DroppedAt = d.DroppedAt, Reason = d.Reason, Notes = d.Notes })
+                .Select(d => new CashDropDto { Id = d.Id, Amount = d.Amount, Notation = d.CurrencyNotation, DroppedAt = d.DroppedAt, Reason = d.Reason, Notes = d.Notes })
                 .ToList(),
             Orders = report.Orders.Select(o => new ZReportOrderDto
             {
@@ -162,6 +175,7 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
                 // The shared report says "Walk-in" (English) for a sale without a customer; the page words that itself.
                 CustomerName = o.CustomerName == "Walk-in" ? string.Empty : o.CustomerName,
                 TotalAmount = o.TotalAmount,
+                Notation = o.CurrencyNotation,
                 PaymentMethod = o.PaymentMethod,
             }).ToList(),
         };
@@ -228,12 +242,39 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    private static CashDropDto ToDto(CashDrop drop)
-        => new() { Id = drop.Id, Amount = drop.Amount, DroppedAt = drop.DroppedAt, Reason = drop.Reason, Notes = drop.Notes };
+    private static DrawerRuleException UnknownCurrency()
+        => new(StatusCodes.Status400BadRequest, "currency_not_found", "Pos_CurrencyNotFound");
 
-    private static DrawerSessionDto ToDto(CashDrawerSession s, SessionSummary? running)
+    /// <summary>The other currencies of a float or a count, once it is sure the drawer holds them: the ones it is kept in, and - closing - any that cash moved in.</summary>
+    private async Task<IReadOnlyCollection<DrawerCash>> OthersAsync(IReadOnlyList<DrawerAmountDto>? others, int? sessionId = null)
     {
-        var drops = s.CashDrops.OrderBy(d => d.DroppedAt).ThenBy(d => d.Id).Select(ToDto).ToList();
+        if (others is not { Count: > 0 }) return [];
+        var allowed = (await _drawer.GetDrawerCurrenciesAsync()).Where(c => !c.IsDefault).Select(c => c.Id).ToHashSet();
+        if (sessionId is { } id) allowed.UnionWith((await _drawer.GetCashAsync(id)).Where(c => !c.IsMain).Select(c => c.CurrencyId));
+        if (others.Any(o => !allowed.Remove(o.CurrencyId))) throw UnknownCurrency();
+        return others.Select(o => new DrawerCash(o.CurrencyId, o.Amount)).ToList();
+    }
+
+    private static DrawerCashDto ToDto(DrawerCurrencyCash c) => new()
+    {
+        CurrencyId = c.CurrencyId, Code = c.Code, Notation = c.Notation, IsMain = c.IsMain,
+        Opening = c.Opening, Sales = c.Sales, Drops = c.Drops, Expected = c.Expected, Actual = c.Actual, Difference = c.Difference,
+    };
+
+    private static CashDropDto ToDto(CashDrop drop, IReadOnlyDictionary<int, string> notations, string main) => new()
+    {
+        Id = drop.Id,
+        Amount = drop.CurrencyAmount ?? drop.Amount,
+        Notation = drop.CurrencyId is { } id ? notations.GetValueOrDefault(id, main) : main,
+        DroppedAt = drop.DroppedAt, Reason = drop.Reason, Notes = drop.Notes,
+    };
+
+    private async Task<DrawerSessionDto> ToDtoAsync(CashDrawerSession s, SessionSummary? running)
+    {
+        var cash = running?.Cash ?? await _drawer.GetCashAsync(s.Id);
+        var main = cash.FirstOrDefault(c => c.IsMain)?.Notation ?? "$";
+        var notations = cash.ToDictionary(c => c.CurrencyId, c => c.Notation);
+        var drops = s.CashDrops.OrderBy(d => d.DroppedAt).ThenBy(d => d.Id).Select(d => ToDto(d, notations, main)).ToList();
         return new DrawerSessionDto
         {
             Id = s.Id,
@@ -250,7 +291,9 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
             TotalTransactions = running?.TotalTransactions ?? s.TotalTransactions ?? 0,
             TotalDiscounts = running?.TotalDiscounts ?? s.TotalDiscounts ?? 0m,
             TotalAdjustments = running?.TotalAdjustments ?? s.TotalAdjustments ?? 0m,
-            TotalCashDrops = running?.TotalCashDrops ?? s.TotalCashDrops ?? drops.Sum(d => d.Amount),
+            TotalCashDrops = running?.TotalCashDrops ?? s.TotalCashDrops ?? s.CashDrops.Sum(d => d.Amount),
+            Notation = main,
+            Cash = cash.Select(ToDto).ToList(),
             OpeningNotes = s.OpeningNotes,
             ClosingNotes = s.ClosingNotes,
             CashDrops = drops,

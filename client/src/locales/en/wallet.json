@@ -47,6 +47,7 @@
   "actions": "Actions",
   "type_Sale": "Sale",
   "type_SaleReversal": "Sale voided",
+  "type_CustomerPayment": "Customer paid",
   "type_Deposit": "Money in",
   "type_Withdrawal": "Cash out",
   "type_SupplierPayment": "Paid a supplier",

@@ -383,6 +383,9 @@ builder.Services.AddScoped<Application.Services.Reports.IVatReturnService, Appli
 builder.Services.AddScoped<Application.Services.Reports.IVatFilingService, Application.Services.Reports.VatFilingService>();
 builder.Services.AddScoped<Application.Services.Sales.ICreditNoteService, Application.Services.Sales.CreditNoteService>();
 builder.Services.AddScoped<Application.IServices.Finance.IExpenseService, Application.Services.Finance.ExpenseService>();
+builder.Services.AddScoped<Application.IServices.Finance.IVoucherService, Application.Services.Finance.VoucherService>();
+builder.Services.AddScoped<Application.Services.Sales.IInvoiceNumbers, Application.Services.Sales.InvoiceNumbers>();
+builder.Services.AddScoped<Application.Services.Books.IBooksPosting, Application.Services.Books.BooksPosting>();
 builder.Services.AddScoped<Application.Services.Reports.IProfitLossService, Application.Services.Reports.ProfitLossService>();
 builder.Services.AddScoped<Application.Services.Finance.IEmployeeService, Application.Services.Finance.EmployeeService>();
 builder.Services.AddScoped<Application.Services.Finance.IAttendanceService, Application.Services.Finance.AttendanceService>();
@@ -404,6 +407,9 @@ else
     builder.Services.AddScoped<IPrinterTransport, Win32PrinterTransport>();
 builder.Services.AddScoped<IEscPosBuilder, EscPosBuilder>();
 builder.Services.AddSingleton<ILabelPdfBuilder, LabelPdfBuilder>();
+builder.Services.AddSingleton<IInvoicePdfBuilder, InvoicePdfBuilder>();
+builder.Services.AddSingleton<Core.IRepositories.PrinterTransport.IVatFormPdfBuilder, VatFormPdfBuilder>();
+builder.Services.AddScoped<Application.Services.Vat.IVatThresholdService, Application.Services.Vat.VatThresholdService>();
 builder.Services.AddSingleton<ITsplLabelBuilder, TsplLabelBuilder>();
 builder.Services.AddScoped<Application.IServices.Sales.IThermalPrinterService, Application.Services.Sales.ThermalPrinterService>();
 

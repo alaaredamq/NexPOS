@@ -23,6 +23,7 @@ public sealed class BooksRuleExceptionFilter : IExceptionFilter
             FiledPeriodException filed => (StatusCodes.Status409Conflict, FiledPeriodException.Code,
                 string.Format(CultureInfo.CurrentCulture, ApiProblem.Localize(http, "Vat_PeriodFiled"), filed.FiledThrough.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))),
             CreditNoteRuleException rule => (StatusOf(rule.Code), rule.Code, ApiProblem.Localize(http, "Return_" + rule.Code)),
+            Application.IServices.Finance.VoucherRuleException voucher => (VoucherStatus(voucher.Code), voucher.Code, ApiProblem.Localize(http, "Voucher_" + voucher.Code)),
             _ => null,
         };
         if (answer is not { } a) return;
@@ -38,6 +39,14 @@ public sealed class BooksRuleExceptionFilter : IExceptionFilter
         CreditNoteRuleException.ReceiptNotFound => StatusCodes.Status404NotFound,
         CreditNoteRuleException.ReceiptVoid or CreditNoteRuleException.DrawerNotOpen or CreditNoteRuleException.NoWhishWallet
             or CreditNoteRuleException.HasReturns or CreditNoteRuleException.TooMany => StatusCodes.Status409Conflict,
+        _ => StatusCodes.Status400BadRequest,
+    };
+
+    private static int VoucherStatus(string code) => code switch
+    {
+        Application.IServices.Finance.VoucherRuleException.AccountNotFound => StatusCodes.Status404NotFound,
+        Application.IServices.Finance.VoucherRuleException.DrawerNotOpen or Application.IServices.Finance.VoucherRuleException.NoWhishWallet
+            or Application.IServices.Finance.VoucherRuleException.AlreadyCancelled => StatusCodes.Status409Conflict,
         _ => StatusCodes.Status400BadRequest,
     };
 }

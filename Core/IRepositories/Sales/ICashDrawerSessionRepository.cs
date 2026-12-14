@@ -16,6 +16,10 @@ public interface ICashDrawerSessionRepository : IBaseRepository<CashDrawerSessio
     /// </summary>
     Task<Dictionary<int, IReadOnlyList<OrderPaymentPart>>> GetSplitPaymentsByOrderIdsAsync(IReadOnlyCollection<int> orderIds);
 
+    /// <summary>What each cash sale left in the drawer, per currency, by order id. An order whose receipt has no cash rows (not a cash
+    /// sale, or one from before they were kept) is left out.</summary>
+    Task<Dictionary<int, IReadOnlyList<OrderCashPart>>> GetCashByOrderIdsAsync(IReadOnlyCollection<int> orderIds);
+
     /// <summary>
     /// Returns just the id of the user's open session (or null). Unlike
     /// <see cref="GetOpenSessionByUserIdAsync"/> this does not load the session's Orders/CashDrops,
@@ -31,4 +35,7 @@ public interface ICashDrawerSessionRepository : IBaseRepository<CashDrawerSessio
 
 /// <summary>One payment line of a sale: the method's name and the amount settled by it.</summary>
 public sealed record OrderPaymentPart(string Method, decimal Amount);
+
+/// <summary>Cash a sale left in the drawer in one currency: handed over less change given.</summary>
+public sealed record OrderCashPart(int CurrencyId, decimal Net);
 

@@ -12,7 +12,7 @@ export type MovementInput = Schemas['WalletMovementRequest']
 /** The kinds of movement a person records by hand. Sale and SaleReversal only come from checkout and the void. */
 export const MANUAL_TYPES = ['Deposit', 'Withdrawal', 'SupplierPayment', 'Fee', 'Adjustment'] as const
 export type ManualType = (typeof MANUAL_TYPES)[number]
-export const ALL_TYPES = ['Sale', 'SaleReversal', ...MANUAL_TYPES] as const
+export const ALL_TYPES = ['Sale', 'SaleReversal', 'CustomerPayment', ...MANUAL_TYPES] as const
 
 export interface RowsParams {
   page: number

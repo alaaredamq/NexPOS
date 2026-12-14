@@ -102,7 +102,8 @@ public class ProductHistoryService : IProductHistoryService
         try
         {
             var after = stockAfter ?? await _products.GetStockQuantityAsync(productId);
-            await SaveAsync([
+            var lines = new List<ProductHistory>
+            {
                 New(productId, type, entry =>
                 {
                     entry.QuantityChange = change;
@@ -112,7 +113,27 @@ public class ProductHistoryService : IProductHistoryService
                     entry.PurchaseId = purchaseId;
                     entry.Reason = Clean(reason);
                 })
-            ]);
+            };
+
+            // A pack's units came out of (or went back to) the single product: its history says so too, and names the pack.
+            var (sourceId, each) = await _products.GetStockSourceAsync(productId);
+            if (sourceId > 0 && sourceId != productId)
+            {
+                var sourceAfter = await _products.GetStockQuantityAsync(sourceId);
+                var pack = await _products.GetSnapshotAsync(productId);
+                lines.Add(New(sourceId, type, entry =>
+                {
+                    entry.QuantityChange = change * each;
+                    entry.StockAfter = sourceAfter;
+                    entry.StockBefore = sourceAfter - change * each;
+                    entry.OrderId = orderId;
+                    entry.PurchaseId = purchaseId;
+                    var packs = $"{Number(Math.Abs(change))} x {pack?.Name}";
+                    entry.Reason = Clean(string.IsNullOrWhiteSpace(reason) ? packs : $"{packs} - {reason}");
+                }));
+            }
+
+            await SaveAsync(lines);
         }
         catch (Exception ex)
         {

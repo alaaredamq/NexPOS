@@ -206,7 +206,7 @@ public static class DemoDataSeeder
         {
             // Beverages
             new("water", "Mineral Water 500ml", "Beverages", bev, "6001000000012", 0.20m, 0.50m, 240, 60, pc),
-            new("water6", "Mineral Water 500ml - 6 Pack", "Beverages", bev, "6001000000029", 1.10m, 2.60m, 40, 10, ProductUnit.Pack),
+            new("water6", "Mineral Water 500ml - 6 Pack", "Beverages", bev, "6001000000029", 1.10m, 2.60m, 40, 10, pc),
             new("cola", "Cola 330ml Can", "Beverages", bev, "6001000000036", 0.45m, 1.00m, 180, 48, pc),
             new("orange", "Orange Juice 1L", "Beverages", bev, "6001000000043", 1.20m, 2.50m, 46, 20, pc),
             new("apple", "Apple Juice 1L", "Beverages", bev, "6001000000050", 1.20m, 2.50m, 8, 20, pc),
@@ -218,7 +218,7 @@ public static class DemoDataSeeder
             new("toast", "Sliced Toast Bread", "Bakery", bakery, "6001000000104", 0.90m, 1.90m, 32, 15, pc),
             new("croissant", "Butter Croissant", "Bakery", bakery, "6001000000111", 0.40m, 1.20m, 26, 12, pc),
             new("manakish", "Za'atar Manakish", "Bakery", bakery, "6001000000128", 0.60m, 1.75m, 18, 10, pc),
-            new("baklava", "Baklava Box 500g", "Bakery", bakery, "6001000000135", 6.50m, 12.00m, 12, 5, ProductUnit.Box),
+            new("baklava", "Baklava Box 500g", "Bakery", bakery, "6001000000135", 6.50m, 12.00m, 12, 5, pc),
             // Dairy & eggs
             new("milk", "Fresh Milk 1L", "Dairy & Eggs", dairy, "6001000000142", 0.85m, 1.60m, 64, 24, l),
             new("labneh", "Labneh 500g", "Dairy & Eggs", dairy, "6001000000159", 1.40m, 2.90m, 30, 12, pc),
@@ -295,6 +295,7 @@ public static class DemoDataSeeder
         pack.PackSize = 6;
         pack.SingleProductId = result["water"].Id;
         await db.SaveChangesAsync();
+        await PackStock.SyncPacksAsync(db, result["water"].Id);
 
         return result;
     }

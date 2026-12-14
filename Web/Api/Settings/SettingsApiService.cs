@@ -31,6 +31,9 @@ public interface ISettingsApiService
 
     Task<PrinterTestResultDto> TestPrinterAsync(string printerName);
 
+    /// <summary>Opens the drawer plugged into the printer, to check it.</summary>
+    Task<PrinterTestResultDto> TestDrawerAsync(string printerName);
+
     Task<PrintingSettingsDto> SetPrinterModeAsync(PrinterModeRequest request);
 
     BrandingSettingsDto GetBranding();
@@ -142,6 +145,7 @@ public sealed class SettingsApiService : ISettingsApiService
         // UpdateAppSettingsAsync writes only ReceiptPrinterName and the two sticker sizes; start from what is stored so nothing else is touched.
         var current = await _system.GetAppSettingsAsync();
         current.ReceiptPrinterName = request.ReceiptPrinterName?.Trim() ?? string.Empty;
+        current.OpenDrawerOnCashSales = request.OpenDrawerOnCashSales ?? current.OpenDrawerOnCashSales;
         current.StickerWidthMm = request.StickerWidthMm;
         current.StickerHeightMm = request.StickerHeightMm;
         return ToDto(await _system.UpdateAppSettingsAsync(current), await _printers.GetPrinterModesAsync());
@@ -168,6 +172,15 @@ public sealed class SettingsApiService : ISettingsApiService
             Printed = printed,
             Message = printed ? _text["Set_TestSent"] : _text["Set_TestUnreachable", printerName],
         };
+    }
+
+    public async Task<PrinterTestResultDto> TestDrawerAsync(string printerName)
+    {
+        printerName = printerName.Trim();
+        bool sent;
+        try { sent = await _printers.TestDrawerAsync(printerName); }
+        catch (Exception) { sent = false; }
+        return new PrinterTestResultDto { Printed = sent, Message = sent ? _text["Set_DrawerTestSent"] : _text["Set_TestUnreachable", printerName] };
     }
 
     // ---- branding --------------------------------------------------------------------------------------------------
@@ -238,6 +251,7 @@ public sealed class SettingsApiService : ISettingsApiService
     private static PrintingSettingsDto ToDto(AppSettingsDTO s, IReadOnlyDictionary<string, Core.Printing.PrinterMode> modes) => new()
     {
         ReceiptPrinterName = s.ReceiptPrinterName,
+        OpenDrawerOnCashSales = s.OpenDrawerOnCashSales,
         StickerWidthMm = s.StickerWidthMm,
         StickerHeightMm = s.StickerHeightMm,
         PrinterModes = modes.ToDictionary(p => p.Key, p => Core.Printing.PrinterModes.Name(p.Value)),

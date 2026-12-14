@@ -39,7 +39,7 @@ public sealed class CustomersApiTests : CatalogApiTestBase
         return (await Body(response)).GetProperty("id").GetInt32();
     }
 
-    private static Task<HttpResponseMessage> Debt(HttpClient client, int id, decimal amount, bool owesMore, string? note = null)
+    private static Task<HttpResponseMessage> Debt(HttpClient client, int id, decimal amount, bool owesMore, string? note = "Opening balance")
         => client.SendAsync(Json(HttpMethod.Post, $"/api/v1/customers/{id}/debt-transactions", new { amount, customerOwesMore = owesMore, note }));
 
     private static async Task<decimal> BalanceOf(HttpClient client, int id)
@@ -262,6 +262,21 @@ public sealed class CustomersApiTests : CatalogApiTestBase
         Assert.Equal("Beirut", details.GetProperty("city").GetString());
         Assert.Equal("Lebanon", details.GetProperty("country").GetString());
         Assert.Equal("1100", details.GetProperty("postalCode").GetString());
+    }
+
+    [Fact]
+    public async Task The_vat_number_is_trimmed_saved_shown_and_cleared()
+    {
+        var admin = await Admin();
+        var id = await CreateAsync(admin, Unique("Vat"), extra: new { vatNumber = "  987654-601 " });
+        async Task<JsonElement> Saved() => (await Body(await admin.GetAsync($"/api/v1/customers/{id}"))).GetProperty("customer").GetProperty("vatNumber");
+        Assert.Equal("987654-601", (await Saved()).GetString());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/customers/{id}", new { firstName = "Cedar", lastName = "Trading", vatNumber = new string('1', 51) }))).StatusCode);
+        Assert.Equal("987654-601", (await Saved()).GetString());
+
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/customers/{id}", new { firstName = "Cedar", lastName = "Trading", vatNumber = " " }))).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await Saved()).ValueKind);
     }
 
     [Fact]

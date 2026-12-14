@@ -31,11 +31,18 @@ public static class ReportDocuments
 
     private static string Money(decimal amount) => $"${amount.ToString("F2", Inv)}";
 
+    /// <summary>"Date / التاريخ:" on the documents printed in both languages.</summary>
+    private static string Labelled(string english) => $"{Bilingual.Label(english)}:";
+
     private static string Signed(decimal amount) =>
         amount < 0 ? $"-${Math.Abs(amount).ToString("F2", Inv)}" : $"+${amount.ToString("F2", Inv)}";
 
     public static PrintDocument ZReport(ZReport report)
     {
+        // The single figures are in the shop's main currency; the count below is in each currency's own notes.
+        string Money(decimal amount) => CashText.Money(amount, report.MainCode, report.MainNotation);
+        string Signed(decimal amount) => (amount < 0 ? "" : "+") + Money(amount);
+        var cash = report.Cash.Where(c => c.IsMain || c.Opening != 0 || c.Sales != 0 || c.Drops != 0 || c.Actual is not (null or 0)).ToList();
         var lines = new List<PrintLine>
         {
             PrintLine.Header("Z-REPORT"),
@@ -61,17 +68,40 @@ public static class ReportDocuments
             PrintLine.Row("Other:", Money(report.OtherPayments)),
             PrintLine.Separator(),
             PrintLine.Bold("CASH RECONCILIATION"),
-            PrintLine.Row("Opening Cash:", Money(report.OpeningCash)),
-            PrintLine.Row("Cash Sales:", $"+{Money(report.CashSales)}"),
-            PrintLine.Row($"Cash Drops ({report.CashDropCount}):", $"-{Money(report.TotalCashDrops)}"),
-            PrintLine.Row("Expected Cash:", Money(report.ExpectedCash), bold: true),
-            PrintLine.Row("Actual Cash:", Money(report.ActualCash), bold: true),
-            report.CashDifference == 0
-                ? PrintLine.Centered("PERFECT BALANCE")
-                : report.CashDifference > 0
-                    ? PrintLine.Row("OVERAGE:", Signed(report.CashDifference), bold: true)
-                    : PrintLine.Row("SHORTAGE:", Signed(report.CashDifference), bold: true),
         };
+
+        void Count(decimal opening, decimal sales, string dropsLabel, decimal drops, decimal expected, decimal actual, Func<decimal, string> money)
+        {
+            string Plus(decimal amount) => (amount < 0 ? "" : "+") + money(amount);
+            var difference = actual - expected;
+            lines.Add(PrintLine.Row("Opening Cash:", money(opening)));
+            lines.Add(PrintLine.Row("Cash Sales:", Plus(sales)));
+            lines.Add(PrintLine.Row(dropsLabel, $"-{money(drops)}"));
+            lines.Add(PrintLine.Row("Expected Cash:", money(expected), bold: true));
+            lines.Add(PrintLine.Row("Actual Cash:", money(actual), bold: true));
+            lines.Add(difference == 0
+                ? PrintLine.Centered("PERFECT BALANCE")
+                : PrintLine.Row(difference > 0 ? "OVERAGE:" : "SHORTAGE:", Plus(difference), bold: true));
+        }
+
+        if (cash.Count > 1)
+        {
+            foreach (var c in cash)
+            {
+                lines.Add(PrintLine.Bold($"IN {c.Code}"));
+                Count(c.Opening, c.Sales, "Cash Drops:", c.Drops, c.Expected, c.Actual ?? 0, amount => CashText.Money(amount, c.Code, c.Notation));
+            }
+            lines.Add(PrintLine.Bold($"ALL TOGETHER, IN {report.MainCode}"));
+            lines.Add(PrintLine.Row("Expected:", Money(report.ExpectedCash)));
+            lines.Add(PrintLine.Row("Counted:", Money(report.ActualCash)));
+            lines.Add(PrintLine.Row("Difference:", report.CashDifference == 0 ? Money(0) : Signed(report.CashDifference), bold: true));
+        }
+        else
+        {
+            // Cash Sales is what the drawer took, so the lines add up to Expected.
+            Count(report.OpeningCash, cash is [var only] ? only.Sales : report.CashSales, $"Cash Drops ({report.CashDropCount}):", report.TotalCashDrops,
+                report.ExpectedCash, report.ActualCash, Money);
+        }
 
         if (report.CashDrops.Count > 0)
         {
@@ -79,7 +109,7 @@ public static class ReportDocuments
             lines.Add(PrintLine.Bold("CASH DROPS"));
             foreach (var drop in report.CashDrops)
             {
-                lines.Add(PrintLine.Row($"  {drop.DroppedAt.UtcToLocal().ToString("HH:mm", Inv)} {drop.Reason ?? "-"}", Money(drop.Amount)));
+                lines.Add(PrintLine.Row($"  {drop.DroppedAt.UtcToLocal().ToString("HH:mm", Inv)} {drop.Reason ?? "-"}", CashText.Money(drop.Amount, drop.CurrencyCode, drop.CurrencyNotation)));
                 if (!string.IsNullOrWhiteSpace(drop.Notes))
                     lines.Add(PrintLine.Plain($"    {drop.Notes}"));
             }
@@ -91,7 +121,7 @@ public static class ReportDocuments
             lines.Add(PrintLine.Bold("TRANSACTIONS"));
             foreach (var order in report.Orders)
             {
-                lines.Add(PrintLine.Row($"  {order.OrderNumber} {order.OrderDate.UtcToLocal().ToString("HH:mm", Inv)}", Money(order.TotalAmount)));
+                lines.Add(PrintLine.Row($"  {order.OrderNumber} {order.OrderDate.UtcToLocal().ToString("HH:mm", Inv)}", CashText.Money(order.TotalAmount, order.CurrencyCode, order.CurrencyNotation)));
                 var detail = string.Join(" - ", new[] { order.CustomerName, order.PaymentMethod }.Where(s => !string.IsNullOrWhiteSpace(s)));
                 if (detail.Length > 0)
                     lines.Add(PrintLine.Plain($"    {detail}"));
@@ -285,15 +315,16 @@ public static class ReportDocuments
         var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
         lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
         if (!string.IsNullOrWhiteSpace(vatNumber))
-            lines.Add(PrintLine.Centered($"VAT No. {vatNumber}"));
+            lines.Add(PrintLine.Centered($"VAT No. {vatNumber} (الرقم الضريبي)"));
         lines.Add(PrintLine.Separator());
         lines.Add(PrintLine.Header("CREDIT NOTE"));
-        lines.Add(PrintLine.Row("No:", number, bold: true));
-        lines.Add(PrintLine.Row("Date:", date));
-        lines.AddRange(sale.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => PrintLine.Row($"{r.Label}:", r.Value)));
+        lines.Add(PrintLine.Header(Bilingual.ArabicOf("CREDIT NOTE")!));
+        lines.Add(PrintLine.Row(Labelled("No"), number, bold: true));
+        lines.Add(PrintLine.Row(Labelled("Date"), date));
+        lines.AddRange(sale.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => PrintLine.Row(Labelled(r.Label), r.Value)));
         lines.Add(PrintLine.Separator());
 
-        lines.Add(PrintLine.Bold("RETURNED ITEMS"));
+        lines.Add(PrintLine.Bold(Bilingual.Label("RETURNED ITEMS")));
         foreach (var item in items)
         {
             lines.Add(PrintLine.Bold(item.Mark is null ? item.Name : $"{item.Name} ({item.Mark})"));
@@ -301,29 +332,90 @@ public static class ReportDocuments
         }
 
         lines.Add(PrintLine.Separator());
-        lines.AddRange(totals.Select((t, i) => PrintLine.Row(t.Label + ":", t.Value, bold: i == totals.Count - 1)));
+        lines.AddRange(totals.Select((t, i) => PrintLine.Row(Labelled(t.Label), t.Value, bold: i == totals.Count - 1)));
 
         var filled = details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).ToList();
         if (filled.Count > 0)
         {
             lines.Add(PrintLine.Separator());
-            lines.AddRange(filled.Select(d => PrintLine.Row($"{d.Label}:", d.Value)));
+            lines.AddRange(filled.Select(d => PrintLine.Row(Labelled(d.Label), d.Value)));
         }
 
         if (!string.IsNullOrWhiteSpace(reason))
         {
             lines.Add(PrintLine.Separator());
-            lines.Add(PrintLine.Bold("REASON"));
+            lines.Add(PrintLine.Bold(Bilingual.Label("REASON")));
             lines.Add(PrintLine.Plain(reason));
         }
 
         lines.Add(PrintLine.Spacer());
-        lines.Add(PrintLine.Plain("Customer:  ______________________"));
+        lines.Add(PrintLine.Plain($"{Labelled("Customer")} ______________________"));
         lines.Add(PrintLine.Spacer());
-        lines.Add(PrintLine.Plain("Signature: ______________________"));
+        lines.Add(PrintLine.Plain($"{Labelled("Signature")} ______________________"));
         lines.Add(PrintLine.Spacer());
         lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
         return new PrintDocument($"CreditNote-{number}", lines);
+    }
+
+    /// <summary>
+    /// A receipt voucher (money a customer paid) or a payment voucher (money paid to a supplier), on receipt paper or A4. Everything is
+    /// already formatted; empty values are left out. A cancelled voucher still prints, marked as cancelled with why.
+    /// </summary>
+    /// <param name="title">"RECEIPT VOUCHER" or "PAYMENT VOUCHER".</param>
+    /// <param name="party">Who paid or was paid: label / value rows (name, phone).</param>
+    /// <param name="amount">The money handed over, the bold line.</param>
+    /// <param name="details">How it counted on the account, the method, reference, note and who recorded it.</param>
+    /// <param name="signatures">The signature lines at the bottom ("Received by", "Paid by").</param>
+    public static PrintDocument Voucher(
+        string storeName,
+        IReadOnlyList<string> storeLines,
+        string? vatNumber,
+        string title,
+        string number,
+        string date,
+        IReadOnlyList<(string Label, string Value)> party,
+        (string Label, string Value) amount,
+        IReadOnlyList<(string Label, string Value)> details,
+        string? cancelled,
+        IReadOnlyList<string> signatures)
+    {
+        var lines = new List<PrintLine> { PrintLine.Header(storeName.ToUpperInvariant()) };
+        lines.AddRange(storeLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(PrintLine.Centered));
+        if (!string.IsNullOrWhiteSpace(vatNumber))
+            lines.Add(PrintLine.Centered($"VAT No. {vatNumber} (الرقم الضريبي)"));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Header(title));
+        if (Bilingual.ArabicOf(title) is { } arabicTitle) lines.Add(PrintLine.Header(arabicTitle));
+        if (cancelled is not null)
+            lines.Add(PrintLine.Header("*** CANCELLED / ملغى ***"));
+        lines.Add(PrintLine.Row(Labelled("No"), number, bold: true));
+        lines.Add(PrintLine.Row(Labelled("Date"), date));
+        lines.AddRange(party.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => PrintLine.Row(Labelled(r.Label), r.Value)));
+        lines.Add(PrintLine.Separator());
+        lines.Add(PrintLine.Row(Labelled(amount.Label), amount.Value, bold: true));
+
+        var filled = details.Where(d => !string.IsNullOrWhiteSpace(d.Value)).ToList();
+        if (filled.Count > 0)
+        {
+            lines.Add(PrintLine.Separator());
+            lines.AddRange(filled.Select(d => PrintLine.Row(Labelled(d.Label), d.Value)));
+        }
+
+        if (cancelled is not null)
+        {
+            lines.Add(PrintLine.Separator());
+            lines.Add(PrintLine.Bold(Bilingual.Label("CANCELLED")));
+            lines.Add(PrintLine.Plain(cancelled));
+        }
+
+        foreach (var signature in signatures)
+        {
+            lines.Add(PrintLine.Spacer());
+            lines.Add(PrintLine.Plain($"{Labelled(signature)} ______________________"));
+        }
+        lines.Add(PrintLine.Spacer());
+        lines.Add(PrintLine.Centered($"Printed {DateTime.Now.ToString("yyyy-MM-dd HH:mm", Inv)}"));
+        return new PrintDocument($"Voucher-{number}", lines);
     }
 
     /// <summary>

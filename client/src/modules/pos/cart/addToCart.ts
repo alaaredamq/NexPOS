@@ -21,7 +21,7 @@ async function addSingle(product: PosProduct, quantity: number, name?: string): 
     return true
   }
 
-  // Sold by weight or volume: ask how much first (the old till opened the same prompt). The prompt shows the cart currency's price.
+  // Sold by weight, volume or area: ask how much first (the old till opened the same prompt). The prompt shows the cart currency's price.
   const { id, currencies } = await cartCurrencyId()
   const unitPrice = id === null ? product.sellingPrice : convertAmount(product.sellingPrice, product.currencyId, id, currencies)
   const notation = currencies.find((c) => c.id === (id ?? product.currencyId))?.notation ?? product.currencyNotation
@@ -33,8 +33,8 @@ async function addSingle(product: PosProduct, quantity: number, name?: string): 
 
 /**
  * Puts a catalogue product on the cart — the one entry point for tiles, search results and scans (P2).
- *  - a product sold by weight or volume asks for the amount first (cancel = nothing added);
- *  - a pack is its own product: its own line, price and stock (it is not redirected to the single product it contains);
+ *  - a product sold by weight, volume or area asks for the amount first (cancel = nothing added);
+ *  - a pack is its own product with its own line and price; the server takes its units from the single product's stock;
  *  - `quantity` is the scanner's `3*` prefix.
  * Resolves true when something was added. Needs `<CartPanel />` mounted (it renders the amount prompt).
  */

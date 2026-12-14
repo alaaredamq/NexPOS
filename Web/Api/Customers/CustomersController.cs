@@ -1,5 +1,9 @@
 using Application.IServices.Reports;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Localization;
+using Web.Api.Receipts.Contracts;
+using Web.Api.Vouchers;
+using Web.Api.Vouchers.Contracts;
 using Swashbuckle.AspNetCore.Annotations;
 using Web.Api.Customers.Contracts;
 using Web.Api.Infrastructure;
@@ -14,11 +18,15 @@ public sealed class CustomersController : ApiControllerBase
 {
     private readonly ICustomerApiService _customers;
     private readonly IExportService _export;
+    private readonly IVoucherApiService _vouchers;
+    private readonly IStringLocalizer<SharedResource> _text;
 
-    public CustomersController(ICustomerApiService customers, IExportService export)
+    public CustomersController(ICustomerApiService customers, IExportService export, IVoucherApiService vouchers, IStringLocalizer<SharedResource> text)
     {
         _customers = customers;
         _export = export;
+        _vouchers = vouchers;
+        _text = text;
     }
 
     /// <summary>
@@ -114,20 +122,96 @@ public sealed class CustomersController : ApiControllerBase
         => await _customers.ListDebtTransactionsAsync(id, query) is { } page ? page : NotFound();
 
     /// <summary>
-    /// Records a manual debt entry (staff editing what a customer owes, or logging a payment) and returns the new balance.
-    /// There is no cap: paying more than is owed leaves a negative balance (the business owes the customer), as on the Razor page.
+    /// Corrects the balance by hand (a mistake, an old debt brought in). Not for payments: those are receipt vouchers
+    /// (<c>POST {id}/payments</c>), which move the money and print a paper. A reason is required and the entry is audited.
+    /// There is no cap: going below zero leaves the business owing the customer.
     /// </summary>
     [HttpPost("{id:int}/debt-transactions")]
-    [RequirePermission(PermissionHelper.Permissions.Customers_Edit)]
+    [RequirePermission(PermissionHelper.Permissions.Customers_AdjustDebt)]
     [ProducesResponseType<CustomerDebtResultDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "addCustomerDebtTransaction")]
     public async Task<ActionResult<CustomerDebtResultDto>> AddDebtTransaction(int id, CustomerDebtRequest request)
     {
-        var result = await _customers.AddDebtTransactionAsync(id, CurrentUserId, request);
-        return result is null ? NotFound() : StatusCode(StatusCodes.Status201Created, result);
+        try
+        {
+            var result = await _customers.AddDebtTransactionAsync(id, CurrentUserId, request);
+            return result is null ? NotFound() : StatusCode(StatusCodes.Status201Created, result);
+        }
+        catch (DebtReasonRequiredException)
+        {
+            return ValidationFailure("note", _text["Debt_reason_required"].Value);
+        }
     }
+
+    /// <summary>The customer's receipt vouchers (payments), newest first, cancelled ones included.</summary>
+    [HttpGet("{id:int}/payments")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_View)]
+    [ProducesResponseType<PagedResult<VoucherDto>>(StatusCodes.Status200OK)]
+    [SwaggerOperation(OperationId = "listCustomerPayments")]
+    public async Task<PagedResult<VoucherDto>> Payments(int id, [FromQuery] PagedQuery query) => await _vouchers.ListAsync(VoucherAccount.Customer(id), query);
+
+    /// <summary>
+    /// The customer pays towards what they owe: a receipt voucher (RV-000001). Cash goes into the open drawer of whoever records it,
+    /// Whish into the shop's wallet; money in another currency counts at today's rate. 409 <c>drawer_not_open</c> / <c>no_whish_wallet</c>.
+    /// </summary>
+    [HttpPost("{id:int}/payments")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_CollectPayment)]
+    [ProducesResponseType<VoucherSavedDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status409Conflict, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "collectCustomerPayment")]
+    public async Task<ActionResult<VoucherSavedDto>> CollectPayment(int id, VoucherRequest request)
+    {
+        if (CurrentUserId == 0) return Unauthorized();
+        if (!VoucherApiService.TryParseMethod(request.Method, out _))
+            return ValidationFailure("method", _text["Voucher_bad_method"].Value);
+        var saved = await _vouchers.SaveAsync(VoucherAccount.Customer(id), request, CurrentUserId);
+        return Created($"/api/v1/customers/{id}/payments/{saved.Voucher.Id}", saved);
+    }
+
+    /// <summary>One receipt voucher of the customer.</summary>
+    [HttpGet("{id:int}/payments/{voucherId:int}")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_View)]
+    [ProducesResponseType<VoucherDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "getCustomerPayment")]
+    public async Task<ActionResult<VoucherDto>> Payment(int id, int voucherId)
+        => await _vouchers.GetAsync(VoucherAccount.Customer(id), voucherId) is { } voucher ? voucher : NotFound();
+
+    /// <summary>Cancels a receipt voucher: the debt comes back and so does the money (off the drawer or wallet). The voucher and its number stay.</summary>
+    [HttpPost("{id:int}/payments/{voucherId:int}/cancel")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_AdjustDebt)]
+    [ProducesResponseType<VoucherSavedDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status409Conflict, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "cancelCustomerPayment")]
+    public async Task<ActionResult<VoucherSavedDto>> CancelPayment(int id, int voucherId, VoucherCancelRequest request)
+    {
+        if (CurrentUserId == 0) return Unauthorized();
+        return await _vouchers.CancelAsync(VoucherAccount.Customer(id), voucherId, request.Reason, CurrentUserId) is { } saved ? saved : NotFound();
+    }
+
+    /// <summary>Prints the receipt voucher on the receipt printer. <c>printed: false</c> (with the PDF link) when the printer is unavailable.</summary>
+    [HttpPost("{id:int}/payments/{voucherId:int}/print")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_View)]
+    [ProducesResponseType<ReceiptPrintResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "printCustomerPayment")]
+    public async Task<ActionResult<ReceiptPrintResultDto>> PrintPayment(int id, int voucherId)
+        => await _vouchers.PrintAsync(VoucherAccount.Customer(id), voucherId) is { } result ? result : NotFound();
+
+    /// <summary>The receipt voucher as an A4 PDF.</summary>
+    [HttpGet("{id:int}/payments/{voucherId:int}/pdf")]
+    [RequirePermission(PermissionHelper.Permissions.Customers_View)]
+    [Produces("application/pdf", "application/json")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
+    [SwaggerOperation(OperationId = "getCustomerPaymentPdf")]
+    public async Task<IActionResult> PaymentPdf(int id, int voucherId)
+        => await _vouchers.GetPdfAsync(VoucherAccount.Customer(id), voucherId) is { } file ? File(file.Pdf, "application/pdf", file.FileName) : NotFound();
 
     /// <summary>All customers as a CSV file (the same export the Razor page offers).</summary>
     [HttpGet("export")]

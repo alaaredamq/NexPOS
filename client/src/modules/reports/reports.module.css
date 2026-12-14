@@ -299,3 +299,21 @@
 .dialog p {
   margin: 0;
 }
+
+/* Sales of the last twelve months near (warning) or past (danger) the turnover at which VAT registration is compulsory. */
+.thresholdNear,
+.thresholdOver {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+}
+
+.thresholdNear {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.thresholdOver {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}

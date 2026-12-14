@@ -4,15 +4,21 @@ import { Button } from '@/ui/Button'
 import { NumericInput } from '@/ui/form/NumericInput'
 import { Modal, ModalBody, ModalFooter } from '@/ui/Modal'
 import { formatQty } from '@/ui/format'
+import { AreaDialog } from './AreaDialog'
 import { money, settleAmount, type AmountRequest } from './cartUi'
 import { availableUnits, convertUnit, defaultEntryUnit, formatUnit, normalizeUnit, unitFamily } from './units'
 import styles from './cart.module.css'
+
+/** "How much?" for a product that is not counted: length × width for one sold by the square meter, a weight or a volume for the others. */
+export function AmountDialog({ request }: { request: AmountRequest }) {
+  return unitFamily(request.product.unit) === 'area' ? <AreaDialog request={request} /> : <WeightDialog request={request} />
+}
 
 /**
  * "How much?" for a product sold by weight or volume (the old `showQuantityInputModal`). The cashier types the amount in any unit of
  * the family (300 g); the line stores it in the product's unit (0.3 kg) because the unit price is per product unit.
  */
-export function AmountDialog({ request }: { request: AmountRequest }) {
+function WeightDialog({ request }: { request: AmountRequest }) {
   const { t } = useTranslation('pos')
   const { product, unitPrice, notation, initial } = request
   const productUnit = normalizeUnit(product.unit)

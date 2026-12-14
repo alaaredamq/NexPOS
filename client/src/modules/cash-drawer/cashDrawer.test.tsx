@@ -7,7 +7,11 @@ import { toast } from '@/ui/toast'
 import { fakeApi, json, mountModule, problem, sessionWith, stubMatchMedia, type FakeApi } from '../_shared/testApp'
 import routes from './routes'
 
-const drop = (id: number, amount: number, reason = 'Safe Deposit') => ({ id, amount, droppedAt: '2026-11-01T10:30:00Z', reason, notes: null })
+const drop = (id: number, amount: number, reason = 'Safe Deposit') => ({ id, amount, notation: '$', droppedAt: '2026-11-01T10:30:00Z', reason, notes: null })
+const usd = (overrides = {}) => ({ currencyId: 1, code: 'USD', notation: '$', isMain: true, opening: 100, sales: 6.4, drops: 30, expected: 76.4, actual: null, difference: null, ...overrides })
+const lbp = (overrides = {}) => ({ currencyId: 3, code: 'LBP', notation: 'LBP', isMain: false, opening: 2_000_000, sales: 712_000, drops: 0, expected: 2_712_000, actual: null, difference: null, ...overrides })
+const USD = { id: 1, code: 'USD', notation: '$', isMain: true, rateToUsd: 1 }
+const LBP = { id: 3, code: 'LBP', notation: 'LBP', isMain: false, rateToUsd: 89500 }
 
 const session = (overrides = {}) => ({
   id: 7,
@@ -28,6 +32,8 @@ const session = (overrides = {}) => ({
   openingNotes: null,
   closingNotes: null,
   cashDrops: [drop(1, 30)],
+  notation: '$',
+  cash: [usd()],
   ...overrides,
 })
 
@@ -57,6 +63,7 @@ afterEach(() => vi.unstubAllGlobals())
 function open(path: string, current: unknown, ...permissions: string[]) {
   api = fakeApi(sessionWith(...permissions))
   api.routes['GET /api/v1/cash-drawer/current'] = () => json(current)
+  api.routes['GET /api/v1/cash-drawer/currencies'] = () => json([USD])
   api.routes['GET /api/v1/cash-drawer/sessions/7'] = () => json((current as typeof OPEN).session)
   return mountModule(path, routes)
 }
@@ -229,6 +236,65 @@ describe('cash drop dialog', () => {
   })
 })
 
+describe('a drawer with dollars and pounds', () => {
+  const BOTH = { status: OPEN.status, session: session({ cash: [usd(), lbp()] }) }
+  const openBoth = (path: string, current: unknown = BOTH) => {
+    const router = open(path, current, ...MANAGER)
+    api.routes['GET /api/v1/cash-drawer/currencies'] = () => json([USD, LBP])
+    return router
+  }
+
+  it('shows what should be there in each', async () => {
+    openBoth('/cash-drawer')
+
+    const table = await screen.findByRole('table', { name: 'Cash in the drawer' })
+    expect(text(table)).toContain('$ 76.40')
+    expect(text(table)).toContain('LBP 2,712,000')
+  })
+
+  it('opens with a float in each', async () => {
+    const router = openBoth('/cash-drawer/open', CLOSED)
+    api.routes['POST /api/v1/cash-drawer/open'] = () => json(session(), 201)
+    fireEvent.change(await screen.findByLabelText(/Starting cash in LBP/), { target: { value: '2000000' } })
+    fireEvent.change(screen.getByLabelText(/Starting cash in USD/), { target: { value: '100' } })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Open Cash Drawer' })[0]!)
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/cash-drawer'))
+    expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ openingCash: 100, notes: null, others: [{ currencyId: 3, amount: 2_000_000 }] })
+  })
+
+  it('counts each on its own, and will not close with one left blank', async () => {
+    const router = openBoth('/cash-drawer/close/7')
+    api.routes['POST /api/v1/cash-drawer/sessions/7/close'] = () => json(session({ isOpen: false }))
+    fireEvent.change(await screen.findByLabelText(/Counted in USD/), { target: { value: '76.40' } })
+    expect(await screen.findByText('Perfect Balance')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close Cash Drawer' }))
+    expect(await screen.findByText('Please enter a valid actual cash amount')).toBeInTheDocument()
+    expect(api.calls.some((c) => c.method === 'POST')).toBe(false)
+
+    fireEvent.change(screen.getByLabelText(/Counted in LBP/), { target: { value: '2700000' } })
+    expect(text(screen.getByRole('main'))).toContain('−LBP 12,000')
+    // 12,000 pounds is 13 cents: nothing to ask about.
+    fireEvent.click(screen.getByRole('button', { name: 'Close Cash Drawer' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/cash-drawer/z-report/7'))
+    expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ actualCash: 76.4, notes: null, others: [{ currencyId: 3, amount: 2_700_000 }] })
+  })
+
+  it('takes a cash drop out of the currency chosen', async () => {
+    openBoth('/cash-drawer')
+    api.routes['POST /api/v1/cash-drawer/sessions/7/drops'] = () => json(drop(2, 500_000), 201)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cash Drop' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Record Cash Drop' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'LBP' }))
+    fireEvent.change(within(dialog).getByLabelText(/Amount/), { target: { value: '500000' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record Cash Drop' }))
+
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST')?.body).toEqual({ amount: 500_000, currencyId: 3, reason: 'Safe Deposit', notes: null }))
+  })
+})
+
 describe('history', () => {
   const row = (id: number, overrides = {}) => ({
     id,
@@ -278,8 +344,10 @@ describe('Z report', () => {
     expectedCash: 77.9,
     actualCash: 70,
     cashDifference: -7.9,
+    notation: '$',
+    cash: [usd({ sales: 12.9, drops: 35, expected: 77.9, actual: 70, difference: -7.9 })],
     cashDrops: [drop(1, 25, 'Bank Deposit'), drop(2, 10, 'Other')],
-    orders: [{ orderId: 11, orderNumber: 'ORD-000011', orderDate: '2026-11-01T09:00:00Z', customerName: '', totalAmount: 6.4, paymentMethod: 'Cash' }],
+    orders: [{ orderId: 11, orderNumber: 'ORD-000011', orderDate: '2026-11-01T09:00:00Z', customerName: '', totalAmount: 6.4, notation: '$', paymentMethod: 'Cash' }],
   }
 
   it('repeats the numbers, words a walk-in itself and shows the shortage', async () => {
@@ -296,6 +364,27 @@ describe('Z report', () => {
     expect(screen.getByText('Bank Deposit')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Print on receipt paper' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument()
+  })
+
+  it('shows the count of each currency, then everything together', async () => {
+    open('/cash-drawer/z-report/7', CLOSED, ...MANAGER)
+    api.routes['GET /api/v1/cash-drawer/sessions/7/z-report'] = () =>
+      json({ ...report, cash: [...report.cash, lbp({ actual: 2_700_000, difference: -12_000 })] })
+
+    const table = await screen.findByRole('table', { name: 'Cash in the drawer' })
+    expect(text(table)).toContain('LBP 2,700,000')
+    expect(text(table)).toContain('−LBP 12,000')
+    expect(text(table)).toContain('−$ 7.90')
+    expect(screen.getByText('Everything together, in USD')).toBeInTheDocument()
+  })
+
+  it('a currency nothing happened in is left off', async () => {
+    open('/cash-drawer/z-report/7', CLOSED, ...MANAGER)
+    api.routes['GET /api/v1/cash-drawer/sessions/7/z-report'] = () =>
+      json({ ...report, cash: [...report.cash, lbp({ opening: 0, sales: 0, expected: 0, actual: 0, difference: 0 })] })
+
+    await screen.findByLabelText('Z-Report', { selector: 'article' })
+    expect(screen.queryByRole('table', { name: 'Cash in the drawer' })).toBeNull()
   })
 
   it('sends the report to the receipt printer and says what the server said', async () => {

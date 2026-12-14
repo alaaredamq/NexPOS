@@ -30,7 +30,7 @@ public class ProductImportExportService : IProductImportExportService
     private enum PriceCol { Barcode, PriceName, Price }
 
     /// <summary>The units the product form offers.</summary>
-    private static readonly string[] Units = ["piece", "kg", "lb", "liter", "gallon", "box", "pack"];
+    private static readonly string[] Units = ProductUnit.GetOfferedUnits();
 
     /// <summary>Header spellings accepted on import (lower-case letters and digits only).</summary>
     private static readonly Dictionary<string, Col> HeaderAliases = new()
@@ -428,7 +428,10 @@ public class ProductImportExportService : IProductImportExportService
             var unit = Cell(Col.Unit);
             if (unit.Length > 0)
             {
+                unit = ProductUnit.Normalize(unit)!; // "m2" is easier to type than the real sign
                 row.Unit = Units.FirstOrDefault(u => u.Equals(unit, StringComparison.OrdinalIgnoreCase));
+                // A product that still has a unit we no longer offer (box, pack, lb, gallon) comes back from its own export unchanged.
+                if (row.Unit == null && unit.Equals(row.Existing?.Unit, StringComparison.OrdinalIgnoreCase)) row.Unit = row.Existing!.Unit;
                 if (row.Unit == null) errors.Add($"Unit \"{unit}\" is not one of: {string.Join(", ", Units)}.");
             }
 
@@ -688,7 +691,8 @@ public class ProductImportExportService : IProductImportExportService
         if (r.Unit != null && r.Unit != p.Unit) changes.Add(() => p.Unit = r.Unit);
         if (r.Cost != null && r.Cost != p.CostPrice) changes.Add(() => p.CostPrice = r.Cost);
         if (r.Price != null && r.Price != p.SellingPrice) changes.Add(() => p.SellingPrice = r.Price.Value);
-        if (r.Stock != null && r.Stock != p.StockQuantity) changes.Add(() => p.StockQuantity = r.Stock.Value);
+        // A pack's stock is its single product's: the figure in its row is only for reading.
+        if (r.Stock != null && !p.SharesSingleStock && r.Stock != p.StockQuantity) changes.Add(() => p.StockQuantity = r.Stock.Value);
         if (r.MinStock != null && r.MinStock != p.MinimumStock) changes.Add(() => p.MinimumStock = r.MinStock);
         if (r.Active != null && r.Active != p.IsActive) changes.Add(() => p.IsActive = r.Active.Value);
         if (r.SupplierId != null && r.SupplierId != p.SupplierId) changes.Add(() => p.SupplierId = r.SupplierId.Value);

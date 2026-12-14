@@ -46,6 +46,62 @@ public sealed class SaleDocumentsApiTests
     }
 
     [Fact]
+    public async Task A_receipt_has_an_a4_invoice_until_it_is_voided()
+    {
+        var host = Selling(_factory);
+        var (till, _) = await Cashier(host);
+        var (admin, _) = await SignedIn(host, ApiFactory.AdminUser, ApiFactory.AdminPin);
+        var cart = Cart(Usd, [Line(Product, quantity: 2)]);
+        var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
+        var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, customerId: 9, allowInsufficientStock: true)));
+        Assert.True(sold.StatusCode == HttpStatusCode.OK, await sold.Content.ReadAsStringAsync());
+        var receiptId = (await Body(sold)).GetProperty("receiptId").GetInt32();
+
+        var invoice = await admin.GetAsync($"/api/v1/receipts/{receiptId}/invoice/pdf");
+        await AssertPdf(invoice);
+        Assert.StartsWith("Invoice-INV-", invoice.Content.Headers.ContentDisposition?.FileNameStar ?? invoice.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+
+        var voided = await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/receipts/{receiptId}/void", new { reason = "Wrong customer" }));
+        Assert.True(voided.StatusCode == HttpStatusCode.OK, await voided.Content.ReadAsStringAsync());
+        await AssertProblem(await admin.GetAsync($"/api/v1/receipts/{receiptId}/invoice/pdf"), HttpStatusCode.Conflict, "receipt_already_void");
+        await AssertProblem(await admin.GetAsync("/api/v1/receipts/999999/invoice/pdf"), HttpStatusCode.NotFound, "receipt_not_found");
+    }
+
+    [Fact]
+    public async Task The_first_invoice_of_a_sale_takes_the_next_number_of_the_year_and_keeps_it()
+    {
+        var host = Selling(_factory);
+        var (till, _) = await Cashier(host);
+        var (admin, _) = await SignedIn(host, ApiFactory.AdminUser, ApiFactory.AdminPin);
+        async Task<int> Sell()
+        {
+            var cart = Cart(Usd, [Line(Product, quantity: 1)]);
+            var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
+            var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, allowInsufficientStock: true)));
+            Assert.True(sold.StatusCode == HttpStatusCode.OK, await sold.Content.ReadAsStringAsync());
+            return (await Body(sold)).GetProperty("receiptId").GetInt32();
+        }
+        async Task<string?> InvoiceOf(int id) => (await Body(await admin.GetAsync($"/api/v1/receipts/{id}"))).GetProperty("invoiceNumber").GetString();
+        static int Place(string number) => int.Parse(number[^6..]);
+
+        var first = await Sell();
+        var second = await Sell();
+        Assert.Null(await InvoiceOf(first)); // no invoice yet, no number
+
+        // The later sale is invoiced first: numbers follow the order invoices are made in, with no gaps.
+        await AssertPdf(await admin.GetAsync($"/api/v1/receipts/{second}/invoice/pdf"));
+        await AssertPdf(await admin.GetAsync($"/api/v1/receipts/{first}/invoice/pdf"));
+        var secondNumber = await InvoiceOf(second);
+        var firstNumber = await InvoiceOf(first);
+        Assert.Matches(@"^INV-\d{4}-\d{6}$", secondNumber!);
+        Assert.Equal(Place(secondNumber!) + 1, Place(firstNumber!));
+
+        // A second copy carries the same number.
+        await AssertPdf(await admin.GetAsync($"/api/v1/receipts/{second}/invoice/pdf"));
+        Assert.Equal(secondNumber, await InvoiceOf(second));
+    }
+
+    [Fact]
     public async Task A_proforma_prices_the_cart_without_selling_anything()
     {
         var (till, _) = await Cashier(Selling(_factory));

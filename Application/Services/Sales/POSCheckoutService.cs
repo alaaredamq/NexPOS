@@ -359,6 +359,14 @@ namespace Application.Services.Sales
                         throw new InvalidOperationException($"Payment failed: {paymentResult.Message}");
                     }
 
+                    // The notes that changed hands, when this money is cash. Also what opens the drawer below.
+                    var paidByMethodId = paidNow > 0 ? paidNowMethodId : request.PaymentMethodId;
+                    var paidMethodName = (await _paymentMethodService.GetAllAsync()).FirstOrDefault(pm => pm.Id == paidByMethodId)?.Name;
+                    var paidInCash = (!request.AddToDebt || paidNow > 0) && paidMethodName is not null && PaymentKinds.Of(paidMethodName) == PaymentKind.Cash;
+                    var cash = !paidInCash ? new List<CashPart>()
+                        : request.Cash is { Count: > 0 } handedOver ? handedOver
+                        : new List<CashPart> { new(request.CurrencyId, paidNow > 0 ? paidNow : finalTotal, 0m) };
+
                     // Get the current open cash drawer session for this user (if any). Only the id
                     // is needed here, so use the cheap lookup - the full session pulls in every
                     // order rung up since the drawer opened, which makes checkout slower as the
@@ -399,8 +407,15 @@ namespace Application.Services.Sales
                         // Still inside the ambient transaction, so a failure here rolls back
                         // the order/stock changes too instead of leaving a sale with no debt
                         // record.
+                        //
+                        // The balance is kept in the shop's main currency: a sale made in pounds goes on the account at today's rate,
+                        // and the row keeps the pounds beside it (adding 1,790,000 LBP to a dollar balance as is was a real bug).
+                        var money = new DrawerMoney(await _dbContext.Currencies.AsNoTracking().ToListAsync());
+                        var debtInMain = money.ToMain(debtAmount, request.CurrencyId);
+                        var otherCurrency = money.IdOrMain(request.CurrencyId) != money.MainId;
                         await _customerDebtService.AddSaleTransactionAsync(
-                            effectiveCustomerId!.Value, request.UserId, order.Id, debtAmount);
+                            effectiveCustomerId!.Value, request.UserId, order.Id, debtInMain,
+                            otherCurrency ? request.CurrencyId : null, otherCurrency ? debtAmount : null);
 
                         // The part paid now by Whish goes into the wallet like any Whish sale (a method with no wallet writes nothing).
                         if (paidNow > 0 && _wallets != null)
@@ -431,6 +446,8 @@ namespace Application.Services.Sales
                         // Prices include VAT, so the total does not change: the VAT is worked out of what was paid.
                         var vat = await WorkOutVatAsync(cartItems, finalTotal, request.CurrencyId);
                         var taxAmount = vat?.Vat.Total ?? 0m;
+                        // Every sale keeps its pound rate, VAT or not: a dollar invoice must show its total in LBP at the rate of its day.
+                        var lbpRate = vat?.LbpRate ?? await Application.Services.Vat.VatLbp.RateAsync(_dbContext, request.CurrencyId);
 
                         // Each line keeps the product's cost price of today, in the sale's currency, so profit and loss never
                         // changes when the cost price is updated later.
@@ -465,9 +482,10 @@ namespace Application.Services.Sales
                             ExchangeRate = 1.0m,
                             TaxIncluded = vat is not null,
                             TaxAmountLbp = vat?.Lbp,
-                            LbpRate = vat?.LbpRate,
+                            LbpRate = lbpRate,
                             CustomerName = null, // Will use Customer entity
                             CustomerPhone = null,
+                            Cash = cash,
                             Items = cartItems.Select((ci, index) => {
                                 // Get product unit (preserve original case from database)
                                 var productUnit = ci.Product?.Unit;
@@ -563,8 +581,8 @@ namespace Application.Services.Sales
                         ChangeAmount = paymentResult.ChangeAmount,
                         // Resolve the name from the cached payment-methods list rather than another DB hit. Part paid now: the method
                         // that part was paid with (the rest is DebtAmount).
-                        PaymentMethod = (await _paymentMethodService.GetAllAsync())
-                            .FirstOrDefault(pm => pm.Id == (paidNow > 0 ? paidNowMethodId : request.PaymentMethodId))?.Name ?? "Unknown",
+                        PaymentMethod = paidMethodName ?? "Unknown",
+                        Cash = cash,
                         DebtAmount = debtAmount,
                         OrderDate = order.OrderDate,
                         Status = "Completed",
@@ -598,7 +616,8 @@ namespace Application.Services.Sales
                             try
                             {
                                 _logger.LogInformation("Printing receipt for order {OrderId} on thermal printer", order.Id);
-                                response.ReceiptPrinted = await _thermalPrinterService.PrintReceiptAsync(receipt, quickFail: true);
+                                // A cash sale's receipt opens the drawer as it starts to print.
+                                response.ReceiptPrinted = await _thermalPrinterService.PrintReceiptAsync(receipt, quickFail: true, cashSale: paidInCash);
                                 if (response.ReceiptPrinted == true)
                                     _logger.LogInformation("Receipt printed successfully");
                                 else
@@ -610,6 +629,10 @@ namespace Application.Services.Sales
                             }
                         }
                     }
+
+                    // No receipt went out to carry the signal: open the drawer on its own, the change is in it.
+                    if (paidInCash && !(request.PrintReceipt && receipt != null))
+                        await _thermalPrinterService.OpenDrawerForCashSaleAsync();
 
                     _logger.LogInformation("Checkout completed successfully. Order ID: {OrderId}, Receipt: {ReceiptNumber}",
                         order.Id, receipt?.ReceiptNumber ?? "N/A");
@@ -632,6 +655,7 @@ namespace Application.Services.Sales
                             paid = paymentResult.PaidAmount,
                             change = paymentResult.ChangeAmount,
                             paymentMethod = response.PaymentMethod,
+                            cash,
                             currencyId = request.CurrencyId,
                             customerId = effectiveCustomerId,
                             addToDebt = request.AddToDebt,

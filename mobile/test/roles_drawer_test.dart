@@ -283,7 +283,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Sold by (optional)'), 200, scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Sold by (optional)'));
       await tester.pumpAndSettle();
-      for (final label in ['Not set', 'Piece', 'Kilogram', 'Pound', 'Liter', 'Gallon', 'Box', 'Pack']) {
+      for (final label in ['Not set', 'Piece', 'Kilogram', 'Liter', 'Square meter (m²)']) {
         expect(find.text(label), findsWidgets, reason: label);
       }
       await tester.tap(find.text('Kilogram').last);
@@ -332,7 +332,7 @@ void main() {
       expect(unitShort(inArabic, ''), '');
       expect(unitName(inArabic, 'liter'), 'لتر');
       expect(unitName(inArabic, 'crate'), 'crate');
-      expect(productUnits, ['piece', 'kg', 'lb', 'liter', 'gallon', 'box', 'pack']);
+      expect(productUnits, ['piece', 'kg', 'liter', 'm²']);
     });
   });
 }

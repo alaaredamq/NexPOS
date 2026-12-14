@@ -56,6 +56,21 @@ public class CashDrawerSessionRepository : BaseRepository<CashDrawerSession, int
                 parts => (IReadOnlyList<OrderPaymentPart>)parts.Select(p => new OrderPaymentPart(p.Method, p.Amount)).ToList());
     }
 
+    public async Task<Dictionary<int, IReadOnlyList<OrderCashPart>>> GetCashByOrderIdsAsync(IReadOnlyCollection<int> orderIds)
+    {
+        if (orderIds.Count == 0) return new Dictionary<int, IReadOnlyList<OrderCashPart>>();
+
+        var rows = await _context.ReceiptCash.AsNoTracking()
+            .Where(c => !c.Receipt.IsDeleted && orderIds.Contains(c.Receipt.OrderId))
+            .Select(c => new { c.Receipt.OrderId, c.ReceiptId, c.CurrencyId, c.Received, c.ChangeGiven })
+            .ToListAsync();
+
+        return rows.GroupBy(r => r.OrderId).ToDictionary(
+            g => g.Key,
+            g => (IReadOnlyList<OrderCashPart>)g.Where(r => r.ReceiptId == g.Max(x => x.ReceiptId))
+                .Select(r => new OrderCashPart(r.CurrencyId, r.Received - r.ChangeGiven)).ToList());
+    }
+
     public async Task<int?> GetOpenSessionIdByUserIdAsync(int userId)
     {
         return await _Entities
@@ -69,6 +84,8 @@ public class CashDrawerSessionRepository : BaseRepository<CashDrawerSession, int
         var query = _Entities
             .Include(s => s.User)
             .Include(s => s.CashDrops)
+            .Include(s => s.Counts)
+            .AsSplitQuery()
             .Where(s => s.UserId == userId);
 
         if (startDate.HasValue)
@@ -92,6 +109,7 @@ public class CashDrawerSessionRepository : BaseRepository<CashDrawerSession, int
             .Include(s => s.User)
             .Include(s => s.CashDrops)
                 .ThenInclude(cd => cd.User)
+            .Include(s => s.Counts)
             .Include(s => s.Orders)
                 .ThenInclude(o => o.Cart)
                     .ThenInclude(c => c.CartItems)

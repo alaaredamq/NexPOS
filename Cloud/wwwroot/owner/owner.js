@@ -57,7 +57,7 @@ en: {
  newProduct: 'New product', newCustomer: 'New customer', newSupplier: 'New supplier', editProduct: 'Edit product', adjust: 'Adjust stock',
  fName: 'Name', fBarcode: 'Barcode', fBarcodeH: 'Type it or read it from the packaging.', fCategory: 'Category', fSupplier: 'Supplier', fPrice: 'Selling price', fCost: 'Cost',
  fStock: 'In stock now', fMin: 'Warn me below', fUnit: 'Sold by (optional)', notSet: 'Not set', choose: 'Choose...',
- uPiece: 'Piece', uKg: 'Kilogram', uLb: 'Pound', uLiter: 'Liter', uGallon: 'Gallon', uBox: 'Box', uPack: 'Pack',
+ uPiece: 'Piece', uKg: 'Kilogram', uLiter: 'Liter', uM2: 'Square meter (m²)',
  fFirst: 'First name', fLast: 'Last name', fPhoneC: 'Phone (used for reminders)', fEmailO: 'Email (optional)', fAddrNote: 'Address or note (optional)',
  fCompany: 'Company or person', fPhone: 'Phone', fCity: 'City (optional)', fAddr: 'Address (optional)', fBills: 'They bill you in',
  fOnSale: 'On sale at the till', fOnSaleH: 'Turn off to stop selling it without deleting it.', stockNote: 'Stock is changed with Adjust stock, so every change is recorded.',
@@ -115,7 +115,7 @@ ar: {
  newProduct: 'منتج جديد', newCustomer: 'زبون جديد', newSupplier: 'مورّد جديد', editProduct: 'تعديل المنتج', adjust: 'تعديل المخزون',
  fName: 'الاسم', fBarcode: 'الباركود', fBarcodeH: 'اكتبه أو انقله من العبوة.', fCategory: 'الفئة', fSupplier: 'المورّد', fPrice: 'سعر البيع', fCost: 'التكلفة',
  fStock: 'المخزون الآن', fMin: 'نبّهني عند أقل من', fUnit: 'وحدة البيع (اختياري)', notSet: 'غير محددة', choose: 'اختر...',
- uPiece: 'قطعة', uKg: 'كيلوغرام', uLb: 'رطل', uLiter: 'لتر', uGallon: 'غالون', uBox: 'صندوق', uPack: 'عبوة',
+ uPiece: 'قطعة', uKg: 'كيلوغرام', uLiter: 'لتر', uM2: 'متر مربع (م²)',
  fFirst: 'الاسم الأول', fLast: 'اسم العائلة', fPhoneC: 'الهاتف (يُستخدم للتذكير)', fEmailO: 'البريد الإلكتروني (اختياري)', fAddrNote: 'العنوان أو ملاحظة (اختياري)',
  fCompany: 'الشركة أو الشخص', fPhone: 'الهاتف', fCity: 'المدينة (اختياري)', fAddr: 'العنوان (اختياري)', fBills: 'يفوترونك بعملة',
  fOnSale: 'معروض للبيع في الصندوق', fOnSaleH: 'أطفئه لإيقاف بيعه دون حذفه.', stockNote: 'يُعدَّل المخزون من "تعديل المخزون" ليُسجَّل كل تغيير.',
@@ -1068,7 +1068,7 @@ function check(id, msg) {
   if (msg) { e.innerHTML = ic('alert', 'sm') + esc(msg); e.hidden = false; el.setAttribute('aria-invalid', 'true'); } else { e.hidden = true; el.removeAttribute('aria-invalid'); }
   return !msg;
 }
-var UNITS = [['piece', 'uPiece'], ['kg', 'uKg'], ['lb', 'uLb'], ['liter', 'uLiter'], ['gallon', 'uGallon'], ['box', 'uBox'], ['pack', 'uPack']];
+var UNITS = [['piece', 'uPiece'], ['kg', 'uKg'], ['liter', 'uLiter'], ['m²', 'uM2']];
 function lookups() {
   var cats = live('ProductCategories').filter(function (e) { return flag(e[1].IsActive); }).map(function (e) { return [e[0], text(e[1].Name)]; })
     .sort(function (a, b) { return a[1].localeCompare(b[1]); });

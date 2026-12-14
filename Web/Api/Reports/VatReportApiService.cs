@@ -15,6 +15,11 @@ public interface IVatReportApiService
     /// <summary>The return as a CSV for the accountant: the totals, then every sale and purchase with its split.</summary>
     Task<byte[]> CsvAsync(DateOnly from, DateOnly to);
 
+    /// <summary>The declaration's boxes as an A4 worksheet in English and Arabic, to copy onto the Ministry's form.</summary>
+    Task<(byte[] Pdf, string FileName)> FormPdfAsync(DateOnly from, DateOnly to);
+
+    Task<VatThresholdDto> ThresholdAsync();
+
     Task<IReadOnlyList<VatFilingDto>> FilingsAsync();
 
     /// <summary>Throws <see cref="VatFilingRuleException"/> on a broken rule.</summary>
@@ -25,7 +30,9 @@ public interface IVatReportApiService
 }
 
 /// <summary>The VAT return (<see cref="IVatReturnService"/>) for the API: local days in, totals and the accountant's CSV out.</summary>
-public sealed class VatReportApiService(IVatReturnService vat, IVatFilingService filings, IStoreSettingsService store) : IVatReportApiService
+public sealed class VatReportApiService(
+    IVatReturnService vat, IVatFilingService filings, IStoreSettingsService store,
+    Core.IRepositories.PrinterTransport.IVatFormPdfBuilder formPdf, Application.Services.Vat.IVatThresholdService threshold) : IVatReportApiService
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -159,6 +166,61 @@ public sealed class VatReportApiService(IVatReturnService vat, IVatFilingService
 
         // A BOM so Excel opens the Arabic names as UTF-8.
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
+    }
+
+    public async Task<(byte[] Pdf, string FileName)> FormPdfAsync(DateOnly from, DateOnly to)
+    {
+        var report = await BuildAsync(from, to);
+        var settings = await store.GetStoreSettingsAsync();
+        var form = report.Form;
+        var result = form.Result((await CarriedInAsync(from, to)).CarriedIn);
+        static string Lbp(decimal value) => value.ToString("N0", Inv);
+
+        var notes = new List<string>
+        {
+            "Boxes 110, 120, 150-180 and 220-240 are not kept by the app: fill them in if they apply.",
+            "Each document is converted to pounds at the rate of its own day.",
+        };
+        if (form.AtTodaysRate > 0) notes.Add($"{form.AtTodaysRate} document(s) kept no rate of their day and were converted at today's rate.");
+        if (form.WithoutLbp > 0) notes.Add($"{form.WithoutLbp} document(s) are left out: no pound rate is known for them.");
+
+        var sheet = new Core.Printing.VatFormSheet(
+            settings.StoreName ?? "",
+            string.IsNullOrWhiteSpace(settings.TaxId) ? null : settings.TaxId,
+            Iso(from), Iso(to),
+            [
+                new("100", "Net taxable revenue", "صافي الإيرادات الخاضعة للضريبة", Lbp(form.Box100Amount), Lbp(form.Box100Vat), null),
+                new("130", "Net exempt revenue with right of deduction", "صافي الإيرادات المعفاة مع حق الحسم", Lbp(form.Box130Amount), null, null),
+                new("140", "Net exempt revenue without right of deduction", "صافي الإيرادات المعفاة دون حق الحسم", Lbp(form.Box140Amount), null, null),
+                new("190", "Total of 100 to 180", "مجموع الخانات 100 إلى 180", Lbp(form.Box190Amount), Lbp(form.Box190Vat), null, Total: true),
+                new("200", "Net purchases", "صافي المشتريات", Lbp(form.Box200Amount), null, Lbp(form.Box200Vat)),
+                new("210", "Net expenses", "صافي المصاريف", Lbp(form.Box210Amount), null, Lbp(form.Box210Vat)),
+                new("250", "Total of 200 to 240", "مجموع الخانات 200 إلى 240", Lbp(form.Box250Amount), null, Lbp(form.Box250Vat), Total: true),
+            ],
+            [
+                new("300", "VAT due", "الضريبة المستحقة", Lbp(result.Box300)),
+                new("310", "Less: credit carried over from the previous period", "ينزل: الرصيد الدائن المدور من الفترة السابقة", Lbp(result.Box310)),
+                new("330", "Less: VAT deductible for this period", "ينزل: الضريبة القابلة للحسم عن هذه الفترة", Lbp(result.Box330)),
+                new("340", "Net VAT to pay", "صافي الضريبة المتوجبة الدفع", Lbp(result.Box340), Total: true),
+                new("350", "Credit carried over to the next period", "الرصيد الدائن المدور إلى الفترة التالية", Lbp(result.Box350), Total: true),
+            ],
+            notes);
+        return (formPdf.Build(sheet), sheet.FileName);
+    }
+
+    public async Task<VatThresholdDto> ThresholdAsync()
+    {
+        var status = await threshold.CheckAsync();
+        return new VatThresholdDto
+        {
+            Registered = status.Registered,
+            TurnoverLbp = status.TurnoverLbp,
+            ThresholdLbp = status.ThresholdLbp,
+            From = Iso(status.FromLocal),
+            To = Iso(status.ToLocal),
+            Level = status.Level,
+            AtTodaysRate = status.AtTodaysRate,
+        };
     }
 
     public async Task<IReadOnlyList<VatFilingDto>> FilingsAsync()
