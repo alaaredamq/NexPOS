@@ -23,9 +23,9 @@ internal static class Program
           issue    --machine <ID> --customer "<name>" --kind full|provisional|trial --plan basic|pro
                    [--seats <n>] [--days <n> | --until yyyy-MM-dd] [--key <path>] [--out <file>]
                    Sign a license for a store server. --seats is the package size: how many PCs may sell,
-                   the server included (default 1; 1..255). Pro only: Basic is always 1 PC.
-                     basic        one till, up to 3 active users; no stock, suppliers, purchases or audit log
-                     pro          everything, extra tills (--seats), unlimited users
+                   the server included (default 1; 1..255), on either plan.
+                     basic        selling and everything around it; no inventory page, suppliers, purchases or audit log
+                     pro          everything
                      full         perpetual; the date is the end of the updates plan   (default 365 days)
                      provisional  expires on the date (instalment sales)               (default 45 days)
                      trial        expires on the date (evaluation)                     (default 14 days)
@@ -146,8 +146,6 @@ internal static class Program
         if (options.TryGetValue("seats", out var seatsText)
             && (!int.TryParse(seatsText, NumberStyles.None, CultureInfo.InvariantCulture, out seats) || seats < 1 || seats > LicenseCodec.MaxSeats))
             throw new CliException($"--seats must be a whole number from 1 to {LicenseCodec.MaxSeats}.");
-        if (plan == LicensePlan.Basic && seats != PlanRules.BasicSeats)
-            throw new CliException("A Basic license covers exactly 1 PC. Use --plan pro for extra tills.");
 
         var today = DateOnly.FromDateTime(DateTime.Now);
         DateOnly until;

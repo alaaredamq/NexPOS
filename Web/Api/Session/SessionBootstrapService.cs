@@ -163,7 +163,6 @@ public sealed class SessionBootstrapService : ISessionBootstrapService
             ValidUntil = state.ValidUntil?.ToString("yyyy-MM-dd"),
             EnforcementDisabled = state.EnforcementDisabled,
             Plan = state.Plan.ToString(),
-            MaxActiveUsers = state.MaxActiveUsers,
             Title =LicenseMessageHelper.Title(state, _localizer),
             Message = LicenseMessageHelper.Message(state, _localizer),
             Severity = LicenseMessageHelper.Severity(state),

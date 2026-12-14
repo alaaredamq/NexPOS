@@ -81,7 +81,7 @@ namespace Application.Services.Licensing
                 {
                     EnforcementDisabled = true,
                     Plan = plan,
-                    Seats = PlanRules.EffectiveSeats(plan, loaded.Payload?.Seats ?? 1)
+                    Seats = loaded.Payload?.Seats ?? 1
                 };
             }
 
@@ -243,7 +243,7 @@ namespace Application.Services.Licensing
             Customer = payload?.Customer,
             Kind = payload?.Kind,
             Serial = payload?.SerialText,
-            Seats = PlanRules.EffectiveSeats(payload?.Plan ?? LicensePlan.Basic, payload?.Seats ?? 1),
+            Seats = payload?.Seats ?? 1,
             Plan = payload?.Plan ?? LicensePlan.Basic,
             IssuedOn = payload?.IssuedOn,
             ValidUntil = payload?.ValidUntil

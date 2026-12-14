@@ -143,6 +143,9 @@ export interface Licence {
   status: 'Active' | 'EndingSoon' | 'Grace' | 'Expired' | 'Updates' | 'UpdatesEnding' | 'UpdatesEnded' | 'Superseded'
   statusLabel: string; serial: string; key?: string | null; source: string; paymentId?: number | null; note?: string | null
 }
+/** Yearly prices in US dollars (Common/Licensing/PlanPrices.cs). */
+export interface BranchPrice { firstBranch: number; furtherBranch: number }
+export interface Prices { currency: string; basic: BranchPrice; pro: BranchPrice; extraPc: number; onlinePerBranch: number }
 export interface Signer { state: string; ready: boolean; message: string }
 
 export type MenuState = 'none' | 'draft' | 'published'
@@ -255,6 +258,7 @@ export const api = {
   clientLicences: (clientId: number) => get<Licence[]>(`/clients/${clientId}/licenses`),
   licence: (id: number) => get<Licence>(`/licenses/${id}`),
   signer: () => get<Signer>('/licenses/signer'),
+  prices: () => get<Prices>('/licenses/prices'),
   issueLicence: (b: Record<string, unknown>) => post<{ license: Licence; whatsAppUrl?: string | null }>('/licenses/issue', b),
   recordLicence: (key: string, clientId?: number | null) => post<Licence>('/licenses/record', { key, clientId: clientId ?? null }),
   importLicences: (csv: string) => send<{ added: number; alreadyKnown: number; linked: number; problems: string[] }>('POST', '/licenses/import', undefined, undefined, { body: csv, type: 'text/csv' }),

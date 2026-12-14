@@ -1030,3 +1030,13 @@ dishes from Excel. Only the provider (admin console) gets this; owners do not.
   out the Manager role. Added to Admin's defaults, plus a one-time grant on existing installs (`RoleDefaultsGranted.AdminSettingsView`).
 - Tests: 4 API tests in `Tests/Api/Users/UsersApiTests.cs`, 4 client tests in `users.test.tsx`. Whole .NET suite: the only failures are
   the 30 PDF/printing/cloud tests that fail identically without this change on a Linux container (no Windows drawing, no network).
+
+## 2026-12-15 — Extra PCs and branches, phase 1: prices and limits
+
+Plan and decisions: `docs/online/BRANCHES-PLAN.md`.
+
+- **No user limit on any plan.** `UserLimitGuard`, `PlanLimitException`, `plan_user_limit` and `maxActiveUsers` are gone, on the API and the old Razor page.
+- **A Basic key can cover several PCs** (`PlanRules.BasicSeats`/`EffectiveSeats` removed): `LicenseCodec`, Coduo Studio, `LicenseIssuer`, the console, the admin phone app.
+  Older builds read such a key as 1 PC, so update the shop first.
+- **Yearly prices** in `Common/Licensing/PlanPrices.cs`, shown in Coduo Studio and in the console's issue form (`GET /licenses/prices`).
+- Not done on purpose: the landing page. A second PC still cannot sell (the server listens on `localhost` only); that is phase 2.

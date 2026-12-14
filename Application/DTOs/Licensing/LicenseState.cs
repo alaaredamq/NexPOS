@@ -46,7 +46,7 @@ namespace Application.DTOs.Licensing
         public string? Serial { get; init; }
         public DateOnly? IssuedOn { get; init; }
 
-        /// <summary>How many PCs may sell (the store server plus its tills). 1 while nothing is installed, and always 1 on Basic.</summary>
+        /// <summary>How many PCs may sell (the store server plus its tills). 1 while nothing is installed.</summary>
         public int Seats { get; init; } = 1;
 
         /// <summary>
@@ -56,9 +56,6 @@ namespace Application.DTOs.Licensing
         public LicensePlan Plan { get; init; } = LicensePlan.Basic;
 
         public bool Includes(ProFeature feature) => PlanRules.Includes(Plan, feature);
-
-        /// <summary>Most users that may be active at once; null = no limit.</summary>
-        public int? MaxActiveUsers => PlanRules.MaxActiveUsers(Plan);
 
         /// <summary>Full licenses: last day of the updates plan. Provisional/Trial: last valid day.</summary>
         public DateOnly? ValidUntil { get; init; }

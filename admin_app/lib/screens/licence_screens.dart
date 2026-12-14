@@ -288,7 +288,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
             customer: _customer.text.trim().isEmpty ? null : _customer.text.trim(),
             kind: _kind,
             plan: _plan!,
-            seats: _plan == 'basic' ? 1 : _seats,
+            seats: _seats,
             until: _customLength ? _until : null,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
             paymentAmount: payment,
@@ -375,16 +375,14 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
                     onSelectionChanged: (s) => setState(() => _plan = s.isEmpty ? null : s.first),
                   ),
                   const SizedBox(height: 6),
-                  const MutedText('Basic: 1 PC, 3 users, no inventory. Pro: everything, and the PCs you sell.', size: 13),
-                  if (_plan == 'pro') ...[
-                    const SizedBox(height: 12),
-                    Row(children: [
-                      const Expanded(child: Text('PCs (the store server plus its tills)', style: TextStyle(fontWeight: FontWeight.w600))),
-                      IconButton(onPressed: _seats > 1 ? () => setState(() => _seats--) : null, icon: const Icon(Icons.remove_circle_outline)),
-                      Text('$_seats', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      IconButton(onPressed: _seats < 255 ? () => setState(() => _seats++) : null, icon: const Icon(Icons.add_circle_outline)),
-                    ]),
-                  ],
+                  const MutedText('Basic: no inventory page, suppliers or purchases. Pro: everything. No user limit on either.', size: 13),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    const Expanded(child: Text('PCs (the main PC and the extra ones)', style: TextStyle(fontWeight: FontWeight.w600))),
+                    IconButton(onPressed: _seats > 1 ? () => setState(() => _seats--) : null, icon: const Icon(Icons.remove_circle_outline)),
+                    Text('$_seats', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    IconButton(onPressed: _seats < 255 ? () => setState(() => _seats++) : null, icon: const Icon(Icons.add_circle_outline)),
+                  ]),
                   const SizedBox(height: 16),
                   Text('Kind', style: TextStyle(fontWeight: FontWeight.w700, color: Tokens.ink2)),
                   RadioGroup<String>(

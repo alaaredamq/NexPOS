@@ -68,9 +68,9 @@ public class LicenseTests
         Assert.Equal("wrong_passphrase", (await JsonAsync(wrong, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
         Assert.Equal(0, await cloud.WithControlDbAsync(db => db.Licenses.CountAsync()));
 
-        var basicTwo = await app.PostAsJsonAsync($"{Api}/licenses/issue",
-            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "basic", seats = 2, passphrase = CloudFactory.SigningPassphrase });
-        Assert.Equal("bad_seats", (await JsonAsync(basicTwo, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+        var noPcs = await app.PostAsJsonAsync($"{Api}/licenses/issue",
+            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "basic", seats = 0, passphrase = CloudFactory.SigningPassphrase });
+        Assert.Equal("bad_seats", (await JsonAsync(noPcs, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
         var noPlan = await app.PostAsJsonAsync($"{Api}/licenses/issue",
             new { clientId = seeded.ClientId, machineId = Machine, kind = "full", passphrase = CloudFactory.SigningPassphrase });
         Assert.Equal("bad_plan", (await JsonAsync(noPlan, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
@@ -118,6 +118,37 @@ public class LicenseTests
         // The client's history says what was signed.
         var events = await JsonAsync(await app.GetAsync($"{Api}/clients/{seeded.ClientId}/events"), HttpStatusCode.OK);
         Assert.Contains(events.EnumerateArray(), e => e.GetProperty("text").GetString()!.StartsWith("Licence key issued: Pro · Provisional · 3 PCs"));
+    }
+
+    [Fact]
+    public async Task A_basic_key_covers_the_extra_pcs_that_were_sold()
+    {
+        using var cloud = new CloudFactory();
+        var app = await ApiAsync(cloud);
+
+        var issued = await JsonAsync(await app.PostAsJsonAsync($"{Api}/licenses/issue", new
+        {
+            customer = "Corner Shop", machineId = Machine, kind = "full", plan = "basic", seats = 3, passphrase = CloudFactory.SigningPassphrase,
+        }), HttpStatusCode.Created);
+
+        var license = issued.GetProperty("license");
+        Assert.Equal(("Basic", 3), (license.GetProperty("plan").GetString(), license.GetProperty("seats").GetInt32()));
+        var payload = LicenseCodec.Decode(license.GetProperty("key").GetString()!, Convert.FromBase64String(LicenseCodec.ExportPublicKeyBase64(cloud.LicenseIssuer))).Payload!;
+        Assert.Equal((LicensePlan.Basic, 3), (payload.Plan, payload.Seats));
+    }
+
+    [Fact]
+    public async Task The_issue_form_gets_the_yearly_prices()
+    {
+        using var cloud = new CloudFactory();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await cloud.CreateClient().GetAsync($"{Api}/licenses/prices")).StatusCode);
+
+        var prices = await JsonAsync(await (await ApiAsync(cloud)).GetAsync($"{Api}/licenses/prices"), HttpStatusCode.OK);
+
+        Assert.Equal("USD", prices.GetProperty("currency").GetString());
+        Assert.Equal((180, 150), (prices.GetProperty("basic").GetProperty("firstBranch").GetInt32(), prices.GetProperty("basic").GetProperty("furtherBranch").GetInt32()));
+        Assert.Equal((240, 200), (prices.GetProperty("pro").GetProperty("firstBranch").GetInt32(), prices.GetProperty("pro").GetProperty("furtherBranch").GetInt32()));
+        Assert.Equal((20, 60), (prices.GetProperty("extraPc").GetInt32(), prices.GetProperty("onlinePerBranch").GetInt32()));
     }
 
     [Fact]

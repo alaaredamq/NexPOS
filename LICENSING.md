@@ -50,13 +50,13 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 
 ### Packages with several PCs (seats)
 
-Pro only: a Basic key always covers exactly 1 PC (the issuer refuses `--plan basic --seats 2`, and the app treats any Basic key as 1 PC). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
+Either plan (Basic since 2026-12-15). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
 
 ```powershell
 dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --plan pro --seats 3
 ```
 
-- **Compatibility:** a 1-seat key is written exactly as before, so every installed build still accepts it. A multi-seat key (format version 2) is refused by builds that predate seats with "unsupported version", never read as a 1-PC key. Ship the update before issuing multi-seat keys to a customer.
+- **Compatibility:** a 1-seat key is written exactly as before, so every installed build still accepts it. A multi-seat key (format version 2) is refused by builds that predate seats with "unsupported version", never read as a 1-PC key. Ship the update before issuing multi-seat keys to a customer. A **Basic** key for several PCs is read as 1 PC by builds from before 2026-12-15 (nothing breaks, the extra PCs just do not count until the update).
 - **How seats are enforced (built 2026-11-06):** the server PC is always the first seat. Every other PC is a *till* and must be paired once: on the License page (shown when the key covers more than 1 PC) an administrator presses **Add a till**, which reserves a seat and shows a one-time code (`XXXX-XXXX`, valid 15 minutes). On the till PC, open `/app/pair-till`, type the code, and the PC receives a device cookie (`nexpos_till`, HttpOnly, 5 years). After that it can sell. **Add a till** is refused once `Seats - 1` tills exist; **Remove till** frees the seat and cuts that PC off at its next request. The count is checked on the server from the signed key, **offline**, never by the cloud.
 - **What is gated:** only the sale endpoints (`[RequireSalesLicense]`, and the legacy POS pages/checkout by URL). An unpaired PC can still sign in and read. Refusals are 403 `device_not_registered` or `seats_exceeded`. If a smaller package is installed later, the oldest tills keep their seats and the newest are refused until a seat is freed (the License page flags them "Over the limit").
 - **Pairing is throttled** (5 wrong codes per address per 15 minutes) and only hashes are stored (code and token), in the `TillDevices` table, which is never synced to the cloud.
@@ -72,19 +72,36 @@ The plan is part of the signed key, like the seats. `Common/Licensing/PlanRules.
 |---|---|---|
 | POS, products, categories, customers and debts, receipts, cash drawer and Z-report, currencies, taxes, backups, reports, dashboard | yes | yes |
 | Inventory (stock, low stock, stock value), Suppliers, Purchases, Audit log | locked | yes |
-| PCs | 1 | the key's seats |
-| Active users | 3 (the owner and 2 cashiers, any roles) | unlimited |
+| PCs | the key's seats | the key's seats |
+| Users | unlimited | unlimited |
 | Reports and the dashboard chart | any range | any range |
 
 - **Old keys are Pro.** A Pro key is still written as format version 1 or 2, so every installed build accepts it, and every key issued before plans existed reads as Pro. A Basic key is format version 3; a build that predates plans refuses it ("unsupported version") instead of running it as Pro. Ship the update before issuing Basic keys.
 - **Locked pages:** the controllers carry `[RequirePlan(ProFeature.X)]` (API: 403 `plan_upgrade_required` with `feature`; Razor: redirect to `/app/upgrade`). The menu still lists them with a lock, and opening one shows the upgrade screen. Nothing is deleted, so after an upgrade everything is there again.
-- **User limit:** creating an active user, or switching one on, is refused (409 `plan_user_limit`) when 3 are already active. Users who were already active over the limit (after a downgrade) stay active.
+- **Users:** no limit on either plan (Basic's limit of 3 was removed on 2026-12-15, with `plan_user_limit` and `maxActiveUsers`).
 - **No key / Debug:** with no key installed the plan is Basic (selling is stopped anyway). A Debug build without a key is Pro, so development sees every page; install a Basic key to try Basic.
 - **Online** (cloud sync, owner portal, mobile app) is a separate subscription that works with either plan. The shop PC hands the cloud its **signed licence key** on its regular check-in (`X-Coduo-License` header on `GET api/sync/ping`: at once on connecting, then every 10 minutes; an older cloud ignores it). The cloud verifies the issuer's signature with the same public key the app embeds (`Cloud:LicensePublicKey`, defaults to `LicensePublicKey.SpkiBase64`) and keeps only what the key says: `Site.ShopPlan`, `ShopLicenseKind`, `ShopLicenseUntil`, `ShopLicenseSeats` (admin portal: branch page, "Licence plan" / "Licence key"). The key text and the customer name in it are not stored. A forged or edited key, or plain text like `Pro`, fails the signature and is ignored, so the plan cannot be claimed, only proven. The cloud then hands the plan and hands it to the phone and the owner website (`shopPlan` on `/owner/v1/me` and on every `/owner/v1/rows` page). On Basic they show a **Products** list with prices (no stock figures, low-stock alerts, Adjust stock, suppliers or "Add a supplier"); a new product goes under the default supplier (id 1). A shop whose key the cloud has not seen yet (a shop PC older than 2.5.1, or no key installed) is shown everything, as before. The real check stays on the shop PC: the phone's `stock.adjust` and `supplier.create` are refused there with `plan_upgrade_required`.
 - **Reports on Basic:** no limit. Reports, the dashboard tiles and chart, CSV and PDF cover any range on every plan, on the till and on the phone (the old 7-day limit and `ProFeature.Reports` were removed). Discounts need no limit either: a discount is already just a name and a rate.
 - **Products on Basic:** no stock column, tiles or filter on the list; no supplier, stock or stock value on the details; the form hides the supplier (it keeps the default one) and the stock fields.
 - **POS on Basic:** no stock on the product keys, search results or price check, and no "selling past stock" toast (selling past stock was always allowed).
 - `issued.csv` gets a `plan` column (last).
+
+### Prices (2026-12-15)
+
+Per year, in US dollars. `Common/Licensing/PlanPrices.cs` holds them for Coduo Studio and the console; Coduo POS never shows a price.
+
+| | Basic | Pro |
+|---|---|---|
+| A client's first branch, 1 PC | $180 | $240 |
+| Each further branch, 1 PC | $150 | $200 |
+| Each extra PC in a branch | $20 | $20 |
+| Online, per branch, on top | $60 | $60 |
+
+- The console's **Issue a key** form works out the price from the plan, the PCs and whether it is a further branch (another PC of that client got a
+  key earlier; either can be picked). **Paid in full** copies it into "Paid now". It is never filled in by itself, so Finance
+  only holds money you said you received.
+- **The landing page still shows the old offer** (Basic: 1 PC and 3 users; Pro: as many counters as you need). It changes when a second PC
+  can really sell: `docs/online/BRANCHES-PLAN.md`, phase 2. Do not sell an extra PC before that.
 
 Renewing is the same thing: issue a new key and paste it in. A newer key replaces an older one; an older key can never replace a newer one (same day: Full beats time-limited).
 

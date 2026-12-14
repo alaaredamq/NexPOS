@@ -158,9 +158,6 @@ public sealed record LicenseSummaryDto
     /// <summary><c>Basic</c> or <c>Pro</c>.</summary>
     public required string Plan { get; init; }
 
-    /// <summary>Most users that may be active at once; null = no limit (Pro).</summary>
-    public int? MaxActiveUsers { get; init; }
-
     /// <summary>Banner headline, localized for this response (same text as the Razor banner).</summary>
     public required string Title { get; init; }
 

@@ -478,7 +478,6 @@ builder.Services.AddSingleton<Common.Licensing.IMachineIdProvider, Infrastructur
 builder.Services.AddSingleton<Application.IServices.Licensing.ILicenseService, Application.Services.Licensing.LicenseService>();
 builder.Services.AddSingleton<Application.Services.Licensing.PairingThrottle>();
 builder.Services.AddScoped<Application.IServices.Licensing.ITillDeviceService, Application.Services.Licensing.TillDeviceService>();
-builder.Services.AddScoped<Application.IServices.Licensing.IUserLimitGuard, Application.Services.Licensing.UserLimitGuard>();
 
 // Build the app
 var app = builder.Build();

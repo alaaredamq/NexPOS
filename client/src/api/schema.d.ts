@@ -5052,7 +5052,6 @@ export interface paths {
         /**
          * Creates a user with the PIN an admin chose; the user must change it at the first sign-in. A taken username or email,
          *     or an unknown role, answers 400 `validation_failed` with the field in `errors`.
-         *     409 `plan_user_limit`: Basic already has its most active users (also from the edit and enable endpoints).
          */
         post: operations["createUser"];
         delete?: never;
@@ -7386,11 +7385,6 @@ export interface components {
             seats: number;
             /** @description `Basic` or `Pro`. Basic until a licence is installed; keys issued before plans existed are Pro. */
             plan: string;
-            /**
-             * Format: int32
-             * @description Most users that may be active at once; null = no limit (Pro).
-             */
-            maxActiveUsers?: number | null;
             /** @description `yyyy-MM-dd`. */
             issuedOn?: string | null;
             /** @description `yyyy-MM-dd`. A time-limited licence: the last valid day. A full one: the last day of its updates plan. */
@@ -7426,11 +7420,6 @@ export interface components {
             enforcementDisabled: boolean;
             /** @description `Basic` or `Pro`. */
             plan: string;
-            /**
-             * Format: int32
-             * @description Most users that may be active at once; null = no limit (Pro).
-             */
-            maxActiveUsers?: number | null;
             /** @description Banner headline, localized for this response (same text as the Razor banner). */
             title: string;
             /** @description Banner body with the dates filled in, localized for this response. */
@@ -8490,7 +8479,7 @@ export interface components {
             supplierDiscountRate: number;
             /**
              * Format: double
-             * @description On hand, in the product's unit (pieces, or kg / L).
+             * @description On hand, in the product's unit (pieces, or kg / L / m2). For a pack: whole packs the single product's stock can fill.
              */
             stockQuantity: number;
             /**
@@ -8500,7 +8489,10 @@ export interface components {
             minimumStock?: number | null;
             /** @description The product's own unit as stored (`piece`, `kg`, `liter` ...). Null means pieces. */
             unit?: string | null;
-            /** @description `count`, `weight` or `volume`: whether the cashier types a weight/volume and `weightOrVolume` must be sent. */
+            /**
+             * @description `count`, `weight`, `volume` or `area`: whether the cashier types an amount and `weightOrVolume` must be sent
+             *                 (square meters for an area).
+             */
             unitKind: string;
             isPack: boolean;
             /** Format: int32 */
@@ -9131,7 +9123,10 @@ export interface components {
             purchasePrice?: number;
             /** Format: double */
             sellingPrice?: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Ignored for a pack: its stock is worked out from the single product's.
+             */
             stockQuantity?: number;
             /** Format: double */
             minStockLevel?: number;
@@ -29147,15 +29142,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiProblemDetails"];
-                };
-            };
         };
     };
     getUserSummary: {
@@ -29305,15 +29291,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiProblemDetails"];
-                };
-            };
         };
     };
     deleteUser: {
@@ -29416,15 +29393,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -257,7 +257,7 @@ describe('licence', () => {
 describe('plan', () => {
   const basic = (overrides: Partial<Session> = {}) => {
     const session = makeSession(overrides)
-    return { ...session, license: { ...session.license, plan: 'Basic', maxActiveUsers: 3 } }
+    return { ...session, license: { ...session.license, plan: 'Basic' } }
   }
   const inventory = navItem('Inventory', { label: 'Inventory', migrated: true, href: '/app/inventory', feature: 'Inventory', locked: true })
 

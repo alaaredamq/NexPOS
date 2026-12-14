@@ -19,6 +19,7 @@ internal sealed class KeysPage : StudioPage
     private readonly TextBox _machine = new() { CharacterCasing = CharacterCasing.Upper, Font = MonoLarge, PlaceholderText = "XXXXX-XXXXX-XXXXX-XXXXX" };
     private readonly Label _machineHint = Kit.Hint();
     private readonly Label _seatsHint = Kit.Hint();
+    private readonly Label _price = Kit.Hint();
     private readonly Label _untilCaption = Kit.Caption("Expires on");
     private readonly Label _untilHint = Kit.Hint();
     // Any day on the calendar: the type only suggests its usual length until a day is picked by hand.
@@ -31,7 +32,7 @@ internal sealed class KeysPage : StudioPage
     private readonly Segmented _kind = new(("Provisional", "Instalment sale"), ("Trial", "Evaluation"), ("Full", "Paid, never expires")) { SelectedIndex = 0 };
 
     // No default on purpose: a key must never come out as Pro because nobody looked at this choice.
-    private readonly Segmented _plan = new(("Basic", "1 PC, up to 3 users"), ("Pro", "Every feature, more PCs"));
+    private readonly Segmented _plan = new(("Basic", "Selling, no suppliers"), ("Pro", "Every feature"));
     private readonly TextBox _customer = new() { PlaceholderText = "Optional: shown on the customer's License page" };
     private readonly TextBox _keyPath = new() { ReadOnly = true, Font = MonoSmall };
     private readonly TextBox _passphrase = new() { UseSystemPasswordChar = true, Enabled = false };
@@ -70,6 +71,13 @@ internal sealed class KeysPage : StudioPage
     /// <summary>The end date; the snapshots open its calendar.</summary>
     internal DateField Until => _until;
 
+    /// <summary>For the snapshots: a plan and several PCs picked, so the price line can be looked at.</summary>
+    internal void ShowExample()
+    {
+        _plan.SelectedIndex = 0;
+        _seats.Value = 3;
+    }
+
     private void BuildLayout()
     {
         var browse = new PillButton("Browse", ButtonLook.Secondary, GlyphFolder) { Margin = S(8, 4, 0, 4) };
@@ -86,7 +94,9 @@ internal sealed class KeysPage : StudioPage
             Kit.Caption("Type"), _kind,
             Kit.Columns(16, (untilStack, 50), (seatsStack, 50)));
         _machineHint.Margin = S(2, 2, 0, 0);
-        var actions = Kit.Line(_generate);
+        // Beside the button, so the price never pushes it out of the window.
+        _price.Margin = S(16, 6, 0, 0);
+        var actions = Kit.Line(_generate, _price);
         actions.Margin = S(0, 18, 0, 0);
         Kit.Add(form, actions);
         licence.Controls.Add(form);
@@ -143,7 +153,7 @@ internal sealed class KeysPage : StudioPage
     {
         _machine.TextChanged += (_, _) => RefreshMachineHint();
         _seats.ValueChanged += (_, _) => RefreshSeatsHint();
-        _kind.SelectedIndexChanged += (_, _) => RefreshKind();
+        _kind.SelectedIndexChanged += (_, _) => { RefreshKind(); RefreshSeatsHint(); };
         _until.ValueChanged += (_, _) =>
         {
             if (!_settingUntil) _untilPicked = true;
@@ -151,10 +161,6 @@ internal sealed class KeysPage : StudioPage
         };
         _plan.SelectedIndexChanged += (_, _) =>
         {
-            // Basic is always one PC; more PCs are a Pro feature.
-            var basic = _plan.SelectedIndex == 0;
-            if (basic) _seats.Value = PlanRules.BasicSeats;
-            _seats.Enabled = !basic;
             RefreshSeatsHint();
         };
         _generate.Click += (_, _) => Generate();
@@ -271,8 +277,16 @@ internal sealed class KeysPage : StudioPage
     private void RefreshSeatsHint()
     {
         var seats = (int)_seats.Value;
-        if (seats == 1) _seatsHint.Say(Muted, "One PC. Works with every Coduo POS build.");
-        else _seatsHint.Say(Warn, $"The main PC + {seats - 1} more. Needs a Coduo POS build that knows multi-PC keys.");
+        LicensePlan? plan = _plan.SelectedIndex switch { 0 => LicensePlan.Basic, 1 => LicensePlan.Pro, _ => null };
+        // What a year costs; a trial is free, so it shows nothing. (Choice order of the type: Provisional, Trial, Full.)
+        _price.Say(Muted, plan is { } p && _kind.SelectedIndex != 1
+            ? $"{Usd(PlanPrices.Licence(p, seats, furtherBranch: false))} a year\n{Usd(PlanPrices.Licence(p, seats, furtherBranch: true))} as a further branch"
+            : "");
+        if (seats == 1) _seatsHint.Say(Muted, "One PC.");
+        // A shop on an older build refuses a Pro key for several PCs, and reads a Basic one as one PC.
+        else _seatsHint.Say(Warn, $"The main PC + {seats - 1} more. Update the shop's Coduo POS first.");
+
+        static string Usd(decimal amount) => "$" + amount.ToString("0", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void RefreshMachineHint()
@@ -396,7 +410,7 @@ internal sealed class KeysPage : StudioPage
                 1 => LicensePlan.Pro,
                 _ => throw new UserException("Choose a plan: Basic or Pro.")
             };
-            var seats = plan == LicensePlan.Basic ? PlanRules.BasicSeats : (int)_seats.Value;
+            var seats = (int)_seats.Value;
             var payload = new LicensePayload(kind, machine, today, until, serial, _customer.Text.Trim(), seats, plan);
 
             using var key = LoadPrivateKey();

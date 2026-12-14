@@ -190,9 +190,6 @@ public static class LicenseCodec
         if (!Enum.IsDefined(payload.Plan))
             throw new ArgumentOutOfRangeException(nameof(payload), $"Unknown plan {payload.Plan}.");
 
-        if (payload.Plan == LicensePlan.Basic && payload.Seats != PlanRules.BasicSeats)
-            throw new ArgumentOutOfRangeException(nameof(payload), "A Basic license covers exactly 1 PC. Issue a Pro license for extra tills.");
-
         var withPlan = payload.Plan != LicensePlan.Pro;
         var withSeats = withPlan || payload.Seats > 1;
         var bytes = new byte[FixedPayloadLength + nameBytes.Length + (withPlan ? 2 : withSeats ? 1 : 0)];

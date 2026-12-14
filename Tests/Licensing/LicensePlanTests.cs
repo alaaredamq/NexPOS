@@ -1,17 +1,10 @@
-using System.Linq.Expressions;
 using Application.DTOs.Licensing;
-using Application.Exceptions;
-using Application.IServices.Licensing;
-using Application.Services.Licensing;
 using Common.Licensing;
-using Core.Entities.Users;
-using Core.IRepositories.Users;
-using Moq;
 using Xunit;
 
 namespace Tests.Licensing;
 
-/// <summary>The Basic / Pro plan: how it is written in the key, what the licence state makes of it, and the user limit.</summary>
+/// <summary>The Basic / Pro plan: how it is written in the key, what the licence state makes of it, and what it costs.</summary>
 public class LicensePlanTests : IDisposable
 {
     private static readonly DateOnly Issued = new(2026, 10, 17);
@@ -79,11 +72,18 @@ public class LicensePlanTests : IDisposable
         Assert.Equal(LicensePlan.Pro, LicenseCodec.Decode(key, _issuer.PublicKeySpki).Payload!.Plan);
     }
 
-    [Fact]
-    public void A_basic_key_cannot_cover_more_than_one_pc()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(255)]
+    public void A_basic_key_can_cover_several_pcs(int seats)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, Issued, Until, seats: 2, plan: LicensePlan.Basic));
+        var key = _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, Issued, Until, seats: seats, plan: LicensePlan.Basic);
+
+        Assert.Equal(3, FormatVersionOf(key));
+        var payload = LicenseCodec.Decode(key, _issuer.PublicKeySpki).Payload!;
+        Assert.Equal(LicensePlan.Basic, payload.Plan);
+        Assert.Equal(seats, payload.Seats);
     }
 
     [Fact]
@@ -102,16 +102,15 @@ public class LicensePlanTests : IDisposable
     // ---- the licence state ----------------------------------------------------------------------
 
     [Fact]
-    public void A_basic_licence_locks_the_pro_features_and_caps_users()
+    public void A_basic_licence_locks_the_pro_features_and_keeps_its_seats()
     {
-        _storage.Text = _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, Issued, Until, plan: LicensePlan.Basic);
+        _storage.Text = _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, Issued, Until, seats: 3, plan: LicensePlan.Basic);
 
         var state = State();
 
         Assert.Equal(LicensePlan.Basic, state.Plan);
         Assert.True(state.AllowsSales);
-        Assert.Equal(1, state.Seats);
-        Assert.Equal(PlanRules.BasicMaxActiveUsers, state.MaxActiveUsers);
+        Assert.Equal(3, state.Seats);
         foreach (var feature in Enum.GetValues<ProFeature>()) Assert.False(state.Includes(feature));
     }
 
@@ -124,7 +123,6 @@ public class LicensePlanTests : IDisposable
 
         Assert.Equal(LicensePlan.Pro, state.Plan);
         Assert.Equal(3, state.Seats);
-        Assert.Null(state.MaxActiveUsers);
         foreach (var feature in Enum.GetValues<ProFeature>()) Assert.True(state.Includes(feature));
     }
 
@@ -143,59 +141,15 @@ public class LicensePlanTests : IDisposable
         Assert.Equal(LicensePlan.Basic, State(enforce: false).Plan);
     }
 
-    // ---- the user limit ------------------------------------------------------------------------
+    // ---- the prices -----------------------------------------------------------------------------
 
-    private static UserLimitGuard Guard(LicensePlan plan, params bool[] activeFlags)
-    {
-        var license = new Mock<ILicenseService>();
-        license.Setup(l => l.GetState()).Returns(new LicenseState
-        {
-            Status = LicenseStatus.Active,
-            MachineId = "X",
-            BuildDate = Issued,
-            Plan = plan,
-        });
-
-        var users = activeFlags.Select((active, i) =>
-            new User($"user{i}", $"u{i}@shop.test", "hash", 1, "U", i.ToString()) { Id = i + 1, IsActive = active }).ToList();
-        var repo = new Mock<IUserRepository>();
-        repo.Setup(r => r.GetAllAsync(It.IsAny<Expression<Func<User, bool>>?>()))
-            .ReturnsAsync((Expression<Func<User, bool>>? filter) => filter is null ? users : users.Where(filter.Compile()).ToList());
-
-        return new UserLimitGuard(license.Object, repo.Object);
-    }
-
-    [Fact]
-    public async Task Basic_takes_a_third_active_user()
-    {
-        await Guard(LicensePlan.Basic, true, true).EnsureRoomForActiveUserAsync();
-    }
-
-    [Fact]
-    public async Task Basic_refuses_a_fourth_active_user_whatever_the_roles()
-    {
-        var ex = await Assert.ThrowsAsync<PlanLimitException>(() => Guard(LicensePlan.Basic, true, true, true).EnsureRoomForActiveUserAsync());
-
-        Assert.Equal(ProFeature.MoreUsers, ex.Feature);
-        Assert.Equal(3, ex.Limit);
-    }
-
-    [Fact]
-    public async Task Inactive_users_do_not_count()
-    {
-        await Guard(LicensePlan.Basic, true, true, false, false).EnsureRoomForActiveUserAsync();
-    }
-
-    [Fact]
-    public async Task Switching_a_user_on_does_not_count_that_user_twice()
-    {
-        // Three users, the third inactive: switching it on brings the shop to exactly three.
-        await Guard(LicensePlan.Basic, true, true, false).EnsureRoomForActiveUserAsync(exceptUserId: 3);
-    }
-
-    [Fact]
-    public async Task Pro_has_no_user_limit()
-    {
-        await Guard(LicensePlan.Pro, Enumerable.Repeat(true, 20).ToArray()).EnsureRoomForActiveUserAsync();
-    }
+    [Theory]
+    [InlineData(LicensePlan.Basic, 1, false, 180)]
+    [InlineData(LicensePlan.Basic, 2, false, 200)]
+    [InlineData(LicensePlan.Basic, 1, true, 150)]
+    [InlineData(LicensePlan.Pro, 1, false, 240)]
+    [InlineData(LicensePlan.Pro, 4, false, 300)]
+    [InlineData(LicensePlan.Pro, 2, true, 220)]
+    public void A_years_licence_is_the_branch_price_plus_its_extra_pcs(LicensePlan plan, int pcs, bool furtherBranch, int dollars)
+        => Assert.Equal(dollars, PlanPrices.Licence(plan, pcs, furtherBranch));
 }

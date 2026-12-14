@@ -94,7 +94,7 @@ public static class SyncEndpoints
             var site = device!.Site;
             var plan = licence.Plan.ToString();
             var kind = licence.Kind.ToString();
-            var seats = PlanRules.EffectiveSeats(licence.Plan, licence.Seats);
+            var seats = licence.Seats;
             if (site.ShopPlan != plan || site.ShopLicenseKind != kind || site.ShopLicenseUntil != licence.ValidUntil || site.ShopLicenseSeats != seats)
             {
                 site.ShopPlan = plan;

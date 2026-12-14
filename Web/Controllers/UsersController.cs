@@ -3,8 +3,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Web.Attributes;
 using Web.Helpers;
-using Application.Exceptions;
-using Application.IServices.Licensing;
 using Application.IServices.Users;
 using Core.Entities.Users;
 using Microsoft.Extensions.Localization;
@@ -18,18 +16,14 @@ public class UsersController : BaseController
 {
     private readonly IUserService _userService;
     private readonly IRoleAccessService _roleAccess;
-    private readonly IUserLimitGuard _limit;
     private readonly IStringLocalizer<SharedResource> _text;
 
-    public UsersController(IUserService userService, IRoleAccessService roleAccess, IUserLimitGuard limit, IStringLocalizer<SharedResource> text)
+    public UsersController(IUserService userService, IRoleAccessService roleAccess, IStringLocalizer<SharedResource> text)
     {
         _userService = userService;
         _roleAccess = roleAccess;
-        _limit = limit;
         _text = text;
     }
-
-    private JsonResult PlanLimit() => Json(new { success = false, message = _text["Plan_UserLimit"].Value, code = "plan_user_limit" });
 
     private int ActorId => int.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id) ? id : 0;
 
@@ -84,8 +78,6 @@ public class UsersController : BaseController
                 return Json(new { success = false, message = "Email is already in use" });
             }
 
-            if (dto.IsActive) await _limit.EnsureRoomForActiveUserAsync();
-
             var user = new User(dto.Username, dto.Email, "temp_hash", roleId.Value, dto.FirstName, dto.LastName)
             {
                 IsActive = dto.IsActive
@@ -95,10 +87,6 @@ public class UsersController : BaseController
             await _userService.CreateWithPinAsync(user, dto.Pin);
 
             return Json(new { success = true, message = "User created successfully" });
-        }
-        catch (PlanLimitException)
-        {
-            return PlanLimit();
         }
         catch (Exception ex)
         {
@@ -385,8 +373,6 @@ public class UsersController : BaseController
 
             if (!await _roleAccess.CanHandOutRoleAsync(ActorId, dto.RoleId)) return RoleBeyondAccess();
 
-            if (dto.IsActive && !user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
-
             user.FirstName = dto.FirstName;
             user.LastName = dto.LastName;
             user.Email = dto.Email;
@@ -396,10 +382,6 @@ public class UsersController : BaseController
             await _userService.UpdateAsync(id, user);
             _roleAccess.InvalidateAccess(); // role and active flag feed the signed-in user's permissions
             return Json(new { success = true, message = "User updated successfully" });
-        }
-        catch (PlanLimitException)
-        {
-            return PlanLimit();
         }
         catch (Exception ex)
         {
@@ -455,15 +437,10 @@ public class UsersController : BaseController
         {
             var user = await _userService.GetByIdAsync(id);
             if (!await _roleAccess.CanManageUserAsync(ActorId, id)) return UserBeyondAccess();
-            if (!user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
             user.IsActive = !user.IsActive;
             await _userService.UpdateAsync(id, user);
             _roleAccess.InvalidateAccess();
             return Json(new { success = true, message = "User status updated successfully", isActive = user.IsActive });
-        }
-        catch (PlanLimitException)
-        {
-            return PlanLimit();
         }
         catch (Exception ex)
         {

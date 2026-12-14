@@ -14,7 +14,7 @@ public enum LicenseKind : byte
 
 /// <summary>
 /// Which edition the key unlocks. Basic runs one till (selling, catalogue, customers, the cash drawer, receipts);
-/// Pro adds stock, suppliers and purchases, the audit trail, extra PCs and unlimited users. See <see cref="PlanRules"/>.
+/// Pro adds stock, suppliers and purchases and the audit trail. Either can cover several PCs. See <see cref="PlanRules"/>.
 /// The Online add-on (cloud sync, owner portal, mobile app) is sold separately and works with either.
 /// </summary>
 public enum LicensePlan : byte
@@ -33,7 +33,7 @@ public enum LicensePlan : byte
 /// <param name="Serial">Random number that identifies this key in the issuer's log.</param>
 /// <param name="Customer">Customer name, at most <see cref="LicenseCodec.MaxCustomerBytes"/> bytes of UTF-8.</param>
 /// <param name="Seats">How many PCs may sell under this key: the store server plus its tills. Keys from before seats existed cover 1.</param>
-/// <param name="Plan">Basic or Pro. Keys from before plans existed are Pro. A Basic key always covers exactly 1 PC.</param>
+/// <param name="Plan">Basic or Pro. Keys from before plans existed are Pro.</param>
 public sealed record LicensePayload(
     LicenseKind Kind,
     MachineId Machine,

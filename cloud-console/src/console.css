@@ -187,6 +187,11 @@ select.inline { width: auto; min-height: 38px; padding: 4px 30px 4px 10px; }
   .c-dialog.mi .row .mi-sp { display: none; }
 }
 
+/* What the key being issued costs for a year (Licences > Issue a key). */
+.priceline { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgb(var(--fg-rgb) / .035); }
+.priceline p { margin: 0; flex: 1 1 260px; }
+.priceline p b { display: block; font: 600 20px/1.2 var(--display); color: var(--ink); }
+
 /* Lite (html.fx-lite, chosen in fx.tsx for a device that cannot keep up): the glass is tinted instead of frosted. Frosting means
    blurring whatever is behind a card again on every frame the sky moves, which is what made weak devices stutter. The sky, the
    stars, the pointer light and every motion stay; the panels are just a little more opaque so they read the same. */

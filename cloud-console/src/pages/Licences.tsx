@@ -136,6 +136,20 @@ function LicenceRow({ l, i, clients }: { l: Licence; i: number; clients: { id: n
   )
 }
 
+const usd = (n: number) => '$' + n.toLocaleString('en-US')
+
+/**
+ * Whether a key for this PC is for a further branch of the client: another of their PCs has a key in force and got its first key
+ * earlier. A renewal of the first branch therefore stays the first branch.
+ */
+function isFurtherBranch(keys: Licence[], machineId: string): boolean {
+  const pc = machineId.trim().toUpperCase()
+  const firstKey = new Map<string, number>()
+  for (const l of keys) firstKey.set(l.machineId, Math.min(l.id, firstKey.get(l.machineId) ?? Infinity))
+  const mine = firstKey.get(pc) ?? Infinity
+  return keys.some((l) => l.machineId !== pc && l.status !== 'Superseded' && l.status !== 'Expired' && !(l.kind === 'Trial') && firstKey.get(l.machineId)! < mine)
+}
+
 function IssueForm({ clients, onIssued }: { clients: { id: number; name: string }[]; onIssued: (r: { licence: Licence; whatsAppUrl?: string | null }) => void }) {
   const [params] = useSearchParams()
   const options = useFinanceOptions()
@@ -160,19 +174,33 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
       until: addDays(l.validUntil && l.validUntil > isoToday() ? l.validUntil : isoToday(), USUAL_DAYS[l.kind.toLowerCase()] ?? 365) }))).catch(() => { })
   }, [renew])
   useEffect(() => { const c = params.get('client'); if (c) setF((x) => ({ ...x, clientId: c })) }, [params])
-  const basic = f.plan === 'basic'
+
+  // What the key costs for a year. A client's first branch pays the full price and each further one less: guessed from the PCs that
+  // already have a key, and either can be picked.
+  const prices = useQuery({ queryKey: ['prices'], queryFn: api.prices, staleTime: Infinity })
+  const keys = useQuery({ queryKey: ['client-licences', Number(f.clientId)], queryFn: () => api.clientLicences(Number(f.clientId)), enabled: !!f.clientId })
+  const [branch, setBranch] = useState<'first' | 'further' | null>(null)
+  useEffect(() => setBranch(null), [f.clientId, f.machineId])
+  const further = branch ? branch === 'further' : isFurtherBranch(keys.data ?? [], f.machineId)
+  const seats = Math.max(1, Math.floor(Number(f.seats)) || 1)
+  const plan = f.plan === 'basic' ? prices.data?.basic : f.plan === 'pro' ? prices.data?.pro : undefined
+  const branchPrice = plan && (further ? plan.furtherBranch : plan.firstBranch)
+  const price = prices.data && branchPrice != null && f.kind !== 'trial' ? branchPrice + (seats - 1) * prices.data.extraPc : null
+  // "Paid in full" keeps following the price (a PC more, another branch) until an amount is typed.
+  const [inFull, setInFull] = useState(false)
+  const paidText = inFull && price != null ? String(price) : f.paid
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!f.plan) { setError('Pick Basic or Pro.'); return }
     setError(null)
-    const paid = parseFloat(f.paid.replace(/,/g, ''))
+    const paid = parseFloat(paidText.replace(/,/g, ''))
     const r = await run(() => api.issueLicence({
       clientId: f.clientId ? Number(f.clientId) : null, machineId: f.machineId.trim().toUpperCase(), customer: f.customer || null,
-      kind: f.kind, plan: f.plan, seats: basic ? 1 : Number(f.seats) || 1, until: f.until,
+      kind: f.kind, plan: f.plan, seats, until: f.until,
       note: f.note || null, paymentAmount: isFinite(paid) && paid > 0 ? paid : null, paymentMethod: f.method || null, passphrase: f.passphrase,
     }), 'Key issued.')
-    if (r) { onIssued({ licence: r.license, whatsAppUrl: r.whatsAppUrl }); setF((x) => ({ ...x, passphrase: '', paid: '', note: '' })) }
+    if (r) { onIssued({ licence: r.license, whatsAppUrl: r.whatsAppUrl }); setInFull(false); setF((x) => ({ ...x, passphrase: '', paid: '', note: '' })) }
   }
 
   return (
@@ -195,8 +223,8 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
       <fieldset className="bare">
         <legend>Plan</legend>
         <div className="plans two">
-          <label><input type="radio" name="plan" checked={f.plan === 'basic'} onChange={() => setF((x) => ({ ...x, plan: 'basic', seats: '1' }))} /><span>Basic<small>1 PC, 3 users, no stock or suppliers</small></span></label>
-          <label><input type="radio" name="plan" checked={f.plan === 'pro'} onChange={() => setF((x) => ({ ...x, plan: 'pro' }))} /><span>Pro<small>everything, extra tills</small></span></label>
+          <label><input type="radio" name="plan" checked={f.plan === 'basic'} onChange={() => setF((x) => ({ ...x, plan: 'basic' }))} /><span>Basic<small>no inventory page, suppliers or purchases</small></span></label>
+          <label><input type="radio" name="plan" checked={f.plan === 'pro'} onChange={() => setF((x) => ({ ...x, plan: 'pro' }))} /><span>Pro<small>everything</small></span></label>
         </div>
       </fieldset>
       <div className="fields2">
@@ -209,8 +237,8 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
           </select>
         </div>
         <div>
-          <label htmlFor="i-seats">PCs <span className="opt">(server + tills; Pro only)</span></label>
-          <input id="i-seats" type="number" min={1} max={255} value={basic ? '1' : f.seats} readOnly={basic} onChange={set('seats')} />
+          <label htmlFor="i-seats">PCs <span className="opt">(the main PC and the extra ones)</span></label>
+          <input id="i-seats" type="number" min={1} max={255} required value={f.seats} onChange={set('seats')} />
         </div>
       </div>
       <label htmlFor="i-until">{f.kind === 'full' ? 'Updates until' : 'Ends on'} <span className="opt">({f.kind === 'full' ? 'the POS never stops; versions released after this day will not run on this key' : 'the last day it sells; then a grace week, then the POS stops'})</span></label>
@@ -218,8 +246,18 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
         <input id="i-until" type="date" required value={f.until} min={today} max={addDays(today, 3650)} onChange={(e) => { setPicked(true); set('until')(e) }} style={{ width: 'auto' }} />
         {f.until && <span className="muted">{f.until === today ? 'today' : span(today, f.until) + ' from today'}</span>}
       </div>
+      {price != null && prices.data && (
+        <div className="priceline">
+          <div className="chips" role="group" aria-label="Branch price">
+            <button type="button" className="chip" aria-pressed={!further} onClick={() => setBranch('first')}>First branch</button>
+            <button type="button" className="chip" aria-pressed={further} onClick={() => setBranch('further')}>Further branch</button>
+          </div>
+          <p><b>{usd(price)} a year</b><span className="muted">{usd(branchPrice!)}{seats > 1 ? ` + ${seats - 1} extra PC${seats > 2 ? 's' : ''} at ${usd(prices.data.extraPc)}` : ''}. Online is separate: {usd(prices.data.onlinePerBranch)} per branch.</span></p>
+          {getCurrency() === '$' && <button type="button" className="btn secondary sm" aria-pressed={inFull} onClick={() => setInFull(true)}>Paid in full</button>}
+        </div>
+      )}
       <div className="fields2">
-        <div><label htmlFor="i-paid">Paid now <span className="opt">({getCurrency()}, optional: recorded in Finance)</span></label><input id="i-paid" inputMode="decimal" value={f.paid} onChange={set('paid')} /></div>
+        <div><label htmlFor="i-paid">Paid now <span className="opt">({getCurrency()}, optional: recorded in Finance)</span></label><input id="i-paid" inputMode="decimal" value={paidText} onChange={(e) => { setInFull(false); set('paid')(e) }} /></div>
         <div>
           <label htmlFor="i-method">Paid by</label>
           <input id="i-method" list="i-methods" value={f.method} onChange={set('method')} />

@@ -2531,12 +2531,10 @@
   <data name="Plan_Pro" xml:space="preserve"><value>Pro</value></data>
   <data name="Plan_ProOnly" xml:space="preserve"><value>Available in Pro</value></data>
   <data name="Plan_UpgradeRequired" xml:space="preserve"><value>This is part of the Pro plan. Upgrade your licence to use it.</value></data>
-  <data name="Plan_UserLimit" xml:space="preserve"><value>The Basic plan includes up to 3 active users: the owner and 2 cashiers. Deactivate a user first, or upgrade to Pro.</value></data>
   <data name="Plan_UpgradeTitle" xml:space="preserve"><value>Available in Pro</value></data>
-  <data name="Plan_UpgradeBody" xml:space="preserve"><value>Your shop runs the Basic plan. Pro adds stock tracking, suppliers and purchases, the audit log, extra tills and unlimited users.</value></data>
+  <data name="Plan_UpgradeBody" xml:space="preserve"><value>Your shop runs the Basic plan. Pro adds stock tracking, suppliers and purchases, and the audit log.</value></data>
   <data name="Plan_UpgradeKeepsData" xml:space="preserve"><value>Nothing you entered is lost: it is all there again as soon as Pro is activated.</value></data>
   <data name="Plan_UpgradeHow" xml:space="preserve"><value>To upgrade, send the Machine ID from the License page to your provider, then activate the new key there.</value></data>
-  <data name="Plan_UsersUsed" xml:space="preserve"><value>Active users: {0} of {1} (Basic plan)</value></data>
   <data name="Set_VatNumberRequired" xml:space="preserve"><value>Enter the shop's VAT number: VAT receipts must show it.</value></data>
   <data name="Nav_VatReport" xml:space="preserve"><value>VAT return</value></data>
   <data name="Exp_bad_amount" xml:space="preserve"><value>The amount must be above zero.</value></data>

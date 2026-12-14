@@ -131,8 +131,6 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
         };
         if (input.Seats < 1 || input.Seats > LicenseCodec.MaxSeats)
             throw new AdminRuleException("bad_seats", $"PCs must be from 1 to {LicenseCodec.MaxSeats}.");
-        if (plan == LicensePlan.Basic && input.Seats != PlanRules.BasicSeats)
-            throw new AdminRuleException("bad_seats", "A Basic licence covers exactly 1 PC. Use Pro for extra tills.");
 
         var today = fmt.Today;
         DateOnly until;
@@ -187,7 +185,7 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
     private License FromPayload(LicensePayload p, string? keyText, string source, string by) => new()
     {
         MachineId = p.Machine.Format(), Kind = p.Kind.ToString(), Plan = p.Plan.ToString(),
-        Seats = PlanRules.EffectiveSeats(p.Plan, p.Seats), IssuedOn = p.IssuedOn, ValidUntil = p.ValidUntil, Serial = p.SerialText,
+        Seats = p.Seats, IssuedOn = p.IssuedOn, ValidUntil = p.ValidUntil, Serial = p.SerialText,
         Customer = p.Customer.Length > 120 ? p.Customer[..120] : p.Customer, KeyText = keyText, Source = source, CreatedAt = fmt.Now, CreatedBy = by,
     };
 

@@ -1,4 +1,3 @@
-using Application.IServices.Licensing;
 using Application.IServices.Users;
 using Core.Entities.Users;
 using Microsoft.Extensions.Localization;
@@ -76,14 +75,12 @@ public sealed class UserApiService : IUserApiService
     private readonly IUserService _users;
     private readonly IRoleAccessService _roles;
     private readonly IStringLocalizer<SharedResource> _text;
-    private readonly IUserLimitGuard _limit;
 
-    public UserApiService(IUserService users, IRoleAccessService roles, IStringLocalizer<SharedResource> text, IUserLimitGuard limit)
+    public UserApiService(IUserService users, IRoleAccessService roles, IStringLocalizer<SharedResource> text)
     {
         _users = users;
         _roles = roles;
         _text = text;
-        _limit = limit;
     }
 
     public async Task<PagedResult<UserDto>> ListAsync(PagedQuery query, int actorId)
@@ -137,7 +134,6 @@ public sealed class UserApiService : IUserApiService
         EnsureAssignable(roles, request.RoleId);
         if (!await _users.IsUsernameUniqueAsync(username)) throw new UserRuleException("username", _text["Usr_UsernameTaken"]);
         if (!await _users.IsEmailUniqueAsync(email)) throw new UserRuleException("email", _text["Usr_EmailTaken"]);
-        if (request.IsActive) await _limit.EnsureRoomForActiveUserAsync();
 
         var user = new User(username, email, "temp_hash", request.RoleId, Clean(request.FirstName), Clean(request.LastName))
         {
@@ -160,7 +156,6 @@ public sealed class UserApiService : IUserApiService
         var email = request.Email.Trim();
         if (!await _users.IsEmailUniqueAsync(email, id)) throw new UserRuleException("email", _text["Usr_EmailTaken"]);
         EnsureAssignable(roles, request.RoleId);
-        if (request.IsActive && !user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
 
         user.FirstName = Clean(request.FirstName);
         user.LastName = Clean(request.LastName);
@@ -208,7 +203,6 @@ public sealed class UserApiService : IUserApiService
         if (user is null) return null;
         var roles = await RolesForAsync(actorId);
         EnsureManageable(roles, user);
-        if (isActive && !user.IsActive) await _limit.EnsureRoomForActiveUserAsync(id);
 
         user.IsActive = isActive;
         await _users.UpdateAsync(id, user);

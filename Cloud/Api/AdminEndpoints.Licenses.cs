@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cloud.Data;
 using Cloud.Services;
+using Common.Licensing;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cloud.Api;
@@ -13,6 +14,7 @@ public static partial class AdminEndpoints
         var l = g.MapGroup("/licenses");
         l.MapGet("", ListLicenses);
         l.MapGet("/signer", Signer);
+        l.MapGet("/prices", Prices);
         l.MapGet("/{id:int}", GetLicense);
         l.MapPost("/issue", IssueLicense);
         l.MapPost("/record", RecordLicense);
@@ -76,6 +78,17 @@ public static partial class AdminEndpoints
     /// <summary>Whether keys can be issued here now, and if not, why.</summary>
     private static IResult Signer(LicenseSigner signer)
         => Json(new { state = signer.State.ToString(), ready = signer.State == SignerState.Ready, message = LicenseSigner.Explain(signer.State) });
+
+    /// <summary>The yearly prices, so the issue form can work out what a key costs. Nothing is charged or recorded from this.</summary>
+    private static IResult Prices()
+    {
+        static object Of(LicensePlan plan) => new { firstBranch = PlanPrices.Branch(plan, false), furtherBranch = PlanPrices.Branch(plan, true) };
+        return Json(new
+        {
+            currency = PlanPrices.Currency, basic = Of(LicensePlan.Basic), pro = Of(LicensePlan.Pro),
+            extraPc = PlanPrices.ExtraPc, onlinePerBranch = PlanPrices.OnlinePerBranch,
+        });
+    }
 
     public sealed record IssueRequest(
         int? ClientId, string? MachineId, string? Customer, string? Kind, string? Plan, int? Seats, int? Days, DateOnly? Until,

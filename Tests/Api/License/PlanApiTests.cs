@@ -10,8 +10,7 @@ namespace Tests.Api.License;
 
 /// <summary>
 /// A shop on the Basic plan: the Pro pages answer 403 <c>plan_upgrade_required</c> (and stay in the menu, locked), the pages every plan has
-/// keep working, and a fourth active user is refused. The demo database already has four active users (admin, layla, omar, sara), the
-/// "after a downgrade" case: they all stay active, only adding one more is refused.
+/// keep working, and there is no limit on users. The demo database already has four active users (admin, layla, omar, sara).
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
@@ -52,7 +51,6 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
 
         var session = await Body(await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/session")));
         Assert.Equal("Basic", session.GetProperty("license").GetProperty("plan").GetString());
-        Assert.Equal(3, session.GetProperty("license").GetProperty("maxActiveUsers").GetInt32());
 
         var nav = Tests.Api.Infrastructure.NavTree.Pages(session);
         JsonElement Item(string key) => nav.Single(i => i.GetProperty("key").GetString() == key);
@@ -107,7 +105,7 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
     }
 
     [Fact]
-    public async Task A_fourth_active_user_is_refused_but_an_inactive_one_can_be_added()
+    public async Task Basic_takes_as_many_active_users_as_the_shop_needs()
     {
         var admin = await Admin();
         var roles = await Body(await admin.GetAsync("/api/v1/roles?pageSize=200"));
@@ -119,18 +117,13 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
             return new { username = name, email = $"{name}@example.com", firstName = "T", lastName = "U", roleId = cashier, isActive = active, pin = "4321" };
         }
 
-        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/users", NewUser(active: true))),
-            HttpStatusCode.Conflict, "plan_user_limit");
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.Created, (await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/users", NewUser(active: true)))).StatusCode);
 
         var created = await admin.SendAsync(Json(HttpMethod.Post, "/api/v1/users", NewUser(active: false)));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await Body(created)).GetProperty("id").GetInt32();
 
-        await AssertProblem(await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/users/{id}/active", new { isActive = true })),
-            HttpStatusCode.Conflict, "plan_user_limit");
-
-        // Users who were already active (over the limit after a downgrade) can still sign in and work.
-        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Get, "/api/v1/users"))).StatusCode);
-        await Cashier();
+        Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Put, $"/api/v1/users/{id}/active", new { isActive = true }))).StatusCode);
     }
 }

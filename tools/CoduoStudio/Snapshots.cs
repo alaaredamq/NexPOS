@@ -22,6 +22,9 @@ internal static class Snapshots
                 Shoot(form, Path.Combine(folder, $"page{i}.png"));
                 if (form.Pages[i] is KeysPage keys)
                 {
+                    keys.ShowExample();
+                    await Task.Delay(200);
+                    Shoot(form, Path.Combine(folder, $"page{i}-plan.png"));
                     var calendar = keys.Until.Open();
                     await Task.Delay(400);
                     Shoot(calendar, Path.Combine(folder, $"page{i}-calendar.png"));

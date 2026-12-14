@@ -1,0 +1,168 @@
+# Extra PCs and branches: the plan
+
+Written 2026-12-14. **Phase 1 is built (2026-12-15); phases 2 to 5 are not.** It builds on `STORE-SERVER.md` (one server PC per store) and
+`PLATFORM.md` (the Cloud copy).
+
+## 1. The shape
+
+```
+                         Coduo Cloud
+              owner website + phone app: one branch, or all
+                 ▲                              ▲
+                 │ internet                     │ internet
+        ┌────────┴────────┐            ┌────────┴────────┐
+        │ Branch 1        │            │ Branch 2        │
+        │ server PC + DB  │            │ server PC + DB  │
+        └──▲───────────▲──┘            └──▲──────────────┘
+           │ shop network                 │
+         PC 2        PC 3               PC 2
+```
+
+- **One branch = one server PC = one database = one licence key = one Cloud connection.**
+- The extra PCs of a branch hold no data. They work through their branch's server PC over the shop network.
+- Only the server PC talks to the Cloud. If the internet is down, every branch keeps selling.
+- The combined view is put together on the owner's phone or browser, because the Cloud cannot read shop data (it is encrypted).
+
+## 2. Decided
+
+| | Basic | Pro |
+|---|---|---|
+| First branch, 1 PC, per year | $180 | $240 |
+| Each further branch, 1 PC, per year | $150 | $200 |
+| Each extra PC in a branch, per year | $20 | $20 |
+| Online, per branch, per year, on top | $60 | $60 |
+| Users | no limit | no limit |
+
+Example: Basic, 2 branches, the first with 2 PCs = 180 + 20 + 150 + (2 x 60) = **$470 a year**.
+
+- Pro no longer includes unlimited PCs, so the Pro text on the landing page changes.
+- **Each branch owns its products completely:** quantities, prices, costs, expiry dates, minimum stock. Nothing is shared or
+  overwritten between branches.
+- Every branch's server PC is linked to Online.
+
+### Who sees what (decided 2026-12-15)
+
+**A branch never reaches another branch. Only admins see all branches.**
+
+| Who | Signs in on | Sees |
+|---|---|---|
+| Branch staff, including a branch's own administrator | Their branch's PCs | That branch only. Their user does not exist at any other branch |
+| Branch login (manager or staff) | Phone, owner website | That branch only. No branch picker, no totals, no names of other branches |
+| **Admin** (the business owner and whoever they choose) | Phone, owner website | Every branch, and the total |
+
+- The Cloud enforces it, not only the screens: a branch login asking for another branch gets the same "not found" as a branch that does not exist.
+- It also holds if a branch PC is stolen: **each branch keeps its own encryption key**, and no branch PC ever holds another branch's key.
+
+### Assumed (say so if wrong)
+
+1. Branches of one client may be on different plans.
+2. Clients who already have a Pro key for several PCs keep it as it is until renewal.
+3. The branches page is on the owner website and the phone app. A branch's Coduo POS shows nothing about other branches.
+4. Customers and their debts belong to the branch that made them. The total adds them up; a customer does not pay at another branch.
+
+## 3. What exists and what is missing
+
+| Piece | Today |
+|---|---|
+| PC count inside the signed key, "Add a till", pairing code, cap | Built |
+| A second PC actually selling | **Does not work.** The server only answers its own PC (`Web/appsettings.json`, `localhost:5000`) |
+| Receipt and drawer at the second PC | Missing: everything prints at the server PC |
+| Several branches per client in the console, each with its own link and Cloud copy | Built |
+| Owner website and phone showing more than one branch | Missing: they always open the oldest branch (`CommandServices.cs`, `OwnerAuth`) |
+| One admin login that opens every branch | Missing: a login holds one branch's key only |
+| Keeping branches apart | **Missing.** Any branch PC can list, reset, change or delete **every** login of the client, the owner's too (`DevicePhoneLoginEndpoints.cs`), and any login with the Edit right can change the online menu of all branches (`MenuEndpoints.cs`) |
+
+The landing page already promises "as many counters as you need" on Pro and "every branch" on the phone. Neither is true until
+phases 2 and 4 are done.
+
+## 4. Phases
+
+### Phase 1: prices and limits (small) - built 2026-12-15
+
+- Remove the user limit on every plan: `PlanRules`, `UserLimitGuard`, the users screens, the tests.
+- Let a Basic key cover several PCs: `PlanRules`, `LicenseCodec`, and the three places that issue keys (Coduo Studio, `LicenseIssuer`,
+  the console).
+- Console: the licence form shows the yearly price (plan, first or further branch, extra PCs), and **Paid in full** copies it into the payment.
+- `LICENSING.md` updated. **The landing page changes only when phase 2 works**, so an extra PC is never sold before it can sell.
+- Old installs: a build from before this reads a Basic key for 3 PCs as 1 PC. Update the shop first, then send the key.
+
+Done when: a Basic key for 3 PCs activates, shows "1 of 3 PCs", and a 4th user can be added.
+
+### Phase 2: the second PC works (large, and the one to prove first)
+
+- **Same installer, one question on first start:** "This is the main PC" or "Connect to the main PC". A connected PC starts no server
+  and has no database; it opens the main PC's screens.
+- **Main PC opens to the shop network**, only after the owner turns it on: firewall rule, fixed port, and Windows kept from sleeping.
+- **Finding the main PC:** by its computer name, with a typed address as the fallback. A clear "main PC is off" screen that retries.
+- **Security:** encrypted connection with the main PC's own certificate, trusted at pairing, because PINs cross the shop network.
+  A PC that is not paired sees only the pairing screen (today only selling is blocked, it could still sign in and read).
+- **Printing and the drawer at the right PC:** the main PC prepares the receipt, the PC that sold prints it and opens its own drawer.
+  Every print button goes through this, and each PC has its own printer choice.
+- **Which PC sold it** is kept on the receipt and the drawer session, with a filter in sales and the Z report. Drawers are already
+  per cashier, so two counters can be open at once.
+
+Done when: two real PCs sell the last item at the same moment and only one succeeds, each prints on its own printer, and pulling the
+main PC's network cable shows the right message and loses no finished sale.
+
+Needs from the owner: a second PC and a second receipt printer for the test.
+
+### Phase 3: branches in the Cloud (medium)
+
+- Console: "Add a branch" issues its link, records the further-branch price, and shows each branch's plan, PCs and renewal.
+- **Every login is either an admin or belongs to one branch.** The Cloud checks it on every request: reading, changes, menu and orders.
+- **A branch PC manages only its own branch's logins.** It does not list admins and cannot make, reset, change or remove one.
+- **Making an admin:** you mark the login as admin in the console, at the owner's request. That alone opens no data, because the keys are not yours to give.
+- **The admin adds each branch once:** on their own phone or website they type that branch's recovery code, and it is locked with their password.
+  After that, one sign-in opens every branch. The admin's password is never typed at a branch PC.
+- **An admin changes their password on their own phone or website**, which locks all the branch keys again. If it is forgotten, you reset it
+  in the console and they type each branch's recovery code again.
+- **Existing logins stay with the branch they have today.** Nobody becomes an admin by accident when a second branch is added.
+- **The online menu** is shared by all branches, so with several branches only an admin edits it. A branch login sees its own branch's orders.
+- Changes sent from the phone are tied to one branch, so they cannot be replayed at another.
+- **Branch code in receipt and invoice numbers** (`B2-INV-2026-000001`). Without it two branches of one company issue the same invoice
+  number. The first branch keeps its numbers as they are.
+
+Done when: an admin opens both branches with one sign-in, and tests prove that a branch 2 login **and** a branch 2 PC are refused everything of
+branch 1: data, changes, logins, menu orders and even its name.
+
+### Phase 4: the branches page (large)
+
+**Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.
+
+| Section | All branches | One branch |
+|---|---|---|
+| Today | Total, and each branch side by side | As today |
+| Sales and reports | Any dates, totals by branch and by product | Same, for the branch |
+| Stock | Each product with the quantity at every branch, and the total | Its list, with low stock |
+| Prices | Each product's price per branch, differences marked | Edit price, adjust stock |
+| Expiry | Nearest dates across branches | Its batches |
+| Debts, cash, expenses | Sum and per branch | Its details |
+| Branch state | Last contact, for every branch | Same |
+
+- **Totals by product match on the barcode.** Products without one are listed under "not matched", never guessed by name.
+- Money is added up in the main currency with each branch's own rate, and the page shows how fresh each branch's numbers are.
+- A branch that is offline is named next to the total, so a partial total never looks complete.
+- VAT: one company files one return, so the page gives the total of the branches' VAT boxes. Check with an accountant before relying on it.
+
+Done when: for the same dates, "All" equals the sum of each branch's own reports, checked on two test shops.
+
+### Phase 5: working between branches (medium, after the first client uses phase 4)
+
+**Started by an admin**, from the branches page. A branch sees only what was sent to it.
+
+- **Send a product to other branches:** type it once, it is created there with quantity 0, and each branch then sets its own price.
+- **Change a price at several branches** at once, by choice.
+- **Move stock:** the admin orders the move, branch 1 sends, the goods are "on the way", branch 2 confirms what arrived. Both product histories record it. It works
+  if one side is offline; the other sees it later.
+
+## 5. Order
+
+1 → 2 → 3 → 4 → 5. Extra PCs can be sold after phase 2, and branches after phase 4. Phases 3 and 4 do not depend on phase 2, so they can
+go first if a client with branches is waiting.
+
+## 6. Not planned
+
+- One shared product list that forces the same products on every branch.
+- Shared customer debts between branches.
+- A second PC that sells while its main PC is off.
+- Selling without a main PC in the branch (one database in the Cloud).
