@@ -466,3 +466,30 @@ select.inp{appearance:auto;padding-inline-end:8px}
 .mtop .brpick span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .rail .brpick select,.mtop .brpick select{background:rgb(255 255 255 / .08);color:#fff;border:1px solid rgb(255 255 255 / .22)}
 .rail .brpick option,.mtop .brpick option{color:#111827;background:#fff}
+/* All branches (admins): tables with a column per branch, scrolled sideways on a small screen. */
+.mwrap{overflow-x:auto;margin:0 -8px;padding:0 8px}
+table.mt{width:100%;border-collapse:collapse;font-size:14px}
+.mt th{font-size:12.5px;color:var(--muted);font-weight:500;text-align:end;padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.mt td{padding:10px 10px;border-top:1px solid var(--line);text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:top}
+.mt thead+tbody tr:first-child td{border-top:0}
+.mt th:first-child,.mt td:first-child{text-align:start;white-space:normal;min-width:170px}
+.mt td b{font-weight:500}
+.mt td small{display:block;color:var(--muted);font-size:12.5px;font-weight:400;margin-top:2px}
+.mt td:first-child .chip{display:flex;width:max-content;margin-top:6px}
+.mt tr.tot td{font-weight:600;border-top:2px solid var(--line)}
+.mt tr.off td{color:var(--muted)}
+.mt td.na{color:var(--muted)}
+.mt td.lo{color:var(--warn)}
+.mt td.out{color:var(--bad)}
+.mkpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-bottom:16px;padding:18px 0}
+.mkpi div{display:flex;flex-direction:column;gap:4px;padding:0 22px;border-inline-start:1px solid var(--line);min-width:0}
+.mkpi div:first-child{border-inline-start:0}
+.mkpi span{color:var(--muted);font-size:13px}
+.mkpi b{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
+.mkpi div:first-child b{font-size:30px}
+.mkpi small{color:var(--muted);font-size:12.5px}
+.mdates{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mdates label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.mdates .inp{min-height:44px;width:auto}
+.mnote{font-size:13px;margin-top:14px}
+@media (max-width:700px){.mkpi div{padding:0 14px}.mkpi b{font-size:19px}.mkpi div:first-child b{font-size:24px}.mt th:first-child,.mt td:first-child{min-width:128px}.mt th,.mt td{padding:10px 8px}.mkpi{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}.mkpi div:nth-child(3){border-inline-start:0}}

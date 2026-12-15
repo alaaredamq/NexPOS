@@ -161,7 +161,27 @@ Not done in phase 3:
 - **Branch logins on the menu page** of a client with several branches get "admins only" instead of an orders-only view.
 - **Not tried with real shop PCs** at two branches.
 
-### Phase 4: the branches page (large)
+### Phase 4: the branches page (large) - first part built 2026-12-15 (owner website)
+
+**As built, 2026-12-15:** the owner website has an "All branches" page (`#branches`, in `Cloud/wwwroot/owner/owner.js`, section
+"all branches"), for admins of a client with two or more branches. It is the first choice in the branch picker and in the side menu.
+On a phone it is only in the picker, so the tab bar keeps five tabs. A branch login never sees it.
+- No cloud code changed. The cloud cannot read the rows, so the browser reads each branch's own copy. Each read carries that branch's
+  `X-Coduo-Branch` header and is opened with that branch's key from this browser. The browser then adds the branches up.
+- Period: Today, Yesterday, Last 7 days, This month, or two picked dates. Receipts and their lines are read newest first, only back to
+  the start of the period. Products, customers, batches, expenses and currencies are read whole.
+- Overview: sales, receipts, average basket, expenses and customer debts, per branch and in total, with each branch's last contact.
+  Money goes into each branch's main currency at that branch's `RateToUSD`. If the main currencies differ, the totals are shown per
+  currency.
+- Products sold, and Stock and prices: one row per barcode with a column per branch. Price differences are marked and can be
+  filtered, as can low or out of stock. Products without a barcode are listed by branch under "Not matched".
+- Expiry: batches still in stock that have expired or expire within 30 days, at every branch, soonest first.
+- A branch not open in this browser is named above the totals, with an "Open it" button, and left out of them. So is one that could
+  not be read. A branch quiet for over an hour is named too.
+- Tried on two local test shops: each branch's figures equal its own Today page (sales, receipts, debts), and "All" is their sum.
+
+**Not yet:** the phone app, cash (drawer) per branch, VAT box totals, and a sales chart by day.
+
 
 **Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.
 

@@ -76,7 +76,17 @@ en: {
  kCustomer: 'New customer', kSupplier: 'New supplier', kProduct: 'New product', kEdit: 'Product edit', kStock: 'Stock change', kOther: 'Change',
  hiddenC: 'Encrypted change', hiddenD: 'Sealed with a key this browser does not hold.', noChanges: 'Nothing sent yet. Add a product, customer or supplier with the buttons above.',
  sName: 'Name: {0}', sPrice: 'Price {0}', sCost: 'Cost {0}', sMin: 'Minimum {0}', sOn: 'On sale', sOff: 'Stopped', sAdd: 'Add {0}', sRemove: 'Remove {0}', sSet: 'Stock count: {0}',
- cmdErr: 'Could not load your changes.', product: 'Product', pMin: 'Minimum', pPrice: 'Price', pCost: 'Cost', pQty: 'In stock'
+ cmdErr: 'Could not load your changes.', product: 'Product', pMin: 'Minimum', pPrice: 'Price', pCost: 'Cost', pQty: 'In stock',
+ branches: 'All branches', allSub: 'Every branch side by side, added up in this browser with each branch\'s own key.',
+ pToday: 'Today', pYesterday: 'Yesterday', pWeek: 'Last 7 days', pMonth: 'This month', pCustom: 'Pick dates', pFrom: 'From', pTo: 'To', period: 'Period',
+ tOverview: 'Overview', tSold: 'Products sold', tStock: 'Stock and prices', tExpiry: 'Expiry',
+ mSales: 'Sales', mExpenses: 'Expenses', mOwed: 'Customers owe', mRcpts: 'Receipts', mAvg: 'Average basket', mBranch: 'Branch', mContact: 'Last contact', mTotal: 'All branches',
+ mLoading: 'Reading {0}...', mLocked: '{0} is not counted: it is not open in this browser yet.', mOpen: 'Open it', mFailed: '{0} is not counted: its data could not be read.',
+ mQuiet: '{0} last sent its data {1} ago, so its numbers may be behind.', mOther: 'incl. {0}', mNoSales: 'No sales in this period.',
+ mNoBarcode: 'Not matched (no barcode)', mNoBarcodeP: 'These have no barcode, so they cannot be matched with the other branches. They are listed by branch.',
+ mPriceDiff: 'Prices differ', mLowOut: 'Low or out', mNotThere: 'Not sold at this branch', mQtyTotal: 'Total in stock', mQtySold: 'Sold', mAmount: 'Amount',
+ mExpires: 'Expires', mExpired: 'Expired', mInDays: 'In {0} days', mTodayExp: 'Today', mNoExpiry: 'Nothing expires in the next 30 days.', mExpiryP: 'Batches that expire in the next 30 days, or have expired and are still in stock.',
+ mNote: 'Each branch\'s money is added up in its main currency at its own exchange rates. Products are matched on their barcode only.', mBranchCode: 'Recovery code needed'
 },
 ar: {
  today: 'اليوم', sales: 'المبيعات', stock: 'المخزون', products: 'المنتجات', productsSub: 'الأسعار كما في آخر نسخة. اضغط على صنف لتعديله.', shop: 'كمبيوتر المحل', signout: 'تسجيل الخروج', lock: 'قفل البيانات', dark: 'الوضع الداكن', online: 'أونلاين',
@@ -140,7 +150,17 @@ ar: {
  kCustomer: 'زبون جديد', kSupplier: 'مورّد جديد', kProduct: 'منتج جديد', kEdit: 'تعديل منتج', kStock: 'تعديل مخزون', kOther: 'تغيير',
  hiddenC: 'تغيير مشفّر', hiddenD: 'مقفل بمفتاح لا يملكه هذا المتصفح.', noChanges: 'لم يُرسل شيء بعد. أضف منتجًا أو زبونًا أو مورّدًا بالأزرار أعلاه.',
  sName: 'الاسم: {0}', sPrice: 'السعر {0}', sCost: 'التكلفة {0}', sMin: 'الحد الأدنى {0}', sOn: 'معروض للبيع', sOff: 'متوقف', sAdd: 'إضافة {0}', sRemove: 'سحب {0}', sSet: 'جرد المخزون: {0}',
- cmdErr: 'تعذّر تحميل التغييرات.', product: 'منتج', pMin: 'الحد الأدنى', pPrice: 'السعر', pCost: 'التكلفة', pQty: 'المتوفر'
+ cmdErr: 'تعذّر تحميل التغييرات.', product: 'منتج', pMin: 'الحد الأدنى', pPrice: 'السعر', pCost: 'التكلفة', pQty: 'المتوفر',
+ branches: 'كل الفروع', allSub: 'كل الفروع جنباً إلى جنب، تُجمع في هذا المتصفح بمفتاح كل فرع.',
+ pToday: 'اليوم', pYesterday: 'أمس', pWeek: 'آخر 7 أيام', pMonth: 'هذا الشهر', pCustom: 'اختر التاريخ', pFrom: 'من', pTo: 'إلى', period: 'الفترة',
+ tOverview: 'نظرة عامة', tSold: 'المنتجات المباعة', tStock: 'المخزون والأسعار', tExpiry: 'الصلاحية',
+ mSales: 'المبيعات', mExpenses: 'المصاريف', mOwed: 'ديون الزبائن', mRcpts: 'الإيصالات', mAvg: 'متوسط السلة', mBranch: 'الفرع', mContact: 'آخر اتصال', mTotal: 'كل الفروع',
+ mLoading: 'جارٍ قراءة {0}...', mLocked: '{0} غير محسوب: لم يُفتح في هذا المتصفح بعد.', mOpen: 'افتحه', mFailed: '{0} غير محسوب: تعذّرت قراءة بياناته.',
+ mQuiet: 'أرسل {0} بياناته آخر مرة قبل {1}، لذا قد تكون أرقامه متأخرة.', mOther: 'منها {0}', mNoSales: 'لا مبيعات في هذه الفترة.',
+ mNoBarcode: 'غير مطابقة (بلا باركود)', mNoBarcodeP: 'هذه الأصناف بلا باركود، فلا يمكن مطابقتها مع الفروع الأخرى. معروضة حسب الفرع.',
+ mPriceDiff: 'الأسعار مختلفة', mLowOut: 'منخفض أو نفد', mNotThere: 'غير موجود في هذا الفرع', mQtyTotal: 'المجموع في المخزون', mQtySold: 'المباع', mAmount: 'المبلغ',
+ mExpires: 'تنتهي', mExpired: 'منتهية', mInDays: 'بعد {0} يوم', mTodayExp: 'اليوم', mNoExpiry: 'لا شيء تنتهي صلاحيته في الأيام الـ30 القادمة.', mExpiryP: 'دفعات تنتهي صلاحيتها في الأيام الـ30 القادمة، أو انتهت وما زالت في المخزون.',
+ mNote: 'تُجمع أموال كل فرع بعملته الأساسية وبأسعار الصرف الخاصة به. تُطابق المنتجات بالباركود فقط.', mBranchCode: 'يحتاج رمز الاسترداد'
 }};
 var lang = 'en';
 try { lang = localStorage.getItem('coduo-lang') || ((navigator.language || '').slice(0, 2) === 'ar' ? 'ar' : 'en'); } catch (e) {}
@@ -389,16 +409,19 @@ function branches() { return (session && session.branches) || []; }
 function branchName(id) { var b = branches().filter(function (x) { return x.id === id; })[0]; return b ? b.name : ''; }
 /* Moves an admin to another branch: its own copy of the data, opened with that branch's key (or its recovery code, once). */
 function switchBranch(id) {
-  if (!session || !session.isAdmin || id === session.branch) return;
+  if (!session || !session.isAdmin) return;
+  if (id === '*') { go('branches'); return; } /* every branch at once: the current one stays chosen for the other pages */
+  if (id === session.branch) { if (route() === 'branches') go('today'); return; }
   session.branch = id; save('coduo-owner', session);
   me = null; cryptoKey = null; resetData(); state.sel = null; state.useCode = false;
   keyGet(id).then(function (k) { cryptoKey = k; if (k) { refresh(); go('today'); render(); } else go('unlock'); });
 }
-function branchPicker(id) {
+function branchPicker(id, withAll) {
   if (!session || !session.isAdmin || branches().length < 2) return '';
-  var keyed = session.keyed || [];
-  return '<label class="brpick"><span>' + t('branch') + '</span><select class="inp" id="' + id + '" aria-label="' + t('branch') + '">' + branches().map(function (b) {
-    return '<option value="' + esc(b.id) + '"' + (b.id === session.branch ? ' selected' : '') + '>' + esc(b.name) + (keyed.indexOf(b.id) < 0 ? ' (' + t('branchNeedsCode') + ')' : '') + '</option>';
+  var keyed = session.keyed || [], all = withAll && route() === 'branches';
+  return '<label class="brpick"><span>' + t('branch') + '</span><select class="inp" id="' + id + '" aria-label="' + t('branch') + '">' +
+    (withAll ? '<option value="*"' + (all ? ' selected' : '') + '>' + t('branches') + '</option>' : '') + branches().map(function (b) {
+    return '<option value="' + esc(b.id) + '"' + (!all && b.id === session.branch ? ' selected' : '') + '>' + esc(b.name) + (keyed.indexOf(b.id) < 0 ? ' (' + t('branchNeedsCode') + ')' : '') + '</option>';
   }).join('') + '</select></label>';
 }
 
@@ -588,10 +611,10 @@ function refresh() {
   }).then(function () { if (g === gen) busy = false; render(); });
 }
 /* all: the Lock button, which locks every branch in this browser; otherwise only the key that failed (this branch). */
-function lockData(all) { cryptoKey = null; return (all ? keyDel() : keyDrop(keyName())).then(function () { resetData(); go('unlock'); }); }
+function lockData(all) { cryptoKey = null; if (all) resetMulti(); return (all ? keyDel() : keyDrop(keyName())).then(function () { resetData(); go('unlock'); }); }
 function signOut(expired) {
   var token = session && session.token;
-  session = null; cryptoKey = null; me = null; pendingPw = null; adminWrap = null; drop('coduo-owner'); resetData();
+  session = null; cryptoKey = null; me = null; pendingPw = null; adminWrap = null; drop('coduo-owner'); resetData(); resetMulti();
   if (token && !expired) fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(function () {});
   keyDel().then(function () { go('signin'); });
 }
@@ -670,9 +693,310 @@ function freshness() {
   return { seen: seen, state: seen == null ? 'off' : minutes <= 10 ? 'ok' : minutes <= 60 ? 'late' : 'off' };
 }
 
+/* ---------- all branches (admins) ----------
+   The cloud cannot add up what it cannot read. So this page reads each branch's own copy, with that branch's key and its own
+   X-Coduo-Branch header, and adds them up here in the browser. A branch that is not open in this browser, or cannot be read, is
+   named next to the totals, never left out quietly. Products are matched across branches on the barcode only, never by name. */
+function multiBranch() { return !!(session && session.isAdmin && branches().length > 1); }
+var MKEEP = {
+  Currencies: ['Code', 'Notation', 'IsDefault', 'RateToUSD', 'IsDeleted'],
+  Products: ['Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'],
+  Customers: ['Balance', 'IsDeleted'],
+  ProductBatches: ['ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'],
+  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'IsDeleted'],
+  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted'],
+  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted']
+};
+/* Read whole: the branch's lists. Receipts and their lines are read newest first, only back to the start of the period. */
+var MWHOLE = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses'];
+var multi = { gen: 0, period: 'today', from: null, to: null, tab: 'overview', q: '', kf: 'all', show: 200, br: {}, order: [], range: null, loadedFor: null };
+function dayInput(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function fromInput(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+/* A calendar day stored by the shop PC ("2026-12-20 00:00:00"): the day as written, not moved by the time zone. */
+function calDay(v) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(v)); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function periodRange() {
+  var today = startOfDay(new Date()), from = new Date(today), to = new Date(today), p = multi.period;
+  if (p === 'yesterday') { from.setDate(from.getDate() - 1); to = new Date(from); }
+  else if (p === 'week') from.setDate(from.getDate() - 6);
+  else if (p === 'month') from.setDate(1);
+  else if (p === 'custom' && multi.from && multi.to) { from = new Date(multi.from); to = new Date(multi.to); }
+  var end = new Date(to); end.setDate(end.getDate() + 1);
+  return { from: from, to: to, end: end, key: p + ':' + dayInput(from) + ':' + dayInput(to) };
+}
+function resetMulti() { multi.gen++; multi.br = {}; multi.order = []; multi.loadedFor = null; }
+function apiAs(branchId, path, g) {
+  var headers = { Accept: 'application/json', 'X-Coduo-Branch': branchId };
+  if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
+  return fetch(API + path, { headers: headers }).then(handle, function () { throw new ApiError(0, 'network', t('errNet')); })
+    .then(function (j) { if (g !== multi.gen) throw new ApiError(0, 'stale', ''); return j; });
+}
+function loadAll() {
+  if (!multiBranch()) return;
+  var g = ++multi.gen, range = periodRange();
+  multi.range = range; multi.loadedFor = range.key; multi.br = {}; multi.order = branches().map(function (b) { return b.id; });
+  branches().forEach(function (b) { multi.br[b.id] = { id: b.id, name: b.name, state: 'loading', rows: {}, me: null, asOf: null }; });
+  render();
+  branches().forEach(function (b) { loadBranch(multi.br[b.id], range, g).then(function () { if (g === multi.gen) render(); }); });
+}
+function loadBranch(B, range, g) {
+  return keyGet(B.id).then(function (k) {
+    /* Not open here: its totals are left out, but when it last reached the cloud is not secret. */
+    if (!k) { B.state = 'locked'; return apiAs(B.id, '/me', g).then(function (m) { B.me = m; }, function () {}); }
+    Object.keys(MKEEP).forEach(function (tb) { B.rows[tb] = {}; });
+    var open = function (table, list) {
+      return Promise.all((list || []).map(function (r) {
+        return decryptRow(k, table, r.id, r.payload).then(function (plain) { var o = {}; MKEEP[table].forEach(function (c) { o[c] = plain[c]; }); B.rows[table][r.id] = o; return [r.id, o]; });
+      }));
+    };
+    var note = function (p) { if (p.asOfUtc) B.asOf = new Date(p.asOfUtc); return p; };
+    var skip403 = function (e) { if (e instanceof ApiError && e.status === 403) return; throw e; };
+    var whole = function (table, cursor) {
+      return apiAs(B.id, '/rows?table=' + table + '&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), g).then(note).then(function (p) {
+        return open(table, p.rows).then(function () { if (p.hasMore) return whole(table, p.nextCursor); });
+      });
+    };
+    /* Newest first, a page at a time, until `far` says a page reached back past what is needed. */
+    var newest = function (table, before, far) {
+      return apiAs(B.id, '/rows?table=' + table + '&newest=true&limit=1000' + (before != null ? '&before=' + before : ''), g).then(note).then(function (p) {
+        return open(table, p.rows).then(function (got) { if (p.hasMore && got.length && !far(got)) return newest(table, p.nextBefore, far); });
+      });
+    };
+    return apiAs(B.id, '/me', g).then(function (m) { B.me = m; })
+      .then(function () { return MWHOLE.reduce(function (c, tb) { return c.then(function () { return whole(tb).catch(skip403); }); }, Promise.resolve()); })
+      .then(function () {
+        return newest('Receipts', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].ReceiptDate); return d && d < range.from; }); }).catch(skip403);
+      })
+      .then(function () {
+        /* A receipt's lines sit just above those of earlier receipts: read back until lines of receipts older than the period show. */
+        var low = null;
+        for (var id in B.rows.Receipts) { var d = utcDate(B.rows.Receipts[id].ReceiptDate); if (d && d >= range.from && d < range.end && (low == null || +id < low)) low = +id; }
+        if (low == null) return;
+        return newest('ReceiptItems', null, function (got) { return got.some(function (e) { var r = toInt(e[1].ReceiptId); return r != null && r < low - SLACK; }); }).catch(skip403);
+      })
+      .then(function () { B.state = 'ok'; });
+  }).catch(function (e) {
+    if (e && e.code === 'stale') return;
+    B.state = e && e.message === 'wrongkey' ? 'locked' : 'error';
+  });
+}
+function liveOf(B, table) { var out = [], src = B.rows[table] || {}; for (var id in src) { var r = src[id]; if (!flag(r.IsDeleted)) out.push([+id, r]); } return out; }
+/* A branch's currencies, with RateToUSD (units of the currency for one dollar) to bring any amount into its main currency. */
+function curOf(B) {
+  var by = {}, main = null;
+  liveOf(B, 'Currencies').forEach(function (e) {
+    var r = e[1], c = { id: e[0], code: text(r.Code), notation: text(r.Notation) || text(r.Code), isDefault: flag(r.IsDefault), rate: toNum(r.RateToUSD) };
+    by[e[0]] = c; if (c.isDefault) main = c;
+  });
+  var any = Object.keys(by)[0];
+  main = main || (any ? by[any] : { id: null, code: '', notation: '', rate: 1 });
+  return {
+    main: main, of: function (id) { return by[id] || main; },
+    toMain: function (n, id) { var c = by[id] || main; return c === main || !(c.rate > 0) || !(main.rate > 0) ? n : n / c.rate * main.rate; }
+  };
+}
+function okBranches() { return multi.order.map(function (id) { return multi.br[id]; }).filter(function (B) { return B && B.state === 'ok'; }); }
+function inPeriod(d) { var r = multi.range; return d && d >= r.from && d < r.end; }
+function sumsOf(B) {
+  var cur = curOf(B), s = { B: B, cur: cur.main, sales: 0, n: 0, other: {}, exp: 0, owed: 0, rcur: {} };
+  liveOf(B, 'Receipts').forEach(function (e) {
+    var r = e[1]; if (flag(r.IsVoid) || !inPeriod(utcDate(r.ReceiptDate))) return;
+    var cid = toInt(r.CurrencyId), amount = toNum(r.TotalAmount), c = cur.of(cid);
+    s.n++; s.rcur[e[0]] = cid; s.sales += cur.toMain(amount, cid);
+    if (c !== cur.main) s.other[c.notation] = (s.other[c.notation] || 0) + amount;
+  });
+  liveOf(B, 'Expenses').forEach(function (e) {
+    var x = e[1]; if (x.Status === 1 || x.Status === '1' || x.Status === 'Cancelled' || !inPeriod(calDay(x.ExpenseDate))) return;
+    s.exp += cur.toMain(toNum(x.Amount), toInt(x.CurrencyId));
+  });
+  liveOf(B, 'Customers').forEach(function (e) { var b = toNum(e[1].Balance); if (b > 0) s.owed += b; });
+  return s;
+}
+/* Totals per main currency (one, unless branches keep their books in different ones). */
+function addUp(list, pick) {
+  var by = {};
+  list.forEach(function (s) { var k = s.cur.code || s.cur.notation; (by[k] = by[k] || { cur: s.cur, v: 0 }).v += pick(s); });
+  return Object.keys(by).map(function (k) { return by[k]; });
+}
+function moneyList(parts) { return parts.length ? parts.map(function (p) { return money(p.v, p.cur); }).join(' + ') : '-'; }
+function soldMatrix(sums) {
+  var map = {}, loose = [];
+  sums.forEach(function (s) {
+    var B = s.B, cur = curOf(B), prods = B.rows.Products || {}, mine = {};
+    liveOf(B, 'ReceiptItems').forEach(function (e) {
+      var l = e[1], rid = toInt(l.ReceiptId); if (!(rid in s.rcur)) return;
+      var p = prods[toInt(l.ProductId)], bc = text(l.ProductBarcode).trim() || (p ? text(p.Barcode).trim() : ''), qty = toNum(l.Quantity), amount = cur.toMain(toNum(l.LineTotal), s.rcur[rid]);
+      if (!bc) { var nm = text(l.ProductName), x = mine[nm] || (mine[nm] = { branch: B.name, name: nm, qty: 0, amount: 0, cur: s.cur }); x.qty += qty; x.amount += amount; return; }
+      var m = map[bc] || (map[bc] = { barcode: bc, name: text(l.ProductName), at: {}, amounts: {} });
+      m.at[B.id] = (m.at[B.id] || 0) + qty;
+      var k = s.cur.code || s.cur.notation; (m.amounts[k] = m.amounts[k] || { cur: s.cur, v: 0 }).v += amount;
+    });
+    Object.keys(mine).forEach(function (k) { loose.push(mine[k]); });
+  });
+  var list = Object.keys(map).map(function (bc) {
+    var m = map[bc], parts = Object.keys(m.amounts).map(function (k) { return m.amounts[k]; });
+    m.qty = Object.keys(m.at).reduce(function (a, id) { return a + m.at[id]; }, 0); m.parts = parts; m.sortBy = parts.reduce(function (a, p) { return a + p.v; }, 0);
+    return m;
+  }).sort(function (a, b) { return b.sortBy - a.sortBy || a.name.localeCompare(b.name); });
+  loose.sort(function (a, b) { return b.amount - a.amount; });
+  return { list: list, loose: loose };
+}
+function stockMatrix(oks) {
+  var map = {}, loose = [];
+  oks.forEach(function (B) {
+    var cur = curOf(B);
+    liveOf(B, 'Products').forEach(function (e) {
+      var p = e[1]; if (!flag(p.IsActive)) return;
+      var bc = text(p.Barcode).trim(), q = toNum(p.StockQuantity), min = p.MinimumStock == null ? null : toNum(p.MinimumStock);
+      var it = { qty: q, min: min, unit: text(p.Unit), price: toNum(p.SellingPrice), cur: cur.of(toInt(p.CurrencyId)), level: q <= 0 ? 0 : (min != null && min > 0 && q <= min ? 1 : 2) };
+      if (!bc) { loose.push({ branch: B.name, name: text(p.Name), it: it }); return; }
+      var m = map[bc] || (map[bc] = { barcode: bc, name: text(p.Name), at: {} });
+      if (m.at[B.id]) { m.at[B.id].qty += q; m.at[B.id].level = Math.min(m.at[B.id].level, it.level); } else m.at[B.id] = it;
+    });
+  });
+  var list = Object.keys(map).map(function (bc) {
+    var m = map[bc], ids = Object.keys(m.at), seen = {};
+    m.qty = 0; m.low = false; m.unit = '';
+    ids.forEach(function (id) { var it = m.at[id]; m.qty += it.qty; m.unit = m.unit || it.unit; if (it.level < 2) m.low = true; seen[(it.cur.code || it.cur.notation) + ':' + it.price.toFixed(2)] = true; });
+    m.priceDiff = Object.keys(seen).length > 1;
+    return m;
+  }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+  loose.sort(function (a, b) { return a.branch.localeCompare(b.branch) || a.name.localeCompare(b.name); });
+  return { list: list, loose: loose };
+}
+function expiryList(oks) {
+  var today = startOfDay(new Date()), until = new Date(today), out = [];
+  until.setDate(until.getDate() + 30);
+  oks.forEach(function (B) {
+    var prods = B.rows.Products || {};
+    liveOf(B, 'ProductBatches').forEach(function (e) {
+      var x = e[1], d = calDay(x.ExpiryDate), q = toNum(x.Quantity), p = prods[toInt(x.ProductId)];
+      if (!d || q <= 0 || d > until || (p && flag(p.IsDeleted))) return;
+      out.push({ when: d, days: Math.round((d - today) / 86400000), branch: B.name, name: p ? text(p.Name) : '#' + x.ProductId, barcode: p ? text(p.Barcode) : '', qty: q, unit: p ? text(p.Unit) : '' });
+    });
+  });
+  return out.sort(function (a, b) { return a.when - b.when || a.name.localeCompare(b.name); });
+}
+function qtyStr(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function contactOf(B) {
+  var seen = B.me && B.me.shopLastSeenUtc ? new Date(B.me.shopLastSeenUtc) : null, m = seen ? (new Date() - seen) / 60000 : null;
+  return { seen: seen, state: seen == null ? 'off' : m <= 10 ? 'ok' : m <= 60 ? 'late' : 'off' };
+}
+function contactChip(B) {
+  var c = contactOf(B);
+  if (!c.seen) return chip('bad', 'alert', t('contactOff'));
+  return chip(c.state === 'ok' ? 'good' : c.state === 'late' ? 'warn' : 'bad', c.state === 'ok' ? 'check' : 'clock', agoStr(c.seen));
+}
+/* Which branches the totals leave out or may be behind on, said next to them. */
+function multiNotes() {
+  var out = [];
+  multi.order.forEach(function (id) {
+    var B = multi.br[id]; if (!B) return;
+    if (B.state === 'loading') out.push('<div class="banner" role="status">' + ic('refresh', 'spin') + '<span>' + esc(t('mLoading', B.name)) + '</span></div>');
+    else if (B.state === 'locked') out.push('<div class="banner bad" role="alert">' + ic('key') + '<span>' + esc(t('mLocked', B.name)) + '</span><button type="button" class="btn sm" data-goto="' + esc(B.id) + '">' + t('mOpen') + '</button></div>');
+    else if (B.state === 'error') out.push('<div class="banner bad" role="alert">' + ic('alert') + '<span>' + esc(t('mFailed', B.name)) + '</span><button type="button" class="btn sm" id="mretry">' + t('retry') + '</button></div>');
+    else { var c = contactOf(B); if (c.state === 'off' && c.seen) out.push('<div class="banner" role="status">' + ic('clock') + '<span>' + esc(t('mQuiet', B.name, spanStr(c.seen))) + '</span></div>'); }
+  });
+  return out.join('');
+}
+function branchesView() {
+  var r = multi.range || periodRange(), oks = okBranches();
+  var per = [['today', 'pToday'], ['yesterday', 'pYesterday'], ['week', 'pWeek'], ['month', 'pMonth'], ['custom', 'pCustom']].map(function (p) {
+    return '<button type="button" data-mper="' + p[0] + '" aria-pressed="' + (multi.period === p[0]) + '">' + t(p[1]) + '</button>';
+  }).join('');
+  var dates = multi.period === 'custom' ? '<div class="mdates"><label>' + t('pFrom') + ' <input class="inp" type="date" id="mfrom" value="' + dayInput(r.from) + '" max="' + dayInput(new Date()) + '"></label>' +
+    '<label>' + t('pTo') + ' <input class="inp" type="date" id="mto" value="' + dayInput(r.to) + '" max="' + dayInput(new Date()) + '"></label></div>' : '';
+  var tabs = [['overview', 'tOverview'], ['sold', 'tSold'], ['stock', 'tStock'], ['expiry', 'tExpiry']].map(function (p) {
+    return '<button type="button" data-mtab="' + p[0] + '" aria-pressed="' + (multi.tab === p[0]) + '">' + t(p[1]) + '</button>';
+  }).join('');
+  var body = multi.tab === 'sold' ? soldPane(oks) : multi.tab === 'stock' ? stockPane(oks) : multi.tab === 'expiry' ? expiryPane(oks) : overviewPane(oks);
+  var inner = '<header class="head"><div><h1>' + t('branches') + '</h1><p>' + t('allSub') + '</p></div><div class="hacts"><button type="button" class="btn sm" id="mrfr">' + ic('refresh', 'sm') + t('refresh') + '</button></div></header>' +
+    '<div class="tools"><div class="segf" role="group" aria-label="' + t('period') + '">' + per + '</div>' + dates + '</div>' +
+    multiNotes() +
+    '<div class="tools"><div class="segf" role="group" aria-label="' + t('branches') + '">' + tabs + '</div></div>' + body +
+    '<p class="muted mnote">' + t('mNote') + '</p>';
+  return shell('branches', inner);
+}
+function overviewPane(oks) {
+  var sums = oks.map(sumsOf), sales = addUp(sums, function (s) { return s.sales; }), n = sums.reduce(function (a, s) { return a + s.n; }, 0);
+  var exp = addUp(sums, function (s) { return s.exp; }), owed = addUp(sums, function (s) { return s.owed; });
+  var avg = sales.length === 1 && n ? money(sales[0].v / n, sales[0].cur) : '-';
+  var tile = function (label, value, sub) { return '<div><span>' + label + '</span><b class="num">' + value + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+  var band = '<section class="panel mkpi">' + tile(t('mSales'), moneyList(sales), n === 1 ? t('nRcpt1') : t('nRcpt', n)) + tile(t('mAvg'), avg) + tile(t('mExpenses'), moneyList(exp)) + tile(t('mOwed'), moneyList(owed)) + '</section>';
+  var rowsHtml = multi.order.map(function (id) {
+    var B = multi.br[id]; if (!B) return '';
+    var s = sums.filter(function (x) { return x.B === B; })[0];
+    if (!s) return '<tr class="off"><td><b>' + esc(B.name) + '</b><small>' + (B.state === 'locked' ? t('mBranchCode') : B.state === 'loading' ? t('updating') : t('errGeneric')) + '</small></td><td>' + (B.me ? contactChip(B) : '') + '</td><td class="na" colspan="5">-</td></tr>';
+    var others = Object.keys(s.other).map(function (k) { return qtyStr(s.other[k]) + ' ' + k; }).join(', ');
+    return '<tr><td><b>' + esc(B.name) + '</b></td><td>' + contactChip(B) + '</td><td>' + money(s.sales, s.cur) + (others ? '<small>' + esc(t('mOther', others)) + '</small>' : '') + '</td><td>' + s.n + '</td>' +
+      '<td>' + (s.n ? money(s.sales / s.n, s.cur) : '-') + '</td><td>' + money(s.exp, s.cur) + '</td><td>' + money(s.owed, s.cur) + '</td></tr>';
+  }).join('');
+  var total = '<tr class="tot"><td>' + t('mTotal') + '</td><td></td><td>' + moneyList(sales) + '</td><td>' + n + '</td><td>' + avg + '</td><td>' + moneyList(exp) + '</td><td>' + moneyList(owed) + '</td></tr>';
+  return band + '<section class="panel"><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('mContact') + '</th><th>' + t('mSales') + '</th><th>' + t('mRcpts') + '</th><th>' + t('mAvg') + '</th><th>' + t('mExpenses') + '</th><th>' + t('mOwed') + '</th></tr></thead><tbody>' + rowsHtml + total + '</tbody></table></div></section>';
+}
+function search(list, get) { var q = multi.q.trim().toLowerCase(); return q ? list.filter(function (x) { return get(x).toLowerCase().indexOf(q) > -1; }) : list; }
+function moreFoot(shown, all) { return all > shown ? '<div class="lfoot"><p>' + t('shownOf', shown.toLocaleString('en-US'), all.toLocaleString('en-US')) + '</p><button type="button" class="btn sm" id="mmore">' + t('showMore') + '</button></div>' : ''; }
+function findBox() { return '<div class="srch"><label class="sr" for="mq">' + t('find') + '</label>' + ic('search', 'sm') + '<input id="mq" type="search" placeholder="' + t('find') + '" value="' + esc(multi.q) + '" autocomplete="off"></div>'; }
+function soldPane(oks) {
+  var sm = soldMatrix(oks.map(sumsOf)), list = search(sm.list, function (m) { return m.name + ' ' + m.barcode; }), shown = list.slice(0, multi.show);
+  var head = '<tr><th>' + t('cName') + '</th>' + oks.map(function (B) { return '<th>' + esc(B.name) + '</th>'; }).join('') + '<th>' + t('mQtySold') + '</th><th>' + t('mAmount') + '</th></tr>';
+  var body = shown.map(function (m) {
+    return '<tr><td><b>' + esc(m.name) + '</b><small class="mono">' + esc(m.barcode) + '</small></td>' + oks.map(function (B) { return m.at[B.id] ? '<td>' + qtyStr(m.at[B.id]) + '</td>' : '<td class="na">-</td>'; }).join('') +
+      '<td><b>' + qtyStr(m.qty) + '</b></td><td>' + moneyList(m.parts) + '</td></tr>';
+  }).join('');
+  var loose = search(sm.loose, function (x) { return x.name + ' ' + x.branch; });
+  var looseHtml = loose.length ? '<section class="panel"><div class="ph"><h2>' + t('mNoBarcode') + '</h2></div><p class="muted" style="font-size:14px">' + t('mNoBarcodeP') + '</p><div class="mwrap"><table class="mt"><thead><tr><th>' + t('cName') + '</th><th>' + t('mBranch') + '</th><th>' + t('mQtySold') + '</th><th>' + t('mAmount') + '</th></tr></thead><tbody>' +
+    loose.slice(0, 200).map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.branch) + '</td><td>' + qtyStr(x.qty) + '</td><td>' + money(x.amount, x.cur) + '</td></tr>'; }).join('') + '</tbody></table></div></section>' : '';
+  return '<div class="tools">' + findBox() + '</div><section class="panel">' + (list.length ? '<div class="mwrap"><table class="mt"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' + moreFoot(shown.length, list.length) : '<p class="empty">' + (sm.list.length ? t('noMatch') : t('mNoSales')) + '</p>') + '</section>' + looseHtml;
+}
+function stockPane(oks) {
+  var sm = stockMatrix(oks);
+  var all = sm.list, lowN = all.filter(function (m) { return m.low; }).length, diffN = all.filter(function (m) { return m.priceDiff; }).length;
+  var fc = [['all', t('all'), all.length], ['low', t('mLowOut'), lowN], ['diff', t('mPriceDiff'), diffN]].map(function (a) { return '<button type="button" class="fc" data-mkf="' + a[0] + '" aria-pressed="' + (multi.kf === a[0]) + '">' + a[1] + ' <em>' + a[2] + '</em></button>'; }).join('');
+  var list = search(all.filter(function (m) { return multi.kf === 'all' || (multi.kf === 'low' && m.low) || (multi.kf === 'diff' && m.priceDiff); }), function (m) { return m.name + ' ' + m.barcode; });
+  var shown = list.slice(0, multi.show);
+  var head = '<tr><th>' + t('cName') + '</th>' + oks.map(function (B) { return '<th>' + esc(B.name) + '</th>'; }).join('') + '<th>' + t('mQtyTotal') + '</th></tr>';
+  var body = shown.map(function (m) {
+    return '<tr><td><b>' + esc(m.name) + '</b><small class="mono">' + esc(m.barcode) + '</small>' + (m.priceDiff ? chip('warn', 'alert', t('mPriceDiff')) : '') + '</td>' + oks.map(function (B) {
+      var it = m.at[B.id];
+      if (!it) return '<td class="na" title="' + esc(t('mNotThere')) + '">-</td>';
+      return '<td class="' + (it.level === 0 ? 'out' : it.level === 1 ? 'lo' : '') + '">' + qtyStr(it.qty) + (it.unit ? ' ' + esc(it.unit) : '') + '<small>' + money(it.price, it.cur) + '</small></td>';
+    }).join('') + '<td><b>' + qtyStr(m.qty) + (m.unit ? ' ' + esc(m.unit) : '') + '</b></td></tr>';
+  }).join('');
+  var loose = search(sm.loose, function (x) { return x.name + ' ' + x.branch; });
+  var looseHtml = loose.length ? '<section class="panel"><div class="ph"><h2>' + t('mNoBarcode') + '</h2></div><p class="muted" style="font-size:14px">' + t('mNoBarcodeP') + '</p><div class="mwrap"><table class="mt"><thead><tr><th>' + t('cName') + '</th><th>' + t('mBranch') + '</th><th>' + t('cQty') + '</th><th>' + t('cPrice') + '</th></tr></thead><tbody>' +
+    loose.slice(0, 200).map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.branch) + '</td><td class="' + (x.it.level === 0 ? 'out' : x.it.level === 1 ? 'lo' : '') + '">' + qtyStr(x.it.qty) + '</td><td>' + money(x.it.price, x.it.cur) + '</td></tr>'; }).join('') + '</tbody></table></div>' + (loose.length > 200 ? '<p class="muted">' + t('shownOf', 200, loose.length.toLocaleString('en-US')) + '</p>' : '') + '</section>' : '';
+  return '<div class="tools">' + findBox() + fc + '</div><section class="panel">' + (list.length ? '<div class="mwrap"><table class="mt"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' + moreFoot(shown.length, list.length) : '<p class="empty">' + t('noMatch') + '</p>') + '</section>' + looseHtml;
+}
+function expiryPane(oks) {
+  var list = search(expiryList(oks), function (x) { return x.name + ' ' + x.barcode + ' ' + x.branch; }), shown = list.slice(0, multi.show);
+  var body = shown.map(function (x) {
+    var c = x.days < 0 ? chip('bad', 'alert', t('mExpired')) : x.days === 0 ? chip('bad', 'clock', t('mTodayExp')) : chip(x.days <= 7 ? 'warn' : 'mute', 'clock', t('mInDays', x.days));
+    return '<tr><td><b>' + esc(x.name) + '</b><small class="mono">' + esc(x.barcode) + '</small></td><td>' + esc(x.branch) + '</td><td>' + esc(x.when.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td>' + c + '</td><td>' + qtyStr(x.qty) + (x.unit ? ' ' + esc(x.unit) : '') + '</td></tr>';
+  }).join('');
+  return '<div class="tools">' + findBox() + '</div><section class="panel"><p class="muted" style="font-size:14px;margin-bottom:8px">' + t('mExpiryP') + '</p>' + (list.length ? '<div class="mwrap"><table class="mt"><thead><tr><th>' + t('cName') + '</th><th>' + t('mBranch') + '</th><th>' + t('mExpires') + '</th><th></th><th>' + t('cQty') + '</th></tr></thead><tbody>' + body + '</tbody></table></div>' + moreFoot(shown.length, list.length) : '<p class="empty">' + t('mNoExpiry') + '</p>') + '</section>';
+}
+function bindBranches() {
+  document.querySelectorAll('[data-mper]').forEach(function (b) { b.onclick = function () {
+    multi.period = b.dataset.mper;
+    if (multi.period === 'custom' && !multi.from) { var r = periodRange(); multi.from = r.from; multi.to = r.to; }
+    multi.show = 200; loadAll();
+  }; });
+  ['mfrom', 'mto'].forEach(function (id) { var el = $('#' + id); if (el) el.onchange = function () {
+    var a = fromInput($('#mfrom').value), b = fromInput($('#mto').value); if (!a || !b) return;
+    if (a > b) { var x = a; a = b; b = x; }
+    multi.from = a; multi.to = b; loadAll();
+  }; });
+  document.querySelectorAll('[data-mtab]').forEach(function (b) { b.onclick = function () { multi.tab = b.dataset.mtab; multi.show = 200; render(); }; });
+  document.querySelectorAll('[data-mkf]').forEach(function (b) { b.onclick = function () { multi.kf = b.dataset.mkf; multi.show = 200; render(); }; });
+  document.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { switchBranch(b.dataset.goto); }; });
+  var q = $('#mq'); if (q) q.oninput = function () { multi.q = q.value; multi.show = 200; render(); };
+  var mm = $('#mmore'); if (mm) mm.onclick = function () { multi.show += 200; render(); };
+  ['mrfr', 'mretry'].forEach(function (id) { var el = $('#' + id); if (el) el.onclick = function () { loadAll(); }; });
+}
+
 /* ---------- router ---------- */
 var state = { salesFilter: 'all', stockFilter: 'all', stockQ: '', salesQ: '', salesLook: 4, stockShow: 200, sel: null };
-var APP_ROUTES = ['today', 'sales', 'stock', 'changes', 'shop'];
+var APP_ROUTES = ['branches', 'today', 'sales', 'stock', 'changes', 'shop'];
 function route() {
   var h = (location.hash || '').slice(1);
   if (!session) return 'signin';
@@ -680,6 +1004,7 @@ function route() {
   if (session.hasTill === false) return 'menu';
   // Not unlocked here yet: first a choice between the shop's data (needs the recovery code) and the menu (does not).
   if (!cryptoKey) return h === 'unlock' || !can(P.edit) ? 'unlock' : 'start';
+  if (h === 'branches' && !multiBranch()) return 'today';
   return APP_ROUTES.indexOf(h) > -1 ? h : 'today';
 }
 var MENU_URL = '/owner/menu.html';
@@ -834,16 +1159,17 @@ function bindUnlock() {
 }
 
 /* ---------- app shell ---------- */
-var NAV = [['today', 'today'], ['sales', 'sales'], ['stock', 'stock'], ['changes', 'changes'], ['shop', 'tills']];
+var NAV = [['branches', 'branches'], ['today', 'today'], ['sales', 'sales'], ['stock', 'stock'], ['changes', 'changes'], ['shop', 'tills']];
 function shell(r, inner) {
-  var nav = NAV.filter(function (n) { return n[0] !== 'changes' || can(P.add) || can(P.edit); });
+  var nav = NAV.filter(function (n) { return (n[0] !== 'changes' || can(P.add) || can(P.edit)) && (n[0] !== 'branches' || multiBranch()); });
   var label = function (n) { return t(n[0]); };
   var rail = nav.map(function (n) { return '<a class="nav" href="#' + n[0] + '"' + (r === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[1]) + label(n) + '</a>'; }).join('');
-  var tabs = nav.map(function (n) { return '<a href="#' + n[0] + '"' + (r === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[1]) + label(n) + '</a>'; }).join('');
+  /* The phone's tab bar has room for five: all branches is in the branch picker above it. */
+  var tabs = nav.filter(function (n) { return n[0] !== 'branches'; }).map(function (n) { return '<a href="#' + n[0] + '"' + (r === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[1]) + label(n) + '</a>'; }).join('');
   var name = session.clientName || '', initials = (session.displayName || name || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
-  return '<div class="mtop"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + esc(name) + '</small></span></div>' + branchPicker('mbrsel') + '<button type="button" id="mout" aria-label="' + t('signout') + '">' + ic('out') + '</button></div>' +
+  return '<div class="mtop"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + esc(name) + '</small></span></div>' + branchPicker('mbrsel', true) + '<button type="button" id="mout" aria-label="' + t('signout') + '">' + ic('out') + '</button></div>' +
     '<div class="app"><aside class="rail"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + t('online') + '</small></span></div>' +
-    branchPicker('brsel') +
+    branchPicker('brsel', true) +
     '<nav aria-label="Main" style="display:flex;flex-direction:column;gap:4px">' + rail + '</nav><div class="sp"></div>' +
     '<div class="me"><span class="av" aria-hidden="true">' + esc(initials) + '</span><span style="flex:1;min-width:0">' + esc(session.displayName || '') + '<small>' + esc(name) + '</small></span></div>' +
     '<button type="button" class="nav" id="rlock" style="background:none;border:0;width:100%;text-align:start;cursor:pointer">' + ic('key') + t('lock') + '</button>' +
@@ -1381,7 +1707,7 @@ function withdraw(id, btn) {
 function render() {
   var r = route();
   // Data arriving while someone types in a search box must not take the cursor away.
-  var fa = document.activeElement, fid = fa && (fa.id === 'sq' || fa.id === 'kq') ? fa.id : null, pos = fid ? fa.selectionStart : 0;
+  var fa = document.activeElement, fid = fa && (fa.id === 'sq' || fa.id === 'kq' || fa.id === 'mq') ? fa.id : null, pos = fid ? fa.selectionStart : 0;
   if (r === 'menu') { location.replace(MENU_URL); return; }
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   $('#topbar').innerHTML = topBar();
@@ -1391,7 +1717,10 @@ function render() {
   if (r === 'signin') { lg.innerHTML = signinView(); bindSignin(); }
   else if (r === 'unlock') { if (withPassword()) { lg.innerHTML = unlockPwView(); bindUnlockPw(); } else { lg.innerHTML = unlockView(); bindUnlock(); } }
   else if (r === 'start') { lg.innerHTML = startView(); $('#sout').onclick = function () { signOut(); }; }
-  else ap.innerHTML = ({ today: todayView, sales: salesView, stock: stockView, changes: changesView, shop: shopView })[r]();
+  else {
+    if (r === 'branches' && multi.loadedFor !== periodRange().key) { loadAll(); return; } /* it draws again itself */
+    ap.innerHTML = ({ branches: branchesView, today: todayView, sales: salesView, stock: stockView, changes: changesView, shop: shopView })[r]();
+  }
   bind();
   if (fid) { var n = $('#' + fid); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
   watchEnd(); fillPane();
@@ -1431,6 +1760,7 @@ function bind() {
   document.querySelectorAll('[data-new]').forEach(function (b) { b.onclick = function () { ({ product: newProduct, customer: newCustomer, supplier: newSupplier })[b.dataset.new](); }; });
   document.querySelectorAll('[data-withdraw]').forEach(function (b) { b.onclick = function () { withdraw(b.dataset.withdraw, b); }; });
   var cr = $('#cretry'); if (cr) cr.onclick = function () { loadChanges(); };
+  bindBranches();
 }
 $('#dlg').addEventListener('click', function (e) { if ((e.target.hasAttribute && e.target.hasAttribute('data-close')) || e.target === this) this.close(); });
 /* The Sales screen changes shape (side pane or sheet) at a width: draw again when the window crosses it. */

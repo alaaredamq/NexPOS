@@ -124,6 +124,21 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-15 — Branches phase 4, first part: "All branches" on the owner website
+
+- Committed phase 3 and the sale numbers as `4749e1a`. The owner's own seed edits were left out.
+- New admin-only page `#branches` in `Cloud/wwwroot/owner/owner.js`. The browser reads each branch with that branch's key and adds
+  them up. Tabs: Overview, Products sold, Stock and prices, Expiry. Periods: today, yesterday, 7 days, this month, or picked dates.
+  Products are matched on the barcode only. A branch that is locked, failed or quiet is named next to the totals. Details are in
+  `docs/online/BRANCHES-PLAN.md`, Phase 4.
+- Styles: `.mt` tables and `.mkpi` tiles at the end of `owner.css`. New `i-branches` icon. Cache version is now `20261215d`.
+- Checked on the local smoke setup (Cloud on 5192, Beirut on 5711, Jounieh on 5712):
+  - The totals equal each branch's Today page.
+  - A price difference, expiry batches and a branch not open in the browser all show.
+  - Arabic and phone layouts work, and a branch login cannot reach the page.
+  - `OwnerSiteTests` and `EncryptedSyncTests` pass (16/16).
+- Not yet: phone app, cash per branch, VAT totals.
+
 ### 2026-12-15 — Smoke test of branches, and branch-serial sale numbers
 
 - **Smoke test** with a fresh local Cloud and two demo POS copies linked as Beirut and Jounieh: console added branch 2 and the logins; the
