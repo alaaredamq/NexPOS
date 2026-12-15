@@ -200,3 +200,7 @@ html.fx-lite { --glass-base: rgb(var(--well-rgb) / .86); }
 html.fx-lite .rail { background-color: rgb(var(--well-rgb) / .9); }
 html.fx-lite[data-theme="light"] { --glass-base: rgb(255 255 255 / .88); }
 html.fx-lite[data-theme="light"] .rail { background-color: rgb(255 255 255 / .82); }
+
+/* A phone login: who it is on top, its controls (branch, role, password, enable, remove) on their own line below. */
+.site-card.login-card { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.site-card.login-card .row { flex-wrap: wrap; }

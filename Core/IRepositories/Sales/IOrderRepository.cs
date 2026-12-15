@@ -11,6 +11,9 @@ public interface IOrderRepository : IRepository<Order>
     /// <summary>The orders matching the filter as light list rows (no cart items or products loaded), newest first. Deleted orders are left out.</summary>
     Task<List<OrderListRow>> GetListRowsAsync(OrderListFilter filter);
 
+    /// <summary>Each order's number: its receipt's number (<c>01-000123</c>), or <c>ORD-000042</c> for an order without one.</summary>
+    Task<Dictionary<int, string>> GetNumbersAsync(IEnumerable<int> orderIds);
+
     /// <summary>
     /// Revenue (order totals) and gross profit ((price - cost price) x quantity over the lines whose product has a cost price) of every completed order.
     /// A light query: only the amounts are read, not the order graph.

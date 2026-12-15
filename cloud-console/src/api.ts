@@ -82,6 +82,8 @@ export interface Subscription { state: PlanState; startsAtUtc?: string | null; e
 
 export interface Site {
   id: string; clientId: number; name: string; machineId?: string | null; isDisabled: boolean
+  /** 1 for the client's first branch, then 2, 3... never reused. its sale numbers start with the number in two digits (02-000001); code is what its invoice numbers start with (none for the first). */
+  number: number; code?: string | null
   connection: 'NotLinked' | 'WaitingForShop' | 'LinkExpired' | 'Connected' | 'Disconnected'
   connectionLabel: string; connectionHelp: string; health: 'Never' | 'Ok' | 'Stale' | 'Down'
   lastSeenAtUtc?: string | null; lastSyncAtUtc?: string | null; resyncRequested: boolean
@@ -97,7 +99,8 @@ export interface SiteDetail {
   syncLog: { receivedAtUtc: string; changes: number; outcome: string; error?: string | null; initial?: boolean; durationMs?: number }[]
 }
 
-export interface OwnerLogin { id: number; signIn: string; displayName?: string | null; role: 'owner' | 'manager' | 'staff'; isActive: boolean; createdAtUtc?: string; lastSignInAtUtc?: string | null }
+/** isAdmin: sees every branch. Otherwise siteId is the one branch it sees (null: the client has no branch yet). */
+export interface OwnerLogin { id: number; signIn: string; displayName?: string | null; role: 'owner' | 'manager' | 'staff'; isActive: boolean; createdAtUtc?: string; lastSignInAtUtc?: string | null; isAdmin: boolean; siteId?: string | null }
 
 export interface Payment {
   id: number; clientId?: number | null; payer: string; amount: number; date: string; method: string
@@ -215,7 +218,7 @@ export const api = {
   setEndDate: (id: number, until: string) => put<Subscription>(`/clients/${id}/subscription`, { until }),
   suspend: (id: number, on: boolean) => post<Subscription>(`/clients/${id}/subscription/${on ? 'suspend' : 'resume'}`),
 
-  addSite: (clientId: number, name: string, machineId?: string) => post<SiteDetail>(`/clients/${clientId}/sites`, { name, machineId: machineId || null }),
+  addSite: (clientId: number, name: string, machineId?: string) => post<{ detail: SiteDetail; link?: LinkResult | null }>(`/clients/${clientId}/sites`, { name, machineId: machineId || null }),
   site: (id: string) => get<SiteDetail>(`/sites/${id}`),
   updateSite: (id: string, name: string, machineId?: string | null) => put<SiteDetail>(`/sites/${id}`, { name, machineId: machineId || null }),
   removeSite: (id: string) => del(`/sites/${id}`),
@@ -226,8 +229,8 @@ export const api = {
   setSiteDisabled: (id: string, off: boolean) => post<SiteDetail>(`/sites/${id}/${off ? 'disable' : 'enable'}`),
 
   logins: (clientId: number) => get<OwnerLogin[]>(`/clients/${clientId}/logins`),
-  addLogin: (clientId: number, b: { signIn: string; displayName?: string; password?: string; role: string }) => post<LoginHandOver>(`/clients/${clientId}/logins`, b),
-  updateLogin: (clientId: number, loginId: number, b: { role?: string; isActive?: boolean }) => put<OwnerLogin>(`/clients/${clientId}/logins/${loginId}`, b),
+  addLogin: (clientId: number, b: { signIn: string; displayName?: string; password?: string; role: string; siteId?: string | null; isAdmin?: boolean }) => post<LoginHandOver>(`/clients/${clientId}/logins`, b),
+  updateLogin: (clientId: number, loginId: number, b: { role?: string; isActive?: boolean; isAdmin?: boolean; siteId?: string | null }) => put<OwnerLogin>(`/clients/${clientId}/logins/${loginId}`, b),
   resetPassword: (clientId: number, loginId: number) => post<LoginHandOver>(`/clients/${clientId}/logins/${loginId}/reset-password`),
   removeLogin: (clientId: number, loginId: number) => del(`/clients/${clientId}/logins/${loginId}`),
 

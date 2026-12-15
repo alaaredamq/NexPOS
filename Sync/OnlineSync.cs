@@ -91,7 +91,7 @@ namespace Sync
                         var nudged = status.TakeMenuNudge();
                         if (nudged || now - lastPlanCheck > PlanCheckEvery)
                         {
-                            await RefreshPlanAsync(http, stoppingToken);
+                            await RefreshPlanAsync(http, connectionString, stoppingToken);
                             lastPlanCheck = now;
                         }
 
@@ -143,9 +143,10 @@ namespace Sync
 
         /// <summary>
         /// Learns the subscription state (and the site's name) for the Online screen, and hands the cloud the shop's signed licence key so it knows the plan.
+        /// Also keeps this branch's code for receipt and invoice numbers (see <see cref="Infrastructure.Data.BranchCode"/>).
         /// Failures are not interesting: the push already reports them.
         /// </summary>
-        private async Task RefreshPlanAsync(HttpClient http, CancellationToken ct)
+        private async Task RefreshPlanAsync(HttpClient http, string connectionString, CancellationToken ct)
         {
             try
             {
@@ -160,11 +161,28 @@ namespace Sync
                     _menuLinked = ping.MenuLinked;
                     _menuHash = ping.MenuCatalogHash;
                     status.SetMenu(ping.MenuLinked, ping.MenuUrl);
+                    SaveBranchCode(connectionString, ping.BranchCode);
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or NotSupportedException)
             {
                 if (ct.IsCancellationRequested) throw;
+            }
+        }
+
+        private void SaveBranchCode(string connectionString, string? code)
+        {
+            if (Infrastructure.Data.BranchCode.Clean(code) is null) return;
+            try
+            {
+                using var connection = new SqliteConnection(connectionString);
+                connection.Open();
+                if (Infrastructure.Data.BranchCode.Save(connection, code))
+                    logger.LogInformation("This branch is {Code}: its sale and invoice numbers now carry it.", code);
+            }
+            catch (SqliteException ex)
+            {
+                logger.LogWarning(ex, "Could not keep the branch code; it is asked for again at the next check-in.");
             }
         }
 

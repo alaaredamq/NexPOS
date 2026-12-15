@@ -42,7 +42,7 @@ public class OwnerRolesTests : IClassFixture<CloudFactory>
             foreach (var role in all)
                 db.OwnerUsers.Add(new OwnerUser
                 {
-                    ClientId = site.ClientId, Email = $"{role}@{stem}.test", DisplayName = role,
+                    ClientId = site.ClientId, SiteId = site.SiteId, Email = $"{role}@{stem}.test", DisplayName = role,
                     PasswordHash = PasswordHasher.Hash(Password), CreatedAt = _cloud.Clock.GetUtcNow().UtcDateTime,
                     Permissions = (int)OwnerRoles.For(role),
                 });
@@ -203,7 +203,7 @@ public class OwnerRolesTests : IClassFixture<CloudFactory>
             // Not setting Permissions: the column's default (63) is what an old row gets.
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = site.ClientId, Email = "old@rolesold.test", DisplayName = "Old",
+                ClientId = site.ClientId, SiteId = site.SiteId, Email = "old@rolesold.test", DisplayName = "Old",
                 PasswordHash = PasswordHasher.Hash(Password), CreatedAt = _cloud.Clock.GetUtcNow().UtcDateTime,
             });
             await db.SaveChangesAsync();

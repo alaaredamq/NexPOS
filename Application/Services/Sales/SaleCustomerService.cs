@@ -29,7 +29,7 @@ public class SaleCustomerService : ISaleCustomerService
 
     public async Task<SaleCustomerResult> ChangeCustomerAsync(int orderId, int? customerId, int userId)
     {
-        var orderNumber = $"ORD-{orderId:D6}";
+        var orderNumber = await Infrastructure.Data.SaleNumbers.OfOrderAsync(_dbContext, orderId);
         var newCustomerId = customerId is > 0 ? customerId : null;
         var strategy = _dbContext.Database.CreateExecutionStrategy();
 

@@ -87,7 +87,7 @@ public class SaleReversalService : ISaleReversalService
     /// the void path tolerates it, because voiding the receipt is still meaningful.</param>
     private async Task<SaleReversalResult> ReverseAsync(int orderId, int userId, string reason, bool mustBeActive)
     {
-        var orderNumber = $"ORD-{orderId:D6}";
+        var orderNumber = await Infrastructure.Data.SaleNumbers.OfOrderAsync(_dbContext, orderId);
         var strategy = _dbContext.Database.CreateExecutionStrategy();
 
         var result = await strategy.ExecuteAsync(async () =>

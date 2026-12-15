@@ -55,7 +55,7 @@ public sealed class ProductHistoryApiTests
         var cart = Cart(Usd, [Line(id, quantity: 2)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
         var sale = await Body(await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash))));
-        var orderNumber = $"ORD-{sale.GetProperty("orderId").GetInt32():D6}"; // the number the Orders pages show
+        var orderNumber = sale.GetProperty("orderNumber").GetString(); // the sale's number (01-000123), on the receipt and the Orders pages
 
         Assert.Equal(HttpStatusCode.OK, (await admin.SendAsync(Json(HttpMethod.Post, $"/api/v1/inventory/{id}/adjust",
             new { type = "remove", quantity = 1, reason = "Damaged" }))).StatusCode);

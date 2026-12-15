@@ -124,6 +124,32 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-15 — Smoke test of branches, and branch-serial sale numbers
+
+- **Smoke test** with a fresh local Cloud and two demo POS copies linked as Beirut and Jounieh: console added branch 2 and the logins; the
+  Jounieh PC made a branch login; the admin opened both branches on the owner website (recovery code once each, wrong password refused);
+  the Jounieh login got 404 "No such branch" for Beirut. Screenshots were sent to the owner.
+- **Found and fixed:** `/owner/v1/me` sent `shopLastSeenUtc`/`expiresAtUtc` without a Z, so a browser in UTC+2 said "The shop PC has been
+  quiet for 2 h" right after a sync (older than phase 3, so the live site has it too). The admin's branch picker kept "needs its
+  recovery code" until the next screen; it now redraws.
+- **Sale numbers (owner's request):** receipt and order share one number, the branch's two digits and its own six-digit serial:
+  `01-000001`, `02-000001` (`Infrastructure/Data/SaleNumbers.cs`). Orders, Z report, product history, the receipt screen and the CSV show
+  it; the printed receipt drops its "Order #" line. Older sales keep their printed numbers. Invoices still `INV-`/`B2-INV-` (not asked).
+  The old Razor Orders pages still say `ORD-`. POS tests 1349/1349, Cloud tests 442/442.
+
+### 2026-12-15 — Branches in the Cloud (phase 3)
+
+- **Every phone login is an admin or belongs to one branch**, and the Cloud checks it on every request (data, changes, logins, menu orders,
+  even branch names). A branch PC sees and manages only its own branch's logins. Details, files and the not-done list:
+  `docs/online/BRANCHES-PLAN.md`, "Phase 3 as built".
+- **Admins** are made in the console (the login's "which branch do they see" picker). On the owner website they add each branch once with
+  its recovery code, then one password opens every branch; they change the password there, which locks every branch key again.
+- **Branch numbers:** a further branch's receipts and invoices start with its code (`B2-RCP-...`, `B2-INV-...`). The first branch keeps its numbers.
+- Owner website and menu editor no longer say "till".
+- Not done: phone app (no branch picker or admin unlock), credit notes without the code, SQL Server migration not run, no real two-branch test.
+- Tests: Cloud 442/442. POS 1344/1345: the one failure is `OrdersReceiptsApiTests.The_list_is_newest_first...`, caused by
+  `DemoDataSeeder` dating today's orders after now when the test runs before about 07:20 UTC (not phase 3).
+
 ### 2026-12-13 — Square meter, shorter unit list, packs sell from the single's stock
 
 - **Units**: products are offered Piece, Kilogram, Liter and Square meter (product form, owner's site, phone app, Excel

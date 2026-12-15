@@ -1,6 +1,6 @@
 # Extra PCs and branches: the plan
 
-Written 2026-12-14. **Phase 1 is built (2026-12-15). Phase 2 is built but not yet tried on two real PCs. Phases 3 to 5 are not built.** It builds on `STORE-SERVER.md` (one server PC per store) and
+Written 2026-12-14. **Phases 1 and 3 are built (2026-12-15). Phase 2 is built but not yet tried on two real PCs. Phases 4 and 5 are not built.** It builds on `STORE-SERVER.md` (one server PC per store) and
 `PLATFORM.md` (the Cloud copy).
 
 ## 1. The shape
@@ -68,9 +68,9 @@ Example: Basic, 2 branches, the first with 2 PCs = 180 + 20 + 150 + (2 x 60) = *
 | A second PC actually selling | Built (phase 2), tried with two copies on one PC only |
 | Receipt and drawer at the second PC | Built (phase 2), not tried on real printers |
 | Several branches per client in the console, each with its own link and Cloud copy | Built |
-| Owner website and phone showing more than one branch | Missing: they always open the oldest branch (`CommandServices.cs`, `OwnerAuth`) |
-| One admin login that opens every branch | Missing: a login holds one branch's key only |
-| Keeping branches apart | **Missing.** Any branch PC can list, reset, change or delete **every** login of the client, the owner's too (`DevicePhoneLoginEndpoints.cs`), and any login with the Edit right can change the online menu of all branches (`MenuEndpoints.cs`) |
+| Owner website showing more than one branch | Built (phase 3): an admin picks the branch. The phone app still opens the first branch only |
+| One admin login that opens every branch | Built (phase 3) on the owner website. Not in the phone app yet |
+| Keeping branches apart | Built (phase 3): every login is an admin or belongs to one branch, and the Cloud checks it on every request |
 
 The landing page already promises "as many counters as you need" on Pro and "every branch" on the phone. Neither is true until
 phases 2 and 4 are done.
@@ -108,7 +108,10 @@ main PC's network cable shows the right message and loses no finished sale.
 
 Needs from the owner: a second PC and a second receipt printer for the test.
 
-### Phase 3: branches in the Cloud (medium)
+### Phase 3: branches in the Cloud (medium) - built 2026-12-15
+
+How it was built: see "Phase 3 as built" at the end of this phase.
+
 
 - Console: "Add a branch" issues its link, records the further-branch price, and shows each branch's plan, PCs and renewal.
 - **Every login is either an admin or belongs to one branch.** The Cloud checks it on every request: reading, changes, menu and orders.
@@ -126,6 +129,37 @@ Needs from the owner: a second PC and a second receipt printer for the test.
 
 Done when: an admin opens both branches with one sign-in, and tests prove that a branch 2 login **and** a branch 2 PC are refused everything of
 branch 1: data, changes, logins, menu orders and even its name.
+
+#### Phase 3 as built
+
+- **Data:** `OwnerUser.SiteId` (its branch) and `OwnerUser.IsAdmin`; `OwnerBranchKey` holds an admin's key for each branch, locked with its
+  password; `Site.BranchNumber` (1, 2, 3..., never reused, from `Client.LastBranchNumber`). Migration `AddBranchLogins` numbers the
+  existing branches by age and pins every existing login to its client's branch.
+- **The check:** `OwnerAuth` (`CommandServices.cs`) picks the branch from the `X-Coduo-Branch` header among the branches the login may
+  open (`OwnerBranches.MayOpen`). Any other id, or a branch of another client, gets the same 404 as a made-up one.
+- **Branch PCs:** `DevicePhoneLoginEndpoints.cs` lists and changes only its own branch's non-admin logins.
+- **Online menu:** with several branches only an admin edits it (403 `admin_only`); a branch login lists and moves its own branch's orders.
+- **Console:** branch cards show the branch number, code, plan, PCs and renewal; "Add a branch" opens the new branch with its link;
+  each phone login has a "which branch do they see" picker (a branch, or Admin). A new login must name its branch when there are several.
+- **Owner website:** an admin gets a branch picker. A branch it has not added asks for that branch's recovery code once (and the
+  password, after a reload, to lock it); then the password opens every branch. Shop PC > Your password changes it and locks every branch
+  key again in the browser (`POST /owner/v1/auth/password`). Keys are kept per branch in the browser.
+- **POS:** the server PC learns its code on each check-in (`SyncPing.BranchCode`, kept in AppSettings `BranchCode`). Receipts become
+  invoices `B2-INV-...`; the first branch keeps its invoice numbers. **Sale numbers (changed 2026-12-15, at the owner's request):** the
+  branch's two digits and its own six-digit serial, `01-002362` at the first branch, `02-038093` at the second, never restarting; the order
+  carries its receipt's number (`Infrastructure/Data/SaleNumbers.cs`). Sales made before keep their printed numbers (`RCP-20261215-002`),
+  and their orders show that number too. An order whose receipt failed is shown as `ORD-000042`.
+- **Tests:** `Cloud.Tests/BranchIsolationTests.cs` (14) proves a branch 2 login and a branch 2 PC are refused everything of branch 1;
+  `Tests/Repositories/BranchCodeNumberTests.cs` (3) the numbers.
+
+Not done in phase 3:
+
+- **Phone app:** no branch picker or admin unlock yet. An admin signing in on the phone gets the first branch (it unlocks with that branch's
+  recovery code as before). A branch login works as before.
+- **Credit notes** (`CN-000001`) have no branch code yet.
+- **SQL Server:** the migration and its data step were run on SQLite only (tests and a fresh database); the SQL Server one was not run.
+- **Branch logins on the menu page** of a client with several branches get "admins only" instead of an orders-only view.
+- **Not tried with real shop PCs** at two branches.
 
 ### Phase 4: the branches page (large)
 

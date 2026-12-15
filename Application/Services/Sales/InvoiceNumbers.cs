@@ -19,7 +19,9 @@ public interface IInvoiceNumbers
 
 public sealed class InvoiceNumbers(ErpDbContext db) : IInvoiceNumbers
 {
-    public static string Format(int year, int sequence) => $"INV-{year.ToString(CultureInfo.InvariantCulture)}-{sequence.ToString("D6", CultureInfo.InvariantCulture)}";
+    /// <summary>INV-2026-000001; a further branch of a company puts its code in front (B2-INV-2026-000001), so branches never share a number.</summary>
+    public static string Format(int year, int sequence, string? branchCode = null)
+        => $"{BranchCode.Prefix(branchCode)}INV-{year.ToString(CultureInfo.InvariantCulture)}-{sequence.ToString("D6", CultureInfo.InvariantCulture)}";
 
     public async Task<string> IssueAsync(int receiptId)
     {
@@ -33,7 +35,7 @@ public sealed class InvoiceNumbers(ErpDbContext db) : IInvoiceNumbers
 
             var year = sale.ReceiptDate.UtcToLocal().Year;
             var sequence = (await db.Receipts.IgnoreQueryFilters().Where(r => r.InvoiceYear == year).MaxAsync(r => r.InvoiceSequence) ?? 0) + 1;
-            var number = Format(year, sequence);
+            var number = Format(year, sequence, await BranchCode.ReadAsync(db));
             try
             {
                 // Only a sale without a number takes one; another request that got there first wins, and its number is read again above.

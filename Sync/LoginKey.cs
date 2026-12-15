@@ -44,6 +44,16 @@ public static class LoginKey
         return new Locked(Convert.ToBase64String(salt), iterations, Convert.ToBase64String(proof), wrapped);
     }
 
+    /// <summary>
+    /// Locks one more key under a password whose salt and count are already set: an admin adding a branch locks that branch's key with the
+    /// salt it signs in with, so the same password opens every branch.
+    /// </summary>
+    public static string LockWith(DataKey key, string password, string saltBase64, int iterations)
+    {
+        var (_, wrap) = Derive(password, Convert.FromBase64String(saltBase64), iterations);
+        return new RowCipher(wrap).Seal(Purpose, Context, Convert.FromBase64String(key.ToBase64()));
+    }
+
     /// <summary>The proof a device sends at sign-in (base64).</summary>
     public static string Proof(string password, string saltBase64, int iterations)
         => Convert.ToBase64String(Derive(password, Convert.FromBase64String(saltBase64), iterations).Proof);

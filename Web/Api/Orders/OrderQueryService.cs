@@ -125,7 +125,7 @@ public sealed class OrderQueryService : IOrderQueryService
         return new OrderDetailDto
         {
             Id = order.Id,
-            OrderNumber = NumberOf(order.Id),
+            OrderNumber = receipts.OrderBy(r => r.Id).FirstOrDefault()?.ReceiptNumber ?? NumberOf(order.Id),
             CustomerId = order.Customer != null ? order.CustomerId : null,
             CustomerName = order.Customer != null ? $"{order.Customer.FirstName} {order.Customer.LastName}".Trim() : null,
             OrderDate = Utc(order.OrderDate),
@@ -150,7 +150,7 @@ public sealed class OrderQueryService : IOrderQueryService
     public async Task<OrderStatusResultDto> UpdateStatusAsync(int id, int status, int userId)
     {
         var order = await FindAsync(id);
-        var number = NumberOf(order.Id);
+        var number = await NumberAsync(order.Id);
 
         if (status == (int)OrderStatus.Cancelled)
         {
@@ -191,7 +191,7 @@ public sealed class OrderQueryService : IOrderQueryService
     }
 
     public async Task<SaleCustomerResultDto> ChangeCustomerAsync(int id, int? customerId, int userId)
-        => await SaleCustomer.ChangeAsync(_saleCustomer, id, customerId, userId);
+        => await SaleCustomer.ChangeAsync(_saleCustomer, id, customerId, userId, () => NumberAsync(id));
 
     public async Task<byte[]> ExportAsync(PagedQuery query, OrderListQuery filter)
     {
@@ -203,7 +203,7 @@ public sealed class OrderQueryService : IOrderQueryService
         {
             csv.AppendLine(string.Join(",", new[]
             {
-                NumberOf(r.Id),
+                r.Number ?? NumberOf(r.Id),
                 r.OrderDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 r.CustomerName ?? "Walk-in",
                 ((OrderStatus)r.Status).ToString(),
@@ -228,9 +228,11 @@ public sealed class OrderQueryService : IOrderQueryService
         var term = query.Q?.Trim();
         if (!string.IsNullOrEmpty(term))
         {
-            // The old search: the id, the customer's name or the total, case-insensitive. "ORD-000042" finds order 42 too.
+            // The sale number (01-000123, or an older RCP-...), the id, the customer's name or the total, case-insensitive.
+            // "ORD-000042" finds order 42 too.
             var digits = term.StartsWith("ORD-", StringComparison.OrdinalIgnoreCase) ? term[4..].TrimStart('0') : term;
             rows = rows.Where(r =>
+                (r.Number?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (digits.Length > 0 && r.Id.ToString(CultureInfo.InvariantCulture).Contains(digits, StringComparison.Ordinal)) ||
                 (r.CustomerName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 r.TotalAmount.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -256,7 +258,7 @@ public sealed class OrderQueryService : IOrderQueryService
     private static OrderListItemDto ToItem(OrderListRow r) => new()
     {
         Id = r.Id,
-        OrderNumber = NumberOf(r.Id),
+        OrderNumber = r.Number ?? NumberOf(r.Id),
         CustomerId = r.CustomerName != null ? r.CustomerId : null,
         CustomerName = r.CustomerName,
         OrderDate = Utc(r.OrderDate),
@@ -273,7 +275,10 @@ public sealed class OrderQueryService : IOrderQueryService
         catch (ArgumentNullException) { throw new PosRuleException(StatusCodes.Status404NotFound, PosCodes.OrderNotFound, "Pos_OrderNotFound"); }
     }
 
-    internal static string NumberOf(int id) => $"ORD-{id:D6}";
+    /// <summary>An order without a receipt; one with a receipt carries the receipt's number.</summary>
+    internal static string NumberOf(int id) => global::Infrastructure.Data.SaleNumbers.OfOrderWithoutReceipt(id);
+
+    private async Task<string> NumberAsync(int id) => (await _orderRepo.GetNumbersAsync([id]))[id];
 
     /// <summary>The database hands DateTimes back as Unspecified; the wire format wants the Z.</summary>
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
@@ -303,7 +308,7 @@ public static class SalesCodes
 /// <summary>Changing a sale's customer, shared by the orders and receipts APIs: the Application service's refusals as the API's rule answers.</summary>
 internal static class SaleCustomer
 {
-    public static async Task<SaleCustomerResultDto> ChangeAsync(ISaleCustomerService service, int orderId, int? customerId, int userId)
+    public static async Task<SaleCustomerResultDto> ChangeAsync(ISaleCustomerService service, int orderId, int? customerId, int userId, Func<Task<string>> numberOf)
     {
         try
         {
@@ -320,7 +325,7 @@ internal static class SaleCustomer
         }
         catch (SaleCustomerException ex)
         {
-            var number = $"ORD-{orderId:D6}";
+            var number = await numberOf();
             throw ex.Failure switch
             {
                 SaleCustomerFailure.OrderNotFound => new PosRuleException(StatusCodes.Status404NotFound, PosCodes.OrderNotFound, "Pos_OrderNotFound"),

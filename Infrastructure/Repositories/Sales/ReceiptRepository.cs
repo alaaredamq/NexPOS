@@ -1,4 +1,3 @@
-using System.Globalization;
 using Core.Entities.Sales;
 using Core.IRepositories.Sales;
 using Infrastructure.Data;
@@ -199,38 +198,8 @@ public class ReceiptRepository : Repository<Receipt>, IReceiptRepository
             .ToListAsync();
     }
 
-    public Task<string> GenerateNextReceiptNumberAsync() => GenerateNextReceiptNumberAsync(DateTime.Today);
-
-    /// <summary>
-    /// The next free "RCP-yyyyMMdd-NNN" for the given local date: one more than the highest sequence already issued
-    /// with that prefix.
-    /// <para>
-    /// It goes by the numbers themselves, never by <c>ReceiptDate</c>. The number carries the LOCAL date but
-    /// <c>ReceiptDate</c> is stored in UTC, so a "today's receipts" date window misses the receipts issued in the hours
-    /// around local midnight (00:00-03:00 in UTC+3), hands out the same number twice, and the insert dies on the unique
-    /// index on <c>ReceiptNumber</c> - which left the sale with no receipt. Deleted and void receipts keep their numbers
-    /// (the index covers every row), so they count too.
-    /// </para>
-    /// </summary>
-    public async Task<string> GenerateNextReceiptNumberAsync(DateTime today)
-    {
-        var prefix = $"RCP-{today.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-";
-
-        var issued = await _Context.Set<Receipt>()
-            .Where(r => r.ReceiptNumber.StartsWith(prefix))
-            .Select(r => r.ReceiptNumber)
-            .ToListAsync();
-
-        // Numeric, so "...-1000" follows "...-999"; anything not ending in a plain number is ignored.
-        var highest = issued
-            .Select(number => int.TryParse(number.AsSpan(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var sequence)
-                ? sequence
-                : 0)
-            .DefaultIfEmpty(0)
-            .Max();
-
-        return $"{prefix}{highest + 1:D3}";
-    }
+    /// <summary>The next sale number of this branch, <c>01-000123</c>; see <see cref="SaleNumbers"/>.</summary>
+    public Task<string> GenerateNextReceiptNumberAsync() => SaleNumbers.NextAsync(_Context);
 
     public Task<List<string>> GetExtraPcNamesAsync()
         => _Context.Set<Core.Entities.Licensing.TillDevice>().AsNoTracking().Where(d => d.PairedAt != null).Select(d => d.Name).Distinct().OrderBy(n => n).ToListAsync();

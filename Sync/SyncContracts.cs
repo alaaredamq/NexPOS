@@ -33,8 +33,12 @@ public sealed record SyncAck(long ThroughSeq, int Applied, bool ResyncRequested)
 /// <param name="MenuLinked">The owner linked this branch to the online menu, so the till should publish its product list (<see cref="MenuCatalog"/>).</param>
 /// <param name="MenuCatalogHash">The fingerprint of the product list the cloud holds for the menu; the till sends again only when its own differs.</param>
 /// <param name="MenuUrl">The menu's public address, for the till's online-menu screen.</param>
+/// <param name="BranchCode">
+/// This branch's code (<c>B2</c>, <c>B3</c>...), which the shop PC puts in front of its receipt and invoice numbers so two branches of one
+/// company never issue the same number. Null for the client's first branch, whose numbers stay as they are.
+/// </param>
 public sealed record SyncPing(string SiteName, string ClientName, string SubscriptionStatus, DateTime? ExpiresAtUtc,
-    bool MenuLinked = false, string? MenuCatalogHash = null, string? MenuUrl = null);
+    bool MenuLinked = false, string? MenuCatalogHash = null, string? MenuUrl = null, string? BranchCode = null);
 
 /// <summary>Headers a till adds to its requests. A cloud that does not know one ignores it, so adding one never breaks an older cloud.</summary>
 public static class SyncHeaders

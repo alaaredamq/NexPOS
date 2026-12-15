@@ -145,6 +145,24 @@ public class OnlineSyncServiceTests : IClassFixture<CloudFactory>
     }
 
     [Fact]
+    public async Task A_further_branch_learns_its_code_on_its_check_in_and_keeps_it_in_its_own_database()
+    {
+        var site = await _cloud.SeedSiteAsync(clientName: "Second Branch Shop");
+        await _cloud.WithControlDbAsync(async db => { (await db.Sites.SingleAsync(s => s.Id == site.SiteId)).BranchNumber = 2; return await db.SaveChangesAsync(); });
+        await using var rig = await TillRig.StartAsync(_cloud);
+
+        await rig.Connection.ConnectAsync(await _cloud.IssueLinkAsync(site.SiteId), default);
+
+        string? code = null;
+        Assert.True(await WaitForAsync(() =>
+        {
+            code = SqlHelper.Scalar<string>(rig.Till.Path, $"SELECT Value FROM AppSettings WHERE Name = '{Infrastructure.Data.BranchCode.SettingName}'");
+            return code is not null;
+        }), "the check-in after connecting should give the branch its code");
+        Assert.Equal("B2", code);
+    }
+
+    [Fact]
     public async Task Pasting_the_link_starts_syncing_at_once_without_a_restart()
     {
         var site = await _cloud.SeedSiteAsync(clientName: "Link Shop");

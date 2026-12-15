@@ -420,6 +420,7 @@ public class CashDrawerService : ICashDrawerService
 
         var cashDrops = await _cashDropRepository.GetBySessionIdAsync(sessionId);
         var orders = session.Orders.ToList();
+        var numbers = await _orderRepository.GetNumbersAsync(orders.Select(o => o.Id));
         var money = await MoneyAsync();
         var methods = (await SplitByPaymentAsync(orders, money)).MethodByOrder;
 
@@ -453,7 +454,7 @@ public class CashDrawerService : ICashDrawerService
             Orders = orders.Select(o => new ZReportOrder
             {
                 OrderId = o.Id,
-                OrderNumber = $"ORD-{o.Id:D6}",
+                OrderNumber = numbers[o.Id],
                 OrderDate = o.OrderDate,
                 CustomerName = o.Customer != null
                     ? $"{o.Customer.FirstName} {o.Customer.LastName}".Trim()

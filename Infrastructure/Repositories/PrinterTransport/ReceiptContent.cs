@@ -26,7 +26,7 @@ internal sealed record ReceiptContent
     public ReceiptRow? TaxNumber { get; private init; }
 
     public required string Number { get; init; }
-    /// <summary>The sale's number as the Orders page shows it (ORD-000042). Null when there is no order, or when <see cref="Number"/> already is it.</summary>
+    /// <summary>Not printed any more: the order carries the receipt's own number (<see cref="Infrastructure.Data.SaleNumbers"/>), so it is always null.</summary>
     public ReceiptRow? Order { get; private init; }
     public required string Date { get; init; }
     /// <summary>Customer and cashier, the ones that are known.</summary>
@@ -60,7 +60,6 @@ internal sealed record ReceiptContent
         static IReadOnlyList<string> Filled(params string?[] lines) => lines.Where(l => !string.IsNullOrEmpty(l)).Select(l => l!).ToList();
 
         var vat = ReceiptVat.Of(receipt);
-        var order = $"ORD-{receipt.OrderId:D6}";
 
         return new ReceiptContent
         {
@@ -69,7 +68,7 @@ internal sealed record ReceiptContent
             Phone = string.IsNullOrEmpty(store?.Phone) ? null : store.Phone,
             TaxNumber = string.IsNullOrEmpty(store?.TaxId) ? null : new(receipt.TaxIncluded ? "VAT No" : "Tax ID", store.TaxId),
             Number = receipt.ReceiptNumber,
-            Order = receipt.OrderId <= 0 || receipt.ReceiptNumber == order ? null : new("Order #", order),
+            Order = null, // the order carries the receipt's own number, so it is not printed twice
             Date = receipt.ReceiptDate.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv),
             People = PeopleOf(receipt),
             Items = receipt.ReceiptItems.Select(item =>

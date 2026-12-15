@@ -167,7 +167,8 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
               <Item label={t('Date')}>{formatDateTime(r.receiptDate)}</Item>
               <Item label={t('details.order')}>
                 <Link className={sales.link} to={`/orders/${r.orderId}`}>
-                  <bdi>ORD-{String(r.orderId).padStart(6, '0')}</bdi>
+                  {/* the order carries its receipt's number */}
+                  <bdi>{r.receiptNumber}</bdi>
                 </Link>
               </Item>
               <Item label={t('Index.Customer')}>{r.customerName ?? <span className={sales.muted}>{t('WalkInCustomer')}</span>}</Item>

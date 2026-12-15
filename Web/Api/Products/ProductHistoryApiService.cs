@@ -39,9 +39,11 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
 
     private readonly IProductService _products;
     private readonly IProductHistoryService _history;
+    private readonly Core.IRepositories.Sales.IOrderRepository _orders;
 
-    public ProductHistoryApiService(IProductService products, IProductHistoryService history)
+    public ProductHistoryApiService(IProductService products, IProductHistoryService history, Core.IRepositories.Sales.IOrderRepository orders)
     {
+        _orders = orders;
         _products = products;
         _history = history;
     }
@@ -60,6 +62,7 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
         };
 
         var page = await _history.GetPageAsync(productId, types, query.Page, query.PageSize);
+        var numbers = await _orders.GetNumbersAsync(page.Items.Where(h => h.OrderId != null).Select(h => h.OrderId!.Value));
 
         return new ProductHistoryDto
         {
@@ -71,11 +74,11 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
             TotalSold = page.Totals.Sold,
             TotalReturned = page.Totals.Returned,
             TotalAdded = page.Totals.Added,
-            Items = PagedResult<ProductHistoryItemDto>.Of(page.Items.Select(ToItem).ToList(), page.Total, query),
+            Items = PagedResult<ProductHistoryItemDto>.Of(page.Items.Select(h => ToItem(h, numbers)).ToList(), page.Total, query),
         };
     }
 
-    private static ProductHistoryItemDto ToItem(ProductHistory h) => new()
+    private static ProductHistoryItemDto ToItem(ProductHistory h, IReadOnlyDictionary<int, string> numbers) => new()
     {
         Id = h.Id,
         CreatedAt = h.CreatedAt,
@@ -84,7 +87,7 @@ public sealed class ProductHistoryApiService : IProductHistoryApiService
         StockBefore = h.StockBefore,
         StockAfter = h.StockAfter,
         OrderId = h.OrderId,
-        OrderNumber = h.OrderId is { } order ? $"ORD-{order:D6}" : null,
+        OrderNumber = h.OrderId is { } order ? numbers.GetValueOrDefault(order) : null,
         PurchaseId = h.PurchaseId,
         Reason = h.Reason,
         OldValue = Number(h.OldValue),

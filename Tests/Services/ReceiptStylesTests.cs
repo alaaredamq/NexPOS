@@ -50,7 +50,7 @@ public sealed class ReceiptStylesTests
         string[] expected =
         [
             "Corner Shop", "Hamra St", "Beirut", "Phone: 01 234 567", "VAT No: 123456-601", // the shop
-            "RCP-9", "Order #", "ORD-000001", "2026-05-01", "Rana K",
+            "RCP-9", "2026-05-01", "Rana K", // the order carries the receipt's number, so there is no "Order #" line
             "Shampoo", "$7.30", "$14.10", "-$0.50", "Bread (E)", "1.5 kg", "$2.97", "$4.45",
             "Subtotal", "$18.55", "Discount (10.78%)", "-$2.00", "Adjustment", "-$0.05", "$16.50",
             "Total excl. VAT", "$15.40", "VAT 11%", "$1.10", "98,450 LBP", "E = no VAT", "Prices include VAT",

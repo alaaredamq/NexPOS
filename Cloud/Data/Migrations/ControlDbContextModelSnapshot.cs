@@ -108,6 +108,9 @@ namespace Cloud.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("LastBranchNumber")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -929,6 +932,36 @@ namespace Cloud.Data.Migrations
                     b.ToTable("MenuSections");
                 });
 
+            modelBuilder.Entity("Cloud.Data.OwnerBranchKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("WrappedKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("OwnerUserId", "SiteId")
+                        .IsUnique();
+
+                    b.ToTable("OwnerBranchKeys");
+                });
+
             modelBuilder.Entity("Cloud.Data.OwnerSession", b =>
                 {
                     b.Property<int>("Id")
@@ -986,6 +1019,9 @@ namespace Cloud.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("KeyIterations")
                         .HasColumnType("INTEGER");
 
@@ -1005,6 +1041,9 @@ namespace Cloud.Data.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(63);
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("WrappedKey")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
@@ -1015,6 +1054,8 @@ namespace Cloud.Data.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("OwnerUsers");
                 });
@@ -1079,6 +1120,9 @@ namespace Cloud.Data.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("BranchNumber")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("ClientId")
                         .HasColumnType("INTEGER");
@@ -1469,6 +1513,25 @@ namespace Cloud.Data.Migrations
                     b.Navigation("Menu");
                 });
 
+            modelBuilder.Entity("Cloud.Data.OwnerBranchKey", b =>
+                {
+                    b.HasOne("Cloud.Data.OwnerUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloud.Data.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+
+                    b.Navigation("Site");
+                });
+
             modelBuilder.Entity("Cloud.Data.OwnerSession", b =>
                 {
                     b.HasOne("Cloud.Data.OwnerUser", "OwnerUser")
@@ -1488,7 +1551,14 @@ namespace Cloud.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Cloud.Data.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Client");
+
+                    b.Navigation("Site");
                 });
 
             modelBuilder.Entity("Cloud.Data.Payment", b =>

@@ -113,7 +113,8 @@ public static class SyncEndpoints
             .Select(b => new { b.CatalogHash, b.Menu.Slug, Branch = b.Slug, Count = b.Menu.Branches.Count }).FirstOrDefaultAsync();
         return Results.Json(new SyncPing(device!.Site.Name, device.Client.Name, device.State.ToString(),
             device.Client.Subscription?.ExpiresAt, menu is not null, menu?.CatalogHash,
-            menu is null ? null : $"{PublicSite.OriginOf(http)}/m/{menu.Slug}" + (menu.Count > 1 ? "?b=" + menu.Branch : "")), SyncWire.Json);
+            menu is null ? null : $"{PublicSite.OriginOf(http)}/m/{menu.Slug}" + (menu.Count > 1 ? "?b=" + menu.Branch : ""),
+            OwnerBranches.Code(device.Site.BranchNumber)), SyncWire.Json);
     }
 
     /// <summary>

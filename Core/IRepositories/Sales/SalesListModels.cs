@@ -10,7 +10,7 @@ namespace Core.IRepositories.Sales;
 /// <param name="CustomerId">Only this customer's orders, or null.</param>
 public sealed record OrderListFilter(DateTime? FromUtc = null, DateTime? ToUtc = null, int? Status = null, int? CustomerId = null);
 
-/// <summary>One order as the list shows it.</summary>
+/// <summary>One order as the list shows it. <c>Number</c> is its receipt's number, or null when it has no receipt.</summary>
 public sealed record OrderListRow(
     int Id,
     int? CustomerId,
@@ -20,7 +20,8 @@ public sealed record OrderListRow(
     int Status,
     int CurrencyId,
     string CurrencyNotation,
-    int ItemCount);
+    int ItemCount,
+    string? Number = null);
 
 /// <summary>Revenue and gross profit over every completed (not cancelled or returned) order ever made.</summary>
 public sealed record LifetimeSalesTotals(decimal Revenue, decimal Profit);

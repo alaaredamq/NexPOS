@@ -302,7 +302,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         if (receipt.IsVoid)
             throw new PosRuleException(StatusCodes.Status409Conflict, SalesCodes.ReceiptAlreadyVoid, "Sales_ReceiptAlreadyVoid", null, receipt.ReceiptNumber);
 
-        return await SaleCustomer.ChangeAsync(_saleCustomer, receipt.OrderId, customerId, userId);
+        return await SaleCustomer.ChangeAsync(_saleCustomer, receipt.OrderId, customerId, userId, () => Task.FromResult(receipt.ReceiptNumber));
     }
 
     public async Task<ReceiptPrintResultDto> PrintAsync(int id)

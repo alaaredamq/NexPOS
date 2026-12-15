@@ -34,6 +34,7 @@ public static class OwnerEndpoints
         group.MapPost("/auth/password-unlock", SwitchToPasswordUnlock);
         group.MapGet("/me", Me);
         OwnerReadEndpoints.Map(group);
+        OwnerBranchEndpoints.Map(group);
 
         foreach (var (route, type) in Actions)
         {
@@ -128,7 +129,12 @@ public static class OwnerEndpoints
         user.LastSignInAt = now;
         await db.SaveChangesAsync();
 
-        var site = user.Client.Sites.Where(s => !s.IsDisabled).OrderBy(s => s.CreatedAt).FirstOrDefault();
+        // A branch login sees its own branch and nothing of the others, not even their names; an admin sees them all, with the key it locked
+        // for each (null for a branch it has not added yet: it types that branch's recovery code once).
+        var branches = await OwnerBranchEndpoints.ViewsAsync(db, user);
+        var site = branches.FirstOrDefault();
+        // An older phone app knows one shop: it gets the first branch, with its key when this login has one.
+        var wrapped = site?.WrappedKey;
         return Results.Json(new
         {
             token,
@@ -138,10 +144,12 @@ public static class OwnerEndpoints
             role = OwnerRoles.NameOf(user.Can),
             clientName = user.Client.Name,
             siteName = site?.Name,
-            hasTill = HasTill(user.Client),
+            hasTill = HasTill(user, user.Client),
+            isAdmin = user.IsAdmin,
+            branches,
             // "password": open wrappedKey with the password on the device. "recovery_code": ask for the code as before.
-            unlock = user.UnlocksWithPassword ? "password" : "recovery_code",
-            wrappedKey = user.UnlocksWithPassword ? user.WrappedKey : null,
+            unlock = user.UnlocksWithPassword && wrapped is not null ? "password" : "recovery_code",
+            wrappedKey = user.UnlocksWithPassword ? wrapped : null,
         }, SyncWire.Json);
     }
 
@@ -149,7 +157,8 @@ public static class OwnerEndpoints
     /// Whether a shop PC has ever reached the cloud for this shop. A shop with none uses only the online menu (no POS), so the owner
     /// website opens the menu editor for it instead of asking for a recovery code it does not have.
     /// </summary>
-    private static bool HasTill(Client client) => client.Sites.Any(s => !s.IsDisabled && (s.LastSeenAt != null || s.LastSyncAt != null));
+    private static bool HasTill(OwnerUser user, Client client)
+        => client.Sites.Any(s => OwnerBranches.MayOpen(user, s) && (s.LastSeenAt != null || s.LastSyncAt != null));
 
     /// <summary>
     /// Turns a console-made login into one whose password opens the shop's data, from the phone that just unlocked it with the recovery
@@ -184,7 +193,9 @@ public static class OwnerEndpoints
                 Convert.FromBase64String(expected), Convert.FromBase64String(locked.Proof)))
             return Error(StatusCodes.Status400BadRequest, "bad_proof", "The proof does not match the password. Update the app.");
 
-        await ops.SwitchOwnerToPasswordUnlockAsync(who.Client.Id, who.User.Id, locked);
+        // An admin locks the key of the branch it just opened (the one this request is about); its other branches follow the same way.
+        if (who.IsAdmin && who.Site is null) return OwnerAuth.NoBranch(who);
+        await ops.SwitchOwnerToPasswordUnlockAsync(who.Client.Id, who.User.Id, locked, who.IsAdmin ? who.Site!.Id : null);
         return Results.Json(new { unlock = "password" }, SyncWire.Json);
     }
 
@@ -202,8 +213,12 @@ public static class OwnerEndpoints
     {
         var who = await OwnerAuth.AuthenticateAsync(http, db, time);
         if (who is null) return Unauthorized();
+        if (who.BranchNotFound) return OwnerAuth.NoSuchBranch();
         return Results.Json(new
         {
+            isAdmin = who.IsAdmin,
+            branchId = who.Site?.Id,
+            branchCode = who.Site is null ? null : OwnerBranches.Code(who.Site.BranchNumber),
             displayName = who.User.DisplayName,
             permissions = who.User.Permissions,
             role = OwnerRoles.NameOf(who.User.Can),
@@ -211,15 +226,18 @@ public static class OwnerEndpoints
             clientName = who.Client.Name,
             siteName = who.Site?.Name,
             subscription = who.State.ToString(),
-            expiresAtUtc = who.Client.Subscription?.ExpiresAt,
-            shopLastSeenUtc = who.Site?.LastSeenAt,
-            shopLastSyncUtc = who.Site?.LastSyncAt,
+            expiresAtUtc = Utc(who.Client.Subscription?.ExpiresAt),
+            shopLastSeenUtc = Utc(who.Site?.LastSeenAt),
+            shopLastSyncUtc = Utc(who.Site?.LastSyncAt),
             // Basic or Pro; null until the shop PC runs a version that reports it (then show everything, as before).
             shopPlan = who.Site?.ShopPlan,
-            hasTill = HasTill(who.Client),
+            hasTill = HasTill(who.User, who.Client),
             unlock = who.User.UnlocksWithPassword ? "password" : "recovery_code",
         }, SyncWire.Json);
     }
+
+    /// <summary>The database hands dates back without a kind; marked UTC they are sent with a Z, so a phone in another time zone reads them right.</summary>
+    private static DateTime? Utc(DateTime? v) => v is null ? null : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc);
 
     // ---- changes ----
 
@@ -228,8 +246,7 @@ public static class OwnerEndpoints
     {
         var who = await OwnerAuth.AuthenticateAsync(http, db, time);
         if (who is null) return Unauthorized();
-        if (who.Site is null)
-            return Error(StatusCodes.Status409Conflict, "no_shop", "No shop PC is connected to this account yet.");
+        if (who.Site is null) return OwnerAuth.NoBranch(who);
         if (!SubscriptionRules.AllowsSync(who.State))
             return Error(StatusCodes.Status402PaymentRequired, SyncErrorCodes.SubscriptionInactive,
                 "The online plan is not active, so changes cannot be sent to the shop. Contact your provider.");
@@ -289,6 +306,7 @@ public static class OwnerEndpoints
     {
         var who = await OwnerAuth.AuthenticateAsync(http, db, time);
         if (who is null) return Unauthorized();
+        if (who.BranchNotFound) return OwnerAuth.NoSuchBranch();
         if (who.Site is null) return Results.Json(Array.Empty<OwnerCommandView>(), SyncWire.Json);
 
         var take = Math.Clamp(limit ?? 50, 1, 200);

@@ -29,6 +29,8 @@ public class Client
     /// </summary>
     public bool HasPos { get; set; } = true;
     public DateTime CreatedAt { get; set; }
+    /// <summary>The highest <see cref="Site.BranchNumber"/> ever given to this client's branches, so a removed branch's number is never handed out again.</summary>
+    public int LastBranchNumber { get; set; }
 
     public Subscription? Subscription { get; set; }
     public List<Site> Sites { get; set; } = [];
@@ -60,6 +62,11 @@ public class Site
     public int ClientId { get; set; }
     public Client Client { get; set; } = null!;
     public string Name { get; set; } = "";
+    /// <summary>
+    /// 1 for the client's first branch, then 2, 3... in the order they were added; never reused, so a branch keeps its number (and the
+    /// code in its receipt and invoice numbers, see <see cref="OwnerBranches.Code"/>) even when an earlier branch is removed.
+    /// </summary>
+    public int BranchNumber { get; set; } = 1;
     /// <summary>The till's license Machine ID, kept as a reference for support. Not used for authentication.</summary>
     public string? MachineId { get; set; }
     public DateTime CreatedAt { get; set; }

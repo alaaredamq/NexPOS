@@ -313,7 +313,7 @@ public sealed class CashDrawerApiTests
         Assert.Equal(new[] { "Bank Deposit", "Other" }, report.GetProperty("cashDrops").EnumerateArray().Select(d => d.GetProperty("reason").GetString()).Order().ToArray()); // the shared report lists them newest first
         var orders = report.GetProperty("orders").EnumerateArray().ToList();
         Assert.Equal(2, orders.Count);
-        Assert.All(orders, o => Assert.StartsWith("ORD-", o.GetProperty("orderNumber").GetString()));
+        Assert.All(orders, o => Assert.Matches(@"^01-\d{6}$", o.GetProperty("orderNumber").GetString())); // each order carries its receipt's number
         Assert.All(orders, o => Assert.Equal("", o.GetProperty("customerName").GetString())); // walk-in: the page words it
         Assert.Equal(12.9m, orders.Sum(o => o.GetProperty("totalAmount").GetDecimal()));
     }

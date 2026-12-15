@@ -160,11 +160,12 @@ public static partial class MenuEndpoints
     /// <summary>The menu's orders, newest first: the open ones, then those closed in the last day (so a mistake can be put right).</summary>
     private static async Task<IResult> ListOrders(HttpContext http, ControlDbContext db, TimeProvider time, int? client)
     {
-        var (_, menu, failure) = await MenuAsync(http, db, time, client);
+        var (editor, menu, failure) = await MenuAsync(http, db, time, client, orders: true);
         if (failure is not null) return failure;
         var since = time.GetUtcNow().UtcDateTime.AddDays(-1);
+        var only = editor!.OnlyBranch;
         var rows = await db.MenuOrders.AsNoTracking().Include(o => o.Lines)
-            .Where(o => o.MenuId == menu!.Id && (MenuOrderStatus.Open.Contains(o.Status) || o.UpdatedAt >= since))
+            .Where(o => o.MenuId == menu!.Id && (only == null || o.SiteId == only) && (MenuOrderStatus.Open.Contains(o.Status) || o.UpdatedAt >= since))
             .OrderByDescending(o => o.CreatedAt).Take(100).AsSplitQuery().ToListAsync();
         http.Response.Headers.CacheControl = "no-store";
         return Results.Json(new { orders = rows.Select(StaffView), open = rows.Count(o => MenuOrderStatus.Open.Contains(o.Status)) }, SyncWire.Json);
@@ -172,9 +173,10 @@ public static partial class MenuEndpoints
 
     private static async Task<IResult> MoveOrder(int id, MoveOrderRequest body, HttpContext http, ControlDbContext db, TimeProvider time, int? client)
     {
-        var (_, menu, failure) = await MenuAsync(http, db, time, client);
+        var (editor, menu, failure) = await MenuAsync(http, db, time, client, orders: true);
         if (failure is not null) return failure;
-        var order = await db.MenuOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id && o.MenuId == menu!.Id);
+        var only = editor!.OnlyBranch;
+        var order = await db.MenuOrders.Include(o => o.Lines).FirstOrDefaultAsync(o => o.Id == id && o.MenuId == menu!.Id && (only == null || o.SiteId == only));
         return await MoveAsync(order, body, db, time);
     }
 

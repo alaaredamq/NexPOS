@@ -21,12 +21,23 @@ public sealed class SiteRemoval(ControlDbContext db, MirrorStore mirrors, MenuCa
         // client's data behind with nothing in the portal pointing at it.
         foreach (var id in siteIds) await mirrors.DeleteAsync(id);
 
+        // Clients left with no branch at all: their logins are kept, without a branch, and join the next branch added (see
+        // AdminOperations.NewSiteAsync). With another branch left, a login would otherwise be able to reach it, so it goes instead.
+        var leftEmpty = await db.Sites.Where(s => siteIds.Contains(s.Id)).Select(s => s.ClientId).Distinct()
+            .Where(c => !db.Sites.Any(o => o.ClientId == c && !siteIds.Contains(o.Id))).ToListAsync();
+
         await InTransactionAsync(async () =>
         {
             await db.DeviceTokens.Where(x => siteIds.Contains(x.SiteId)).ExecuteDeleteAsync();
             await db.EnrollmentCodes.Where(x => siteIds.Contains(x.SiteId)).ExecuteDeleteAsync();
             await db.SiteHeartbeats.Where(x => siteIds.Contains(x.SiteId)).ExecuteDeleteAsync();
             await db.SyncBatchLogs.Where(x => siteIds.Contains(x.SiteId)).ExecuteDeleteAsync();
+            // The branch's own logins go with it when the client has other branches: they belong to it alone. Admins only lose its locked key.
+            await db.OwnerBranchKeys.Where(x => siteIds.Contains(x.SiteId)).ExecuteDeleteAsync();
+            await db.OwnerUsers.Where(x => x.SiteId != null && siteIds.Contains(x.SiteId.Value) && leftEmpty.Contains(x.ClientId))
+                .ExecuteUpdateAsync(p => p.SetProperty(x => x.SiteId, (Guid?)null));
+            await db.OwnerSessions.Where(x => x.OwnerUser.SiteId != null && siteIds.Contains(x.OwnerUser.SiteId.Value)).ExecuteDeleteAsync();
+            await db.OwnerUsers.Where(x => x.SiteId != null && siteIds.Contains(x.SiteId.Value)).ExecuteDeleteAsync();
             // A licence outlives the branch it was seen on: the key still works at the shop.
             await db.Licenses.Where(x => x.SiteId != null && siteIds.Contains(x.SiteId.Value)).ExecuteUpdateAsync(p => p.SetProperty(x => x.SiteId, (Guid?)null));
             await db.Sites.Where(x => siteIds.Contains(x.Id)).ExecuteDeleteAsync();

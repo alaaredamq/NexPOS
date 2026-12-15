@@ -3,12 +3,27 @@ namespace Cloud.Data;
 /// <summary>
 /// A shop owner (or a person the owner trusts) who signs in to the phone app. Belongs to exactly one client and can only
 /// ever reach that client's shop. Separate from <see cref="AdminUser"/>, which is you.
+/// <para>
+/// Every login is either an <see cref="IsAdmin">admin</see> (sees every branch of the client) or belongs to one branch
+/// (<see cref="SiteId"/>) and never reaches another: not its data, its changes, its logins, its menu orders or even its name. A login of
+/// a client with no branch yet (online menu only) has neither until the first branch is added (<see cref="OwnerBranches"/>).
+/// </para>
 /// </summary>
 public class OwnerUser
 {
     public int Id { get; set; }
     public int ClientId { get; set; }
     public Client Client { get; set; } = null!;
+
+    /// <summary>The one branch this login belongs to. Null for an admin, and for a login of a client that has no branch yet.</summary>
+    public Guid? SiteId { get; set; }
+    public Site? Site { get; set; }
+
+    /// <summary>
+    /// Sees every branch, and the total. Only you set it, in the console, at the owner's request; it opens no data by itself, because the
+    /// branch keys are not the cloud's to give: the admin types each branch's recovery code once (<see cref="OwnerBranchKey"/>).
+    /// </summary>
+    public bool IsAdmin { get; set; }
     /// <summary>Lower-case; the sign-in name. Unique across all clients.</summary>
     public string Email { get; set; } = "";
     public string DisplayName { get; set; } = "";
@@ -33,7 +48,11 @@ public class OwnerUser
     /// <summary>The shop key locked with the password (<c>e1.</c> blob). The cloud cannot open it.</summary>
     public string? WrappedKey { get; set; }
 
-    public bool UnlocksWithPassword => WrappedKey is not null && KeySalt is not null && KeyIterations is not null;
+    /// <summary>
+    /// The password also opens data, so the device signs in with a proof, never the password. A branch login holds its one key in
+    /// <see cref="WrappedKey"/>; an admin's keys are in <see cref="OwnerBranchKey"/> rows, one per branch it added.
+    /// </summary>
+    public bool UnlocksWithPassword => KeySalt is not null && KeyIterations is not null && (WrappedKey is not null || IsAdmin);
 }
 
 /// <summary>
@@ -104,6 +123,33 @@ public static class OwnerRoles
         "product.update" or "stock.adjust" => OwnerPermissions.Edit,
         _ => OwnerPermissions.All,
     };
+}
+
+/// <summary>
+/// One branch's shop key, locked with an admin's password (same scheme as <see cref="OwnerUser.WrappedKey"/>; the salt and count are the
+/// admin's). Added from the admin's own phone or website after they typed that branch's recovery code, so one sign-in opens every branch.
+/// The cloud cannot open it. A branch PC never sees it.
+/// </summary>
+public class OwnerBranchKey
+{
+    public int Id { get; set; }
+    public int OwnerUserId { get; set; }
+    public OwnerUser OwnerUser { get; set; } = null!;
+    public Guid SiteId { get; set; }
+    public Site Site { get; set; } = null!;
+    public string WrappedKey { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Who may reach which branch. One place, so the owner API, the menu and the shop PC's login list all follow the same rule.</summary>
+public static class OwnerBranches
+{
+    /// <summary>Whether this login may open that branch at all.</summary>
+    public static bool MayOpen(OwnerUser user, Site site)
+        => site.ClientId == user.ClientId && !site.IsDisabled && (user.IsAdmin || user.SiteId == site.Id);
+
+    /// <summary>The branch code printed in receipt and invoice numbers: none for the first branch (its numbers stay as they are), <c>B2</c>, <c>B3</c>... after.</summary>
+    public static string? Code(int branchNumber) => branchNumber > 1 ? "B" + branchNumber : null;
 }
 
 /// <summary>One signed-in phone. Only the token's hash is stored, so a leaked control database cannot be used to sign in.</summary>

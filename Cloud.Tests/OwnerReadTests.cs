@@ -27,7 +27,7 @@ public class OwnerReadTests : IClassFixture<CloudFactory>
         {
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = site.ClientId, Email = email, DisplayName = "Owner",
+                ClientId = site.ClientId, SiteId = site.SiteId, Email = email, DisplayName = "Owner",
                 PasswordHash = PasswordHasher.Hash("pass-1234-ok"), CreatedAt = _cloud.Clock.GetUtcNow().UtcDateTime,
             });
             await db.SaveChangesAsync();

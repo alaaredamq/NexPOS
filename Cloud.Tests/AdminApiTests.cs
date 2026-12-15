@@ -163,7 +163,10 @@ public class AdminApiTests
 
         // A second branch, renamed, then removed.
         var second = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients/{id}/sites", new { name = "Second shop" }), HttpStatusCode.Created);
-        var secondId = second.GetProperty("site").GetProperty("id").GetGuid();
+        // It comes with its connection link and its number: the client's second branch, code B2.
+        Assert.StartsWith("http", second.GetProperty("link").GetProperty("url").GetString());
+        Assert.Equal("B2", second.GetProperty("detail").GetProperty("site").GetProperty("code").GetString());
+        var secondId = second.GetProperty("detail").GetProperty("site").GetProperty("id").GetGuid();
         Assert.Equal("Uptown", (await JsonAsync(await app.PutAsJsonAsync($"{Api}/sites/{secondId}", new { name = "Uptown" }))).GetProperty("site").GetProperty("name").GetString());
         Assert.Equal(HttpStatusCode.NoContent, (await app.DeleteAsync($"{Api}/sites/{secondId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await app.GetAsync($"{Api}/sites/{secondId}")).StatusCode);

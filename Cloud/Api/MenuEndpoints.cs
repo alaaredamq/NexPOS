@@ -124,12 +124,16 @@ public static partial class MenuEndpoints
 
     // ---- who is editing ----
 
-    private sealed record Editor(Client Client, bool IsAdmin);
+    /// <param name="IsAdmin">The provider (console), not a client's admin login.</param>
+    /// <param name="OnlyBranch">Set for a branch login of a client with several branches: it reaches only that branch's orders.</param>
+    private sealed record Editor(Client Client, bool IsAdmin, Guid? OnlyBranch = null);
 
     private static IResult Error(int status, string code, string message)
         => Results.Json(new SyncError(code, message), SyncWire.Json, statusCode: status);
 
-    private static async Task<(Editor? Editor, IResult? Failure)> EditorAsync(HttpContext http, ControlDbContext db, TimeProvider time, int? client)
+    /// <param name="orders">Only the orders are asked for. With several branches a branch login may see its own branch's orders, but the
+    /// menu itself (shared by every branch) is changed only by an admin login.</param>
+    private static async Task<(Editor? Editor, IResult? Failure)> EditorAsync(HttpContext http, ControlDbContext db, TimeProvider time, int? client, bool orders = false)
     {
         // The provider, from the console or the phone app: the admin bearer token, plus ?client= for whose menu.
         if (AdminTokens.FromHeader(http.Request) is not null)
@@ -148,15 +152,21 @@ public static partial class MenuEndpoints
             if (who is null) return (null, Error(StatusCodes.Status401Unauthorized, SyncErrorCodes.Unauthorized, "Please sign in again."));
             if (!who.User.Can.HasFlag(OwnerPermissions.Edit))
                 return (null, Error(StatusCodes.Status403Forbidden, "forbidden", "This login is not allowed to change the menu."));
-            return (new Editor(who.Client, false), null);
+            // The menu is the whole client's. A login of the client's one branch (or of a client with no branch yet) runs it as before.
+            var sites = who.Client.Sites;
+            var sole = who.IsAdmin || sites.Count == 0 || (sites.Count == 1 && who.User.SiteId == sites[0].Id);
+            if (sole) return (new Editor(who.Client, false), null);
+            if (!orders)
+                return (null, Error(StatusCodes.Status403Forbidden, "admin_only", "With several branches, only an admin login changes the online menu."));
+            return (new Editor(who.Client, false, who.User.SiteId ?? Guid.Empty), null);
         }
 
         return (null, Error(StatusCodes.Status401Unauthorized, SyncErrorCodes.Unauthorized, "Please sign in."));
     }
 
-    private static async Task<(Editor? Editor, Menu? Menu, IResult? Failure)> MenuAsync(HttpContext http, ControlDbContext db, TimeProvider time, int? client)
+    private static async Task<(Editor? Editor, Menu? Menu, IResult? Failure)> MenuAsync(HttpContext http, ControlDbContext db, TimeProvider time, int? client, bool orders = false)
     {
-        var (editor, failure) = await EditorAsync(http, db, time, client);
+        var (editor, failure) = await EditorAsync(http, db, time, client, orders);
         if (failure is not null) return (null, null, failure);
         var menu = await db.Menus.FirstOrDefaultAsync(m => m.ClientId == editor!.Client.Id);
         return menu is null

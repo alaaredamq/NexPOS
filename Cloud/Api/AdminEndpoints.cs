@@ -276,7 +276,7 @@ public static partial class AdminEndpoints
                 graceEndsAtUtc = c.Subscription.ExpiresAt.AddDays(SubscriptionRules.GraceDays),
             },
             subscriptionState = state.ToString(),
-            sites = c.Sites.OrderBy(s => s.CreatedAt).Select(s => SiteSummary(s, PulseData.Build(beats[s.Id], now), now)),
+            sites = c.Sites.OrderBy(s => s.BranchNumber).ThenBy(s => s.CreatedAt).Select(s => SiteSummary(s, PulseData.Build(beats[s.Id], now), now)),
             logins = owners.Select(LoginView),
             payments = new
             {
@@ -295,6 +295,8 @@ public static partial class AdminEndpoints
         return new
         {
             id = s.Id, clientId = s.ClientId, name = s.Name, machineId = s.MachineId, isDisabled = s.IsDisabled, createdAtUtc = s.CreatedAt,
+            // Its place among the client's branches, and the code its receipt and invoice numbers start with (none for the first).
+            number = s.BranchNumber, code = OwnerBranches.Code(s.BranchNumber),
             connection = connection.ToString(), connectionLabel = SiteInsight.Label(connection), connectionHelp = SiteInsight.Help(connection),
             health = SyncHealthRules.Classify(s.LastSeenAt, now).ToString(),
             lastSeenAtUtc = s.LastSeenAt, lastSyncAtUtc = s.LastSyncAt, resyncRequested = s.ResyncRequested,
@@ -307,6 +309,8 @@ public static partial class AdminEndpoints
     {
         id = o.Id, signIn = o.Email, displayName = o.DisplayName, role = OwnerRoles.NameOf(o.Can), permissions = o.Permissions,
         isActive = o.IsActive, createdAtUtc = o.CreatedAt, lastSignInAtUtc = o.LastSignInAt,
+        // An admin sees every branch; anyone else only siteId's (null: the client has no branch yet).
+        isAdmin = o.IsAdmin, siteId = o.SiteId,
     };
 
     private static async Task<IResult> GetClient(int id, ControlDbContext db, MirrorStore mirrors, PortalFormat fmt)
@@ -402,10 +406,15 @@ public static partial class AdminEndpoints
         };
     }
 
-    private static Task<IResult> AddSite(int id, SiteRequest body, AdminOperations ops, ControlDbContext db, MirrorStore mirrors, PortalFormat fmt)
-        => Try(async () => await ops.AddSiteAsync(id, body.Name, body.MachineId) is { } site
-            ? Json((await SiteDetailAsync(site.Id, db, mirrors, fmt))!, StatusCodes.Status201Created)
-            : NotFound("That client"));
+    /// <summary>Adds a branch and issues its connection link at once (<c>link</c>), the way a new client's first branch gets one.</summary>
+    private static Task<IResult> AddSite(int id, SiteRequest body, AdminOperations ops, ControlDbContext db, MirrorStore mirrors, PortalFormat fmt, HttpContext http)
+        => Try(async () =>
+        {
+            if (await ops.AddSiteAsync(id, body.Name, body.MachineId) is not { } site) return NotFound("That client");
+            var link = await ops.NewLinkAsync(site.Id, ops.BaseUrl(http.Request));
+            var detail = (await SiteDetailAsync(site.Id, db, mirrors, fmt))!;
+            return Json(new { detail, link = link is null ? null : new { url = link.Url, code = link.Code, expiresAtUtc = link.ExpiresAt } }, StatusCodes.Status201Created);
+        });
 
     private static async Task<IResult> GetSite(Guid id, ControlDbContext db, MirrorStore mirrors, PortalFormat fmt)
         => await SiteDetailAsync(id, db, mirrors, fmt) is { } detail ? Json(detail) : NotFound("That branch");
@@ -444,8 +453,9 @@ public static partial class AdminEndpoints
 
     // ---- phone logins ----
 
-    public sealed record LoginCreateRequest(string? SignIn, string? DisplayName, string? Password, string? Role);
-    public sealed record LoginUpdateRequest(string? Role, bool? IsActive);
+    public sealed record LoginCreateRequest(string? SignIn, string? DisplayName, string? Password, string? Role, Guid? SiteId = null, bool IsAdmin = false);
+    /// <summary><c>IsAdmin</c> true makes the login an admin; false with <c>SiteId</c> makes it a login of that branch only.</summary>
+    public sealed record LoginUpdateRequest(string? Role, bool? IsActive, bool? IsAdmin = null, Guid? SiteId = null);
 
     private static async Task<IResult> ListLogins(int id, ControlDbContext db)
     {
@@ -465,18 +475,20 @@ public static partial class AdminEndpoints
     }
 
     private static Task<IResult> AddLogin(int id, LoginCreateRequest body, AdminOperations ops, ControlDbContext db, HttpContext http)
-        => Try(async () => await ops.AddOwnerAsync(id, body.SignIn, body.DisplayName, body.Password, body.Role) is { } h
+        => Try(async () => await ops.AddOwnerAsync(id, body.SignIn, body.DisplayName, body.Password, body.Role, body.SiteId, body.IsAdmin) is { } h
             ? Json(await HandOverAsync(h, id, db, ops, http), StatusCodes.Status201Created)
             : NotFound("That client"));
 
-    private static async Task<IResult> UpdateLogin(int id, int loginId, LoginUpdateRequest body, AdminOperations ops)
+    private static Task<IResult> UpdateLogin(int id, int loginId, LoginUpdateRequest body, AdminOperations ops) => Try(async () =>
     {
         OwnerUser? owner = null;
+        if ((body.IsAdmin is not null || body.SiteId is not null)
+            && (owner = await ops.SetOwnerBranchAsync(id, loginId, body.IsAdmin == true, body.SiteId)) is null) return NotFound("That login");
         if (body.Role is not null && (owner = await ops.SetOwnerRoleAsync(id, loginId, body.Role)) is null) return NotFound("That login");
         if (body.IsActive is { } active && (owner = await ops.SetOwnerActiveAsync(id, loginId, active)) is null) return NotFound("That login");
-        if (owner is null) return Refused("nothing_to_change", "Send a role, isActive, or both.");
+        if (owner is null) return Refused("nothing_to_change", "Send a role, isActive, isAdmin or siteId.");
         return Json(LoginView(owner));
-    }
+    });
 
     private static async Task<IResult> ResetLogin(int id, int loginId, AdminOperations ops, ControlDbContext db, HttpContext http)
         => await ops.ResetOwnerPasswordAsync(id, loginId) is { } h ? Json(await HandOverAsync(h, id, db, ops, http)) : NotFound("That login");

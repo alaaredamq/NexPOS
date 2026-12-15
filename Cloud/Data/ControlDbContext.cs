@@ -26,6 +26,7 @@ public class ControlDbContext : DbContext
     public DbSet<SiteHeartbeat> SiteHeartbeats => Set<SiteHeartbeat>();
     public DbSet<OwnerUser> OwnerUsers => Set<OwnerUser>();
     public DbSet<OwnerSession> OwnerSessions => Set<OwnerSession>();
+    public DbSet<OwnerBranchKey> OwnerBranchKeys => Set<OwnerBranchKey>();
     public DbSet<SiteCommand> SiteCommands => Set<SiteCommand>();
     public DbSet<Menu> Menus => Set<Menu>();
     public DbSet<MenuSection> MenuSections => Set<MenuSection>();
@@ -108,6 +109,17 @@ public class ControlDbContext : DbContext
             e.Property(x => x.KeySalt).HasMaxLength(64);
             e.Property(x => x.WrappedKey).HasMaxLength(200);
             e.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.Restrict);
+            // Restrict: removing a branch removes its logins first (SiteRemoval); a login must never slide to "no branch" and then be
+            // handed another one.
+            e.HasOne(x => x.Site).WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<OwnerBranchKey>(e =>
+        {
+            e.HasIndex(x => new { x.OwnerUserId, x.SiteId }).IsUnique();
+            e.Property(x => x.WrappedKey).HasMaxLength(200);
+            e.HasOne(x => x.OwnerUser).WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Site).WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<OwnerSession>(e =>

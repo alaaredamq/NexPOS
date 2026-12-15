@@ -456,3 +456,13 @@ select.inp{appearance:auto;padding-inline-end:8px}
   .lfoot{padding:14px 16px}
 }
 @media (prefers-reduced-motion:reduce){.sk i,.spin{animation:none}}
+/* An admin's branch picker: in the rail, on the small top bar and on the unlock screen. */
+.brpick{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;font-size:13px}
+.brpick span{color:var(--muted)}
+.rail .brpick{padding:0 6px}
+.rail .brpick span{color:var(--rail-ink)}
+.brpick select{min-height:40px;padding:6px 10px}
+.mtop .brpick{margin:0;flex:0 1 46%}
+.mtop .brpick span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.rail .brpick select,.mtop .brpick select{background:rgb(255 255 255 / .08);color:#fff;border:1px solid rgb(255 255 255 / .22)}
+.rail .brpick option,.mtop .brpick option{color:#111827;background:#fff}

@@ -67,7 +67,7 @@ public sealed class OrdersReceiptsApiTests
         var sale = JsonDocument.Parse(text).RootElement;
         return new Sale(
             sale.GetProperty("orderId").GetInt32(),
-            $"ORD-{sale.GetProperty("orderId").GetInt32():D6}", // the Orders page's number; the checkout answer adds the date
+            sale.GetProperty("orderNumber").GetString()!, // the order carries its receipt's number (01-000123)
             sale.GetProperty("receiptId").ValueKind == JsonValueKind.Null ? null : sale.GetProperty("receiptId").GetInt32(),
             sale.TryGetProperty("receiptNumber", out var number) && number.ValueKind == JsonValueKind.String ? number.GetString() : null,
             sale.GetProperty("total").GetDecimal(),
@@ -159,7 +159,8 @@ public sealed class OrdersReceiptsApiTests
         var row = await FindOrder(admin, sale.OrderNumber);
 
         Assert.Equal(sale.OrderId, row.GetProperty("id").GetInt32());
-        Assert.Equal($"ORD-{sale.OrderId:D6}", row.GetProperty("orderNumber").GetString());
+        Assert.Equal(sale.ReceiptNumber, row.GetProperty("orderNumber").GetString()); // one number for the order and its receipt
+        Assert.Matches(@"^01-\d{6}$", sale.OrderNumber);
         Assert.Equal("Elias Sfeir", row.GetProperty("customerName").GetString());
         Assert.Equal(9, row.GetProperty("customerId").GetInt32());
         Assert.Equal(sale.Total, row.GetProperty("totalAmount").GetDecimal());

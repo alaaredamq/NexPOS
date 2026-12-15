@@ -78,7 +78,8 @@ public sealed class PosCheckoutTests
 
         var sale = await Sold(await Sell(till, Checkout(cart, 12.15m, Cash)));
 
-        Assert.StartsWith("ORD-", sale.GetProperty("orderNumber").GetString());
+        Assert.Matches(@"^01-\d{6}$", sale.GetProperty("orderNumber").GetString()); // the branch, then its own serial
+        Assert.Equal(sale.GetProperty("orderNumber").GetString(), sale.GetProperty("receiptNumber").GetString()); // one number for both
         Assert.NotEqual(System.Text.Json.JsonValueKind.Null, sale.GetProperty("receiptId").ValueKind);
         Assert.Equal(12.15m, sale.GetProperty("total").GetDecimal());
         Assert.Equal(12.15m, sale.GetProperty("subtotal").GetDecimal());

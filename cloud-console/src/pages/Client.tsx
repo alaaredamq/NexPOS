@@ -203,7 +203,9 @@ function Branches({ c }: { c: ClientDetail }) {
             <b>{s.name}</b>
             <Pill tone={connectionTone(s.connection)} style={{ marginInlineStart: 8 }}>{s.connectionLabel}</Pill>
             {s.isDisabled && <Pill tone="bad">disabled</Pill>}
+            {c.sites.length > 1 && <Pill tone="none" style={{ marginInlineStart: 4 }}>{s.code ? `Branch ${s.number} · ${s.code}` : 'Branch 1'}</Pill>}
             <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{s.lastSeenAtUtc ? 'Last contact ' + ago(utc(s.lastSeenAtUtc)) : 'Never in contact'}{s.machineId ? ' · ' + s.machineId : ''}</div>
+            {s.shop?.plan && <div className="muted" style={{ fontSize: 13 }}>{s.shop.plan}{s.shop.seats ? ` · ${s.shop.seats} PC${s.shop.seats === 1 ? '' : 's'}` : ''}{s.shop.licenseUntil ? ` · renews ${s.shop.licenseUntil}` : ''}</div>}
             <Pulse cells={s.pulse} row={i} />
           </div>
           <div className="row">
@@ -218,13 +220,14 @@ function Branches({ c }: { c: ClientDetail }) {
       <Fold title="Add a branch">
         <form onSubmit={async (e) => {
           e.preventDefault()
-          const r = await run(() => api.addSite(c.id, name.trim(), machine.trim()), 'Branch added.')
-          if (r) { setName(''); setMachine(''); navigate('/sites/' + r.site.id) }
+          const r = await run(() => api.addSite(c.id, name.trim(), machine.trim()), 'Branch added. Send its connection link.')
+          if (r) { setName(''); setMachine(''); navigate('/sites/' + r.detail.site.id, { state: { link: r.link ?? undefined } }) }
         }}>
           <div className="fields2">
             <div><label htmlFor="siteName">Name</label><input id="siteName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Second shop" required maxLength={200} /></div>
             <div><label htmlFor="machineId">Machine ID <span className="opt">(from the shop's License page)</span></label><input id="machineId" value={machine} onChange={(e) => setMachine(e.target.value)} placeholder="XXXXX-XXXXX-XXXXX-XXXXX" /></div>
           </div>
+          {c.sites.length > 0 && <p className="help">A further branch is priced lower: issue its licence key as a further branch. Its sale numbers start with its number ({String(Math.max(...c.sites.map((s) => s.number)) + 1).padStart(2, '0')}-000001) and its invoices with its code ({'B' + (Math.max(...c.sites.map((s) => s.number)) + 1)}-INV), so they never repeat another branch's. Its phone logins see only it; make the owner an admin to see every branch.</p>}
           <p style={{ marginTop: 14 }}><button type="submit" className="btn" disabled={busy}>Add branch</button></p>
         </form>
       </Fold>
@@ -347,6 +350,18 @@ function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolea
   const [name, setName] = useState('')
   const [role, setRole] = useState('owner')
   const [password, setPassword] = useState('')
+  // Which branch a new login sees: its only branch, or picked (with several, there is no default: a login must never land on the wrong one).
+  const [sees, setSees] = useState(c.sites.length === 1 ? c.sites[0].id : '')
+  const branchName = (id?: string | null) => c.sites.find((s) => s.id === id)?.name ?? 'a removed branch'
+  const seesLabel = (o: OwnerLogin) => o.isAdmin ? 'Admin: every branch' : o.siteId ? branchName(o.siteId) : 'No branch yet'
+  const setSeesOf = async (o: OwnerLogin, v: string) => {
+    if (v === (o.isAdmin ? 'admin' : o.siteId ?? '')) return
+    const admin = v === 'admin'
+    if (!await confirm(admin
+      ? { title: `Make ${o.signIn} an admin?`, yes: 'Make admin', danger: false, text: 'They will see every branch and the total, after typing each branch\'s recovery code once on their phone or the owner website. Do this only when the owner asks. Their phone is signed out.' }
+      : { title: `Only ${branchName(v)} for ${o.signIn}?`, yes: 'Change', danger: false, text: 'They will see that branch only, and nothing of the others, not even their names. Their phone is signed out.' })) return
+    await run(() => api.updateLogin(c.id, o.id, admin ? { isAdmin: true } : { isAdmin: false, siteId: v }), admin ? 'Now an admin.' : 'Branch changed.')
+  }
   const roleLabel = (r: string) => r === 'owner' ? 'Owner' : r === 'manager' ? 'Manager' : 'Staff'
   const show = (h: LoginHandOver | undefined) => { if (h) { onHandOver(h); setTimeout(() => window.scrollTo({ top: document.getElementById('newlogin')?.offsetTop ?? 0, behavior: 'smooth' }), 400) } }
   const setRoleOf = async (o: OwnerLogin, r: string) => {
@@ -359,17 +374,27 @@ function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolea
       <h2 id="phone">Phone logins <Count n={c.logins.length} /></h2>
       <p className="muted" style={{ marginTop: 0 }}>{menuOnly
         ? 'What the owner types on the owner website (this site, /owner) to edit their online menu. Give them the Owner or Manager role: Staff cannot change the menu.'
-        : 'What the shop owner types in the Coduo POS phone app or on the owner website (this site, /owner). It is not the till PIN, and it only ever opens this shop. Sales, stock and debts also need the shop\'s recovery code, typed once on the phone.'}</p>
+        : c.sites.length > 1
+          ? 'What the shop owner types in the Coduo POS phone app or on the owner website (this site, /owner). Each login sees one branch only, and nothing of the others. An admin sees every branch: they type each branch\'s recovery code once, then one sign-in opens them all.'
+          : 'What the shop owner types in the Coduo POS phone app or on the owner website (this site, /owner). It is not the PIN of the shop PC, and it only ever opens this shop. Sales, stock and debts also need the shop\'s recovery code, typed once on the phone.'}</p>
       {c.logins.length === 0 && <p className="muted">No phone login yet.</p>}
       {c.logins.map((o) => (
-        <div key={o.id} className="site-card">
+        <div key={o.id} className="site-card login-card">
           <div>
             <b>{o.signIn}</b>
             <Pill tone={o.isActive ? 'ok' : 'none'} style={{ marginInlineStart: 8 }}>{o.isActive ? 'active' : 'disabled'}</Pill>
             <Pill tone={o.role === 'owner' ? 'ok' : 'none'} style={{ marginInlineStart: 4 }}>{roleLabel(o.role)}</Pill>
+            {(c.sites.length > 1 || o.isAdmin) && <Pill tone={o.isAdmin ? 'ok' : 'none'} style={{ marginInlineStart: 4 }}>{seesLabel(o)}</Pill>}
             <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{o.displayName ?? ''} · {o.lastSignInAtUtc ? 'Last sign-in ' + ago(utc(o.lastSignInAtUtc)) : 'Never signed in'}</div>
           </div>
           <div className="row">
+            {c.sites.length > 0 && !menuOnly && (
+              <select className="inline" aria-label={'What ' + o.signIn + ' sees'} value={o.isAdmin ? 'admin' : o.siteId ?? ''} onChange={(e) => setSeesOf(o, e.target.value)} disabled={busy}>
+                {!o.isAdmin && !o.siteId && <option value="">No branch yet</option>}
+                {c.sites.map((s) => <option key={s.id} value={s.id}>{s.name} only</option>)}
+                <option value="admin">Admin: every branch</option>
+              </select>
+            )}
             <select className="inline" aria-label={'Role for ' + o.signIn} value={o.role} onChange={(e) => setRoleOf(o, e.target.value)} disabled={busy}>
               <option value="owner">Owner</option><option value="manager">Manager</option><option value="staff">Staff</option>
             </select>
@@ -401,7 +426,8 @@ function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolea
       <Fold title="Add a phone login" open={c.logins.length === 0}>
         <form onSubmit={async (e) => {
           e.preventDefault()
-          const h = await run(() => api.addLogin(c.id, { signIn: signIn.trim(), displayName: name.trim() || undefined, password: password || undefined, role }), 'Phone login added.')
+          const branch = c.sites.length === 0 || menuOnly ? {} : sees === 'admin' ? { isAdmin: true } : { siteId: sees }
+          const h = await run(() => api.addLogin(c.id, { signIn: signIn.trim(), displayName: name.trim() || undefined, password: password || undefined, role, ...branch }), 'Phone login added.')
           if (h) { setSignIn(''); setName(''); setPassword(''); show(h) }
         }}>
           <div className="fields2">
@@ -415,6 +441,15 @@ function Logins({ c, menuOnly, onHandOver }: { c: ClientDetail; menuOnly: boolea
               <input id="ownerName" value={name} onChange={(e) => setName(e.target.value)} placeholder="Hassan" maxLength={100} autoComplete="off" />
             </div>
           </div>
+          {c.sites.length > 0 && !menuOnly && <>
+            <label htmlFor="ownerSees">Which branch do they see?</label>
+            <select id="ownerSees" value={sees} onChange={(e) => setSees(e.target.value)} required>
+              {c.sites.length > 1 && <option value="" disabled>Pick a branch</option>}
+              {c.sites.map((s) => <option key={s.id} value={s.id}>{s.name} only</option>)}
+              <option value="admin">Admin: every branch (only at the owner's request)</option>
+            </select>
+            <p className="help">A branch login never reaches another branch. An admin's sign-in opens nothing until they type each branch's recovery code on their own phone or the owner website.</p>
+          </>}
           <label htmlFor="ownerRole">What can they do?</label>
           <select id="ownerRole" value={role} onChange={(e) => setRole(e.target.value)}>{ROLES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
           <p className="help">Limits are enforced by the cloud: a table a login may not read is never sent, and a change it may not make is never queued. Cost prices live inside the stock data, so only the app hides them from a Manager or Staff login.</p>

@@ -401,8 +401,8 @@ namespace Application.Services.Sales
                         cashDrawerSessionId,
                         request.AllowInsufficientStock);
 
-                    // Generate order number
-                    var orderNumber = $"ORD-{order.Id:D6}-{DateTime.Now:yyyyMMdd}"; // local date, matching the receipt number
+                    // The order carries its receipt's number (01-000123) once the receipt exists; until then, and if it never does, its id.
+                    var orderNumber = Infrastructure.Data.SaleNumbers.OfOrderWithoutReceipt(order.Id);
 
                     if (request.AddToDebt)
                     {
@@ -562,6 +562,7 @@ namespace Application.Services.Sales
                         };
                     
                         receipt = await _receiptService.CreateReceiptAsync(receiptRequest);
+                        orderNumber = receipt.ReceiptNumber;
                         _logger.LogInformation("Receipt created successfully. Receipt Number: {ReceiptNumber}", receipt.ReceiptNumber);
                     }
                     catch (Exception ex)

@@ -37,7 +37,7 @@ public class OnlineMenuBranchesTests : IClassFixture<CloudFactory>
             db.Sites.Add(site);
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = first.ClientId, Email = $"owner@{stem}.test", DisplayName = "owner", PasswordHash = PasswordHasher.Hash(Password),
+                ClientId = first.ClientId, IsAdmin = true, Email = $"owner@{stem}.test", DisplayName = "owner", PasswordHash = PasswordHasher.Hash(Password),
                 CreatedAt = now, Permissions = (int)OwnerRoles.For("owner"),
             });
             return await db.SaveChangesAsync();

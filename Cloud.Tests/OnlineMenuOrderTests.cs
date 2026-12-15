@@ -29,7 +29,7 @@ public class OnlineMenuOrderTests : IClassFixture<CloudFactory>
         {
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = site.ClientId, Email = $"owner@{stem}.test", DisplayName = "owner", PasswordHash = PasswordHasher.Hash(Password),
+                ClientId = site.ClientId, SiteId = site.SiteId, Email = $"owner@{stem}.test", DisplayName = "owner", PasswordHash = PasswordHasher.Hash(Password),
                 CreatedAt = _cloud.Clock.GetUtcNow().UtcDateTime, Permissions = (int)OwnerRoles.For("owner"),
             });
             return await db.SaveChangesAsync();

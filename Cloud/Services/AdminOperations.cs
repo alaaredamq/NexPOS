@@ -117,8 +117,7 @@ public sealed class AdminOperations(
         }
 
         // The usual case is one branch, so set it up now: the next screen already holds the link to send.
-        var site = new Site { Id = Guid.NewGuid(), Name = "Main branch", CreatedAt = now };
-        client.Sites.Add(site);
+        var site = await NewSiteAsync(client, "Main branch");
         db.Clients.Add(client);
         await db.SaveChangesAsync();
 
@@ -161,8 +160,7 @@ public sealed class AdminOperations(
         }
         if (online && client.Sites.Count == 0)
         {
-            var site = new Site { Id = Guid.NewGuid(), ClientId = id, Name = "Main branch", CreatedAt = Now };
-            db.Sites.Add(site);
+            var site = await NewSiteAsync(client, "Main branch");
             await db.SaveChangesAsync();
             link = await NewLinkAsync(site.Id, baseUrl);
         }
@@ -187,8 +185,7 @@ public sealed class AdminOperations(
         }
         if (client.Sites.Count == 0)
         {
-            var site = new Site { Id = Guid.NewGuid(), ClientId = id, Name = "Main branch", CreatedAt = Now };
-            db.Sites.Add(site);
+            var site = await NewSiteAsync(client, "Main branch");
             await db.SaveChangesAsync();
             link = await NewLinkAsync(site.Id, baseUrl);
         }
@@ -327,12 +324,28 @@ public sealed class AdminOperations(
 
     public async Task<Site?> AddSiteAsync(int clientId, string? name, string? machineId)
     {
-        if (!await db.Clients.AnyAsync(c => c.Id == clientId)) return null;
+        var client = await db.Clients.FirstOrDefaultAsync(c => c.Id == clientId);
+        if (client is null) return null;
         if (string.IsNullOrWhiteSpace(name)) throw new AdminRuleException("name_required", "Enter the branch's name.");
-        var site = new Site { Id = Guid.NewGuid(), ClientId = clientId, Name = Trim(name, 200)!, MachineId = Trim(machineId, 100), CreatedAt = Now };
-        db.Sites.Add(site);
-        Log(clientId, $"Branch '{site.Name}' added.");
+        var site = await NewSiteAsync(client, Trim(name, 200)!, Trim(machineId, 100));
+        Log(clientId, site.BranchNumber > 1 ? $"Branch '{site.Name}' added (branch {site.BranchNumber}, code {OwnerBranches.Code(site.BranchNumber)})." : $"Branch '{site.Name}' added.");
         await db.SaveChangesAsync();
+        return site;
+    }
+
+    /// <summary>
+    /// Every new branch is made here. It takes the client's next branch number (never one a removed branch had), and when it is the client's
+    /// only branch, the logins that had no branch yet (an online-menu-only client's) join it. With a branch already there they do not:
+    /// nobody reaches a second branch by accident.
+    /// </summary>
+    private async Task<Site> NewSiteAsync(Client client, string name, string? machineId = null)
+    {
+        client.LastBranchNumber++;
+        var site = new Site { Id = Guid.NewGuid(), ClientId = client.Id, Name = name, MachineId = machineId, CreatedAt = Now, BranchNumber = client.LastBranchNumber };
+        client.Sites.Add(site);
+        if (client.Id != 0 && !await db.Sites.AnyAsync(s => s.ClientId == client.Id))
+            foreach (var loose in await db.OwnerUsers.Where(o => o.ClientId == client.Id && !o.IsAdmin && o.SiteId == null).ToListAsync())
+                loose.Site = site;
         return site;
     }
 
@@ -433,10 +446,16 @@ public sealed class AdminOperations(
         return new string(chars);
     }
 
-    /// <summary>Adds a sign-in for the client's owner or staff. With no password one is made up. The password is returned once.</summary>
-    public async Task<OwnerHandOver?> AddOwnerAsync(int clientId, string? signInName, string? displayName, string? password, string? role)
+    /// <summary>
+    /// Adds a sign-in for the client's owner or staff. With no password one is made up. The password is returned once.
+    /// It belongs to one branch (<paramref name="siteId"/>; may be left out when the client has one branch or none), or is an
+    /// <paramref name="admin"/>, who sees every branch.
+    /// </summary>
+    public async Task<OwnerHandOver?> AddOwnerAsync(int clientId, string? signInName, string? displayName, string? password, string? role,
+        Guid? siteId = null, bool admin = false)
     {
         if (!await db.Clients.AnyAsync(c => c.Id == clientId)) return null;
+        var branch = admin ? null : await BranchForLoginAsync(clientId, siteId);
 
         // Email, phone number or username: whichever the owner would rather type (see OwnerSignIn).
         if (OwnerSignIn.Normalize(signInName) is not { } signIn) throw new AdminRuleException("bad_sign_in", OwnerSignIn.Rules);
@@ -459,18 +478,83 @@ public sealed class AdminOperations(
         {
             ClientId = clientId, Email = email, DisplayName = name.Length > 100 ? name[..100] : name,
             PasswordHash = PasswordHasher.Hash(finalPassword), CreatedAt = Now, Permissions = (int)OwnerRoles.For(role),
+            SiteId = branch?.Id, IsAdmin = admin,
         };
         db.OwnerUsers.Add(owner);
-        Log(clientId, $"Phone login added for {email} ({OwnerRoles.NameOf(OwnerRoles.For(role))}).");  // never the password
+        Log(clientId, $"Phone login added for {email} ({OwnerRoles.NameOf(OwnerRoles.For(role))}, {(admin ? "admin: every branch" : branch is null ? "no branch yet" : "branch " + branch.Name)}).");  // never the password
         await db.SaveChangesAsync();
         return new OwnerHandOver(owner, finalPassword);
     }
 
     /// <summary>
-    /// Adds a sign-in made on the shop PC, whose password also opens the shop's data (see <see cref="LoginKey"/>). The cloud gets only the
-    /// device's proof and the locked key, never the password, so there is nothing to hand back.
+    /// The branch a new login made in the console belongs to: the one named, which must be the client's; with none named, the client's only
+    /// branch (or none, for a client without one). With several branches it must be named, so a login never lands on the wrong one.
     /// </summary>
-    public async Task<OwnerUser?> AddOwnerLockedAsync(int clientId, string? signInName, string? displayName, string? role, LoginKey.Locked locked)
+    private async Task<Site?> BranchForLoginAsync(int clientId, Guid? siteId)
+    {
+        var sites = await db.Sites.Where(s => s.ClientId == clientId).ToListAsync();
+        if (siteId is { } id)
+            return sites.FirstOrDefault(s => s.Id == id) ?? throw new AdminRuleException("bad_branch", "That branch is not this client's.");
+        return sites.Count switch
+        {
+            0 => null,
+            1 => sites[0],
+            _ => throw new AdminRuleException("branch_required", "Pick the branch this login belongs to, or make it an admin."),
+        };
+    }
+
+    /// <summary>
+    /// Makes a login an admin (sees every branch) or a login of one branch. Its phones are signed out. A login whose password opens data
+    /// keeps its key: a branch login's becomes the admin's key for that branch, and back. An admin that never opened the chosen branch
+    /// has no key for it, so its password is reset first (refused here, with the reason).
+    /// </summary>
+    public async Task<OwnerUser?> SetOwnerBranchAsync(int clientId, int ownerId, bool admin, Guid? siteId)
+    {
+        var owner = await OwnerAsync(clientId, ownerId);
+        if (owner is null) return null;
+        if (admin)
+        {
+            if (owner.IsAdmin) return owner;
+            if (owner.SiteId is { } from && owner.WrappedKey is { } key)
+                db.OwnerBranchKeys.Add(new OwnerBranchKey { OwnerUserId = owner.Id, SiteId = from, WrappedKey = key, CreatedAt = Now });
+            owner.IsAdmin = true;
+            owner.SiteId = null;
+            owner.WrappedKey = null;
+            Log(clientId, $"Phone login {owner.Email} made an admin: it sees every branch once it adds each one with its recovery code.");
+        }
+        else
+        {
+            var branch = siteId is null ? null : await db.Sites.FirstOrDefaultAsync(s => s.Id == siteId && s.ClientId == clientId);
+            if (branch is null) throw new AdminRuleException("bad_branch", "Pick one of this client's branches.");
+            if (!owner.IsAdmin && owner.SiteId == branch.Id) return owner;
+            if (owner.IsAdmin)
+            {
+                var keys = await db.OwnerBranchKeys.Where(k => k.OwnerUserId == owner.Id).ToListAsync();
+                var kept = keys.FirstOrDefault(k => k.SiteId == branch.Id)?.WrappedKey;
+                if (owner.KeySalt is not null && kept is null)
+                    throw new AdminRuleException("no_branch_key", $"This admin has not opened {branch.Name} yet, so its password cannot open it. Reset the password first, then move it.");
+                db.OwnerBranchKeys.RemoveRange(keys);
+                owner.WrappedKey = kept;
+                owner.IsAdmin = false;
+            }
+            else if (owner.SiteId != branch.Id && owner.KeySalt is not null)
+            {
+                // Its key is the old branch's and cannot open this one: back to the recovery code (the console's reset password).
+                throw new AdminRuleException("no_branch_key", "This login's password opens its own branch only. Reset the password first, then move it.");
+            }
+            owner.SiteId = branch.Id;
+            Log(clientId, $"Phone login {owner.Email} now belongs to branch {branch.Name} only.");
+        }
+        await RevokeSessionsAsync(owner.Id);
+        await db.SaveChangesAsync();
+        return owner;
+    }
+
+    /// <summary>
+    /// Adds a sign-in made on a branch's shop PC, whose password also opens that branch's data (see <see cref="LoginKey"/>). The cloud gets
+    /// only the device's proof and the locked key, never the password, so there is nothing to hand back. It belongs to that branch only.
+    /// </summary>
+    public async Task<OwnerUser?> AddOwnerLockedAsync(int clientId, Guid siteId, string? signInName, string? displayName, string? role, LoginKey.Locked locked)
     {
         if (!await db.Clients.AnyAsync(c => c.Id == clientId)) return null;
         if (OwnerSignIn.Normalize(signInName) is not { } signIn) throw new AdminRuleException("bad_sign_in", OwnerSignIn.Rules);
@@ -489,7 +573,7 @@ public sealed class AdminOperations(
         var owner = new OwnerUser
         {
             ClientId = clientId, Email = email, DisplayName = name.Length > 100 ? name[..100] : name,
-            CreatedAt = Now, Permissions = (int)OwnerRoles.For(role),
+            CreatedAt = Now, Permissions = (int)OwnerRoles.For(role), SiteId = siteId,
         };
         ApplyLocked(owner, locked);
         db.OwnerUsers.Add(owner);
@@ -501,10 +585,10 @@ public sealed class AdminOperations(
     /// <summary>
     /// A new password set on the shop PC. Also turns a console-made login into one that needs no recovery code. Its phones are signed out.
     /// </summary>
-    public async Task<OwnerUser?> SetOwnerLockedPasswordAsync(int clientId, int ownerId, LoginKey.Locked locked)
+    public async Task<OwnerUser?> SetOwnerLockedPasswordAsync(int clientId, int ownerId, LoginKey.Locked locked, Guid? onlySite = null)
     {
         CheckLocked(locked);
-        var owner = await OwnerAsync(clientId, ownerId);
+        var owner = await OwnerAsync(clientId, ownerId, onlySite);
         if (owner is null) return null;
         ApplyLocked(owner, locked);
         await RevokeSessionsAsync(owner.Id);
@@ -517,12 +601,19 @@ public sealed class AdminOperations(
     /// A console-made login whose phone just opened the shop's data with the recovery code locks the key with the same password, so
     /// it needs only the password from then on. Its sessions stay: the password did not change, only how the cloud checks it.
     /// </summary>
-    public async Task<OwnerUser?> SwitchOwnerToPasswordUnlockAsync(int clientId, int ownerId, LoginKey.Locked locked)
+    /// <para>An admin passes the branch it opened (<paramref name="branchId"/>): that branch's key is kept with its others.</para>
+    public async Task<OwnerUser?> SwitchOwnerToPasswordUnlockAsync(int clientId, int ownerId, LoginKey.Locked locked, Guid? branchId = null)
     {
         CheckLocked(locked);
         var owner = await OwnerAsync(clientId, ownerId);
         if (owner is null) return null;
         ApplyLocked(owner, locked);
+        if (owner.IsAdmin && branchId is { } branch)
+        {
+            owner.WrappedKey = null;
+            await db.OwnerBranchKeys.Where(k => k.OwnerUserId == owner.Id).ExecuteDeleteAsync(); // locked with an older password, if any
+            db.OwnerBranchKeys.Add(new OwnerBranchKey { OwnerUserId = owner.Id, SiteId = branch, WrappedKey = locked.WrappedKey, CreatedAt = Now });
+        }
         Log(clientId, $"Phone login {owner.Email} now opens the shop data with its password (set from the phone after the recovery code).");
         await db.SaveChangesAsync();
         return owner;
@@ -543,8 +634,10 @@ public sealed class AdminOperations(
         owner.WrappedKey = l.WrappedKey;
     }
 
-    private Task<OwnerUser?> OwnerAsync(int clientId, int ownerId)
-        => db.OwnerUsers.FirstOrDefaultAsync(u => u.Id == ownerId && u.ClientId == clientId);
+    /// <summary>A login of the client. With <paramref name="onlySite"/> (a branch PC asking), only a login of that branch: never an admin, never another branch's.</summary>
+    private Task<OwnerUser?> OwnerAsync(int clientId, int ownerId, Guid? onlySite = null)
+        => db.OwnerUsers.FirstOrDefaultAsync(u => u.Id == ownerId && u.ClientId == clientId
+            && (onlySite == null || (u.SiteId == onlySite && !u.IsAdmin)));
 
     /// <summary>Signs every phone of this owner out, so a change takes effect now and not when the session would have ended.</summary>
     private async Task RevokeSessionsAsync(int ownerUserId)
@@ -554,9 +647,9 @@ public sealed class AdminOperations(
             session.RevokedAt = now;
     }
 
-    public async Task<OwnerUser?> SetOwnerRoleAsync(int clientId, int ownerId, string? role)
+    public async Task<OwnerUser?> SetOwnerRoleAsync(int clientId, int ownerId, string? role, Guid? onlySite = null)
     {
-        var owner = await OwnerAsync(clientId, ownerId);
+        var owner = await OwnerAsync(clientId, ownerId, onlySite);
         if (owner is null) return null;
         var permissions = OwnerRoles.For(role);
         if ((int)permissions != owner.Permissions)
@@ -582,6 +675,8 @@ public sealed class AdminOperations(
         owner.KeySalt = null;
         owner.KeyIterations = null;
         owner.WrappedKey = null;
+        // An admin types each branch's recovery code again.
+        await db.OwnerBranchKeys.Where(k => k.OwnerUserId == owner.Id).ExecuteDeleteAsync();
         await RevokeSessionsAsync(owner.Id);
         Log(clientId, $"Phone login password reset for {owner.Email}.");
         await db.SaveChangesAsync();
@@ -602,9 +697,9 @@ public sealed class AdminOperations(
         return owner;
     }
 
-    public async Task<bool> RemoveOwnerAsync(int clientId, int ownerId)
+    public async Task<bool> RemoveOwnerAsync(int clientId, int ownerId, Guid? onlySite = null)
     {
-        var owner = await OwnerAsync(clientId, ownerId);
+        var owner = await OwnerAsync(clientId, ownerId, onlySite);
         if (owner is null) return false;
         await db.OwnerSessions.Where(s => s.OwnerUserId == ownerId).ExecuteDeleteAsync();
         db.OwnerUsers.Remove(owner);

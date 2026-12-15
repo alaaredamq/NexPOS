@@ -87,7 +87,7 @@
       omH: 'Taking orders', omP: 'What happens when a customer taps the button on their order.',
       om_show: 'Show to staff', om_show_d: 'The order stays on the phone. The customer shows it to a waiter.',
       om_request: 'Send to me', om_request_d: 'The order comes here, to the list below. You accept it and mark it ready.',
-      om_pos: 'Send to the POS', om_pos_d: 'The order goes to the till of the customer\'s branch, where the cashier rings it up.',
+      om_pos: 'Send to the POS', om_pos_d: 'The order goes to the POS of the customer\'s branch, where the cashier rings it up.',
       om_pos_off: 'Needs the menu to follow a POS (From my POS, below).', omSaved: 'Saved',
       waShow: 'Show a WhatsApp button on the order', waShowD: 'Customers can also send the order to your WhatsApp.', waNone: 'Add a WhatsApp number under Contact and location first.',
       ordH: 'Orders', ordOpen: '{0} open', ordNone: 'No orders yet. They appear here as customers send them.', ordLive: 'Updates by itself',
@@ -106,7 +106,7 @@
       srcHandShort: 'Added on this page', withWa: ', with a WhatsApp button', brSame: 'Same hours as the shop', brHoursH: 'Branch hours',
       ordWaiting: 'Waiting', ordFinished: 'Finished today', ordDoneNone: 'Nothing finished today yet.', change: 'Change',
       ordShowMode: 'Orders are not sent here. Customers show their order to a waiter.', ordChange: 'Change how orders arrive',
-      ordHere: 'Orders come to this page.', ordViaPos: 'Orders go to the till. You can follow them here too.', liveH: 'What customers see',
+      ordHere: 'Orders come to this page.', ordViaPos: 'Orders go to the POS. You can follow them here too.', liveH: 'What customers see',
     },
     ar: {
       title: 'القائمة على الإنترنت', sub: 'صفحة فيها منتجاتك وصورها وأسعارها، يفتحها أي شخص من رابط أو من رمز QR على الطاولة.',
@@ -178,7 +178,7 @@
       omH: 'استقبال الطلبات', omP: 'ماذا يحدث عندما يضغط الزبون الزر في طلبه.',
       om_show: 'عرض على العامل', om_show_d: 'يبقى الطلب على الهاتف. يعرضه الزبون على النادل.',
       om_request: 'أرسله إليّ', om_request_d: 'يصل الطلب هنا، إلى القائمة في الأسفل. تقبله وتعلّمه جاهزاً.',
-      om_pos: 'أرسله إلى نقطة البيع', om_pos_d: 'يذهب الطلب إلى صندوق فرع الزبون، حيث يسجّله الكاشير.',
+      om_pos: 'أرسله إلى نقطة البيع', om_pos_d: 'يذهب الطلب إلى نقطة البيع في فرع الزبون، حيث يسجّله الكاشير.',
       om_pos_off: 'يحتاج أن تتبع القائمة نقطة بيع (من نقطة البيع، في الأسفل).', omSaved: 'تم الحفظ',
       waShow: 'إظهار زر واتساب في الطلب', waShowD: 'يمكن للزبائن أيضاً إرسال الطلب إلى واتساب الخاص بك.', waNone: 'أضف رقم واتساب في التواصل والموقع أولاً.',
       ordH: 'الطلبات', ordOpen: '{0} مفتوحة', ordNone: 'لا طلبات بعد. تظهر هنا عندما يرسلها الزبائن.', ordLive: 'تتحدث تلقائياً',
@@ -197,7 +197,7 @@
       srcHandShort: 'تُضاف في هذه الصفحة', withWa: '، مع زر واتساب', brSame: 'نفس ساعات المحل', brHoursH: 'ساعات الفروع',
       ordWaiting: 'بالانتظار', ordFinished: 'المنتهية اليوم', ordDoneNone: 'لا شيء انتهى اليوم بعد.', change: 'تغيير',
       ordShowMode: 'لا تصل الطلبات إلى هنا. يعرض الزبون طلبه على النادل.', ordChange: 'غيّر طريقة وصول الطلبات',
-      ordHere: 'تصل الطلبات إلى هذه الصفحة.', ordViaPos: 'تذهب الطلبات إلى الصندوق، ويمكنك متابعتها هنا أيضاً.', liveH: 'ما يراه الزبائن',
+      ordHere: 'تصل الطلبات إلى هذه الصفحة.', ordViaPos: 'تذهب الطلبات إلى نقطة البيع، ويمكنك متابعتها هنا أيضاً.', liveH: 'ما يراه الزبائن',
     },
   };
 

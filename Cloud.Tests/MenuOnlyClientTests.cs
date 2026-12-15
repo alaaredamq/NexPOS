@@ -40,9 +40,11 @@ public class MenuOnlyClientTests
     {
         await cloud.WithControlDbAsync(async db =>
         {
+            // As the migration and the console do: the login of a client's only branch belongs to it; a menu-only client's has none.
+            var only = await db.Sites.Where(s => s.ClientId == clientId).Select(s => (Guid?)s.Id).SingleOrDefaultAsync();
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = clientId, Email = $"owner@{stem}.test", DisplayName = "Owner", PasswordHash = PasswordHasher.Hash(Password),
+                ClientId = clientId, SiteId = only, Email = $"owner@{stem}.test", DisplayName = "Owner", PasswordHash = PasswordHasher.Hash(Password),
                 CreatedAt = cloud.Clock.GetUtcNow().UtcDateTime, Permissions = (int)OwnerRoles.For("owner"),
             });
             return await db.SaveChangesAsync();

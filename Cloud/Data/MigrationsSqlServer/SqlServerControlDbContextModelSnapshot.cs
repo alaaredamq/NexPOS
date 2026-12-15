@@ -119,6 +119,9 @@ namespace Cloud.Data.MigrationsSqlServer
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int>("LastBranchNumber")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -972,6 +975,38 @@ namespace Cloud.Data.MigrationsSqlServer
                     b.ToTable("MenuSections");
                 });
 
+            modelBuilder.Entity("Cloud.Data.OwnerBranchKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OwnerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SiteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("WrappedKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
+
+                    b.HasIndex("OwnerUserId", "SiteId")
+                        .IsUnique();
+
+                    b.ToTable("OwnerBranchKeys");
+                });
+
             modelBuilder.Entity("Cloud.Data.OwnerSession", b =>
                 {
                     b.Property<int>("Id")
@@ -1033,6 +1068,9 @@ namespace Cloud.Data.MigrationsSqlServer
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("KeyIterations")
                         .HasColumnType("int");
 
@@ -1052,6 +1090,9 @@ namespace Cloud.Data.MigrationsSqlServer
                         .HasColumnType("int")
                         .HasDefaultValue(63);
 
+                    b.Property<Guid?>("SiteId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("WrappedKey")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -1062,6 +1103,8 @@ namespace Cloud.Data.MigrationsSqlServer
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("OwnerUsers");
                 });
@@ -1128,6 +1171,9 @@ namespace Cloud.Data.MigrationsSqlServer
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BranchNumber")
+                        .HasColumnType("int");
 
                     b.Property<int>("ClientId")
                         .HasColumnType("int");
@@ -1524,6 +1570,25 @@ namespace Cloud.Data.MigrationsSqlServer
                     b.Navigation("Menu");
                 });
 
+            modelBuilder.Entity("Cloud.Data.OwnerBranchKey", b =>
+                {
+                    b.HasOne("Cloud.Data.OwnerUser", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloud.Data.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+
+                    b.Navigation("Site");
+                });
+
             modelBuilder.Entity("Cloud.Data.OwnerSession", b =>
                 {
                     b.HasOne("Cloud.Data.OwnerUser", "OwnerUser")
@@ -1543,7 +1608,14 @@ namespace Cloud.Data.MigrationsSqlServer
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Cloud.Data.Site", "Site")
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Client");
+
+                    b.Navigation("Site");
                 });
 
             modelBuilder.Entity("Cloud.Data.Payment", b =>

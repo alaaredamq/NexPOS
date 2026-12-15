@@ -389,7 +389,7 @@ public sealed class PosSaleService : IPosSaleService
             .Select(r => new PosSaleSummaryDto
             {
                 OrderId = r.OrderId,
-                OrderNumber = $"ORD-{r.OrderId:D6}-{r.ReceiptDate.ToLocalTime():yyyyMMdd}",
+                OrderNumber = r.ReceiptNumber, // the order carries its receipt's number
                 ReceiptId = r.Id,
                 ReceiptNumber = r.ReceiptNumber,
                 OrderDate = r.ReceiptDate,

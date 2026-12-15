@@ -34,7 +34,7 @@ public class CommandChannelTests : IClassFixture<CloudFactory>
         {
             db.OwnerUsers.Add(new OwnerUser
             {
-                ClientId = site.ClientId, Email = email, DisplayName = "Layla",
+                ClientId = site.ClientId, SiteId = site.SiteId, Email = email, DisplayName = "Layla",
                 PasswordHash = PasswordHasher.Hash(Password), CreatedAt = _cloud.Clock.GetUtcNow().UtcDateTime,
             });
             await db.SaveChangesAsync();

@@ -25,8 +25,7 @@ internal static class OwnerReadEndpoints
         var who = await OwnerAuth.AuthenticateAsync(http, db, time);
         if (who is null)
             return (null, Results.Json(new SyncError(SyncErrorCodes.Unauthorized, "Please sign in again."), SyncWire.Json, statusCode: StatusCodes.Status401Unauthorized));
-        if (who.Site is null)
-            return (null, Results.Json(new SyncError("no_shop", "No shop PC is connected to this account yet."), SyncWire.Json, statusCode: StatusCodes.Status409Conflict));
+        if (who.Site is null) return (null, OwnerAuth.NoBranch(who));
 
         // Reading follows the plan too: once it has lapsed for good the copy is no longer kept up to date.
         if (who.State is SubscriptionState.Expired or SubscriptionState.Suspended or SubscriptionState.None)

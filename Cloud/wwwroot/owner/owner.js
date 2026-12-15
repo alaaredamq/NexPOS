@@ -23,25 +23,31 @@ en: {
  needs: 'Needs you', recent: 'Recent receipts', seeAll: 'See all sales', allGood: 'Nothing needs you right now.',
  nLow: '{0} items to reorder', nLowD: '{0} below their minimum and {1} out of stock.', seeStock: 'See stock',
  nDebt: 'Customers owe {0}', nDebtD: '{0} customers have an unpaid balance.', nDebtD1: '1 customer has an unpaid balance.', findSale: 'Search receipts',
- shopQuiet: 'The shop PC has been quiet for {0}', shopQuietD: 'Sales made since then appear here once it reconnects. The till keeps selling.', seeShop: 'See shop PC',
- salesSub: 'Every receipt your tills copied to the cloud, newest first.', yesterday: 'Yesterday', byDay: 'Takings by day', daysShown: 'Last {0} days', daysShown1: 'That day', allPay: 'All payments', pickOne: 'Pick a receipt to see what was sold.', walkIn: 'Walk-in', nRcpt: '{0} receipts', nRcpt1: '1 receipt',
+ shopQuiet: 'The shop PC has been quiet for {0}', shopQuietD: 'Sales made since then appear here once it reconnects. The shop PC keeps selling.', seeShop: 'See shop PC',
+ salesSub: 'Every receipt your shop PCs copied to the cloud, newest first.', yesterday: 'Yesterday', byDay: 'Takings by day', daysShown: 'Last {0} days', daysShown1: 'That day', allPay: 'All payments', pickOne: 'Pick a receipt to see what was sold.', walkIn: 'Walk-in', nRcpt: '{0} receipts', nRcpt1: '1 receipt',
  backTo: 'Showing receipts back to {0}.', older: 'Load older receipts', loadingOlder: 'Loading older receipts...', allHere: 'That is every receipt the cloud holds.',
- lookedTo: 'Searched receipts back to {0}.', lookMore: 'Search further back', noReceipts: 'No receipts yet. They appear here once a till sells.', findHint: 'Receipt number or customer',
+ lookedTo: 'Searched receipts back to {0}.', lookMore: 'Search further back', noReceipts: 'No receipts yet. They appear here once the shop makes a sale.', findHint: 'Receipt number or customer',
  shownOf: 'Showing {0} of {1}.', showMore: 'Show more',
  all: 'All', cTime: 'Time', cId: 'Receipt', cCust: 'Customer', cItems: 'Items', cPay: 'Payment', cTot: 'Total',
  noMatch: 'Nothing matches.', rcpt: 'Receipt {0}', rMeta: '{0}, {1}', rTotal: 'Total', discount: 'Discount', voided: 'Void', close: 'Close', loadingItems: 'Loading the items...', noItems: 'No item lines were copied for this receipt.',
- stockSub: 'Quantities as of the last copy. They change when a till sells.', find: 'Search items', low: 'Low', out: 'Out of stock', cName: 'Item', cQty: 'In stock', cMin: 'Minimum', cPrice: 'Price',
+ stockSub: 'Quantities as of the last copy. They change when the shop sells.', find: 'Search items', low: 'Low', out: 'Out of stock', cName: 'Item', cQty: 'In stock', cMin: 'Minimum', cPrice: 'Price',
  inStock: 'In stock', lowS: 'Low', outS: 'Out', min: 'min',
- shopSub: 'Whether your shop PC is talking to the cloud. A till keeps selling when it loses contact.', lastContact: 'Last contact', lastCopy: 'Last copy of your data', plan: 'Online plan', renews: 'Runs until {0}',
+ shopSub: 'Whether your shop PC is talking to the cloud. It keeps selling when it loses contact.', lastContact: 'Last contact', lastCopy: 'Last copy of your data', plan: 'Online plan', renews: 'Runs until {0}',
  sActive: 'Active', sGrace: 'Ended recently, still updating', sExpired: 'Ended', sSuspended: 'Paused by your provider', sNone: 'Not started',
- planNote: 'If the plan ends the tills keep selling. This site stops updating after 7 days.', menuH: 'Online menu', menuP: 'A public page with your products, pictures and prices. Share it by link or print its QR code for the tables.', menuOpen: 'Open the menu editor', contactOk: 'In contact', contactLate: 'Quiet', contactOff: 'Offline',
+ planNote: 'If the plan ends the shop PCs keep selling. This site stops updating after 7 days.', menuH: 'Online menu', menuP: 'A public page with your products, pictures and prices. Share it by link or print its QR code for the tables.', menuOpen: 'Open the menu editor', contactOk: 'In contact', contactLate: 'Quiet', contactOff: 'Offline',
  signTitle: 'Sign in', signSub: 'See your shop from your phone.', email: 'Email, phone or username', pass: 'Password', show: 'Show', hide: 'Hide', signBtn: 'Sign in', signing: 'Signing in',
  errEmail: 'Enter your email, phone number or username.', errPass: 'Enter your password.', noOnline: 'No account yet? Ask your provider to set one up for you.',
- lpH: 'See the till without standing at it.', lpP: 'Sales, stock and the shop PC\'s status, copied from the till every few minutes.',
+ lpH: 'See your shop without standing in it.', lpP: 'Sales, stock and the shop PC\'s status, copied from the shop PC every few minutes.',
  lp1: 'What you sold today and how it compares with last week', lp2: 'What is running low', lp3: 'Whether the shop PC is connected',
  trust: 'Your shop\'s data is locked with a key that only you hold. We cannot read it, and neither can this server.',
  startTitle: 'What would you like to open?', startSub: 'Signed in to {0}.', startShop: 'Your shop', startShopP: 'Sales, stock and debts from the shop PC. Asks for the recovery code once in this browser.',
  startMenu: 'Online menu', startMenuP: 'Your public menu: items, pictures, prices and the QR code for the tables.', startBack: 'Back',
+ branch: 'Branch', branchNeedsCode: 'needs its recovery code', unlockBranch: 'Unlock {0}',
+ branchSub: 'Type this branch\'s recovery code, printed from its shop PC (Settings, then Online). After this once, your password opens it too.',
+ branchPw: 'Your password', branchPwHelp: 'So this branch opens with your password from now on. It is checked here and never sent to us.',
+ myPwH: 'Your password', myPwP: 'It opens every branch. Changing it here locks every branch again with the new one, and signs out your other phones and browsers.',
+ curPw: 'Current password', newPw: 'New password', newPw2: 'New password again', pwSave: 'Change password', pwChanged: 'Password changed. Every branch opens with the new one.',
+ errPwMatch: 'The two new passwords are not the same.', errPwShort: 'At least 8 characters.',
  unlockTitle: 'Unlock your shop data', unlockSub: 'Type the recovery code printed from the shop PC (Settings, then Online). It stays in this browser and is never sent to us.',
  code: 'Recovery code', unlockBtn: 'Unlock', unlocking: 'Checking the code', errInvalid: 'That is not a recovery code. Check for a typo; it has 56 letters and numbers.',
  errWrong: 'That code does not open this shop\'s data. It may belong to another shop or an older key.',
@@ -60,7 +66,7 @@ en: {
  uPiece: 'Piece', uKg: 'Kilogram', uLiter: 'Liter', uM2: 'Square meter (m²)',
  fFirst: 'First name', fLast: 'Last name', fPhoneC: 'Phone (used for reminders)', fEmailO: 'Email (optional)', fAddrNote: 'Address or note (optional)',
  fCompany: 'Company or person', fPhone: 'Phone', fCity: 'City (optional)', fAddr: 'Address (optional)', fBills: 'They bill you in',
- fOnSale: 'On sale at the till', fOnSaleH: 'Turn off to stop selling it without deleting it.', stockNote: 'Stock is changed with Adjust stock, so every change is recorded.',
+ fOnSale: 'On sale in the shop', fOnSaleH: 'Turn off to stop selling it without deleting it.', stockNote: 'Stock is changed with Adjust stock, so every change is recorded.',
  mAdd: 'Add', mRemove: 'Remove', mCount: 'Count', fQty: 'Quantity', fCounted: 'Counted quantity', fReason: 'Reason (optional)', nowIn: 'Now in stock: {0}', after: 'After this change: {0}',
  eMin2: 'At least 2 characters.', eBarcode: 'Enter a barcode.', eChoose: 'Choose one.', eAmount: 'Enter an amount above 0.', eQty: 'Enter 0 or more.', eQtyPos: 'Enter a quantity above 0.',
  eEmail: 'That is not an email.', eCurrency: 'Choose a currency.', eNothing: 'Nothing was changed.', margin: 'Margin {0} ({1}%)',
@@ -81,25 +87,31 @@ ar: {
  needs: 'يحتاج انتباهك', recent: 'آخر الإيصالات', seeAll: 'كل المبيعات', allGood: 'لا شيء يحتاج انتباهك الآن.',
  nLow: '{0} أصناف تحتاج إعادة طلب', nLowD: '{0} تحت الحد الأدنى و{1} نفدت.', seeStock: 'المخزون',
  nDebt: 'الزبائن مدينون بـ {0}', nDebtD: '{0} زبائن عليهم رصيد غير مدفوع.', nDebtD1: 'زبون واحد عليه رصيد غير مدفوع.', findSale: 'ابحث عن إيصال',
- shopQuiet: 'كمبيوتر المحل صامت منذ {0}', shopQuietD: 'المبيعات منذ ذلك الوقت تظهر هنا عند عودة الاتصال. الصندوق يتابع البيع.', seeShop: 'كمبيوتر المحل',
- salesSub: 'كل إيصال نسخته صناديقك إلى السحابة، الأحدث أولاً.', yesterday: 'أمس', byDay: 'المبيعات حسب اليوم', daysShown: 'آخر {0} أيام', daysShown1: 'ذلك اليوم', allPay: 'كل طرق الدفع', pickOne: 'اختر إيصالاً لترى ما بيع فيه.', walkIn: 'زبون عابر', nRcpt: '{0} إيصال', nRcpt1: 'إيصال واحد',
+ shopQuiet: 'كمبيوتر المحل صامت منذ {0}', shopQuietD: 'المبيعات منذ ذلك الوقت تظهر هنا عند عودة الاتصال. كمبيوتر المحل يتابع البيع.', seeShop: 'كمبيوتر المحل',
+ salesSub: 'كل إيصال نسخه كمبيوتر المحل إلى السحابة، الأحدث أولاً.', yesterday: 'أمس', byDay: 'المبيعات حسب اليوم', daysShown: 'آخر {0} أيام', daysShown1: 'ذلك اليوم', allPay: 'كل طرق الدفع', pickOne: 'اختر إيصالاً لترى ما بيع فيه.', walkIn: 'زبون عابر', nRcpt: '{0} إيصال', nRcpt1: 'إيصال واحد',
  backTo: 'الإيصالات معروضة حتى {0}.', older: 'حمّل إيصالات أقدم', loadingOlder: 'جارٍ تحميل إيصالات أقدم...', allHere: 'هذه كل الإيصالات المحفوظة في السحابة.',
- lookedTo: 'تم البحث في الإيصالات حتى {0}.', lookMore: 'ابحث في الأقدم', noReceipts: 'لا إيصالات بعد. تظهر هنا عندما يبيع صندوق.', findHint: 'رقم الإيصال أو الزبون',
+ lookedTo: 'تم البحث في الإيصالات حتى {0}.', lookMore: 'ابحث في الأقدم', noReceipts: 'لا إيصالات بعد. تظهر هنا عندما يبيع المحل.', findHint: 'رقم الإيصال أو الزبون',
  shownOf: 'يظهر {0} من {1}.', showMore: 'اعرض المزيد',
  all: 'الكل', cTime: 'الوقت', cId: 'الإيصال', cCust: 'الزبون', cItems: 'الأصناف', cPay: 'الدفع', cTot: 'المجموع',
  noMatch: 'لا نتائج.', rcpt: 'إيصال {0}', rMeta: '{0}، {1}', rTotal: 'المجموع', discount: 'الخصم', voided: 'ملغى', close: 'إغلاق', loadingItems: 'جارٍ تحميل الأصناف...', noItems: 'لم تُنسخ أصناف هذا الإيصال.',
- stockSub: 'الكميات حتى آخر نسخة. تتغير عندما يبيع صندوق.', find: 'ابحث عن صنف', low: 'منخفض', out: 'نفد', cName: 'الصنف', cQty: 'المتوفر', cMin: 'الحد الأدنى', cPrice: 'السعر',
+ stockSub: 'الكميات حتى آخر نسخة. تتغير عندما يبيع المحل.', find: 'ابحث عن صنف', low: 'منخفض', out: 'نفد', cName: 'الصنف', cQty: 'المتوفر', cMin: 'الحد الأدنى', cPrice: 'السعر',
  inStock: 'متوفر', lowS: 'منخفض', outS: 'نفد', min: 'أدنى',
- shopSub: 'هل يتحدث كمبيوتر المحل مع السحابة. الصندوق يتابع البيع إذا انقطع اتصاله.', lastContact: 'آخر اتصال', lastCopy: 'آخر نسخة من بياناتك', plan: 'خطة أونلاين', renews: 'تنتهي في {0}',
+ shopSub: 'هل يتحدث كمبيوتر المحل مع السحابة. يتابع البيع إذا انقطع اتصاله.', lastContact: 'آخر اتصال', lastCopy: 'آخر نسخة من بياناتك', plan: 'خطة أونلاين', renews: 'تنتهي في {0}',
  sActive: 'فعّالة', sGrace: 'انتهت مؤخراً وما زالت تُحدَّث', sExpired: 'منتهية', sSuspended: 'موقوفة من المزوّد', sNone: 'لم تبدأ',
- planNote: 'إذا انتهت الخطة تتابع الصناديق البيع. يتوقف هذا الموقع عن التحديث بعد 7 أيام.', menuH: 'القائمة على الإنترنت', menuP: 'صفحة عامة فيها منتجاتك وصورها وأسعارها. شاركها برابط أو اطبع رمز QR للطاولات.', menuOpen: 'افتح محرر القائمة', contactOk: 'متصل', contactLate: 'صامت', contactOff: 'غير متصل',
+ planNote: 'إذا انتهت الخطة يتابع المحل البيع. يتوقف هذا الموقع عن التحديث بعد 7 أيام.', menuH: 'القائمة على الإنترنت', menuP: 'صفحة عامة فيها منتجاتك وصورها وأسعارها. شاركها برابط أو اطبع رمز QR للطاولات.', menuOpen: 'افتح محرر القائمة', contactOk: 'متصل', contactLate: 'صامت', contactOff: 'غير متصل',
  signTitle: 'تسجيل الدخول', signSub: 'شاهد محلك من هاتفك.', email: 'البريد الإلكتروني أو الهاتف أو اسم المستخدم', pass: 'كلمة المرور', show: 'إظهار', hide: 'إخفاء', signBtn: 'تسجيل الدخول', signing: 'جارٍ تسجيل الدخول',
  errEmail: 'أدخل بريدك الإلكتروني أو رقم هاتفك أو اسم المستخدم.', errPass: 'أدخل كلمة المرور.', noOnline: 'ليس لديك حساب بعد؟ اطلب من المزوّد إنشاء واحد لك.',
- lpH: 'شاهد الصندوق دون أن تقف عنده.', lpP: 'المبيعات والمخزون وحالة كمبيوتر المحل، منسوخة من الصندوق كل بضع دقائق.',
+ lpH: 'شاهد محلك دون أن تقف فيه.', lpP: 'المبيعات والمخزون وحالة كمبيوتر المحل، منسوخة منه كل بضع دقائق.',
  lp1: 'ما بعته اليوم ومقارنته بالأسبوع الماضي', lp2: 'ما يوشك على النفاد', lp3: 'هل كمبيوتر المحل متصل',
  trust: 'بيانات محلك مقفلة بمفتاح لا يملكه غيرك. لا نستطيع قراءتها ولا هذا الخادم.',
  startTitle: 'ماذا تريد أن تفتح؟', startSub: 'دخلت إلى {0}.', startShop: 'محلك', startShopP: 'المبيعات والمخزون والديون من كمبيوتر المحل. يطلب رمز الاسترداد مرة واحدة في هذا المتصفح.',
  startMenu: 'القائمة على الإنترنت', startMenuP: 'قائمتك العامة: الأصناف والصور والأسعار ورمز QR للطاولات.', startBack: 'رجوع',
+ branch: 'الفرع', branchNeedsCode: 'يحتاج رمز الاسترداد', unlockBranch: 'افتح بيانات {0}',
+ branchSub: 'اكتب رمز الاسترداد لهذا الفرع، المطبوع من كمبيوتر المحل فيه (الإعدادات ثم أونلاين). بعد هذه المرة تفتحه كلمة مرورك أيضاً.',
+ branchPw: 'كلمة مرورك', branchPwHelp: 'لكي يُفتح هذا الفرع بكلمة مرورك من الآن. تُفحص هنا ولا تُرسل إلينا.',
+ myPwH: 'كلمة مرورك', myPwP: 'تفتح كل الفروع. تغييرها هنا يقفل كل فرع من جديد بالكلمة الجديدة، ويُخرج هواتفك ومتصفحاتك الأخرى.',
+ curPw: 'كلمة المرور الحالية', newPw: 'كلمة المرور الجديدة', newPw2: 'كلمة المرور الجديدة مرة أخرى', pwSave: 'تغيير كلمة المرور', pwChanged: 'تم تغيير كلمة المرور. كل الفروع تُفتح بالكلمة الجديدة.',
+ errPwMatch: 'كلمتا المرور الجديدتان غير متطابقتين.', errPwShort: '8 أحرف على الأقل.',
  unlockTitle: 'افتح بيانات محلك', unlockSub: 'اكتب رمز الاسترداد المطبوع من كمبيوتر المحل (الإعدادات ثم أونلاين). يبقى في هذا المتصفح ولا يُرسل إلينا.',
  code: 'رمز الاسترداد', unlockBtn: 'فتح', unlocking: 'جارٍ فحص الرمز', errInvalid: 'هذا ليس رمز استرداد. تحقق من الأخطاء؛ يتكون من 56 حرفاً ورقماً.',
  errWrong: 'هذا الرمز لا يفتح بيانات هذا المحل. ربما يخص محلاً آخر أو مفتاحاً قديماً.',
@@ -118,7 +130,7 @@ ar: {
  uPiece: 'قطعة', uKg: 'كيلوغرام', uLiter: 'لتر', uM2: 'متر مربع (م²)',
  fFirst: 'الاسم الأول', fLast: 'اسم العائلة', fPhoneC: 'الهاتف (يُستخدم للتذكير)', fEmailO: 'البريد الإلكتروني (اختياري)', fAddrNote: 'العنوان أو ملاحظة (اختياري)',
  fCompany: 'الشركة أو الشخص', fPhone: 'الهاتف', fCity: 'المدينة (اختياري)', fAddr: 'العنوان (اختياري)', fBills: 'يفوترونك بعملة',
- fOnSale: 'معروض للبيع في الصندوق', fOnSaleH: 'أطفئه لإيقاف بيعه دون حذفه.', stockNote: 'يُعدَّل المخزون من "تعديل المخزون" ليُسجَّل كل تغيير.',
+ fOnSale: 'معروض للبيع في المحل', fOnSaleH: 'أطفئه لإيقاف بيعه دون حذفه.', stockNote: 'يُعدَّل المخزون من "تعديل المخزون" ليُسجَّل كل تغيير.',
  mAdd: 'إضافة', mRemove: 'سحب', mCount: 'جرد', fQty: 'الكمية', fCounted: 'الكمية المعدودة', fReason: 'السبب (اختياري)', nowIn: 'المخزون الحالي: {0}', after: 'بعد هذا التغيير: {0}',
  eMin2: 'حرفان على الأقل.', eBarcode: 'أدخل الباركود.', eChoose: 'اختر واحدًا.', eAmount: 'أدخل مبلغًا أكبر من 0.', eQty: 'أدخل 0 أو أكثر.', eQtyPos: 'أدخل كمية أكبر من 0.',
  eEmail: 'هذا ليس بريدًا إلكترونيًا.', eCurrency: 'اختر العملة.', eNothing: 'لم يتغير شيء.', margin: 'الهامش {0} ({1}%)',
@@ -182,9 +194,12 @@ function keyDb() {
     r.onerror = function () { rej(r.error); };
   });
 }
-function keyPut(k) { return keyDb().then(function (db) { return new Promise(function (res, rej) { var tx = db.transaction('keys', 'readwrite'); tx.objectStore('keys').put(k, 'shop'); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }); }
-function keyGet() { return keyDb().then(function (db) { return new Promise(function (res) { var q = db.transaction('keys').objectStore('keys').get('shop'); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
-function keyDel() { return keyDb().then(function (db) { return new Promise(function (res) { var tx = db.transaction('keys', 'readwrite'); tx.objectStore('keys').delete('shop'); tx.oncomplete = res; tx.onerror = res; }); }).catch(function () {}); }
+/* One key per branch for an admin ('shop:<branch id>'); a branch login has one shop, kept as 'shop'. */
+function keyName(id) { var b = id || (session && session.isAdmin && session.branch); return b ? 'shop:' + b : 'shop'; }
+function keyPut(k, id) { var name = keyName(id); return keyDb().then(function (db) { return new Promise(function (res, rej) { var tx = db.transaction('keys', 'readwrite'); tx.objectStore('keys').put(k, name); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }); }
+function keyGet(id) { var name = keyName(id); return keyDb().then(function (db) { return new Promise(function (res) { var q = db.transaction('keys').objectStore('keys').get(name); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
+function keyDrop(name) { return keyDb().then(function (db) { return new Promise(function (res) { var tx = db.transaction('keys', 'readwrite'); tx.objectStore('keys').delete(name); tx.oncomplete = res; tx.onerror = res; }); }).catch(function () {}); }
+function keyDel() { return keyDb().then(function (db) { return new Promise(function (res) { var tx = db.transaction('keys', 'readwrite'); tx.objectStore('keys').clear(); tx.oncomplete = res; tx.onerror = res; }); }).catch(function () {}); }
 
 /* ---------- crypto: recovery code and rows ---------- */
 var ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -243,6 +258,20 @@ function stretch(password, saltB64, iterations) {
     .then(function (mk) { return Promise.all([crypto.subtle.sign('HMAC', mk, ENC.encode('coduo-login-proof')), crypto.subtle.sign('HMAC', mk, ENC.encode('coduo-login-wrap'))]); })
     .then(function (two) { return { proof: b64e(new Uint8Array(two[0])), wrap: new Uint8Array(two[1]) }; });
 }
+/* Locks a raw shop key with a password's wrapping key (same "e1." form as the shop PC's LoginKey). */
+function sealKey(wrapBytes, keyBytes) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.importKey('raw', wrapBytes, { name: 'AES-GCM' }, false, ['encrypt'])
+    .then(function (wk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ENC.encode('login-key\nshop'), tagLength: 128 }, wk, keyBytes); })
+    .then(function (ct) { var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12); return 'e1.' + b64e(out); });
+}
+/* Opens a locked key to its raw bytes (only to lock it again under a new password); throws for the wrong password. */
+function unwrapRaw(wrapBytes, wrapped) {
+  var packed = b64(wrapped.slice(3));
+  return crypto.subtle.importKey('raw', wrapBytes, { name: 'AES-GCM' }, false, ['decrypt'])
+    .then(function (wk) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: packed.slice(0, 12), additionalData: ENC.encode('login-key\nshop'), tagLength: 128 }, wk, packed.slice(12)); })
+    .then(function (raw) { return new Uint8Array(raw); });
+}
 function unwrapKey(wrapBytes, wrapped) {
   var packed = b64(wrapped.slice(3));
   return crypto.subtle.importKey('raw', wrapBytes, { name: 'AES-GCM' }, false, ['decrypt'])
@@ -257,11 +286,29 @@ function signInRequest(email, password) {
   return post('/auth/prelogin', { email: email }).catch(function (e) { if (e.status === 429 || e.status >= 500 || e.status === 0) throw e; return { kdf: 'none' }; })
     .then(function (pre) {
       if (!pre || typeof pre.kdf !== 'string') pre = { kdf: 'none' };
-      var done = function (j, k) { delete j.wrappedKey; j.signIn = email; return { session: j, key: k }; };
+      var done = function (j, k, d) {
+        delete j.wrappedKey; j.signIn = email;
+        var list = j.branches || [];
+        if (!j.isAdmin) { list.forEach(function (b) { delete b.wrappedKey; }); return { session: j, key: k }; }
+        /* An admin: every branch it added comes with its key, locked with this password. Opened here, never kept as sent. */
+        var keys = {};
+        return Promise.all(list.map(function (b) {
+          var w = b.wrappedKey; delete b.wrappedKey;
+          return d && w ? unwrapKey(d.wrap, w).then(function (key) { keys[b.id] = key; }, function () {}) : null;
+        })).then(function () {
+          adminWrap = d ? d.wrap : null;
+          j.unlock = d ? 'password' : 'recovery_code';
+          j.keyed = Object.keys(keys);
+          var before = session && session.isAdmin ? session.branch : null, ids = list.map(function (b) { return b.id; });
+          j.branch = ids.indexOf(before) > -1 ? before : (j.keyed[0] || ids[0] || null);
+          return { session: j, key: j.branch ? keys[j.branch] || null : null, keys: keys };
+        });
+      };
       if (pre.kdf === 'none') return post('/auth/login', { email: email, password: password }).then(function (j) { return done(j, null); });
       if (pre.kdf !== 'pbkdf2-sha256' || !(pre.iterations >= 100000 && pre.iterations <= 5000000)) throw new ApiError(0, 'bad_prelogin', '');
       return stretch(password, pre.salt, pre.iterations).then(function (d) {
         return post('/auth/login', { email: email, proof: d.proof }).then(function (j) {
+          if (j.isAdmin) return done(j, null, d);
           if (j.unlock !== 'password' || !j.wrappedKey) return done(j, null);
           return unwrapKey(d.wrap, j.wrappedKey).then(function (k) { return done(j, k); }, function () { return done(j, null); });
         });
@@ -272,21 +319,24 @@ function signInRequest(email, password) {
 /* A console-made login's password, in memory only, from sign-in until the recovery code opens the data. Then the shop key is locked
    with it (as the shop PC would) and given to the cloud, which checks the password, so next time the password alone opens the data. */
 var pendingPw = null;
+/* An admin's password-derived wrapping key, in memory only, from sign-in: it locks each branch the admin adds with its recovery code. */
+var adminWrap = null;
 function switchToPassword(keyBytes) {
   var password = pendingPw;
   if (!password || !session || session.unlock === 'password') return Promise.resolve(false);
-  var salt = b64e(crypto.getRandomValues(new Uint8Array(16))), iterations = 600000;
+  var salt = b64e(crypto.getRandomValues(new Uint8Array(16))), iterations = 600000, wrap = null;
   return stretch(password, salt, iterations).then(function (d) {
-    var iv = crypto.getRandomValues(new Uint8Array(12));
-    return crypto.subtle.importKey('raw', d.wrap, { name: 'AES-GCM' }, false, ['encrypt'])
-      .then(function (wk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ENC.encode('login-key\nshop'), tagLength: 128 }, wk, keyBytes); })
-      .then(function (ct) {
-        var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
-        return call('POST', '/auth/password-unlock', { password: password, salt: salt, iterations: iterations, proof: d.proof, wrappedKey: 'e1.' + b64e(out) });
-      });
+    wrap = d.wrap;
+    return sealKey(d.wrap, keyBytes).then(function (blob) {
+      return call('POST', '/auth/password-unlock', { password: password, salt: salt, iterations: iterations, proof: d.proof, wrappedKey: blob });
+    });
   }).then(function () {
     pendingPw = null;
-    if (session) { session.unlock = 'password'; save('coduo-owner', session); }
+    if (session) {
+      session.unlock = 'password';
+      if (session.isAdmin) { adminWrap = wrap; session.keyed = (session.keyed || []).concat([session.branch]); }
+      save('coduo-owner', session);
+    }
     return true;
   }, function (e) {
     if (e instanceof ApiError && e.code === 'already_password' && session) { pendingPw = null; session.unlock = 'password'; save('coduo-owner', session); return true; }
@@ -294,12 +344,74 @@ function switchToPassword(keyBytes) {
   });
 }
 
+/* An admin that opened a branch with its recovery code leaves that branch's key, locked with its password, for its next sign-in anywhere.
+   The password comes from this sign-in (in memory) or is typed on the unlock screen; a wrong one is refused here, by opening another
+   branch's key with it, before anything is sent. Resolves true when kept, 'wrongpw' for a wrong password, false otherwise. */
+function addBranchKey(keyBytes, typed) {
+  var branch = session && session.branch;
+  if (!branch) return Promise.resolve(false);
+  var wrapP = adminWrap ? Promise.resolve(adminWrap) : !typed ? Promise.resolve(null)
+    : post('/auth/prelogin', { email: session.signIn || '' }).then(function (pre) { return stretch(typed, pre.salt, pre.iterations); })
+      .then(function (d) {
+        return api('/branches').then(function (r) {
+          var other = (r.branches || []).filter(function (b) { return b.wrappedKey; })[0];
+          return !other ? d.wrap : unwrapRaw(d.wrap, other.wrappedKey).then(function () { return d.wrap; }, function () { return 'wrongpw'; });
+        });
+      });
+  return wrapP.then(function (wrap) {
+    if (wrap === 'wrongpw') return 'wrongpw';
+    if (!wrap) return false;
+    return sealKey(wrap, keyBytes).then(function (blob) { return call('PUT', '/branches/' + encodeURIComponent(branch) + '/key', { wrappedKey: blob }); })
+      .then(function () { adminWrap = wrap; session.keyed = (session.keyed || []).concat([branch]); save('coduo-owner', session); return true; });
+  }).catch(function () { return false; });
+}
+/* An admin's new password: every branch key is opened with the current one and locked again with the new one, here; the cloud gets
+   the current password's proof and the new locked keys, never a password. */
+function changeAdminPassword(current, next) {
+  return post('/auth/prelogin', { email: session.signIn || '' }).then(function (pre) {
+    return stretch(current, pre.salt, pre.iterations).then(function (old) {
+      return api('/branches').then(function (r) {
+        return Promise.all((r.branches || []).filter(function (b) { return b.wrappedKey; }).map(function (b) {
+          return unwrapRaw(old.wrap, b.wrappedKey).then(function (raw) { return { id: b.id, raw: raw }; });
+        })).catch(function () { throw new ApiError(403, 'wrong_password', ''); });
+      }).then(function (opened) {
+        var salt = b64e(crypto.getRandomValues(new Uint8Array(16))), it = pre.iterations;
+        return stretch(next, salt, it).then(function (d) {
+          return Promise.all(opened.map(function (o) { return sealKey(d.wrap, o.raw).then(function (w) { return { branchId: o.id, wrappedKey: w }; }); }))
+            .then(function (keys) { return call('POST', '/auth/password', { proof: old.proof, salt: salt, iterations: it, newProof: d.proof, keys: keys }); })
+            .then(function () { adminWrap = d.wrap; });
+        });
+      });
+    });
+  });
+}
+function branches() { return (session && session.branches) || []; }
+function branchName(id) { var b = branches().filter(function (x) { return x.id === id; })[0]; return b ? b.name : ''; }
+/* Moves an admin to another branch: its own copy of the data, opened with that branch's key (or its recovery code, once). */
+function switchBranch(id) {
+  if (!session || !session.isAdmin || id === session.branch) return;
+  session.branch = id; save('coduo-owner', session);
+  me = null; cryptoKey = null; resetData(); state.sel = null; state.useCode = false;
+  keyGet(id).then(function (k) { cryptoKey = k; if (k) { refresh(); go('today'); render(); } else go('unlock'); });
+}
+function branchPicker(id) {
+  if (!session || !session.isAdmin || branches().length < 2) return '';
+  var keyed = session.keyed || [];
+  return '<label class="brpick"><span>' + t('branch') + '</span><select class="inp" id="' + id + '" aria-label="' + t('branch') + '">' + branches().map(function (b) {
+    return '<option value="' + esc(b.id) + '"' + (b.id === session.branch ? ' selected' : '') + '>' + esc(b.name) + (keyed.indexOf(b.id) < 0 ? ' (' + t('branchNeedsCode') + ')' : '') + '</option>';
+  }).join('') + '</select></label>';
+}
+
 /* ---------- cloud calls ---------- */
 function ApiError(status, code, message) { this.status = status; this.code = code; this.message = message; }
+/* Which branch an admin's call is about. The cloud answers anything else as "not found"; a branch login needs none. */
+function withBranch(headers) { if (session && session.isAdmin && session.branch) headers['X-Coduo-Branch'] = session.branch; return headers; }
 function api(path) {
-  var headers = { Accept: 'application/json' };
+  var headers = withBranch({ Accept: 'application/json' });
   if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
-  return fetch(API + path, { headers: headers }).then(handle, function () { throw new ApiError(0, 'network', t('errNet')); });
+  var g = gen;
+  return fetch(API + path, { headers: headers }).then(handle, function () { throw new ApiError(0, 'network', t('errNet')); })
+    .then(function (j) { if (g !== gen) throw new ApiError(0, 'stale', ''); return j; });
 }
 function handle(r) {
   if (r.status === 204) return null;
@@ -322,7 +434,7 @@ function explain(e) {
   return t('errGeneric');
 }
 function call(method, path, body, idem) {
-  var headers = { Accept: 'application/json' };
+  var headers = withBranch({ Accept: 'application/json' });
   if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (idem) headers['Idempotency-Key'] = idem;
@@ -353,9 +465,12 @@ function can(bit) { return (perms() & bit) !== 0; }
    Unknown (an older shop PC or cloud) counts as Pro, which is what every shop was before plans. */
 function basic() { return (shopPlan || (me && me.shopPlan)) === 'Basic'; }
 var cryptoKey = null, rows = {}, cursors = {}, denied = {}, asOf = null, shopPlan = null, me = null, busy = false, loadError = null, feed, lines;
+/* Counts each fresh start of the data (an admin moving to another branch): an answer to a read sent before it is dropped, never
+   opened with the new branch's key or mixed into its rows. */
+var gen = 0;
 function freshFeed() { return { before: null, hasMore: true, oldest: null, loading: null, started: false }; }
 function resetData() {
-  rows = {}; cursors = {}; denied = {}; asOf = null; busy = false; loadError = null; Object.keys(KEEP).forEach(function (k) { rows[k] = {}; });
+  gen++; rows = {}; cursors = {}; denied = {}; asOf = null; busy = false; loadError = null; Object.keys(KEEP).forEach(function (k) { rows[k] = {}; });
   feed = freshFeed();
   lines = { of: {}, seen: {}, done: {}, known: [] };
 }
@@ -463,17 +578,20 @@ function linesFor(rid) {
 function refresh() {
   if (!cryptoKey || busy) return Promise.resolve();
   busy = true; loadError = null; render();
+  var g = gen;
   var chain = api('/me').then(function (m) { me = m; render(); });
   ORDER.forEach(function (table) { chain = chain.then(function () { return table === 'Receipts' ? newReceipts() : pullTable(table); }).then(function () { render(); }); });
   return chain.catch(function (e) {
+    if (g !== gen || (e && e.code === 'stale')) return; /* moved to another branch meanwhile: that one reads for itself */
     if (e && e.message === 'wrongkey') { lockData(); return; }
     loadError = e;
-  }).then(function () { busy = false; render(); });
+  }).then(function () { if (g === gen) busy = false; render(); });
 }
-function lockData() { cryptoKey = null; return keyDel().then(function () { resetData(); go('unlock'); }); }
+/* all: the Lock button, which locks every branch in this browser; otherwise only the key that failed (this branch). */
+function lockData(all) { cryptoKey = null; return (all ? keyDel() : keyDrop(keyName())).then(function () { resetData(); go('unlock'); }); }
 function signOut(expired) {
   var token = session && session.token;
-  session = null; cryptoKey = null; me = null; pendingPw = null; drop('coduo-owner'); resetData();
+  session = null; cryptoKey = null; me = null; pendingPw = null; adminWrap = null; drop('coduo-owner'); resetData();
   if (token && !expired) fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(function () {});
   keyDel().then(function () { go('signin'); });
 }
@@ -600,7 +718,7 @@ function bindSignin() {
       .then(function (r) {
         session = r.session; save('coduo-owner', session);
         pendingPw = session.unlock === 'password' ? null : pw.value;
-        return r.key ? keyPut(r.key).then(function () { return r.key; }) : keyGet();
+        return keepKeys(r).then(function () { return r.key || keyGet(); });
       })
       .then(function (k) {
         if (session.hasTill === false) { location.replace(MENU_URL); return; }
@@ -608,6 +726,12 @@ function bindSignin() {
       })
       .catch(function (err) { fe.innerHTML = ic('alert', 'sm') + esc(explain(err)); fe.hidden = false; b.disabled = false; b.textContent = t('signBtn'); });
   };
+}
+
+/* Keeps the keys a sign-in opened in this browser: one per branch for an admin. */
+function keepKeys(r) {
+  var all = r.keys || {};
+  return Promise.all(Object.keys(all).map(function (id) { return keyPut(all[id], id); })).then(function () { return r.key ? keyPut(r.key) : null; });
 }
 
 /* ---------- start: the shop's data or its online menu ---------- */
@@ -624,7 +748,9 @@ function startView() {
 
 /* ---------- unlock ---------- */
 /* A login made on the shop PC unlocks again with its password (signing in again); others, or anyone who asks, with the code. */
-function withPassword() { return session && session.unlock === 'password' && !state.useCode; }
+function withPassword() {
+  return session && session.unlock === 'password' && !state.useCode && (!session.isAdmin || (session.keyed || []).indexOf(session.branch) > -1);
+}
 function unlockPwView() {
   return '<div class="login"><section class="lf"><div class="lgrow">' + BRAND.logo + '<span class="chip info">' + t('online') + '</span></div>' +
     '<form id="uform" novalidate><h1>' + t('unlockTitle') + '</h1><p class="muted" style="margin-bottom:22px;max-width:46ch">' + t('unlockPwSub') + '</p>' +
@@ -649,16 +775,21 @@ function bindUnlockPw() {
       session = r.session; save('coduo-owner', session);
       fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + old } }).catch(function () {}); // the sign-in it replaces
       if (!r.key) { state.useCode = true; render(); var ce = $('#cerr'); if (ce) { ce.innerHTML = ic('alert', 'sm') + esc(t('errNeedsCode')); ce.hidden = false; } return; }
-      cryptoKey = r.key; return keyPut(r.key).then(function () { resetData(); refresh(); go('today'); });
+      cryptoKey = r.key; return keepKeys(r).then(function () { resetData(); refresh(); go('today'); });
     }).catch(function (e2) { fail(e2 instanceof ApiError && e2.status === 401 ? t('errPwWrong') : explain(e2)); });
   };
 }
 function unlockView() {
+  var admin = session && session.isAdmin && session.branch;
+  /* An admin whose password already opens branches, after a reload: it types it once more so this branch joins them. */
+  var askPw = admin && session.unlock === 'password' && !adminWrap;
   return '<div class="login"><section class="lf"><div class="lgrow">' + BRAND.logo + '<span class="chip info">' + t('online') + '</span></div>' +
-    '<form id="uform" novalidate><h1>' + t('unlockTitle') + '</h1><p class="muted" style="margin-bottom:22px;max-width:46ch">' + t('unlockSub') + '</p>' +
+    '<form id="uform" novalidate><h1>' + (admin ? esc(t('unlockBranch', branchName(session.branch))) : t('unlockTitle')) + '</h1><p class="muted" style="margin-bottom:22px;max-width:46ch">' + t(admin ? 'branchSub' : 'unlockSub') + '</p>' +
+    branchPicker('ubr') +
     '<div class="fld"><label for="code">' + t('code') + '</label><input class="inp mono" id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr" aria-describedby="cerr chint"><p class="help" id="chint">' + t('hint') + '</p><div id="cerr" class="err" role="alert" hidden></div></div>' +
+    (askPw ? '<div class="fld"><label for="bpw">' + t('branchPw') + '</label><input class="inp" id="bpw" type="password" autocomplete="current-password"><p class="help">' + t('branchPwHelp') + '</p></div>' : '') +
     '<button class="btn pri" id="ubtn" type="submit">' + t('unlockBtn') + '</button>' +
-    (session && session.unlock === 'password' ? '<p style="margin-top:14px"><button type="button" class="linkbtn" id="upwmode">' + t('usePw') + '</button></p>' : '') + '</form>' +
+    (session && session.unlock === 'password' && !(admin && (session.keyed || []).indexOf(session.branch) < 0) ? '<p style="margin-top:14px"><button type="button" class="linkbtn" id="upwmode">' + t('usePw') + '</button></p>' : '') + '</form>' +
     '<p class="foot">' + (can(P.edit) ? '<a class="linkbtn" href="#start">' + t('startBack') + '</a> · ' : '') + '<button type="button" class="linkbtn" id="uout">' + t('signout') + '</button></p></section>' +
     '<section class="lp"><h2>' + t('lpH') + '</h2><p class="lead">' + t('trust') + '</p></section></div>';
 }
@@ -666,6 +797,7 @@ function bindUnlock() {
   var code = $('#code'), err = $('#cerr');
   $('#uout').onclick = function () { signOut(); };
   var pwMode = $('#upwmode'); if (pwMode) pwMode.onclick = function () { state.useCode = false; render(); };
+  var ubr = $('#ubr'); if (ubr) ubr.onchange = function () { switchBranch(ubr.value); };
   function fail(msg) { err.innerHTML = ic('alert', 'sm') + esc(msg); err.hidden = false; code.setAttribute('aria-invalid', 'true'); $('#ubtn').disabled = false; $('#ubtn').textContent = t('unlockBtn'); code.focus(); }
   $('#uform').onsubmit = function (e) {
     e.preventDefault(); err.hidden = true; code.removeAttribute('aria-invalid');
@@ -685,8 +817,16 @@ function bindUnlock() {
         }
         return next().then(function (r) {
           if (r === 'wrong') return fail(t('errWrong'));
-          if (r === 'ok') switchToPassword(bytes); /* only a key proven against the shop's rows */
-          cryptoKey = k; return keyPut(k).then(function () { resetData(); refresh(); go('today'); });
+          var keep = Promise.resolve();
+          if (r === 'ok') { /* only a key proven against the shop's rows */
+            if (session.isAdmin && session.unlock === 'password') {
+              var bp = $('#bpw');
+              keep = addBranchKey(bytes, bp ? bp.value : '').then(function (kept) { if (kept === 'wrongpw') throw new ApiError(403, 'wrong_password', ''); });
+            } else switchToPassword(bytes).then(function (ok) { if (ok && session && session.isAdmin) render(); }); /* the picker drops "needs its recovery code" */
+          }
+          return keep.then(function () {
+            cryptoKey = k; return keyPut(k).then(function () { resetData(); refresh(); go('today'); });
+          }, function () { fail(t('errPwWrong')); });
         });
       });
     }).catch(function (e2) { fail(explain(e2)); });
@@ -701,8 +841,9 @@ function shell(r, inner) {
   var rail = nav.map(function (n) { return '<a class="nav" href="#' + n[0] + '"' + (r === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[1]) + label(n) + '</a>'; }).join('');
   var tabs = nav.map(function (n) { return '<a href="#' + n[0] + '"' + (r === n[0] ? ' aria-current="page"' : '') + '>' + ic(n[1]) + label(n) + '</a>'; }).join('');
   var name = session.clientName || '', initials = (session.displayName || name || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
-  return '<div class="mtop"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + esc(name) + '</small></span></div><button type="button" id="mout" aria-label="' + t('signout') + '">' + ic('out') + '</button></div>' +
+  return '<div class="mtop"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + esc(name) + '</small></span></div>' + branchPicker('mbrsel') + '<button type="button" id="mout" aria-label="' + t('signout') + '">' + ic('out') + '</button></div>' +
     '<div class="app"><aside class="rail"><div class="brand">' + BRAND.mark + '<span><b>Coduo POS</b><small>' + t('online') + '</small></span></div>' +
+    branchPicker('brsel') +
     '<nav aria-label="Main" style="display:flex;flex-direction:column;gap:4px">' + rail + '</nav><div class="sp"></div>' +
     '<div class="me"><span class="av" aria-hidden="true">' + esc(initials) + '</span><span style="flex:1;min-width:0">' + esc(session.displayName || '') + '<small>' + esc(name) + '</small></span></div>' +
     '<button type="button" class="nav" id="rlock" style="background:none;border:0;width:100%;text-align:start;cursor:pointer">' + ic('key') + t('lock') + '</button>' +
@@ -907,6 +1048,12 @@ function shopView() {
     '<section class="panel s8 till"><div class="th2"><h2>' + esc(m.siteName || session.siteName || t('shop')) + '</h2>' + contact + '</div>' +
     '<div class="meta"><span>' + t('lastContact') + ': <b class="num">' + (fr.seen ? esc(agoStr(fr.seen)) + ' (' + esc(timeStr(fr.seen)) + ')' : '-') + '</b></span><span>' + t('lastCopy') + ': <b class="num">' + (asOf ? esc(agoStr(asOf)) + ' (' + esc(timeStr(asOf)) + ')' : '-') + '</b></span></div></section>' +
     '<aside class="panel s4" style="align-self:start"><div class="ph"><h2>' + t('plan') + '</h2>' + planChip + '</div>' + (m.expiresAtUtc ? '<p>' + t('renews', esc(new Date(m.expiresAtUtc).toLocaleDateString(loc(), { day: 'numeric', month: 'long', year: 'numeric' }))) + '</p>' : '') + '<p class="muted" style="font-size:14px;margin-top:10px">' + t('planNote') + '</p></aside>' +
+    (session.isAdmin && session.unlock === 'password' ? '<section class="panel s12"><div class="ph"><h2>' + t('myPwH') + '</h2></div><p class="muted" style="font-size:14px;max-width:60ch">' + t('myPwP') + '</p>' +
+      '<form id="pwform" novalidate style="max-width:420px;margin-top:12px">' +
+      '<div class="fld"><label for="pwc">' + t('curPw') + '</label><input class="inp" id="pwc" type="password" autocomplete="current-password"></div>' +
+      '<div class="fld"><label for="pwn">' + t('newPw') + '</label><input class="inp" id="pwn" type="password" autocomplete="new-password" minlength="8"></div>' +
+      '<div class="fld"><label for="pwn2">' + t('newPw2') + '</label><input class="inp" id="pwn2" type="password" autocomplete="new-password" minlength="8"></div>' +
+      '<div id="pwerr2" class="err" role="alert" hidden style="margin-bottom:12px"></div><button class="btn" id="pwsave" type="submit">' + t('pwSave') + '</button></form></section>' : '') +
     (can(P.edit) ? '<section class="panel s12"><div class="ph"><h2>' + t('menuH') + '</h2></div><p class="muted" style="font-size:14px">' + t('menuP') + '</p><p style="margin-top:12px"><a class="btn" href="/owner/menu.html">' + t('menuOpen') + '</a></p></section>' : '') + '</div>';
   return shell('shop', inner);
 }
@@ -1253,7 +1400,20 @@ function bind() {
   document.querySelectorAll('[data-lang]').forEach(function (b) { b.onclick = function () { lang = b.dataset.lang; try { localStorage.setItem('coduo-lang', lang); } catch (e) {} render(); }; });
   var tb = $('#themeBtn'); if (tb) tb.onclick = function () { var root = document.documentElement; root.dataset.theme = isDark() ? 'light' : 'dark'; render(); };
   ['mout', 'rout'].forEach(function (id) { var b = $('#' + id); if (b) b.onclick = function () { signOut(); }; });
-  var lk = $('#rlock'); if (lk) lk.onclick = function () { lockData(); };
+  var lk = $('#rlock'); if (lk) lk.onclick = function () { lockData(true); };
+  ['brsel', 'mbrsel'].forEach(function (id) { var s = $('#' + id); if (s) s.onchange = function () { switchBranch(s.value); }; });
+  var pf = $('#pwform'); if (pf) pf.onsubmit = function (e) {
+    e.preventDefault();
+    var cur = $('#pwc').value, n1 = $('#pwn').value, n2 = $('#pwn2').value, err = $('#pwerr2'), b = $('#pwsave');
+    function fail(msg) { err.innerHTML = ic('alert', 'sm') + esc(msg); err.hidden = false; b.disabled = false; }
+    err.hidden = true;
+    if (!cur) return fail(t('errPass'));
+    if (n1.length < 8) return fail(t('errPwShort'));
+    if (n1 !== n2) return fail(t('errPwMatch'));
+    b.disabled = true;
+    changeAdminPassword(cur, n1).then(function () { pf.reset(); b.disabled = false; toast(t('pwChanged')); },
+      function (e2) { fail(e2 instanceof ApiError && e2.code === 'wrong_password' ? t('errPwWrong') : explain(e2)); });
+  };
   var rf = $('#rfr'); if (rf) rf.onclick = function () { refresh(); };
   var rt = $('#retry'); if (rt) rt.onclick = function () { refresh(); };
   document.querySelectorAll('[data-sale]').forEach(function (b) { b.onclick = function () { openSale(+b.dataset.sale); }; });

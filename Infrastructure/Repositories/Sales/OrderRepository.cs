@@ -51,7 +51,8 @@ public class OrderRepository : Repository<Order>, IOrderRepository
                 o.Status,
                 o.CurrencyId,
                 Notation = o.Currency.Notation,
-                ItemCount = o.Cart.CartItems.Count
+                ItemCount = o.Cart.CartItems.Count,
+                Number = _Context.Set<Receipt>().Where(r => r.OrderId == o.Id).OrderBy(r => r.Id).Select(r => r.ReceiptNumber).FirstOrDefault()
             })
             .ToListAsync();
 
@@ -68,9 +69,12 @@ public class OrderRepository : Repository<Order>, IOrderRepository
                 r.Status,
                 r.CurrencyId,
                 r.Notation ?? "",
-                r.ItemCount))
+                r.ItemCount,
+                r.Number))
             .ToList();
     }
+
+    public Task<Dictionary<int, string>> GetNumbersAsync(IEnumerable<int> orderIds) => Infrastructure.Data.SaleNumbers.OfOrdersAsync(_Context, orderIds);
 
     public async Task<LifetimeSalesTotals> GetLifetimeTotalsAsync()
     {
