@@ -63,6 +63,10 @@ public static class AuditActions
     // System
     public const string AppStarted = "AppStarted";
     public const string AppStopping = "AppStopping";
+    public const string PcConnected = "PcConnected";
+    public const string PcRemoved = "PcRemoved";
+    public const string ShopNetworkOpened = "ShopNetworkOpened";
+    public const string ShopNetworkClosed = "ShopNetworkClosed";
     public const string MigrationsApplied = "MigrationsApplied";
     public const string SeedData = "SeedData";
     public const string BackupCreated = "BackupCreated";

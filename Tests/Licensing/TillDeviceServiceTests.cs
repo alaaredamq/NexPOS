@@ -42,11 +42,21 @@ public class TillDeviceServiceTests : IDisposable
         return new TillDeviceService(_dbs.CreateContext(), license, _throttle, _clock);
     }
 
+    private const string Certificate = "the-main-pcs-certificate";
+
+    /// <summary>What an extra PC does with the code typed on it: prove that it knows the code, never send it.</summary>
+    private static Task<PairResult> Pair(TillDeviceService sut, string? typed, string address, string certificate = Certificate)
+    {
+        var nonce = PairingProof.NewNonce();
+        var proof = PairingProof.Normalize(typed) is { } code ? PairingProof.OfExtraPc(PairingProof.KeyOf(code), certificate, nonce) : "";
+        return sut.PairAsync(nonce, proof, Certificate, address);
+    }
+
     private async Task<string> AddTill(TillDeviceService sut, string name = "Till")
     {
         var issued = await sut.IssuePairingCodeAsync(name);
         Assert.Equal(IssuePairingOutcome.Success, issued.Outcome);
-        var paired = await sut.PairAsync(issued.Code, "10.0.0.5");
+        var paired = await Pair(sut, issued.Code, "10.0.0.5");
         Assert.Equal(PairOutcome.Success, paired.Outcome);
         return paired.Token!;
     }
@@ -83,7 +93,7 @@ public class TillDeviceServiceTests : IDisposable
         var sut = Sut(); // no key installed
 
         Assert.Equal(IssuePairingOutcome.LicenseInactive, (await sut.IssuePairingCodeAsync("Till 2")).Outcome);
-        Assert.Equal(PairOutcome.LicenseInactive, (await sut.PairAsync("ABCD-2345", "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.LicenseInactive, (await Pair(sut, "ABCD-2345", "10.0.0.5")).Outcome);
     }
 
     [Fact]
@@ -115,10 +125,10 @@ public class TillDeviceServiceTests : IDisposable
         var sut = Sut();
         var token = await AddTill(sut);
 
-        Assert.Equal(TillAccess.Allowed, await sut.CheckAccessAsync(token));
-        Assert.Equal(TillAccess.NotRegistered, await sut.CheckAccessAsync("nxt_not-a-real-token"));
-        Assert.Equal(TillAccess.NotRegistered, await sut.CheckAccessAsync(null));
-        Assert.Equal(TillAccess.NotRegistered, await sut.CheckAccessAsync("  "));
+        Assert.Equal(TillAccess.Allowed, (await sut.CheckAccessAsync(token)).Access);
+        Assert.Equal(TillAccess.NotRegistered, (await sut.CheckAccessAsync("nxt_not-a-real-token")).Access);
+        Assert.Equal(TillAccess.NotRegistered, (await sut.CheckAccessAsync(null)).Access);
+        Assert.Equal(TillAccess.NotRegistered, (await sut.CheckAccessAsync("  ")).Access);
     }
 
     [Fact]
@@ -128,8 +138,44 @@ public class TillDeviceServiceTests : IDisposable
         var sut = Sut();
         var issued = await sut.IssuePairingCodeAsync("Till 2");
 
-        Assert.Equal(PairOutcome.Success, (await sut.PairAsync(issued.Code, "10.0.0.5")).Outcome);
-        Assert.Equal(PairOutcome.InvalidCode, (await sut.PairAsync(issued.Code, "10.0.0.6")).Outcome);
+        Assert.Equal(PairOutcome.Success, (await Pair(sut, issued.Code, "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.InvalidCode, (await Pair(sut, issued.Code, "10.0.0.6")).Outcome);
+    }
+
+    [Fact]
+    public async Task A_pc_in_between_with_its_own_certificate_cannot_pass_the_proof_on()
+    {
+        InstallKey(2);
+        var sut = Sut();
+        var issued = await sut.IssuePairingCodeAsync("Till 2");
+
+        Assert.Equal(PairOutcome.InvalidCode, (await Pair(sut, issued.Code, "10.0.0.5", certificate: "someone-elses-certificate")).Outcome);
+    }
+
+    [Fact]
+    public async Task The_main_pc_proves_that_it_knows_the_code_too()
+    {
+        InstallKey(2);
+        var sut = Sut();
+        var code = PairingProof.Normalize((await sut.IssuePairingCodeAsync("Till 2")).Code)!;
+        var key = PairingProof.KeyOf(code);
+        var nonce = PairingProof.NewNonce();
+
+        var paired = await sut.PairAsync(nonce, PairingProof.OfExtraPc(key, Certificate, nonce), Certificate, "10.0.0.5");
+
+        Assert.True(PairingProof.Matches(PairingProof.OfMainPc(key, Certificate, nonce, paired.Token!), paired.Proof));
+        Assert.NotEqual(PairingProof.OfExtraPc(key, Certificate, nonce), paired.Proof); // echoing the question back proves nothing
+    }
+
+    [Fact]
+    public async Task The_check_says_which_pc_it_is()
+    {
+        InstallKey(2);
+        var sut = Sut();
+        var check = await sut.CheckAccessAsync(await AddTill(sut, "Back counter"));
+
+        Assert.Equal("Back counter", check.Name);
+        Assert.NotNull(check.Id);
     }
 
     [Fact]
@@ -141,7 +187,7 @@ public class TillDeviceServiceTests : IDisposable
 
         var typed = " " + issued.Code!.ToLowerInvariant().Replace("-", " - ") + " ";
 
-        Assert.Equal(PairOutcome.Success, (await sut.PairAsync(typed, "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.Success, (await Pair(sut, typed, "10.0.0.5")).Outcome);
     }
 
     [Fact]
@@ -154,7 +200,7 @@ public class TillDeviceServiceTests : IDisposable
 
         _clock.Advance(TillDeviceService.CodeLifetime + TimeSpan.FromMinutes(1));
 
-        Assert.Equal(PairOutcome.InvalidCode, (await sut.PairAsync(first.Code, "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.InvalidCode, (await Pair(sut, first.Code, "10.0.0.5")).Outcome);
         Assert.Equal(IssuePairingOutcome.Success, (await sut.IssuePairingCodeAsync("Till 3")).Outcome);
         Assert.Single((await sut.GetSeatsAsync()).Devices); // the expired row was cleared away
     }
@@ -167,11 +213,11 @@ public class TillDeviceServiceTests : IDisposable
         var issued = await sut.IssuePairingCodeAsync("Till 2");
 
         for (var i = 0; i < PairingThrottle.MaxFailures; i++)
-            Assert.Equal(PairOutcome.InvalidCode, (await sut.PairAsync("AAAA-AAAA", "10.0.0.9")).Outcome);
+            Assert.Equal(PairOutcome.InvalidCode, (await Pair(sut, "AAAA-AAAA", "10.0.0.9")).Outcome);
 
-        Assert.Equal(PairOutcome.TooManyAttempts, (await sut.PairAsync(issued.Code, "10.0.0.9")).Outcome);
+        Assert.Equal(PairOutcome.TooManyAttempts, (await Pair(sut, issued.Code, "10.0.0.9")).Outcome);
         // Someone else on the network is not affected.
-        Assert.Equal(PairOutcome.Success, (await sut.PairAsync(issued.Code, "10.0.0.7")).Outcome);
+        Assert.Equal(PairOutcome.Success, (await Pair(sut, issued.Code, "10.0.0.7")).Outcome);
     }
 
     [Fact]
@@ -179,12 +225,12 @@ public class TillDeviceServiceTests : IDisposable
     {
         InstallKey(3);
         var sut = Sut();
-        for (var i = 0; i < PairingThrottle.MaxFailures; i++) await sut.PairAsync("AAAA-AAAA", "10.0.0.9");
+        for (var i = 0; i < PairingThrottle.MaxFailures; i++) await Pair(sut, "AAAA-AAAA", "10.0.0.9");
 
         _clock.Advance(PairingThrottle.Window + TimeSpan.FromSeconds(1));
         var issued = await sut.IssuePairingCodeAsync("Till 2"); // issued after the wait: the window is as long as a code lives
 
-        Assert.Equal(PairOutcome.Success, (await sut.PairAsync(issued.Code, "10.0.0.9")).Outcome);
+        Assert.Equal(PairOutcome.Success, (await Pair(sut, issued.Code, "10.0.0.9")).Outcome);
     }
 
     [Fact]
@@ -193,7 +239,7 @@ public class TillDeviceServiceTests : IDisposable
         InstallKey(2);
         var sut = Sut();
         var issued = await sut.IssuePairingCodeAsync("Till 2");
-        var paired = await sut.PairAsync(issued.Code, "10.0.0.5");
+        var paired = await Pair(sut, issued.Code, "10.0.0.5");
 
         var row = await _dbs.CreateContext().TillDevices.AsNoTracking().SingleAsync();
 
@@ -217,7 +263,7 @@ public class TillDeviceServiceTests : IDisposable
 
         Assert.True(await sut.RevokeAsync(id));
 
-        Assert.Equal(TillAccess.NotRegistered, await sut.CheckAccessAsync(token));
+        Assert.Equal(TillAccess.NotRegistered, (await sut.CheckAccessAsync(token)).Access);
         Assert.Equal(IssuePairingOutcome.Success, (await sut.IssuePairingCodeAsync("Another")).Outcome);
         Assert.False(await sut.RevokeAsync(id)); // already gone
         Assert.False(await sut.RevokeAsync(9999));
@@ -232,7 +278,7 @@ public class TillDeviceServiceTests : IDisposable
 
         Assert.True(await sut.RevokeAsync(issued.DeviceId!.Value));
 
-        Assert.Equal(PairOutcome.InvalidCode, (await sut.PairAsync(issued.Code, "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.InvalidCode, (await Pair(sut, issued.Code, "10.0.0.5")).Outcome);
         Assert.Equal(IssuePairingOutcome.Success, (await sut.IssuePairingCodeAsync("Till 3")).Outcome);
     }
 
@@ -248,8 +294,8 @@ public class TillDeviceServiceTests : IDisposable
         InstallKey(2); // one till seat now (a newer-issued key would be needed in real life; the service just reads storage)
         var smaller = Sut();
 
-        Assert.Equal(TillAccess.Allowed, await smaller.CheckAccessAsync(first));
-        Assert.Equal(TillAccess.SeatsExceeded, await smaller.CheckAccessAsync(second));
+        Assert.Equal(TillAccess.Allowed, (await smaller.CheckAccessAsync(first)).Access);
+        Assert.Equal(TillAccess.SeatsExceeded, (await smaller.CheckAccessAsync(second)).Access);
         var devices = (await smaller.GetSeatsAsync()).Devices;
         Assert.False(devices.Single(d => d.Name == "Till 2").Overflow);
         Assert.True(devices.Single(d => d.Name == "Till 3").Overflow);
@@ -266,8 +312,8 @@ public class TillDeviceServiceTests : IDisposable
         InstallKey(2);
         var smaller = Sut();
 
-        Assert.Equal(PairOutcome.Success, (await smaller.PairAsync(a.Code, "10.0.0.5")).Outcome);
-        Assert.Equal(PairOutcome.SeatsFull, (await smaller.PairAsync(b.Code, "10.0.0.6")).Outcome);
+        Assert.Equal(PairOutcome.Success, (await Pair(smaller, a.Code, "10.0.0.5")).Outcome);
+        Assert.Equal(PairOutcome.SeatsFull, (await Pair(smaller, b.Code, "10.0.0.6")).Outcome);
     }
 
     // ---- bookkeeping -------------------------------------------------------------------------

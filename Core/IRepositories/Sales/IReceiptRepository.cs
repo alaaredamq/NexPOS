@@ -21,4 +21,7 @@ public interface IReceiptRepository : IRepository<Receipt>
 
     /// <summary>The receipts matching the filter as light list rows (no items or payments loaded), newest first. Deleted receipts are left out.</summary>
     Task<List<ReceiptListRow>> GetListRowsAsync(ReceiptListFilter filter);
+
+    /// <summary>Every extra PC that was ever connected, also the ones removed since: their receipts are still there.</summary>
+    Task<List<string>> GetExtraPcNamesAsync();
 }

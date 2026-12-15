@@ -50,6 +50,9 @@ export interface RequestOptions {
 
 const BASE = '/api/v1'
 
+/** An extra PC that lost its main PC: every screen is affected, so this is told even when a quiet background call finds it out. */
+const MAIN_PC_CODES = new Set(['main_pc_unreachable', 'main_pc_refused'])
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const url = `${BASE}${path.startsWith('/') ? path : `/${path}`}`
   if (!query) return url
@@ -96,7 +99,7 @@ async function send(method: string, path: string, options: RequestOptions): Prom
     // not JSON (a proxy error page): keep the generic message
   }
   const error = new ApiError(response.status, problem, `Request failed (${response.status}).`)
-  if (!options.quiet) listeners.forEach((l) => l(error))
+  if (!options.quiet || MAIN_PC_CODES.has(error.code)) listeners.forEach((l) => l(error))
   throw error
 }
 

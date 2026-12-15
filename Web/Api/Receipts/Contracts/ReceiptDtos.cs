@@ -22,6 +22,9 @@ public sealed record ReceiptListItemDto
     /// <summary>Empty when the cashier's account has no name.</summary>
     public required string CashierName { get; init; }
 
+    /// <summary>The extra PC it was made at; null = the main PC.</summary>
+    public string? PcName { get; init; }
+
     public required string PaymentMethod { get; init; }
 
     public required decimal TotalAmount { get; init; }
@@ -155,6 +158,9 @@ public sealed record ReceiptDetailDto
     public string? CustomerPhone { get; init; }
 
     public required string CashierName { get; init; }
+
+    /// <summary>The extra PC it was made at; null = the main PC.</summary>
+    public string? PcName { get; init; }
 
     public required string PaymentMethod { get; init; }
 

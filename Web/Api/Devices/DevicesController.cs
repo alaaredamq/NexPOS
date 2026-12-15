@@ -1,6 +1,7 @@
 using Application.DTOs.Licensing;
 using Application.IServices.Licensing;
-using Microsoft.AspNetCore.Authorization;
+using Core.Auditing;
+using Core.Entities.Logging;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using Swashbuckle.AspNetCore.Annotations;
@@ -8,13 +9,14 @@ using Web.Api.Devices.Contracts;
 using Web.Api.Infrastructure;
 using Web.Attributes;
 using Web.Helpers;
+using Web.ShopNetwork;
 
 namespace Web.Api.Devices;
 
 /// <summary>
-/// The PCs that may sell through this store server, behind a multi-seat licence. An administrator (<c>License.Manage</c>) adds a till
-/// and gets a one-time pairing code; the till opens the app, enters the code on its pairing screen and from then on carries a device
-/// cookie. The server PC itself is always the first seat and is never listed. Seats are decided here, offline, from the signed key.
+/// The PCs that may work through this main PC, behind a licence for several. An administrator (<c>License.Manage</c>) adds a PC and gets a
+/// one-time code; Coduo POS on that PC asks for the code on its first start and connects (<see cref="ShopNetworkGate"/>). The main PC itself
+/// is always the first seat and is never listed. Seats are decided here, offline, from the signed key.
 /// <para>
 /// Not behind <c>[RequireSalesLicense]</c>: pairing a till is what makes it able to sell, and the administrator must be able to manage
 /// seats while selling is stopped.
@@ -24,11 +26,15 @@ namespace Web.Api.Devices;
 public sealed class DevicesController : ApiControllerBase
 {
     private readonly ITillDeviceService _tills;
+    private readonly PcSeats _seats;
+    private readonly IAuditTrail _audit;
     private readonly IStringLocalizer<SharedResource> _text;
 
-    public DevicesController(ITillDeviceService tills, IStringLocalizer<SharedResource> text)
+    public DevicesController(ITillDeviceService tills, PcSeats seats, IAuditTrail audit, IStringLocalizer<SharedResource> text)
     {
         _tills = tills;
+        _seats = seats;
+        _audit = audit;
         _text = text;
     }
 
@@ -67,58 +73,20 @@ public sealed class DevicesController : ApiControllerBase
     [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status404NotFound, ApiProblem.ContentType)]
     [SwaggerOperation(OperationId = "removeTill")]
     public async Task<IActionResult> Remove(int id, CancellationToken ct)
-        => await _tills.RevokeAsync(id, ct) ? NoContent() : Failure(StatusCodes.Status404NotFound, ApiCodes.NotFound);
-
-    /// <summary>
-    /// Called by a till (no sign-in needed): exchanges a pairing code for the device cookie. 400 <c>invalid_pairing_code</c> for a wrong,
-    /// used or expired code; 429 <c>rate_limited</c> after too many wrong ones; 409 <c>seats_full</c> if the licence has shrunk since the code was made.
-    /// </summary>
-    [HttpPost("pair")]
-    [AllowAnonymous]
-    [ProducesResponseType<PairedDto>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status400BadRequest, ApiProblem.ContentType)]
-    [ProducesResponseType<ApiProblemDetails>(StatusCodes.Status429TooManyRequests, ApiProblem.ContentType)]
-    [SwaggerOperation(OperationId = "pairTill")]
-    public async Task<ActionResult<PairedDto>> Pair(PairRequest request, CancellationToken ct)
     {
-        var clientKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "local";
-        var result = await _tills.PairAsync(request.Code, clientKey, ct);
-
-        switch (result.Outcome)
-        {
-            case PairOutcome.Success:
-                // A long-lived, script-proof cookie: the till keeps selling after the browser is closed and reopened.
-                Response.Cookies.Append(TillGate.CookieName, result.Token!, new CookieOptions
-                {
-                    HttpOnly = true,
-                    SameSite = SameSiteMode.Lax,
-                    Secure = Request.IsHttps,
-                    IsEssential = true,
-                    Path = "/",
-                    Expires = DateTimeOffset.UtcNow.AddYears(5),
-                });
-                return new PairedDto { Name = result.Name! };
-            case PairOutcome.TooManyAttempts:
-                return Failure(StatusCodes.Status429TooManyRequests, ApiCodes.RateLimited, _text["License_PairingThrottled"].Value);
-            case PairOutcome.SeatsFull:
-                return ConflictFailure(ApiCodes.SeatsFull, _text["License_SeatsFull"].Value);
-            case PairOutcome.LicenseInactive:
-                return Failure(StatusCodes.Status403Forbidden, ApiCodes.LicenseSalesStopped, _text["License_SalesStopped"].Value);
-            default:
-                return Failure(StatusCodes.Status400BadRequest, ApiCodes.InvalidPairingCode, _text["License_InvalidPairingCode"].Value);
-        }
+        var name = (await _tills.GetSeatsAsync(ct)).Devices.FirstOrDefault(d => d.Id == id)?.Name;
+        if (!await _tills.RevokeAsync(id, ct)) return Failure(StatusCodes.Status404NotFound, ApiCodes.NotFound);
+        _seats.Forget();
+        _audit.LogBusiness(AuditActions.PcRemoved, $"PC \"{name}\" was removed and can no longer connect", "License");
+        return NoContent();
     }
 
-    /// <summary>What this PC is: the store server, an allowed till, or not allowed to sell. Public, so the pairing screen can decide what to show.</summary>
+    /// <summary>Which of the shop's PCs this is.</summary>
     [HttpGet("me")]
-    [AllowAnonymous]
+    [AnySignedInUser]
     [ProducesResponseType<DeviceStatusDto>(StatusCodes.Status200OK)]
     [SwaggerOperation(OperationId = "getDeviceStatus")]
-    public async Task<DeviceStatusDto> Me() => new()
-    {
-        IsServer = TillGate.IsServerPc(HttpContext),
-        Access = (await TillGate.CheckAsync(HttpContext)).ToString(),
-    };
+    public DeviceStatusDto Me() => new() { IsServer = CurrentPc.IsMainPc(HttpContext), Name = CurrentPc.NameOf(HttpContext) };
 
     private static TillSeatsDto ToDto(TillSeatsInfo info) => new()
     {

@@ -1040,3 +1040,13 @@ Plan and decisions: `docs/online/BRANCHES-PLAN.md`.
   Older builds read such a key as 1 PC, so update the shop first.
 - **Yearly prices** in `Common/Licensing/PlanPrices.cs`, shown in Coduo Studio and in the console's issue form (`GET /licenses/prices`).
 - Not done on purpose: the landing page. A second PC still cannot sell (the server listens on `localhost` only); that is phase 2.
+
+## 2026-12-15 — Extra PCs and branches, phase 2: the second PC works (not yet tried on two real PCs)
+
+Design and what was tried: `docs/online/STORE-SERVER.md`, section 8. Replaces the till cookie, `/app/pair-till` and `TillGate`.
+
+- **Main PC** (`Web/ShopNetwork`): encrypted port 5643 that the owner turns on, the gate in front of everything, print jobs per PC.
+- **Extra PC** (`Web/ExtraPc`): the same `Web.exe` as a connector without a database; `electron-main.js` restarts it on exit code 75 when its role changes.
+- **Migration `PcOfSale`:** `PcName` on receipts and drawer sessions.
+- For trying two copies on one PC: `NEXPOS_SHOP_PORT`, `NEXPOS_SKIP_FIREWALL=1`, separate data folders.
+- Landing page unchanged until two real PCs have sold.

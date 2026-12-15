@@ -1,6 +1,6 @@
 # Extra PCs and branches: the plan
 
-Written 2026-12-14. **Phase 1 is built (2026-12-15); phases 2 to 5 are not.** It builds on `STORE-SERVER.md` (one server PC per store) and
+Written 2026-12-14. **Phase 1 is built (2026-12-15). Phase 2 is built but not yet tried on two real PCs. Phases 3 to 5 are not built.** It builds on `STORE-SERVER.md` (one server PC per store) and
 `PLATFORM.md` (the Cloud copy).
 
 ## 1. The shape
@@ -65,8 +65,8 @@ Example: Basic, 2 branches, the first with 2 PCs = 180 + 20 + 150 + (2 x 60) = *
 | Piece | Today |
 |---|---|
 | PC count inside the signed key, "Add a till", pairing code, cap | Built |
-| A second PC actually selling | **Does not work.** The server only answers its own PC (`Web/appsettings.json`, `localhost:5000`) |
-| Receipt and drawer at the second PC | Missing: everything prints at the server PC |
+| A second PC actually selling | Built (phase 2), tried with two copies on one PC only |
+| Receipt and drawer at the second PC | Built (phase 2), not tried on real printers |
 | Several branches per client in the console, each with its own link and Cloud copy | Built |
 | Owner website and phone showing more than one branch | Missing: they always open the oldest branch (`CommandServices.cs`, `OwnerAuth`) |
 | One admin login that opens every branch | Missing: a login holds one branch's key only |
@@ -88,7 +88,9 @@ phases 2 and 4 are done.
 
 Done when: a Basic key for 3 PCs activates, shows "1 of 3 PCs", and a 4th user can be added.
 
-### Phase 2: the second PC works (large, and the one to prove first)
+### Phase 2: the second PC works (large, and the one to prove first) - built 2026-12-15, real PCs still to try
+
+How it was built and what was tried: `STORE-SERVER.md`, section 8.
 
 - **Same installer, one question on first start:** "This is the main PC" or "Connect to the main PC". A connected PC starts no server
   and has no database; it opens the main PC's screens.

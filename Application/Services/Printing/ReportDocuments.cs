@@ -50,7 +50,7 @@ public static class ReportDocuments
             PrintLine.Centered($"Session #{report.SessionId}"),
             PrintLine.Separator(),
             PrintLine.Bold("SESSION INFORMATION"),
-            PrintLine.Row("Cashier:", report.CashierName),
+            PrintLine.Row("Cashier:", report.PcName is null ? report.CashierName : $"{report.CashierName} ({report.PcName})"),
             PrintLine.Row("Opened:", report.OpenedAt.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv)),
             PrintLine.Row("Closed:", report.ClosedAt.UtcToLocal().ToString("yyyy-MM-dd HH:mm", Inv)),
             PrintLine.Row("Duration:", $"{(report.ClosedAt - report.OpenedAt).TotalHours.ToString("F1", Inv)} hours"),

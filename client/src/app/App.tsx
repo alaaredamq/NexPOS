@@ -4,6 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { onApiError } from '@/api/http'
 import { queryClient, queryKeys } from '@/api/queryClient'
 import { Loader } from '@/ui/Loader'
+import { MainPcLost } from '@/shell/MainPcLost'
 import { UiHost } from '@/ui/UiHost'
 import { buildRoutes } from './routes'
 
@@ -34,6 +35,7 @@ export function App({ router: provided }: { router?: ReturnType<typeof createApp
         <RouterProvider router={router} />
       </Suspense>
       <UiHost />
+      <MainPcLost />
     </QueryClientProvider>
   )
 }

@@ -88,6 +88,7 @@ export default function ZReportPage() {
           <h3 className={styles.sectionTitle}>{t('SessionInformation', { ns: 'cashDrawer' })}</h3>
           <dl>
             <Row label={t('Cashier', { ns: 'cashDrawer' })} value={<bdi>{report.cashierName}</bdi>} />
+            {report.pcName && <Row label={t('Pc_Label', { ns: 'common' })} value={<bdi>{report.pcName}</bdi>} />}
             <Row label={t('OpenedAt', { ns: 'cashDrawer' })} value={formatDateTime(report.openedAt)} />
             <Row label={t('ClosedAt', { ns: 'cashDrawer' })} value={formatDateTime(report.closedAt)} />
             <Row label={t('Duration', { ns: 'cashDrawer' })} value={`${hours} ${t('Hours', { ns: 'cashDrawer' })}`} />

@@ -2884,6 +2884,9 @@ namespace Infrastructure.Migrations
                     b.Property<string>("OpeningNotes")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PcName")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal?>("TotalAdjustments")
                         .HasColumnType("TEXT");
 
@@ -3455,6 +3458,10 @@ namespace Infrastructure.Migrations
 
                     b.Property<int>("PaymentMethodId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PcName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("PrintedAt")
                         .HasColumnType("TEXT");

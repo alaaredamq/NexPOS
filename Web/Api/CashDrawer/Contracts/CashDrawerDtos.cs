@@ -213,6 +213,9 @@ public sealed record ZReportDto
 
     public required string CashierName { get; init; }
 
+    /// <summary>The extra PC the drawer is at; null = the main PC.</summary>
+    public string? PcName { get; init; }
+
     public required DateTime OpenedAt { get; init; }
 
     public required DateTime ClosedAt { get; init; }

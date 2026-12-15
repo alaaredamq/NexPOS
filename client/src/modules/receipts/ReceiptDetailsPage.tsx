@@ -177,6 +177,11 @@ function Details({ receipt: r }: { receipt: ReceiptDetail }) {
                 </Item>
               )}
               <Item label={t('Index.Cashier')}>{r.cashierName || '–'}</Item>
+              {r.pcName && (
+                <Item label={t('Pc_Label', { ns: 'common' })}>
+                  <bdi>{r.pcName}</bdi>
+                </Item>
+              )}
             </dl>
           </section>
 

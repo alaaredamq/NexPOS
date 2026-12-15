@@ -14,14 +14,17 @@ public class CashDrawerService : ICashDrawerService
     private readonly IOrderRepository _orderRepository;
     private readonly ILogger<CashDrawerService> _logger;
     private readonly ICurrencyRepository _currencies;
+    private readonly Application.IServices.Licensing.ICurrentPc? _pc;
 
     public CashDrawerService(
         ICashDrawerSessionRepository sessionRepository,
         ICashDropRepository cashDropRepository,
         IOrderRepository orderRepository,
         ILogger<CashDrawerService> logger,
-        ICurrencyRepository currencies)
+        ICurrencyRepository currencies,
+        Application.IServices.Licensing.ICurrentPc? pc = null)
     {
+        _pc = pc;
         _currencies = currencies;
         _sessionRepository = sessionRepository;
         _cashDropRepository = cashDropRepository;
@@ -202,7 +205,7 @@ public class CashDrawerService : ICashDrawerService
 
         var money = await MoneyAsync();
         var floats = PerCurrency(openingCash, others, money);
-        var session = new CashDrawerSession(userId, floats.Sum(f => money.ToMain(f.Value, f.Key)), notes);
+        var session = new CashDrawerSession(userId, floats.Sum(f => money.ToMain(f.Value, f.Key)), notes) { PcName = _pc?.Name };
         // No currencies at all is a shop that has not been set up (or a test): the session's own figure is the whole count.
         if (money.Main is not null)
             foreach (var (currencyId, amount) in floats)
@@ -426,6 +429,7 @@ public class CashDrawerService : ICashDrawerService
             CashierName = session.User != null
                 ? $"{session.User.FirstName} {session.User.LastName}".Trim()
                 : string.Empty,
+            PcName = session.PcName,
             OpenedAt = session.OpenedAt,
             ClosedAt = session.ClosedAt!.Value,
             OpeningCash = session.OpeningCash,

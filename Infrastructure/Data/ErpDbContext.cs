@@ -426,6 +426,7 @@ public class ErpDbContext : DbContext
 
             entity.HasIndex(e => e.ReceiptNumber).IsUnique();
             entity.Property(e => e.InvoiceNumber).HasMaxLength(30);
+            entity.Property(e => e.PcName).HasMaxLength(100);
             entity.HasIndex(e => e.InvoiceNumber).IsUnique();
             // One place per year in the invoice series: a second invoice racing for the same number fails rather than doubling it.
             entity.HasIndex(e => new { e.InvoiceYear, e.InvoiceSequence }).IsUnique();

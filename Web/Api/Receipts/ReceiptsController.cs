@@ -41,8 +41,15 @@ public sealed class ReceiptsController : PosControllerBase
     [RequirePermission(PermissionHelper.Permissions.Sales_View)]
     [SwaggerOperation(OperationId = "getReceiptStats")]
     [ProducesResponseType<ReceiptStatsDto>(StatusCodes.Status200OK)]
-    public async Task<ReceiptStatsDto> Stats([FromQuery] DateOnly? from, [FromQuery] DateOnly? to)
-        => await _receipts.StatsAsync(from, to);
+    public async Task<ReceiptStatsDto> Stats([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? pc)
+        => await _receipts.StatsAsync(from, to, pc);
+
+    /// <summary>The extra PCs receipts may have been made at, for the <c>pc</c> filter. Empty in a shop with one PC.</summary>
+    [HttpGet("pcs")]
+    [RequirePermission(PermissionHelper.Permissions.Sales_View)]
+    [SwaggerOperation(OperationId = "listReceiptPcs")]
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
+    public Task<IReadOnlyList<string>> Pcs() => _receipts.PcNamesAsync();
 
     /// <summary>One receipt with its lines, payments and totals.</summary>
     [HttpGet("{id:int}")]

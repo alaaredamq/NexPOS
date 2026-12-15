@@ -44,6 +44,11 @@ public interface IThermalPrinterService
     /// </summary>
     List<string> GetAvailablePrinters();
 
+    /// <summary>The receipt printer chosen at the extra PC behind this request; empty when it has not chosen. Only call it for an extra PC.</summary>
+    Task<string> GetExtraPcPrinterAsync();
+
+    Task SetExtraPcPrinterAsync(string printerName);
+
     /// <summary>Each printer's mode as set on the Printers page (see <see cref="Core.Printing.PrinterModes"/>); unlisted printers have none.</summary>
     Task<IReadOnlyDictionary<string, Core.Printing.PrinterMode>> GetPrinterModesAsync();
 

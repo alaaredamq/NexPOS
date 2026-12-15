@@ -56,31 +56,37 @@ public sealed record PairingCodeDto
 {
     public required int DeviceId { get; init; }
 
-    /// <summary>Shown once, as <c>XXXX-XXXX</c>. Type it on the till; valid for 15 minutes, once.</summary>
+    /// <summary>Shown once, as <c>XXXX-XXXX</c>. Type it on the extra PC; valid for 15 minutes, once.</summary>
     public required string Code { get; init; }
 
     public required DateTime ExpiresAt { get; init; }
 }
 
-public sealed record PairRequest
+/// <summary>The main PC's "other PCs may connect" switch.</summary>
+public sealed record ShopNetworkDto
 {
-    [Required]
-    [StringLength(32, MinimumLength = 1)]
-    public required string Code { get; init; }
+    public required bool Enabled { get; init; }
+
+    /// <summary>False when the switch is on but Windows Firewall would still turn the other PCs away.</summary>
+    public required bool FirewallOpen { get; init; }
+
+    /// <summary>What to type on the other PC; the addresses are for when the name is not found.</summary>
+    public required string ComputerName { get; init; }
+
+    public required IReadOnlyList<string> Addresses { get; init; }
 }
 
-public sealed record PairedDto
+public sealed record ShopNetworkRequest
 {
-    /// <summary>The name the administrator gave this till.</summary>
-    public required string Name { get; init; }
+    public required bool Enabled { get; init; }
 }
 
-/// <summary>What the PC asking is, so the shell can show the pairing screen instead of a dead POS.</summary>
+/// <summary>Which of the shop's PCs is asking.</summary>
 public sealed record DeviceStatusDto
 {
-    /// <summary>True for the store server's own PC (it never needs pairing).</summary>
+    /// <summary>True for the main PC itself.</summary>
     public required bool IsServer { get; init; }
 
-    /// <summary><c>Allowed</c>, <c>NotRegistered</c> or <c>SeatsExceeded</c>.</summary>
-    public required string Access { get; init; }
+    /// <summary>The name of the extra PC; null on the main PC.</summary>
+    public string? Name { get; init; }
 }

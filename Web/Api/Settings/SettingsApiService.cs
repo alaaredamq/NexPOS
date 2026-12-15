@@ -61,14 +61,17 @@ public sealed class SettingsApiService : ISettingsApiService
     private readonly IThermalPrinterService _printers;
     private readonly IBrandingService _branding;
     private readonly IStringLocalizer<SharedResource> _text;
+    private readonly Application.IServices.Licensing.ICurrentPc? _pc;
 
     public SettingsApiService(
         IStoreSettingsService store,
         ISystemSettingsService system,
         IThermalPrinterService printers,
         IBrandingService branding,
-        IStringLocalizer<SharedResource> text)
+        IStringLocalizer<SharedResource> text,
+        Application.IServices.Licensing.ICurrentPc? pc = null)
     {
+        _pc = pc;
         _store = store;
         _system = system;
         _printers = printers;
@@ -131,7 +134,11 @@ public sealed class SettingsApiService : ISettingsApiService
 
     // ---- printers & labels ---------------------------------------------------------------------------------------
 
-    public async Task<PrintingSettingsDto> GetPrintingAsync() => ToDto(await _system.GetAppSettingsAsync(), await _printers.GetPrinterModesAsync());
+    public async Task<PrintingSettingsDto> GetPrintingAsync() => await WithThisPcsPrinterAsync(ToDto(await _system.GetAppSettingsAsync(), await _printers.GetPrinterModesAsync()));
+
+    /// <summary>The receipt printer is each PC's own; the rest of the page is the shop's.</summary>
+    private async Task<PrintingSettingsDto> WithThisPcsPrinterAsync(PrintingSettingsDto settings)
+        => _pc?.Id is null ? settings : settings with { ReceiptPrinterName = await _printers.GetExtraPcPrinterAsync() };
 
     public async Task<PrintingSettingsDto> SetPrinterModeAsync(PrinterModeRequest request)
     {
@@ -144,11 +151,13 @@ public sealed class SettingsApiService : ISettingsApiService
     {
         // UpdateAppSettingsAsync writes only ReceiptPrinterName and the two sticker sizes; start from what is stored so nothing else is touched.
         var current = await _system.GetAppSettingsAsync();
-        current.ReceiptPrinterName = request.ReceiptPrinterName?.Trim() ?? string.Empty;
+        var printer = request.ReceiptPrinterName?.Trim() ?? string.Empty;
+        if (_pc?.Id is null) current.ReceiptPrinterName = printer;
+        else await _printers.SetExtraPcPrinterAsync(printer);
         current.OpenDrawerOnCashSales = request.OpenDrawerOnCashSales ?? current.OpenDrawerOnCashSales;
         current.StickerWidthMm = request.StickerWidthMm;
         current.StickerHeightMm = request.StickerHeightMm;
-        return ToDto(await _system.UpdateAppSettingsAsync(current), await _printers.GetPrinterModesAsync());
+        return await WithThisPcsPrinterAsync(ToDto(await _system.UpdateAppSettingsAsync(current), await _printers.GetPrinterModesAsync()));
     }
 
     public IReadOnlyList<string> InstalledPrinters() => _printers.GetAvailablePrinters();

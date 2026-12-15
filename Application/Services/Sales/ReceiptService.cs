@@ -12,9 +12,12 @@ public class ReceiptService : IReceiptService
     private readonly IReceiptRepository _receiptRepository;
     private readonly ISaleReversalService _saleReversalService;
     private readonly ILogger<ReceiptService> _logger;
+    private readonly Application.IServices.Licensing.ICurrentPc? _pc;
 
-    public ReceiptService(IReceiptRepository receiptRepository, ISaleReversalService saleReversalService, ILogger<ReceiptService> logger)
+    public ReceiptService(IReceiptRepository receiptRepository, ISaleReversalService saleReversalService, ILogger<ReceiptService> logger,
+        Application.IServices.Licensing.ICurrentPc? pc = null)
     {
+        _pc = pc;
         _receiptRepository = receiptRepository;
         _saleReversalService = saleReversalService;
         _logger = logger;
@@ -44,6 +47,7 @@ public class ReceiptService : IReceiptService
                 TaxIncluded = request.TaxIncluded,
                 TaxAmountLbp = request.TaxAmountLbp,
                 LbpRate = request.LbpRate,
+                PcName = _pc?.Name,
                 Notes = request.Notes,
                 CustomerName = request.CustomerName,
                 CustomerPhone = request.CustomerPhone

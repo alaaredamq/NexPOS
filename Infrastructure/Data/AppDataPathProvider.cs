@@ -91,17 +91,28 @@ public static class AppDataPathProvider
     /// The Online (cloud mirror) settings file. Like the audit file it follows a redirected demo/test database into that
     /// database's folder, so a developer's real enrolment is never picked up by a demo run.
     /// </summary>
-    public static string GetOnlineSettingsFilePath()
+    public static string GetOnlineSettingsFilePath() => BesideDatabase("online.json");
+
+    /// <summary>Whether this is the shop's main PC or an extra one, and how an extra one reaches the main PC (see Web/ExtraPc).</summary>
+    public static string GetThisPcFilePath() => BesideDatabase("this-pc.json");
+
+    /// <summary>The main PC's "other PCs may connect" switch (see Web/ShopNetwork).</summary>
+    public static string GetShopNetworkFilePath() => BesideDatabase("shop-network.json");
+
+    /// <summary>The certificate extra PCs recognise the main PC by. Made once; a new one means pairing every PC again.</summary>
+    public static string GetShopNetworkCertificatePath() => BesideDatabase("shop-network.pfx");
+
+    private static string BesideDatabase(string fileName)
     {
         var redirectedDb = Environment.GetEnvironmentVariable(DatabasePathEnvVar);
         if (!string.IsNullOrWhiteSpace(redirectedDb))
         {
             var folder = Path.GetDirectoryName(Path.GetFullPath(redirectedDb))!;
             Directory.CreateDirectory(folder);
-            return Path.Combine(folder, "online.json");
+            return Path.Combine(folder, fileName);
         }
 
-        return Path.Combine(GetAppDataDirectory(), "online.json");
+        return Path.Combine(GetAppDataDirectory(), fileName);
     }
 
     /// <summary>The per-user NexPOS folder (%LocalAppData%\NexPOS), created on first use.</summary>

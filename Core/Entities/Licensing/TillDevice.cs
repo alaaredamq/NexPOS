@@ -16,7 +16,7 @@ namespace Core.Entities.Licensing
         [MaxLength(100)]
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>SHA-256 (hex) of the one-time pairing code; null once the code has been used.</summary>
+        /// <summary>The slow hash (hex, <c>PairingProof.KeyOf</c>) of the one-time pairing code; null once the code has been used.</summary>
         [MaxLength(64)]
         public string? PairingCodeHash { get; set; }
 

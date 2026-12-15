@@ -33,8 +33,12 @@ namespace Application.DTOs.Licensing
 
     public enum PairOutcome { Success, InvalidCode, SeatsFull, LicenseInactive, TooManyAttempts }
 
-    /// <param name="Token">Shown once; the till keeps it in a cookie. Only its hash is stored.</param>
-    public sealed record PairResult(PairOutcome Outcome, string? Token = null, string? Name = null);
+    /// <param name="Token">Handed out once; the extra PC keeps it. Only its hash is stored.</param>
+    /// <param name="Proof">Shows the extra PC that this really is the PC its code came from.</param>
+    public sealed record PairResult(PairOutcome Outcome, string? Token = null, string? Name = null, string? Proof = null);
+
+    /// <summary>The answer to "may this PC in?", and which PC it is.</summary>
+    public sealed record TillCheck(TillAccess Access, int? Id = null, string? Name = null);
 
     public enum TillAccess
     {

@@ -2375,10 +2375,10 @@
   <data name="License_Error_OlderThanCurrent" xml:space="preserve"><value>A newer license is already active on this computer.</value></data>
   <data name="License_Error_StorageFailed" xml:space="preserve"><value>The license could not be saved on this computer.</value></data>
   <data name="License_SalesStopped" xml:space="preserve"><value>Sales are stopped because the license is not active. Open the License page to renew or activate.</value></data>
-  <data name="License_DeviceNotRegistered" xml:space="preserve"><value>This PC is not registered to sell. Ask your administrator to add it on the License page, then enter the pairing code here.</value></data>
-  <data name="License_SeatsExceeded" xml:space="preserve"><value>This PC cannot sell because the license now covers fewer PCs than are registered. Ask your administrator to free a seat or renew the license.</value></data>
-  <data name="License_SeatsFull" xml:space="preserve"><value>All the PCs in your package are in use. Remove a till first, or ask your provider for a bigger package.</value></data>
-  <data name="License_InvalidPairingCode" xml:space="preserve"><value>That pairing code is not valid, has already been used, or has expired. Ask your administrator for a new one.</value></data>
+  <data name="License_DeviceNotRegistered" xml:space="preserve"><value>This PC is not connected to the shop. Ask your administrator to add it on the License page of the main PC.</value></data>
+  <data name="License_SeatsExceeded" xml:space="preserve"><value>The license now covers fewer PCs, so this one cannot work. Ask your administrator to remove another PC or renew the license.</value></data>
+  <data name="License_SeatsFull" xml:space="preserve"><value>Every PC of your license is in use. Remove a PC first, or ask your provider for one more.</value></data>
+  <data name="License_InvalidPairingCode" xml:space="preserve"><value>That code is wrong, already used, or older than 15 minutes. Get a new one on the main PC.</value></data>
   <data name="License_PairingThrottled" xml:space="preserve"><value>Too many wrong codes. Wait a few minutes, then try again.</value></data>
   <data name="License_SalesStoppedAskAdmin" xml:space="preserve"><value>Sales are stopped because the license is not active. Please ask your administrator to renew or activate it.</value></data>
   <data name="Print_Menu" xml:space="preserve"><value>Print</value></data>
@@ -2581,4 +2581,45 @@
   <data name="Debt_reason_required" xml:space="preserve"><value>Say why the balance is corrected.</value></data>
   <data name="Supplier_currency_has_balance" xml:space="preserve"><value>This supplier has a balance of {0}. Settle it before changing their currency, or the balance would change meaning.</value></data>
   <data name="Voucher_bad_method" xml:space="preserve"><value>Pick how the money was paid.</value></data>
+  <data name="Pc_Label" xml:space="preserve"><value>PC</value></data>
+  <data name="Pc_All" xml:space="preserve"><value>All PCs</value></data>
+  <data name="Pc_Main" xml:space="preserve"><value>Main PC</value></data>
+  <data name="Pc_MainPcOnly" xml:space="preserve"><value>This can only be done on the main PC itself.</value></data>
+  <data name="Pc_FirewallRefused" xml:space="preserve"><value>Windows was not given permission to let the other PCs in. Press the button again and choose Yes when Windows asks.</value></data>
+  <data name="Pc_PortTaken" xml:space="preserve"><value>Another program on this PC already uses network port {0}, so the other PCs cannot connect. Close it, or ask your provider.</value></data>
+  <data name="Pc_MainPcUnreachable" xml:space="preserve"><value>The main PC does not answer.</value></data>
+  <data name="Pc_MainPcRefused" xml:space="preserve"><value>This PC is no longer connected to the main PC.</value></data>
+  <data name="Pc_LostTitle" xml:space="preserve"><value>The main PC does not answer</value></data>
+  <data name="Pc_LostBody" xml:space="preserve"><value>This screen continues by itself when the main PC is back. What you were doing is kept here.</value></data>
+  <data name="Pc_LostCheck" xml:space="preserve"><value>Check that the main PC is on, with Coduo POS open, and that both PCs are on the same network.</value></data>
+  <data name="Pc_LostWaiting" xml:space="preserve"><value>Trying to connect…</value></data>
+  <data name="Pc_Network_Off" xml:space="preserve"><value>To add a PC, first let the shop’s other PCs connect to this one. Windows will ask for permission: choose Yes.</value></data>
+  <data name="Pc_Network_TurnOn" xml:space="preserve"><value>Let other PCs connect</value></data>
+  <data name="Pc_Network_On" xml:space="preserve"><value>Other PCs can connect. Keep this PC on, with Coduo POS open, while the others work.</value></data>
+  <data name="Pc_Network_Blocked" xml:space="preserve"><value>Windows is blocking the other PCs. Press the button and choose Yes when Windows asks.</value></data>
+  <data name="Pc_Network_Fix" xml:space="preserve"><value>Let them in</value></data>
+  <data name="Pc_Network_TurnOff" xml:space="preserve"><value>Stop letting them connect</value></data>
+  <data name="Pc_Network_TurnOffConfirm" xml:space="preserve"><value>Stop the other PCs? They cannot work until you turn this on again.</value></data>
+  <data name="Pc_Network_Name" xml:space="preserve"><value>Main PC name</value></data>
+  <data name="Pc_Network_Address" xml:space="preserve"><value>Address, if the name is not found</value></data>
+  <data name="Pc_Printer_OwnChoice" xml:space="preserve"><value>For {{name}} only. Every PC prints on its own printer.</value></data>
+  <data name="Pc_BecomeExtra_Title" xml:space="preserve"><value>Is this the wrong PC?</value></data>
+  <data name="Pc_BecomeExtra_Body" xml:space="preserve"><value>If Coduo POS already runs on another PC in this shop, this one can connect to it instead of keeping its own data.</value></data>
+  <data name="Pc_BecomeExtra_Button" xml:space="preserve"><value>Connect this PC to another one</value></data>
+  <data name="Pc_BecomeExtra_Confirm" xml:space="preserve"><value>Connect this PC to another main PC?</value></data>
+  <data name="Pc_BecomeExtra_Detail" xml:space="preserve"><value>Coduo POS starts again and asks for a code from the main PC. The products, sales and customers stored here stay on this PC, but you will no longer see them.</value></data>
+  <data name="License_ServerMachineId" xml:space="preserve"><value>Main PC ID</value></data>
+  <data name="License_ServerMachineIdHelp" xml:space="preserve"><value>This is the ID of the main PC, not of this one. Only the main PC needs a license key.</value></data>
+  <data name="License_TillNotice" xml:space="preserve"><value>This PC works through the main PC. The license and ID below belong to the main PC, and the license is activated there.</value></data>
+  <data name="License_Tills_Add" xml:space="preserve"><value>Add a PC</value></data>
+  <data name="License_Tills_CodeIntro" xml:space="preserve"><value>Start Coduo POS on the new PC, choose “An extra PC”, then type the main PC name {{name}} and this code:</value></data>
+  <data name="License_Tills_NameHint" xml:space="preserve"><value>Name of the new PC (for example Front desk)</value></data>
+  <data name="License_Tills_Paired" xml:space="preserve"><value>Connected</value></data>
+  <data name="License_Tills_Remove" xml:space="preserve"><value>Remove PC</value></data>
+  <data name="License_Tills_RemoveConfirm" xml:space="preserve"><value>Remove "{{name}}"? It stops working at once.</value></data>
+  <data name="License_Tills_RemoveDetail" xml:space="preserve"><value>Another PC can take its place straight away. Past sales are not affected.</value></data>
+  <data name="License_Tills_Removed" xml:space="preserve"><value>PC removed.</value></data>
+  <data name="License_Tills_Title" xml:space="preserve"><value>The shop’s PCs</value></data>
+  <data name="License_Tills_Unlimited" xml:space="preserve"><value>This build does not limit the number of PCs.</value></data>
+  <data name="License_Tills_Usage" xml:space="preserve"><value>{{used}} of {{total}} PCs in use, counting the main PC.</value></data>
 </root>

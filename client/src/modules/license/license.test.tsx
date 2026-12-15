@@ -165,10 +165,11 @@ describe('activation', () => {
   })
 })
 
-describe('tills of a multi-seat package', () => {
+describe('the PCs of a multi-seat package', () => {
   const package3 = { ...active, kind: 'Full', isTimeLimited: false, seats: 3 }
   const noTills = { seats: 3, tillSeats: 2, used: 0, enforced: true, devices: [] as object[] }
-  const nameBox = 'Name of the new till (for example Till 2)'
+  const nameBox = 'Name of the new PC (for example Front desk)'
+  const open_ = { enabled: true, firewallOpen: true, computerName: 'SHOP-PC', addresses: ['192.168.1.10'] }
   const device = (over: object = {}) => ({
     id: 7,
     name: 'Till 2',
@@ -181,9 +182,10 @@ describe('tills of a multi-seat package', () => {
     ...over,
   })
 
-  function openWithTills(tills: object = noTills) {
+  function openWithTills(tills: object = noTills, network: object = open_) {
     const view = open(package3)
     api.routes['GET /api/v1/devices'] = () => json(tills)
+    api.routes['GET /api/v1/shop-network'] = () => json(network)
     return view
   }
 
@@ -191,7 +193,7 @@ describe('tills of a multi-seat package', () => {
     open({ ...active, seats: 1 })
 
     expect(await screen.findByText('Corner Shop')).toBeInTheDocument()
-    expect(screen.queryByText('PCs in this package')).not.toBeInTheDocument()
+    expect(screen.queryByText('The shop’s PCs')).not.toBeInTheDocument()
     expect(api.calls.some((c) => c.url === '/api/v1/devices')).toBe(false)
   })
 
@@ -205,9 +207,9 @@ describe('tills of a multi-seat package', () => {
       ],
     })
 
-    expect(await screen.findByText('3 of 3 PCs in use. This server counts as one.')).toBeInTheDocument()
+    expect(await screen.findByText('3 of 3 PCs in use, counting the main PC.')).toBeInTheDocument()
     expect(screen.getByText('Till 2')).toBeInTheDocument()
-    expect(screen.getByText('Paired')).toBeInTheDocument()
+    expect(screen.getByText('Connected')).toBeInTheDocument()
     expect(screen.getByText('Back counter')).toBeInTheDocument()
     expect(screen.getByText('Waiting for code')).toBeInTheDocument()
   })
@@ -216,22 +218,22 @@ describe('tills of a multi-seat package', () => {
     openWithTills()
     api.routes['POST /api/v1/devices/pairing-codes'] = () => json({ deviceId: 9, code: 'K7MQ-2XWP', expiresAt: '2026-11-06T11:00:00Z' })
     const name = await screen.findByRole('textbox', { name: nameBox })
-    expect(screen.getByRole('button', { name: 'Add a till' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add a PC' })).toBeDisabled()
 
     fireEvent.change(name, { target: { value: '  Till 2  ' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add a till' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a PC' }))
 
     expect(await screen.findByText('K7MQ-2XWP')).toBeInTheDocument()
-    expect(screen.getByText(/\/app\/pair-till and type this code/)).toBeInTheDocument()
+    expect(screen.getByText(/type the main PC name SHOP-PC and this code/)).toBeInTheDocument()
     expect(api.calls.find((c) => c.method === 'POST' && c.url.endsWith('pairing-codes'))?.body).toEqual({ name: 'Till 2' })
   })
 
   it('a full package says so and cannot add another till', async () => {
     openWithTills({ ...noTills, used: 2, devices: [device(), device({ id: 8, name: 'Till 3' })] })
 
-    expect(await screen.findByText(/All the PCs in your package are in use/)).toBeInTheDocument()
+    expect(await screen.findByText(/Every PC of your license is in use/)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: nameBox })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Add a till' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add a PC' })).toBeDisabled()
   })
 
   it("a refused code request shows the server's reason", async () => {
@@ -241,7 +243,7 @@ describe('tills of a multi-seat package', () => {
     const name = await screen.findByRole('textbox', { name: nameBox })
 
     fireEvent.change(name, { target: { value: 'Till 2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Add a till' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a PC' }))
 
     expect(within(await screen.findByRole('alert')).getByText('Every PC of the package is taken.')).toBeInTheDocument()
   })
@@ -249,11 +251,11 @@ describe('tills of a multi-seat package', () => {
   it('removing a till asks first, then frees the seat', async () => {
     openWithTills({ ...noTills, used: 1, devices: [device()] })
     api.routes['DELETE /api/v1/devices/7'] = () => new Response(null, { status: 204 })
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove till' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove PC' }))
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Remove "Till 2"? It will stop being able to sell.')).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove till' }))
+    expect(within(dialog).getByText('Remove "Till 2"? It stops working at once.')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove PC' }))
 
     await waitFor(() => expect(api.calls.some((c) => c.method === 'DELETE' && c.url === '/api/v1/devices/7')).toBe(true))
   })
@@ -265,23 +267,72 @@ describe('tills of a multi-seat package', () => {
   })
 })
 
+describe('letting the other PCs in', () => {
+  const package2 = { ...active, kind: 'Full', isTimeLimited: false, seats: 2 }
+  const off = { enabled: false, firewallOpen: true, computerName: 'SHOP-PC', addresses: ['192.168.1.10'] }
+  const start = (network: object, isServer = true) => {
+    open(package2)
+    api.routes['GET /api/v1/devices'] = () => json({ seats: 2, tillSeats: 1, used: 0, enforced: true, devices: [] })
+    api.routes['GET /api/v1/shop-network'] = () => json(network)
+    api.routes['GET /api/v1/devices/me'] = () => json({ isServer })
+  }
+
+  it('is off at first: a PC can be added only after it is turned on', async () => {
+    start(off)
+    api.routes['PUT /api/v1/shop-network'] = () => json({ ...off, enabled: true })
+    const button = await screen.findByRole('button', { name: 'Let other PCs connect' })
+    expect(screen.queryByRole('button', { name: 'Add a PC' })).not.toBeInTheDocument()
+
+    fireEvent.click(button)
+
+    expect(await screen.findByText('SHOP-PC')).toBeInTheDocument()
+    expect(screen.getByText('192.168.1.10')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add a PC' })).toBeInTheDocument()
+    expect(api.calls.find((c) => c.method === 'PUT')?.body).toEqual({ enabled: true })
+  })
+
+  it('says what to do when Windows was not given permission', async () => {
+    start(off)
+    api.routes['PUT /api/v1/shop-network'] = () => json({ status: 409, code: 'firewall_refused', detail: 'Windows was not given permission.' }, 409)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Let other PCs connect' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Windows was not given permission.')
+    expect(screen.getByRole('button', { name: 'Let other PCs connect' })).toBeEnabled()
+  })
+
+  it('warns when it is on but Windows blocks the other PCs', async () => {
+    start({ ...off, enabled: true, firewallOpen: false })
+
+    expect(await screen.findByText(/Windows is blocking the other PCs/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Let them in' })).toBeInTheDocument()
+  })
+
+  it('cannot be changed from an extra PC', async () => {
+    start({ ...off, enabled: true }, false)
+
+    expect(await screen.findByRole('button', { name: 'Add a PC' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop letting them connect' })).not.toBeInTheDocument())
+  })
+})
+
 describe('which PC is looking', () => {
   it('on a till it says the licence and ID belong to the store server and leaves activating to the server', async () => {
     open(active)
-    api.routes['GET /api/v1/devices/me'] = () => json({ isServer: false, access: 'Allowed' })
+    api.routes['GET /api/v1/devices/me'] = () => json({ isServer: false, name: 'Till 2' })
 
-    expect(await screen.findByText(/This PC is a till of your store server/)).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Store server ID' })).toHaveValue('ABCDE-12345-FGHIJ-67890')
+    expect(await screen.findByText(/This PC works through the main PC/)).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Main PC ID' })).toHaveValue('ABCDE-12345-FGHIJ-67890')
     expect(screen.queryByRole('textbox', { name: 'Activate or renew' })).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Machine ID' })).not.toBeInTheDocument()
   })
 
   it('on the store server it is the plain Machine ID and the activation box', async () => {
     open(active)
-    api.routes['GET /api/v1/devices/me'] = () => json({ isServer: true, access: 'Allowed' })
+    api.routes['GET /api/v1/devices/me'] = () => json({ isServer: true })
 
     expect(await screen.findByRole('textbox', { name: 'Machine ID' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Activate or renew' })).toBeInTheDocument()
-    expect(screen.queryByText(/This PC is a till of your store server/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/This PC works through the main PC/)).not.toBeInTheDocument()
   })
 })

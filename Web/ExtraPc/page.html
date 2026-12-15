@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coduo POS</title>
+<style>
+  :root { --main: #1e3a8a; --main-deep: #172e6e; --ink: #0b1633; --mint: #3ddbcb; --text: #1c2b33; --soft: #5b6b75; --line: #d9e1e5; --bad: #b42318; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; padding: 24px; color: var(--text); background: linear-gradient(135deg, var(--main) 0%, var(--main-deep) 55%, var(--ink) 100%);
+    font: 16px/1.5 'Public Sans', 'Segoe UI', Tahoma, system-ui, sans-serif; }
+  main { width: 100%; max-width: 560px; background: #fff; border-radius: 18px; padding: 30px 34px 32px; border-top: 4px solid var(--mint); box-shadow: 0 24px 60px rgb(0 20 30 / .35); }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+  header img { height: 34px; display: block; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--ink); direction: ltr; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.01em; }
+  p { margin: 0 0 16px; color: var(--soft); }
+  button { font: inherit; cursor: pointer; border-radius: 11px; border: 1px solid var(--line); background: #fff; color: var(--text); padding: 11px 18px; font-weight: 600; }
+  button:hover { border-color: #aebcc3; }
+  button:focus-visible, input:focus-visible { outline: 3px solid rgb(61 219 203 / .6); outline-offset: 1px; }
+  button.main { background: var(--main); border-color: var(--main); color: #fff; }
+  button.main:hover { background: var(--main-deep); }
+  button.link { border: 0; background: none; color: var(--main); padding: 6px 0; }
+  button.link:hover { text-decoration: underline; }
+  button:disabled { opacity: .55; cursor: default; }
+  .lang { padding: 6px 12px; font-size: 14px; font-weight: 500; }
+  .choices { display: grid; gap: 12px; margin-top: 18px; }
+  .choice { text-align: start; padding: 16px 18px; font-weight: 400; }
+  .choice b { display: block; font-size: 17px; }
+  .choice span { color: var(--soft); font-size: 15px; }
+  .choice:hover { border-color: var(--main); background: #f4f7fd; }
+  label { display: block; font-weight: 600; margin: 0 0 6px; }
+  .field { margin-bottom: 16px; }
+  input { width: 100%; font: inherit; padding: 11px 13px; border: 1px solid #b9c6cc; border-radius: 10px; direction: ltr; text-align: start; }
+  [dir=rtl] input { text-align: right; }
+  input.code { font-size: 22px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+  .hint { font-size: 14px; margin: 6px 0 0; }
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+  .error { color: var(--bad); background: #fdf1f0; border: 1px solid #f6d3cf; border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; }
+  .waiting { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: #f2f6f7; color: var(--text); margin: 4px 0 18px; }
+  .waiting i { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 3px solid #c3d2d6; border-top-color: var(--main); animation: turn 1s linear infinite; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+  @media (prefers-reduced-motion: reduce) { .waiting i { animation: none; } }
+  ul { margin: 0 0 18px; padding-inline-start: 22px; color: var(--soft); }
+  li { margin: 4px 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><span class="brand"><img src="/_pc/logo.svg" alt="">Coduo POS</span><button class="lang" id="lang" type="button"></button></header>
+  <div id="view"></div>
+</main>
+<script>
+(() => {
+  const texts = {
+    en: {
+      other: 'العربية',
+      chooseTitle: 'What is this PC?', chooseBody: 'Each shop has one main PC that keeps the data. Other PCs connect to it.',
+      mainTitle: 'The main PC', mainBody: 'This shop has one PC, or this is the one that keeps the data.',
+      extraTitle: 'An extra PC', extraBody: 'Coduo POS already runs on another PC in this shop. Connect this one to it.',
+      starting: 'Getting things ready…',
+      pairTitle: 'Connect to the main PC', pairBody: 'On the main PC, open Settings, License. Press “Let other PCs connect”, then add this PC to get a code.',
+      host: 'Main PC name', hostHint: 'As shown on the main PC’s License page. Its address works too.', code: 'Code', connect: 'Connect', connecting: 'Connecting…', back: 'Back',
+      offTitle: 'The main PC does not answer', offBody: pc => `This PC works through ${pc}. It connects again by itself as soon as ${pc} answers.`,
+      offWait: 'Trying to connect…', check1: 'Is the main PC on, with Coduo POS open?', check2: 'Are both PCs on the same network?', moved: 'The main PC has a new name or address', try: 'Try it',
+      other_: 'Use another main PC', otherSure: 'Forget this main PC and connect to another one? You need a new code.',
+      refusedTitle: 'This PC is no longer connected', refusedBody: 'It was removed on the main PC. Ask for a new code to connect it again.',
+      seatsTitle: 'No place left for this PC', seatsBody: 'The licence now covers fewer PCs. Remove another PC on the main PC’s License page, or ask your provider for one more.',
+      again: 'Connect again',
+      errors: {
+        main_pc_unreachable: 'No main PC was found there. Check the name, that “Let other PCs connect” was pressed on it, and that both PCs are on the same network.',
+        invalid_pairing_code: 'That code is wrong, already used, or older than 15 minutes. Get a new one on the main PC.',
+        rate_limited: 'Too many wrong codes. Wait 15 minutes, then try again.',
+        seats_full: 'Every PC of the licence is already in use.',
+        license_sales_stopped: 'The licence on the main PC is not active.',
+        other: 'That did not work. Try again.' },
+    },
+    ar: {
+      other: 'English',
+      chooseTitle: 'ما هو هذا الكمبيوتر؟', chooseBody: 'لكل متجر كمبيوتر رئيسي واحد تُحفظ عليه البيانات، وتتصل به الأجهزة الأخرى.',
+      mainTitle: 'الكمبيوتر الرئيسي', mainBody: 'في المتجر جهاز واحد، أو هذا هو الجهاز الذي تُحفظ عليه البيانات.',
+      extraTitle: 'كمبيوتر إضافي', extraBody: 'يعمل Coduo POS على كمبيوتر آخر في المتجر. صِل هذا الجهاز به.',
+      starting: 'جارٍ التجهيز…',
+      pairTitle: 'الاتصال بالكمبيوتر الرئيسي', pairBody: 'على الكمبيوتر الرئيسي افتح صفحة الترخيص، واضغط «السماح للأجهزة الأخرى بالاتصال»، ثم أضف هذا الجهاز للحصول على رمز.',
+      host: 'اسم الكمبيوتر الرئيسي', hostHint: 'كما يظهر في صفحة الترخيص على الكمبيوتر الرئيسي. يمكن كتابة عنوانه أيضًا.', code: 'الرمز', connect: 'اتصال', connecting: 'جارٍ الاتصال…', back: 'رجوع',
+      offTitle: 'الكمبيوتر الرئيسي لا يستجيب', offBody: pc => `يعمل هذا الجهاز من خلال ${pc}. سيعود الاتصال تلقائيًا فور استجابته.`,
+      offWait: 'جارٍ محاولة الاتصال…', check1: 'هل الكمبيوتر الرئيسي يعمل وCoduo POS مفتوح عليه؟', check2: 'هل الجهازان على الشبكة نفسها؟', moved: 'للكمبيوتر الرئيسي اسم أو عنوان جديد', try: 'جرّب',
+      other_: 'استخدام كمبيوتر رئيسي آخر', otherSure: 'نسيان هذا الكمبيوتر الرئيسي والاتصال بآخر؟ ستحتاج إلى رمز جديد.',
+      refusedTitle: 'لم يعد هذا الجهاز متصلًا', refusedBody: 'تمت إزالته من الكمبيوتر الرئيسي. اطلب رمزًا جديدًا لإعادة وصله.',
+      seatsTitle: 'لا مكان لهذا الجهاز', seatsBody: 'أصبح الترخيص يغطي عددًا أقل من الأجهزة. أزل جهازًا آخر من صفحة الترخيص على الكمبيوتر الرئيسي، أو اطلب من المزوّد جهازًا إضافيًا.',
+      again: 'إعادة الاتصال',
+      errors: {
+        main_pc_unreachable: 'لم يُعثر على كمبيوتر رئيسي هناك. تأكد من الاسم، ومن الضغط على «السماح للأجهزة الأخرى بالاتصال» عليه، ومن أن الجهازين على الشبكة نفسها.',
+        invalid_pairing_code: 'الرمز خاطئ أو مستخدم أو مضى عليه أكثر من 15 دقيقة. احصل على رمز جديد من الكمبيوتر الرئيسي.',
+        rate_limited: 'محاولات خاطئة كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.',
+        seats_full: 'كل أجهزة الترخيص مستخدمة.',
+        license_sales_stopped: 'الترخيص على الكمبيوتر الرئيسي غير مفعّل.',
+        other: 'لم ينجح ذلك. حاول مجددًا.' },
+    },
+  }
+
+  const view = document.getElementById('view'), langButton = document.getElementById('lang')
+  let lang = localStorage.getItem('pc-lang') || (navigator.language.startsWith('ar') ? 'ar' : 'en')
+  let state = null, screen = '', pairing = false, wentBack = false
+  const t = () => texts[lang]
+
+  // Text goes in with textContent only: the main PC's name is typed by people.
+  const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter((c) => c != null)); return e }
+  const send = async (path, body) => {
+    const answer = await fetch('/_pc/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-NexPOS-Client': 'web' }, body: JSON.stringify(body ?? {}) })
+    return answer.ok ? null : ((await answer.json().catch(() => ({}))).code ?? 'other')
+  }
+  const waiting = (text) => el('div', { className: 'waiting', role: 'status' }, el('i'), text)
+
+  const screens = {
+    choose() {
+      const pick = (title, body, act) => el('button', { className: 'choice', type: 'button', onclick: act }, el('b', { textContent: title }), el('span', { textContent: body }))
+      return [el('h1', { textContent: t().chooseTitle }), el('p', { textContent: t().chooseBody }),
+        el('div', { className: 'choices' },
+          pick(t().mainTitle, t().mainBody, async () => { show('starting'); await send('main'); waitForMain() }),
+          pick(t().extraTitle, t().extraBody, async () => { wentBack = false; await send('extra'); await refresh() }))]
+    },
+    starting: () => [el('h1', { textContent: 'Coduo POS' }), waiting(t().starting)],
+    pair() {
+      const error = el('p', { className: 'error', role: 'alert', hidden: true })
+      const host = el('input', { id: 'host', required: true, maxLength: 200, autocomplete: 'off', spellcheck: false })
+      const code = el('input', { id: 'code', className: 'code', required: true, maxLength: 12, autocomplete: 'off', spellcheck: false, placeholder: 'XXXX-XXXX' })
+      const go = el('button', { className: 'main', textContent: t().connect })
+      const form = el('form', {
+        onsubmit: async (event) => {
+          event.preventDefault()
+          error.hidden = true; go.disabled = true; go.textContent = t().connecting; pairing = true
+          const failed = await send('pair', { host: host.value, code: code.value }).catch(() => 'other')
+          pairing = false
+          if (!failed) return location.assign('/')
+          go.disabled = false; go.textContent = t().connect
+          error.textContent = t().errors[failed] ?? t().errors.other; error.hidden = false
+        },
+      },
+        el('div', { className: 'field' }, el('label', { htmlFor: 'host', textContent: t().host }), host, el('p', { className: 'hint', textContent: t().hostHint })),
+        el('div', { className: 'field' }, el('label', { htmlFor: 'code', textContent: t().code }), code),
+        el('div', { className: 'actions' }, go, el('button', { className: 'link', type: 'button', textContent: t().back, onclick: () => { wentBack = true; show('choose') } })))
+      return [el('h1', { textContent: t().pairTitle }), el('p', { textContent: t().pairBody }), error, form]
+    },
+    off() {
+      const error = el('p', { className: 'error', role: 'alert', hidden: true })
+      const host = el('input', { id: 'host', required: true, maxLength: 200, autocomplete: 'off', spellcheck: false })
+      const form = el('form', {
+        hidden: true,
+        onsubmit: async (event) => {
+          event.preventDefault(); error.hidden = true
+          const failed = await send('move', { host: host.value }).catch(() => 'other')
+          if (!failed) return location.reload()
+          error.textContent = t().errors[failed] ?? t().errors.other; error.hidden = false
+        },
+      }, el('div', { className: 'field' }, el('label', { htmlFor: 'host', textContent: t().host }), host), el('button', { textContent: t().try }))
+      const open = el('button', { className: 'link', type: 'button', textContent: t().moved, onclick: () => { form.hidden = false; open.hidden = true; host.focus() } })
+      return [el('h1', { textContent: t().offTitle }), el('p', { textContent: t().offBody(state.mainPc) }), waiting(t().offWait),
+        el('ul', {}, el('li', { textContent: t().check1 }), el('li', { textContent: t().check2 })), error, form,
+        el('div', { className: 'actions' }, open, el('button', { className: 'link', type: 'button', textContent: t().other_, onclick: async () => { if (confirm(t().otherSure)) { await send('disconnect'); await refresh() } } }))]
+    },
+    refused: () => [el('h1', { textContent: t().refusedTitle }), el('p', { textContent: t().refusedBody }), reconnect()],
+    seats: () => [el('h1', { textContent: t().seatsTitle }), el('p', { textContent: t().seatsBody }), reconnect()],
+  }
+  const reconnect = () => el('button', { className: 'main', type: 'button', textContent: t().again, onclick: async () => { await send('disconnect'); await refresh() } })
+
+  function show(name) {
+    screen = name
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    langButton.textContent = t().other
+    view.replaceChildren(...screens[name]())
+    view.querySelector('input')?.focus()
+  }
+
+  const wanted = (s) => s.unknown ? 'choose' : !s.paired ? 'pair' : s.refused === 'seats_exceeded' ? 'seats' : s.refused ? 'refused' : 'off'
+
+  async function refresh() {
+    if (pairing || screen === 'starting') return
+    try { state = await (await fetch('/_pc/state', { cache: 'no-store' })).json() } catch { return }
+    if (state.paired && state.up && !state.refused) return location.reload()
+    const next = wanted(state)
+    if (next !== screen && !wentBack) show(next)
+  }
+
+  // The connector ends and the full server starts in its place: wait until it answers something other than this page.
+  async function waitForMain() {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1000))
+      try { if ((await fetch('/_pc/state', { cache: 'no-store' })).status === 404) return location.assign('/') } catch { /* not yet */ }
+    }
+  }
+
+  langButton.onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('pc-lang', lang)
+    const typed = [...view.querySelectorAll('input')].map((i) => i.value)
+    show(screen)
+    view.querySelectorAll('input').forEach((i, n) => { i.value = typed[n] ?? '' })
+  }
+  refresh().then(() => setInterval(refresh, 2000))
+})()
+</script>
+</body>
+</html>

@@ -29,6 +29,10 @@ public sealed class ReceiptListQuery
 
     [FromQuery(Name = "to")]
     public DateOnly? To { get; set; }
+
+    /// <summary>Only receipts made at this extra PC (a name from <c>receipts/pcs</c>), or <c>@main</c> for the main PC; omitted = every PC.</summary>
+    [FromQuery(Name = "pc")]
+    public string? Pc { get; set; }
 }
 
 /// <summary>What the receipts API needs: list, stats, one receipt, void (a full sale reversal), reprint and PDF.</summary>
@@ -36,7 +40,9 @@ public interface IReceiptQueryService
 {
     Task<PagedResult<ReceiptListItemDto>> ListAsync(PagedQuery query, ReceiptListQuery filter);
 
-    Task<ReceiptStatsDto> StatsAsync(DateOnly? from, DateOnly? to);
+    Task<ReceiptStatsDto> StatsAsync(DateOnly? from, DateOnly? to, string? pc = null);
+
+    Task<IReadOnlyList<string>> PcNamesAsync();
 
     /// <summary>Throws <see cref="PosRuleException"/> 404 <c>receipt_not_found</c>.</summary>
     Task<ReceiptDetailDto> GetAsync(int id);
@@ -100,7 +106,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
     {
         var (fromUtc, toUtc) = SalesDates.ToUtcRange(filter.From, filter.To);
         bool? isVoid = filter.Status?.ToLowerInvariant() switch { "valid" => false, "void" => true, _ => null };
-        var rows = await _receiptRepo.GetListRowsAsync(new ReceiptListFilter(fromUtc, toUtc, isVoid));
+        var rows = await _receiptRepo.GetListRowsAsync(new ReceiptListFilter(fromUtc, toUtc, isVoid, Pc(filter.Pc)));
 
         // The old search: receipt number, customer name or total; the phone is added because the old "search receipts" box promised it.
         var term = query.Q?.Trim();
@@ -133,7 +139,11 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         return PagedResult<ReceiptListItemDto>.Of(page, ordered.Count, query);
     }
 
-    public async Task<ReceiptStatsDto> StatsAsync(DateOnly? from, DateOnly? to)
+    private static string? Pc(string? pc) => string.IsNullOrWhiteSpace(pc) ? null : pc;
+
+    public async Task<IReadOnlyList<string>> PcNamesAsync() => await _receiptRepo.GetExtraPcNamesAsync();
+
+    public async Task<ReceiptStatsDto> StatsAsync(DateOnly? from, DateOnly? to, string? pc = null)
     {
         // No range = the last 30 days up to today (local), as the old stats call.
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -141,7 +151,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         var end = to ?? today;
         var (fromUtc, toUtc) = SalesDates.ToUtcRange(start, end);
 
-        var rows = await _receiptRepo.GetListRowsAsync(new ReceiptListFilter(fromUtc, toUtc));
+        var rows = await _receiptRepo.GetListRowsAsync(new ReceiptListFilter(fromUtc, toUtc, Pc: Pc(pc)));
         var valid = rows.Where(r => !r.IsVoid).ToList();
 
         return new ReceiptStatsDto
@@ -202,6 +212,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
             CustomerName = !string.IsNullOrEmpty(r.CustomerName) ? r.CustomerName : (string.IsNullOrEmpty(customer) ? null : customer),
             CustomerPhone = string.IsNullOrEmpty(r.CustomerPhone) ? null : r.CustomerPhone,
             CashierName = Name(r.Cashier) ?? "",
+            PcName = r.PcName,
             PaymentMethod = r.PaymentMethod?.Name ?? "",
             CurrencyCode = r.Currency?.Code ?? "",
             CurrencyNotation = r.Currency?.Notation ?? "",
@@ -431,6 +442,7 @@ public sealed class ReceiptQueryService : IReceiptQueryService
         ReceiptDate = Utc(r.ReceiptDate),
         CustomerName = r.CustomerName,
         CashierName = r.CashierName,
+        PcName = r.PcName,
         PaymentMethod = r.PaymentMethod,
         TotalAmount = r.TotalAmount,
         CurrencyNotation = r.CurrencyNotation,

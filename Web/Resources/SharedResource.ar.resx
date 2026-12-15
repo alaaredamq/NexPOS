@@ -2375,10 +2375,10 @@
   <data name="License_Error_OlderThanCurrent" xml:space="preserve"><value>يوجد ترخيص أحدث مفعّل بالفعل على هذا الجهاز.</value></data>
   <data name="License_Error_StorageFailed" xml:space="preserve"><value>تعذّر حفظ الترخيص على هذا الجهاز.</value></data>
   <data name="License_SalesStopped" xml:space="preserve"><value>تم إيقاف المبيعات لأن الترخيص غير فعّال. افتح صفحة الترخيص للتجديد أو التفعيل.</value></data>
-  <data name="License_DeviceNotRegistered" xml:space="preserve"><value>هذا الجهاز غير مسجّل للبيع. اطلب من المسؤول إضافته من صفحة الترخيص، ثم أدخل رمز الاقتران هنا.</value></data>
-  <data name="License_SeatsExceeded" xml:space="preserve"><value>لا يمكن لهذا الجهاز البيع لأن الترخيص يغطي الآن أجهزة أقل من المسجّلة. اطلب من المسؤول تحرير مقعد أو تجديد الترخيص.</value></data>
-  <data name="License_SeatsFull" xml:space="preserve"><value>جميع أجهزة الباقة قيد الاستخدام. احذف جهاز بيع أولاً، أو اطلب من مزوّدك باقة أكبر.</value></data>
-  <data name="License_InvalidPairingCode" xml:space="preserve"><value>رمز الاقتران هذا غير صالح، أو سبق استخدامه، أو انتهت صلاحيته. اطلب من المسؤول رمزاً جديداً.</value></data>
+  <data name="License_DeviceNotRegistered" xml:space="preserve"><value>هذا الجهاز غير متصل بالمتجر. اطلب من المسؤول إضافته من صفحة الترخيص على الكمبيوتر الرئيسي.</value></data>
+  <data name="License_SeatsExceeded" xml:space="preserve"><value>أصبح الترخيص يغطي أجهزة أقل، لذلك لا يمكن لهذا الجهاز العمل. اطلب من المسؤول إزالة جهاز آخر أو تجديد الترخيص.</value></data>
+  <data name="License_SeatsFull" xml:space="preserve"><value>كل أجهزة الترخيص مستخدمة. أزل جهازًا أولًا، أو اطلب من المزوّد جهازًا إضافيًا.</value></data>
+  <data name="License_InvalidPairingCode" xml:space="preserve"><value>الرمز خاطئ أو مستخدم أو مضى عليه أكثر من 15 دقيقة. احصل على رمز جديد من الكمبيوتر الرئيسي.</value></data>
   <data name="License_PairingThrottled" xml:space="preserve"><value>عدد كبير من الرموز الخاطئة. انتظر بضع دقائق ثم حاول مجدداً.</value></data>
   <data name="License_SalesStoppedAskAdmin" xml:space="preserve"><value>تم إيقاف المبيعات لأن الترخيص غير فعّال. يرجى مراجعة المسؤول لتجديده أو تفعيله.</value></data>
   <data name="Print_Menu" xml:space="preserve"><value>طباعة</value></data>
@@ -2581,4 +2581,45 @@
   <data name="Debt_reason_required" xml:space="preserve"><value>اذكر سبب تصحيح الرصيد.</value></data>
   <data name="Supplier_currency_has_balance" xml:space="preserve"><value>لهذا المورّد رصيد قدره {0}. سوِّه قبل تغيير عملته، وإلا تغيّر معنى الرصيد.</value></data>
   <data name="Voucher_bad_method" xml:space="preserve"><value>اختر طريقة الدفع.</value></data>
+  <data name="Pc_Label" xml:space="preserve"><value>الجهاز</value></data>
+  <data name="Pc_All" xml:space="preserve"><value>كل الأجهزة</value></data>
+  <data name="Pc_Main" xml:space="preserve"><value>الكمبيوتر الرئيسي</value></data>
+  <data name="Pc_MainPcOnly" xml:space="preserve"><value>يمكن القيام بذلك على الكمبيوتر الرئيسي نفسه فقط.</value></data>
+  <data name="Pc_FirewallRefused" xml:space="preserve"><value>لم يُسمح لويندوز بإدخال الأجهزة الأخرى. اضغط الزر مجددًا واختر «نعم» عندما يسألك ويندوز.</value></data>
+  <data name="Pc_PortTaken" xml:space="preserve"><value>يستخدم برنامج آخر على هذا الجهاز منفذ الشبكة {0}، لذلك لا يمكن للأجهزة الأخرى الاتصال. أغلقه أو اسأل المزوّد.</value></data>
+  <data name="Pc_MainPcUnreachable" xml:space="preserve"><value>الكمبيوتر الرئيسي لا يستجيب.</value></data>
+  <data name="Pc_MainPcRefused" xml:space="preserve"><value>لم يعد هذا الجهاز متصلًا بالكمبيوتر الرئيسي.</value></data>
+  <data name="Pc_LostTitle" xml:space="preserve"><value>الكمبيوتر الرئيسي لا يستجيب</value></data>
+  <data name="Pc_LostBody" xml:space="preserve"><value>ستتابع هذه الشاشة تلقائيًا عند عودة الكمبيوتر الرئيسي. ما كنت تعمل عليه محفوظ هنا.</value></data>
+  <data name="Pc_LostCheck" xml:space="preserve"><value>تأكد من أن الكمبيوتر الرئيسي يعمل وCoduo POS مفتوح عليه، وأن الجهازين على الشبكة نفسها.</value></data>
+  <data name="Pc_LostWaiting" xml:space="preserve"><value>جارٍ محاولة الاتصال…</value></data>
+  <data name="Pc_Network_Off" xml:space="preserve"><value>لإضافة جهاز، اسمح أولًا لأجهزة المتجر الأخرى بالاتصال بهذا الجهاز. سيطلب ويندوز الإذن: اختر «نعم».</value></data>
+  <data name="Pc_Network_TurnOn" xml:space="preserve"><value>السماح للأجهزة الأخرى بالاتصال</value></data>
+  <data name="Pc_Network_On" xml:space="preserve"><value>يمكن للأجهزة الأخرى الاتصال. أبقِ هذا الجهاز يعمل وCoduo POS مفتوحًا عليه ما دامت الأجهزة الأخرى تعمل.</value></data>
+  <data name="Pc_Network_Blocked" xml:space="preserve"><value>ويندوز يمنع الأجهزة الأخرى. اضغط الزر واختر «نعم» عندما يسألك ويندوز.</value></data>
+  <data name="Pc_Network_Fix" xml:space="preserve"><value>السماح لها</value></data>
+  <data name="Pc_Network_TurnOff" xml:space="preserve"><value>إيقاف السماح</value></data>
+  <data name="Pc_Network_TurnOffConfirm" xml:space="preserve"><value>إيقاف الأجهزة الأخرى؟ لن تتمكن من العمل حتى تعيد تشغيل ذلك.</value></data>
+  <data name="Pc_Network_Name" xml:space="preserve"><value>اسم الكمبيوتر الرئيسي</value></data>
+  <data name="Pc_Network_Address" xml:space="preserve"><value>العنوان، إن لم يُعثر على الاسم</value></data>
+  <data name="Pc_Printer_OwnChoice" xml:space="preserve"><value>لجهاز {{name}} فقط. كل جهاز يطبع على طابعته.</value></data>
+  <data name="Pc_BecomeExtra_Title" xml:space="preserve"><value>هل هذا هو الجهاز الخطأ؟</value></data>
+  <data name="Pc_BecomeExtra_Body" xml:space="preserve"><value>إذا كان Coduo POS يعمل على كمبيوتر آخر في المتجر، يمكن لهذا الجهاز الاتصال به بدلًا من الاحتفاظ ببيانات خاصة به.</value></data>
+  <data name="Pc_BecomeExtra_Button" xml:space="preserve"><value>وصل هذا الجهاز بجهاز آخر</value></data>
+  <data name="Pc_BecomeExtra_Confirm" xml:space="preserve"><value>وصل هذا الجهاز بكمبيوتر رئيسي آخر؟</value></data>
+  <data name="Pc_BecomeExtra_Detail" xml:space="preserve"><value>سيبدأ Coduo POS من جديد ويطلب رمزًا من الكمبيوتر الرئيسي. تبقى المنتجات والمبيعات والزبائن المخزّنة هنا على هذا الجهاز، لكنك لن تراها.</value></data>
+  <data name="License_ServerMachineId" xml:space="preserve"><value>معرّف الكمبيوتر الرئيسي</value></data>
+  <data name="License_ServerMachineIdHelp" xml:space="preserve"><value>هذا معرّف الكمبيوتر الرئيسي وليس هذا الجهاز. الكمبيوتر الرئيسي وحده يحتاج إلى مفتاح ترخيص.</value></data>
+  <data name="License_TillNotice" xml:space="preserve"><value>يعمل هذا الجهاز من خلال الكمبيوتر الرئيسي. الترخيص والمعرّف أدناه يخصّانه، ويتم تفعيل الترخيص عليه.</value></data>
+  <data name="License_Tills_Add" xml:space="preserve"><value>إضافة جهاز</value></data>
+  <data name="License_Tills_CodeIntro" xml:space="preserve"><value>شغّل Coduo POS على الجهاز الجديد، واختر «كمبيوتر إضافي»، ثم اكتب اسم الكمبيوتر الرئيسي {{name}} وهذا الرمز:</value></data>
+  <data name="License_Tills_NameHint" xml:space="preserve"><value>اسم الجهاز الجديد (مثلًا الصندوق الأمامي)</value></data>
+  <data name="License_Tills_Paired" xml:space="preserve"><value>متصل</value></data>
+  <data name="License_Tills_Remove" xml:space="preserve"><value>إزالة الجهاز</value></data>
+  <data name="License_Tills_RemoveConfirm" xml:space="preserve"><value>إزالة "{{name}}"؟ سيتوقف عن العمل فورًا.</value></data>
+  <data name="License_Tills_RemoveDetail" xml:space="preserve"><value>يمكن لجهاز آخر أخذ مكانه فورًا. المبيعات السابقة لا تتأثر.</value></data>
+  <data name="License_Tills_Removed" xml:space="preserve"><value>تمت إزالة الجهاز.</value></data>
+  <data name="License_Tills_Title" xml:space="preserve"><value>أجهزة المتجر</value></data>
+  <data name="License_Tills_Unlimited" xml:space="preserve"><value>هذه النسخة لا تحدّ عدد الأجهزة.</value></data>
+  <data name="License_Tills_Usage" xml:space="preserve"><value>{{used}} من {{total}} أجهزة قيد الاستخدام، مع احتساب الكمبيوتر الرئيسي.</value></data>
 </root>

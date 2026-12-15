@@ -86,6 +86,8 @@ public class ZReport
 {
     public int SessionId { get; set; }
     public string CashierName { get; set; } = string.Empty;
+    /// <summary>The extra PC the drawer is at; null = the main PC.</summary>
+    public string? PcName { get; set; }
     public DateTime OpenedAt { get; set; }
     public DateTime ClosedAt { get; set; }
     

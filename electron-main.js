@@ -41,6 +41,8 @@ function getJwtSecretKey() {
 
 let mainWindow = null;
 let dotnetProcess = null;
+// Web.exe ends with this code when this PC was switched to another role (main PC / extra PC): it must start again, in that role.
+const ROLE_CHANGED_EXIT_CODE = 75;
 let tray = null;
 // True once the app is really shutting down (tray "Quit", Windows sign-out, app.quit()): only then may the window close.
 let quitting = false;
@@ -68,23 +70,20 @@ function checkServerReady(retries = 0) {
     }
 
     const http = require('http');
+    const again = () => setTimeout(() => checkServerReady(retries + 1).then(resolve).catch(reject), RETRY_DELAY);
     const req = http.get(APP_URL, (res) => {
+      res.resume();
       if (res.statusCode === 200 || res.statusCode === 302) {
         console.log('Server is ready!');
         resolve(true);
       } else {
-        setTimeout(() => checkServerReady(retries + 1).then(resolve).catch(reject), RETRY_DELAY);
+        again();
       }
     });
 
-    req.on('error', () => {
-      setTimeout(() => checkServerReady(retries + 1).then(resolve).catch(reject), RETRY_DELAY);
-    });
-
-    req.setTimeout(500, () => {
-      req.destroy();
-      setTimeout(() => checkServerReady(retries + 1).then(resolve).catch(reject), RETRY_DELAY);
-    });
+    // A timeout destroys the request with an error, so both end here: one next try, not two.
+    req.on('error', again);
+    req.setTimeout(500, () => req.destroy(new Error('timeout')));
   });
 }
 
@@ -235,6 +234,8 @@ function spawnDotNetApp() {
         // Packaged / published runs use the Production pipeline (no DeveloperExceptionPage,
         // Serilog at Warning). Debug dev runs keep whatever the profile sets.
         ASPNETCORE_ENVIRONMENT: dotnetExePath.includes(`${path.sep}Debug${path.sep}`) ? (process.env.ASPNETCORE_ENVIRONMENT || 'Development') : 'Production',
+        // Lets a new PC be asked whether it is the shop's main PC or an extra one: only this window can show the question.
+        NEXPOS_DESKTOP: '1',
         DOTNET_TieredPGO: '1',
         DOTNET_TieredCompilation: '1'
       })
@@ -260,6 +261,12 @@ function spawnDotNetApp() {
 
     dotnetProcess.on('exit', (code) => {
       console.log(`.NET process exited with code ${code}`);
+      if (code === ROLE_CHANGED_EXIT_CODE && !quitting) {
+        spawnDotNetApp()
+          .then(() => { if (mainWindow) mainWindow.loadURL(APP_URL + START_PATH); })
+          .catch((error) => dialog.showErrorBox('Coduo POS', `Coduo POS could not start again. Please close it and open it again.\n\n${error.message}`));
+        return;
+      }
       if (code !== 0 && code !== null) {
         console.error('Application exited unexpectedly');
       }

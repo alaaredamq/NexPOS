@@ -6,18 +6,20 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { formatDateTime } from '@/ui/format'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { toast } from '@/ui/toast'
-import { useCreatePairingCode, useRemoveTill, useTillSeats, type PairingCode, type TillDevice } from './api'
+import { useCreatePairingCode, useRemoveTill, useShopNetwork, useTillSeats, type PairingCode, type TillDevice } from './api'
 import styles from './license.module.css'
+import { NetworkSwitch } from './NetworkSwitch'
 
 const when = (value?: string | null) => (value ? formatDateTime(value) : '-')
 
 /**
- * The PCs of a multi-seat package: how many are in use, each till with its state, and "Add a till", which reserves a seat and shows the
- * one-time code to type on that PC's pairing screen. The store server itself is the first seat and is never listed.
+ * The shop's PCs: the switch that lets the others connect, how many are in use, each extra PC with its state, and "Add a PC", which reserves
+ * a place and shows the one-time code to type on that PC. The main PC itself is the first one and is never listed.
  */
-export function TillsSection() {
+export function TillsSection({ isMainPc }: { isMainPc: boolean }) {
   const { t } = useTranslation('common')
   const seats = useTillSeats(true)
+  const network = useShopNetwork().data
   const create = useCreatePairingCode()
   const remove = useRemoveTill()
   const [name, setName] = useState('')
@@ -28,7 +30,6 @@ export function TillsSection() {
   if (!seats.data) return null
   const info = seats.data
   const full = info.tillSeats != null && info.used >= info.tillSeats
-  const pairUrl = `${window.location.origin}/app/pair-till`
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -52,6 +53,8 @@ export function TillsSection() {
           ? t('License_Tills_Unlimited')
           : t('License_Tills_Usage', { used: info.used + 1, total: info.seats })}
       </p>
+
+      {isMainPc && network && <NetworkSwitch network={network} />}
 
       {info.devices.length > 0 && (
         <ul className={styles.tills}>
@@ -79,6 +82,7 @@ export function TillsSection() {
         </ul>
       )}
 
+      {network?.enabled && (
       <form className={styles.addRow} onSubmit={(event) => void submit(event)} noValidate>
         <input
           value={name}
@@ -92,6 +96,7 @@ export function TillsSection() {
           {t('License_Tills_Add')}
         </Button>
       </form>
+      )}
       {full && <p className={styles.hint}>{t('License_SeatsFull')}</p>}
       {error && (
         <p className={styles.alert} data-tone="danger" role="alert">
@@ -101,7 +106,7 @@ export function TillsSection() {
 
       {issued && (
         <div className={styles.codeBox} role="status">
-          <span className={styles.hint}>{t('License_Tills_CodeIntro', { url: pairUrl })}</span>
+          <span className={styles.hint}>{t('License_Tills_CodeIntro', { name: network?.computerName })}</span>
           <strong className={styles.code} dir="ltr">
             {issued.code}
           </strong>

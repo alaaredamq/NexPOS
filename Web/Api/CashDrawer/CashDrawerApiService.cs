@@ -146,6 +146,7 @@ public sealed class CashDrawerApiService : ICashDrawerApiService
         {
             SessionId = report.SessionId,
             CashierName = report.CashierName,
+            PcName = report.PcName,
             OpenedAt = report.OpenedAt,
             ClosedAt = report.ClosedAt,
             OpeningCash = report.OpeningCash,

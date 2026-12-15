@@ -42,7 +42,7 @@ public static class ApiCodes
     /// <summary>The licence does not allow selling (expired past the grace week, not activated, wrong PC, ...).</summary>
     public const string LicenseSalesStopped = "license_sales_stopped";
 
-    /// <summary>A PC other than the store server tried to sell without having been paired as a till.</summary>
+    /// <summary>A PC that was never connected to this shop (or was removed) asked the main PC for something.</summary>
     public const string DeviceNotRegistered = "device_not_registered";
 
     /// <summary>A paired till, but the licence now covers fewer PCs than are registered and this one is over the limit.</summary>
@@ -52,6 +52,21 @@ public static class ApiCodes
     public const string SeatsFull = "seats_full";
 
     public const string InvalidPairingCode = "invalid_pairing_code";
+
+    /// <summary>Only the main PC's own screen may do this (turning the shop network on or off ...).</summary>
+    public const string MainPcOnly = "main_pc_only";
+
+    /// <summary>Windows was not given permission to let the other PCs in.</summary>
+    public const string FirewallRefused = "firewall_refused";
+
+    /// <summary>Another program on the main PC uses the shop network port.</summary>
+    public const string PortTaken = "port_taken";
+
+    /// <summary>Answered by an extra PC's connector, never by the main PC: the main PC cannot be reached.</summary>
+    public const string MainPcUnreachable = "main_pc_unreachable";
+
+    /// <summary>Answered by an extra PC's connector: the main PC no longer accepts this PC.</summary>
+    public const string MainPcRefused = "main_pc_refused";
 
     /// <summary>The page or action is part of the Pro plan and this shop runs Basic. The problem carries <c>feature</c>.</summary>
     public const string PlanUpgradeRequired = "plan_upgrade_required";
@@ -96,6 +111,10 @@ public static class ApiCodes
         SeatsExceeded => "License_SeatsExceeded",
         SeatsFull => "License_SeatsFull",
         InvalidPairingCode => "License_InvalidPairingCode",
+        MainPcOnly => "Pc_MainPcOnly",
+        FirewallRefused => "Pc_FirewallRefused",
+        MainPcUnreachable => "Pc_MainPcUnreachable",
+        MainPcRefused => "Pc_MainPcRefused",
         PlanUpgradeRequired => "Plan_UpgradeRequired",
         InvalidCredentials => "Invalid username or PIN",
         AccountDisabled => "Account is disabled",

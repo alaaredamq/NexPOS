@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Application.DTOs.Licensing;
 using Application.IServices.Licensing;
+using Common.Licensing;
 using Core.Entities.Licensing;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -49,7 +50,6 @@ namespace Application.Services.Licensing
 
         // No 0/O/1/I: the code is read aloud and typed by hand.
         private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        private const int CodeLength = 8;
 
         private readonly ErpDbContext _db;
         private readonly ILicenseService _license;
@@ -125,7 +125,7 @@ namespace Application.Services.Licensing
             return new IssuePairingResult(IssuePairingOutcome.Success, device.Id, display, device.PairingExpiresAt);
         }
 
-        public async Task<PairResult> PairAsync(string? code, string clientKey, CancellationToken ct = default)
+        public async Task<PairResult> PairAsync(string? nonce, string? proof, string certificateSha256, string clientKey, CancellationToken ct = default)
         {
             var now = Now;
             if (_throttle.IsBlocked(clientKey, now)) return new PairResult(PairOutcome.TooManyAttempts);
@@ -133,12 +133,13 @@ namespace Application.Services.Licensing
             var state = _license.GetState();
             if (!state.AllowsSales && !state.EnforcementDisabled) return new PairResult(PairOutcome.LicenseInactive);
 
-            var normalized = NormalizeCode(code);
-            var codeHash = normalized is null ? null : Hash(normalized);
-            var device = codeHash is null
+            // The code itself never travels: the caller proves it knows one, so try the (few) codes that are open.
+            var open = await _db.TillDevices.AsNoTracking()
+                .Where(d => d.PairingCodeHash != null && d.TokenHash == null && d.RevokedAt == null && d.PairingExpiresAt > now)
+                .ToListAsync(ct);
+            var device = string.IsNullOrEmpty(nonce) || nonce.Length > 64
                 ? null
-                : await _db.TillDevices.FirstOrDefaultAsync(d => d.PairingCodeHash == codeHash
-                    && d.TokenHash == null && d.RevokedAt == null && d.PairingExpiresAt > now, ct);
+                : open.FirstOrDefault(d => PairingProof.Matches(PairingProof.OfExtraPc(d.PairingCodeHash!, certificateSha256, nonce), proof));
             if (device is null)
             {
                 _throttle.RecordFailure(clientKey, now);
@@ -151,9 +152,10 @@ namespace Application.Services.Licensing
 
             var token = NewToken();
             var tokenHash = Hash(token);
+            var codeKey = device.PairingCodeHash!;
             // Claim the code atomically: of two simultaneous redemptions only one updates a row.
             var claimed = await _db.TillDevices
-                .Where(d => d.Id == device.Id && d.TokenHash == null && d.PairingCodeHash == codeHash)
+                .Where(d => d.Id == device.Id && d.TokenHash == null && d.PairingCodeHash == codeKey)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(d => d.TokenHash, tokenHash)
                     .SetProperty(d => d.PairingCodeHash, (string?)null)
@@ -167,7 +169,7 @@ namespace Application.Services.Licensing
             }
 
             _throttle.Clear(clientKey);
-            return new PairResult(PairOutcome.Success, token, device.Name);
+            return new PairResult(PairOutcome.Success, token, device.Name, PairingProof.OfMainPc(codeKey, certificateSha256, nonce!, token));
         }
 
         public async Task<bool> RevokeAsync(int id, CancellationToken ct = default)
@@ -182,23 +184,23 @@ namespace Application.Services.Licensing
             return changed > 0;
         }
 
-        public async Task<TillAccess> CheckAccessAsync(string? token, CancellationToken ct = default)
+        public async Task<TillCheck> CheckAccessAsync(string? token, CancellationToken ct = default)
         {
-            if (string.IsNullOrWhiteSpace(token)) return TillAccess.NotRegistered;
+            if (string.IsNullOrWhiteSpace(token)) return new TillCheck(TillAccess.NotRegistered);
 
             var hash = Hash(token.Trim());
             var device = await _db.TillDevices.AsNoTracking()
                 .Where(d => d.TokenHash == hash && d.RevokedAt == null)
-                .Select(d => new { d.Id, d.CreatedAt, d.LastSeenAt })
+                .Select(d => new { d.Id, d.Name, d.CreatedAt, d.LastSeenAt })
                 .FirstOrDefaultAsync(ct);
-            if (device is null) return TillAccess.NotRegistered;
+            if (device is null) return new TillCheck(TillAccess.NotRegistered);
 
             var tillSeats = TillSeatsOf(_license.GetState());
             if (tillSeats != int.MaxValue)
             {
                 var older = await _db.TillDevices.CountAsync(d => d.TokenHash != null && d.RevokedAt == null
                     && (d.CreatedAt < device.CreatedAt || (d.CreatedAt == device.CreatedAt && d.Id < device.Id)), ct);
-                if (older >= tillSeats) return TillAccess.SeatsExceeded;
+                if (older >= tillSeats) return new TillCheck(TillAccess.SeatsExceeded, device.Id, device.Name);
             }
 
             var now = Now;
@@ -207,7 +209,7 @@ namespace Application.Services.Licensing
                 await _db.TillDevices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenAt, now), ct);
             }
 
-            return TillAccess.Allowed;
+            return new TillCheck(TillAccess.Allowed, device.Id, device.Name);
         }
 
         /// <summary>Seats left for tills: the licence's PCs minus the server. A build that does not enforce licences has no limit.</summary>
@@ -216,19 +218,10 @@ namespace Application.Services.Licensing
 
         private static (string Display, string Hash) NewCode()
         {
-            var chars = new char[CodeLength];
+            var chars = new char[PairingProof.CodeLength];
             for (var i = 0; i < chars.Length; i++) chars[i] = CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)];
             var plain = new string(chars);
-            return ($"{plain[..4]}-{plain[4..]}", Hash(plain));
-        }
-
-        /// <summary>Upper-cases and drops everything but letters and digits, so "abcd 2345" works. Null if it cannot be a code.</summary>
-        private static string? NormalizeCode(string? raw)
-        {
-            if (string.IsNullOrWhiteSpace(raw)) return null;
-            var sb = new StringBuilder(raw.Length);
-            foreach (var c in raw) if (char.IsAsciiLetterOrDigit(c)) sb.Append(char.ToUpperInvariant(c));
-            return sb.Length == CodeLength ? sb.ToString() : null;
+            return ($"{plain[..4]}-{plain[4..]}", PairingProof.KeyOf(plain));
         }
 
         private static string NewToken() =>

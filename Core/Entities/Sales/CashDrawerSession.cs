@@ -51,6 +51,9 @@ public class CashDrawerSession : BaseEntity, IEntityBase<int>
     public string? OpeningNotes { get; set; }
     public string? ClosingNotes { get; set; }
     
+    /// <summary>The extra PC it was opened at, by the name the administrator gave that PC; null = the main PC. Kept as text, so it still reads right after the PC is removed.</summary>
+    public string? PcName { get; set; }
+
     // Navigation properties
     public ICollection<CashDrop> CashDrops { get; set; } = new List<CashDrop>();
     public ICollection<Order> Orders { get; set; } = new List<Order>();

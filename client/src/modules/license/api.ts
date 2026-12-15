@@ -8,8 +8,9 @@ export type TillSeats = components['schemas']['TillSeatsDto']
 export type TillDevice = components['schemas']['TillDeviceDto']
 export type PairingCode = components['schemas']['PairingCodeDto']
 export type DeviceStatus = components['schemas']['DeviceStatusDto']
+export type ShopNetwork = components['schemas']['ShopNetworkDto']
 
-export const licenseKeys = { all: ['license'] as const, tills: ['license', 'tills'] as const, device: ['license', 'device'] as const }
+export const licenseKeys = { all: ['license'] as const, tills: ['license', 'tills'] as const, device: ['license', 'device'] as const, network: ['license', 'network'] as const }
 
 export function useLicenseDetails() {
   return useQuery({ queryKey: licenseKeys.all, queryFn: ({ signal }) => http.get<LicenseDetails>('/license', { signal }) })
@@ -60,16 +61,26 @@ export function useRemoveTill() {
   })
 }
 
-/** What this PC is, for the public pairing screen: the store server, an allowed till, or not allowed to sell. */
+/** Which of the shop's PCs this is: the main one, or an extra one with its name. */
 export function useDeviceStatus() {
   return useQuery({ queryKey: licenseKeys.device, queryFn: ({ signal }) => http.get<DeviceStatus>('/devices/me', { signal }) })
 }
 
-/** Called by the till itself: trades the code for the device cookie. 400 `invalid_pairing_code`, 429 after too many wrong ones. */
-export function usePairTill() {
+/** Whether the shop's other PCs may connect to the main PC, and what to type on them. */
+export function useShopNetwork() {
+  return useQuery({ queryKey: licenseKeys.network, queryFn: ({ signal }) => http.get<ShopNetwork>('/shop-network', { signal }) })
+}
+
+/** Main PC only (403 `main_pc_only`). Turning it on waits for Windows' permission question: 409 `firewall_refused` when it is answered No. */
+export function useSetShopNetwork() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (code: string) => http.post<{ name: string }>('/devices/pair', { code }),
-    onSuccess: () => client.invalidateQueries({ queryKey: licenseKeys.device }),
+    mutationFn: (enabled: boolean) => http.put<ShopNetwork>('/shop-network', { enabled }),
+    onSuccess: (network) => client.setQueryData(licenseKeys.network, network),
   })
+}
+
+/** Makes this PC an extra one. The desktop app then starts again on the "connect to the main PC" screen. */
+export function useBecomeExtraPc() {
+  return useMutation({ mutationFn: () => http.post<void>('/shop-network/become-extra') })
 }

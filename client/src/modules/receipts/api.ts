@@ -22,12 +22,18 @@ export interface ReceiptListParams {
   status: StatusFilter
   from: string
   to: string
+  /** The name of an extra PC, `MAIN_PC`, or '' for all. */
+  pc: string
 }
+
+/** The server's word for "made at the main PC" (which has no name of its own). */
+export const MAIN_PC = '@main'
 
 export const receiptKeys = {
   all: ['receipts'] as const,
   list: (params: ReceiptListParams) => ['receipts', 'list', params] as const,
-  stats: (from: string, to: string) => ['receipts', 'stats', from, to] as const,
+  stats: (from: string, to: string, pc: string) => ['receipts', 'stats', from, to, pc] as const,
+  pcs: ['receipts', 'pcs'] as const,
   detail: (id: number) => ['receipts', 'detail', id] as const,
 }
 
@@ -46,6 +52,7 @@ export function useReceiptList(params: ReceiptListParams) {
           status: params.status === 'all' ? null : params.status,
           from: params.from,
           to: params.to,
+          pc: params.pc,
         },
       }),
     placeholderData: keepPreviousData,
@@ -53,12 +60,17 @@ export function useReceiptList(params: ReceiptListParams) {
 }
 
 /** With no range the server answers for the last 30 days and says which days (`from` / `to`). */
-export function useReceiptStats(from: string, to: string) {
+export function useReceiptStats(from: string, to: string, pc: string) {
   return useQuery({
-    queryKey: receiptKeys.stats(from, to),
-    queryFn: ({ signal }) => http.get<ReceiptStats>('/receipts/stats', { query: { from, to }, signal }),
+    queryKey: receiptKeys.stats(from, to, pc),
+    queryFn: ({ signal }) => http.get<ReceiptStats>('/receipts/stats', { query: { from, to, pc }, signal }),
     placeholderData: keepPreviousData,
   })
+}
+
+/** The shop's extra PCs, past ones too; empty in a shop with one PC, which then never sees the word. */
+export function useReceiptPcs() {
+  return useQuery({ queryKey: receiptKeys.pcs, queryFn: ({ signal }) => http.get<string[]>('/receipts/pcs', { signal }) })
 }
 
 export function useReceipt(id: number | null) {

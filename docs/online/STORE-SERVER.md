@@ -1,6 +1,6 @@
 # Stores with several PCs: the store server design
 
-Branch `online/platform`. Agreed 2026-11-06. **Design only: nothing in sections 3 to 6 is built yet.** What exists today is
+Branch `online/platform`. Agreed 2026-11-06. **The extra PCs are built since 2026-12-15 (section 8, which replaces what sections 3 and 5 say about them).** What exists today is
 described in `PLATFORM.md` (one PC, one-way copy to the cloud) and `../visual/HOW-TO-CONNECT.html`.
 
 ## 1. The rule
@@ -111,3 +111,29 @@ left open on the POS kept showing the old quantity until someone changed page or
   at once cannot both succeed.
 - Costs/limits: a PC's own write also moves the version (one extra refetch); the delay is up to 3 s; changes made by the cloud sync later
   (section 6, item 5) will need to call `DataVersion.Bump()` themselves because they are not requests.
+
+## 8. Extra PCs (built 2026-12-15)
+
+```
+ Extra PC                                                    Main PC
+ window -> http://localhost:5000 (connector, no database)  =>  https://main-pc:5643 -> gate -> Coduo POS + database
+           its own printer and drawer                      <=  print jobs
+```
+
+- **One installer.** On a new PC `Web.exe` starts as the connector (`Web/ExtraPc`) and asks: main PC, or connect to one. The answer is in
+  `this-pc.json`. A PC that already has a database is a main PC and is never asked.
+- **The connector** has no database. It shows the main PC's screens by passing every request on, and adds this PC's token to each one.
+- **Opening the main PC:** License page, **Let other PCs connect**. It adds a firewall rule (this program, port 5643, same network only; Windows
+  asks for permission), keeps the PC awake, and opens the port without a restart. Off again closes it at once. State: `shop-network.json`.
+- **Encrypted.** The main PC makes its own certificate (`shop-network.pfx`). The extra PC accepts only that one from the moment it connects.
+  Connecting proves the code on both sides without sending it, so a PC in between can neither read it nor pose as the main PC.
+- **Finding the main PC:** by name or address. All its known addresses are remembered and tried together, and refreshed while connected.
+- **Main PC gone:** noticed in about 5 seconds. A message covers the screen, the cart stays, and it continues by itself when the PC is back.
+- **Printing:** the main PC prepares the receipt, label or drawer pulse and the PC that asked prints it. Each PC has its own receipt printer
+  (setting `ReceiptPrinterName@<id>`). A job nobody takes within seconds is dropped, never printed later.
+- **Which PC sold it:** `PcName` on the receipt and the drawer session (empty = main PC), a filter in the receipts list, a line on the Z report.
+- **Drawers are per cashier**, so each PC needs its own cashier signed in to have its own drawer count.
+
+**Tried:** two copies on one PC, talking over the network address: the last item sold from both at once (12 times, always one sale), each print
+sent to its own PC, stopping the main PC in the middle of a sale, removing a PC, and the desktop app switching between the two roles.
+**Not tried:** two real PCs, real printers and drawers, a pulled cable, the Windows permission question and its firewall rule, keeping the PC awake.

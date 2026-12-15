@@ -39,6 +39,12 @@
       <PackageReference Include="AspNetCoreRateLimit" Version="5.0.0" />
     </ItemGroup>
 
+    <!-- The screen of an extra PC that has no main PC to show (Web/ExtraPc): it must work with nothing else running. -->
+    <ItemGroup>
+      <EmbeddedResource Include="ExtraPc\page.html" LogicalName="ExtraPc.page.html" />
+      <EmbeddedResource Include="wwwroot\images\logo-mark.svg" LogicalName="ExtraPc.logo.svg" />
+    </ItemGroup>
+
     <ItemGroup>
       <Folder Include="logs\" />
       <Folder Include="Views\Shared\Components\" />

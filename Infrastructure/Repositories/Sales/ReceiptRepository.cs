@@ -232,12 +232,16 @@ public class ReceiptRepository : Repository<Receipt>, IReceiptRepository
         return $"{prefix}{highest + 1:D3}";
     }
 
+    public Task<List<string>> GetExtraPcNamesAsync()
+        => _Context.Set<Core.Entities.Licensing.TillDevice>().AsNoTracking().Where(d => d.PairedAt != null).Select(d => d.Name).Distinct().OrderBy(n => n).ToListAsync();
+
     public async Task<List<ReceiptListRow>> GetListRowsAsync(ReceiptListFilter filter)
     {
         var query = _Context.Set<Receipt>().AsNoTracking().Where(r => !r.IsDeleted);
         if (filter.FromUtc.HasValue) query = query.Where(r => r.ReceiptDate >= filter.FromUtc.Value);
         if (filter.ToUtc.HasValue) query = query.Where(r => r.ReceiptDate <= filter.ToUtc.Value);
         if (filter.IsVoid.HasValue) query = query.Where(r => r.IsVoid == filter.IsVoid.Value);
+        if (filter.Pc is { } pc) query = pc == ReceiptListFilter.MainPc ? query.Where(r => r.PcName == null) : query.Where(r => r.PcName == pc);
 
         var rows = await query
             .Select(r => new
@@ -260,7 +264,8 @@ public class ReceiptRepository : Repository<Receipt>, IReceiptRepository
                 Notation = r.Currency != null ? r.Currency.Notation : null,
                 r.IsVoid,
                 r.VoidDate,
-                r.VoidReason
+                r.VoidReason,
+                r.PcName
             })
             .ToListAsync();
 
@@ -291,7 +296,8 @@ public class ReceiptRepository : Repository<Receipt>, IReceiptRepository
                     r.VoidDate,
                     r.VoidReason,
                     r.IsVoid ? Full(r.VoiderFirst, r.VoiderLast) ?? (cashier.Length > 0 ? cashier : null) : null,
-                    r.CustomerPhone);
+                    r.CustomerPhone,
+                    r.PcName);
             })
             .ToList();
     }

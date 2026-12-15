@@ -16,7 +16,7 @@ import { StatTile } from '@/ui/StatTile'
 import { StatusBadge } from '@/ui/StatusBadge'
 import { useReceiptPrinting } from '../_shared/receiptActions'
 import sales from '../_shared/sales.module.css'
-import { useReceiptList, useReceiptStats, type ReceiptListItem, type ReceiptListParams, type StatusFilter } from './api'
+import { MAIN_PC, useReceiptList, useReceiptPcs, useReceiptStats, type ReceiptListItem, type ReceiptListParams, type StatusFilter } from './api'
 import { PAGE_SIZES, readListParams, writeListParams, type View } from './listParams'
 import { ReceiptAnalytics } from './ReceiptAnalytics'
 import { VoidReceiptDialog } from './VoidReceiptDialog'
@@ -28,7 +28,8 @@ export default function ReceiptsListPage() {
   const [search, setSearch] = useSearchParams()
   const params = useMemo(() => readListParams(search), [search])
   const list = useReceiptList(params)
-  const stats = useReceiptStats(params.from, params.to)
+  const stats = useReceiptStats(params.from, params.to, params.pc)
+  const pcs = useReceiptPcs().data ?? []
   const canVoid = useCan(Permissions.Sales_Edit)
   const printing = useReceiptPrinting()
   const [voiding, setVoiding] = useState<ReceiptListItem | null>(null)
@@ -38,7 +39,7 @@ export default function ReceiptsListPage() {
     setSearch(writeListParams({ ...params, ...patch, page: resetPage ? 1 : (patch.page ?? params.page) }), { replace: true })
 
   const sort: SortState = { key: params.sort, dir: params.dir }
-  const filtered = params.q !== '' || params.status !== 'all' || params.from !== '' || params.to !== ''
+  const filtered = params.q !== '' || params.status !== 'all' || params.from !== '' || params.to !== '' || params.pc !== ''
   const showVoid = params.status === 'void'
   const s = stats.data
 
@@ -53,6 +54,7 @@ export default function ReceiptsListPage() {
         ] as Column<ReceiptListItem>[])
       : ([
           { key: 'cashier', header: t('Index.Cashier'), sortable: true, hideBelow: 1100, cell: (r) => r.cashierName || '–' },
+          ...(pcs.length ? [{ key: 'pc', header: t('Pc_Label', { ns: 'common' }), hideBelow: 1100, cell: (r: ReceiptListItem) => r.pcName ?? t('Pc_Main', { ns: 'common' }) }] : []),
           { key: 'date', header: t('Date'), sortable: true, hideBelow: 700, cell: (r) => formatDateTime(r.receiptDate) },
           { key: 'payment', header: t('Payment'), sortable: true, hideBelow: 900, cell: (r) => r.paymentMethod },
         ] as Column<ReceiptListItem>[])),
@@ -81,6 +83,19 @@ export default function ReceiptsListPage() {
     { value: 'analytics', label: t('Analytics') },
   ]
 
+  const pcFilter = pcs.length > 0 && (
+    <div className={sales.chips}>
+      <span className={sales.chipsLabel}>{t('Pc_Label', { ns: 'common' })}</span>
+      <ChipGroup
+        size="sm"
+        aria-label={t('Pc_Label', { ns: 'common' })}
+        options={[{ value: '', label: t('Pc_All', { ns: 'common' }) }, { value: MAIN_PC, label: t('Pc_Main', { ns: 'common' }) }, ...pcs.map((name) => ({ value: name, label: name }))]}
+        value={params.pc}
+        onChange={(pc) => update({ pc })}
+      />
+    </div>
+  )
+
   const period = s ? `${formatDate(s.from)} – ${formatDate(s.to)}` : undefined
   const sum = (pick: (c: NonNullable<typeof s>['currencies'][number]) => number) =>
     s ? (s.currencies.length ? s.currencies.map((c) => formatMoney(pick(c), c.currencyNotation)).join(' · ') : formatNumber(0)) : '–'
@@ -102,6 +117,7 @@ export default function ReceiptsListPage() {
         <>
           <div className={sales.filters}>
             <DateRange value={{ from: params.from, to: params.to }} onChange={({ from, to }) => update({ from, to })} />
+            {pcFilter}
           </div>
           {s && <ReceiptAnalytics stats={s} />}
         </>
@@ -135,6 +151,7 @@ export default function ReceiptsListPage() {
                   onChange={(status) => update({ status: status as StatusFilter, sort: 'date', dir: 'desc' })}
                 />
               </div>
+              {pcFilter}
               <DateRange value={{ from: params.from, to: params.to }} onChange={({ from, to }) => update({ from, to })} />
             </div>
           }

@@ -26,7 +26,30 @@ using Microsoft.AspNetCore.Mvc.Razor;
 using Microsoft.Extensions.Options;
 using Web.Api.Infrastructure;
 
+// The elevated half of "let other PCs connect" (see ShopFirewall): change the firewall and end.
+if (Web.ShopNetwork.ShopFirewall.RunIfAsked(args)) return;
+
+// An extra PC of the shop runs the connector instead of everything below; so does a new PC, until someone says which of the two it is.
+var thisPc = new Web.ExtraPc.ThisPc(AppDataPathProvider.GetThisPcFilePath());
+if (Web.ExtraPc.ConnectorHost.IsNeeded(args, thisPc) && !await Web.ExtraPc.ConnectorHost.RunAsync(args, thisPc)) return;
+
 var builder = WebApplication.CreateBuilder(args);
+
+// ✅ The shop network: the local address as always and, once the owner turns it on, an encrypted one for the shop's other PCs.
+var shopNetwork = new Web.ShopNetwork.ShopNetworkSettings(AppDataPathProvider.GetShopNetworkFilePath(), builder.Configuration["urls"]);
+var shopCertificate = new Web.ShopNetwork.ShopCertificate(AppDataPathProvider.GetShopNetworkCertificatePath());
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Configure(shopNetwork.Kestrel, reloadOnChange: true)
+    .Endpoint(Web.ShopNetwork.ShopNetworkSettings.EndpointName, endpoint => endpoint.HttpsOptions.ServerCertificate = shopCertificate.Value));
+builder.Services.AddSingleton(thisPc);
+builder.Services.AddSingleton(shopNetwork);
+builder.Services.AddSingleton(shopCertificate);
+builder.Services.AddSingleton<Web.ShopNetwork.IShopFirewall, Web.ShopNetwork.ShopFirewall>();
+builder.Services.AddSingleton<Web.ShopNetwork.KeepAwake>();
+builder.Services.AddSingleton<Web.ShopNetwork.ShopNetworkSwitch>();
+builder.Services.AddHostedService(services => services.GetRequiredService<Web.ShopNetwork.ShopNetworkSwitch>());
+builder.Services.AddSingleton<Web.ShopNetwork.PcPrintJobs>();
+builder.Services.AddSingleton<Web.ShopNetwork.PcSeats>();
+builder.Services.AddSingleton<Application.IServices.Licensing.ICurrentPc, Web.ShopNetwork.CurrentPc>();
 
 // ✅ Serilog — replaces the default provider; console always, rolling file always,
 // so unhandled-exception and diagnostic logging actually goes somewhere durable.
@@ -401,10 +424,11 @@ builder.Services.AddScoped<Application.IServices.Sales.ISaleCustomerService, App
 
 // Thermal Printer
 // NEXPOS_DEMO=1 swaps in a no-op printer so demos/recordings never print on real hardware.
-if (Environment.GetEnvironmentVariable("NEXPOS_DEMO") == "1")
-    builder.Services.AddScoped<IPrinterTransport, DemoPrinterTransport>();
-else
-    builder.Services.AddScoped<IPrinterTransport, Win32PrinterTransport>();
+builder.Services.AddSingleton<Win32PrinterTransport>();
+builder.Services.AddScoped<IPrinterTransport>(services => new Web.ShopNetwork.PcPrinterTransport(
+    Environment.GetEnvironmentVariable("NEXPOS_DEMO") == "1" ? new DemoPrinterTransport() : services.GetRequiredService<Win32PrinterTransport>(),
+    services.GetRequiredService<Application.IServices.Licensing.ICurrentPc>(),
+    services.GetRequiredService<Web.ShopNetwork.PcPrintJobs>()));
 builder.Services.AddScoped<IEscPosBuilder, EscPosBuilder>();
 builder.Services.AddSingleton<ILabelPdfBuilder, LabelPdfBuilder>();
 builder.Services.AddSingleton<IInvoicePdfBuilder, InvoicePdfBuilder>();
@@ -612,6 +636,9 @@ if (args.Contains("--seed-test") || Environment.GetEnvironmentVariable("NEXPOS_S
             $"Test catalogue seeded: {testAdded} product(s) added", "Database");
     }
 }
+
+// ✅ The shop network's door, in front of everything: a PC that is not one of the shop's gets nothing, not even the sign-in page.
+app.UseMiddleware<Web.ShopNetwork.ShopNetworkGate>();
 
 // ✅ Global exception handler — must be the very first middleware so it wraps everything
 // below it. AJAX/JSON requests get a clean {success,message} response instead of a raw

@@ -1280,26 +1280,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/devices/pair": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Called by a till (no sign-in needed): exchanges a pairing code for the device cookie. 400 `invalid_pairing_code` for a wrong,
-         *     used or expired code; 429 `rate_limited` after too many wrong ones; 409 `seats_full` if the licence has shrunk since the code was made.
-         */
-        post: operations["pairTill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/devices/me": {
         parameters: {
             query?: never;
@@ -1307,7 +1287,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What this PC is: the store server, an allowed till, or not allowed to sell. Public, so the pairing screen can decide what to show. */
+        /** Which of the shop's PCs this is. */
         get: operations["getDeviceStatus"];
         put?: never;
         post?: never;
@@ -4043,6 +4023,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/receipts/pcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The extra PCs receipts may have been made at, for the `pc` filter. Empty in a shop with one PC. */
+        get: operations["listReceiptPcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/receipts/{id}": {
         parameters: {
             query?: never;
@@ -4673,6 +4670,46 @@ export interface paths {
          */
         put: operations["saveBrandingSettings"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getShopNetwork"];
+        /**
+         * Turns it on or off. On asks Windows for permission at this PC. 409 `firewall_refused` when that was not given,
+         *     409 `port_taken` when another program uses the port.
+         */
+        put: operations["setShopNetwork"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shop-network/become-extra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Makes this PC an extra one: the app restarts on the "connect to the main PC" screen. Its own database stays on it, untouched, and is
+         *     used again if it goes back to being a main PC.
+         */
+        post: operations["becomeExtraPc"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6536,12 +6573,12 @@ export interface components {
             /** @description Payment method of the receipt, or null when the order has none. */
             paymentMethod?: string | null;
         };
-        /** @description What the PC asking is, so the shell can show the pairing screen instead of a dead POS. */
+        /** @description Which of the shop's PCs is asking. */
         DeviceStatusDto: {
-            /** @description True for the store server's own PC (it never needs pairing). */
+            /** @description True for the main PC itself. */
             isServer: boolean;
-            /** @description `Allowed`, `NotRegistered` or `SeatsExceeded`. */
-            access: string;
+            /** @description The name of the extra PC; null on the main PC. */
+            name?: string | null;
         };
         /** @description A percentage discount the cashier can pick at the till. */
         DiscountDto: {
@@ -7991,17 +8028,10 @@ export interface components {
             /** @description One entry per currency that sold something, biggest first. Empty when nothing was sold. */
             revenue: components["schemas"]["OrderRevenueDto"][];
         };
-        PairRequest: {
-            code: string;
-        };
-        PairedDto: {
-            /** @description The name the administrator gave this till. */
-            name: string;
-        };
         PairingCodeDto: {
             /** Format: int32 */
             deviceId: number;
-            /** @description Shown once, as `XXXX-XXXX`. Type it on the till; valid for 15 minutes, once. */
+            /** @description Shown once, as `XXXX-XXXX`. Type it on the extra PC; valid for 15 minutes, once. */
             code: string;
             /** Format: date-time */
             expiresAt: string;
@@ -9591,6 +9621,8 @@ export interface components {
             customerName?: string | null;
             customerPhone?: string | null;
             cashierName: string;
+            /** @description The extra PC it was made at; null = the main PC. */
+            pcName?: string | null;
             paymentMethod: string;
             currencyCode: string;
             currencyNotation: string;
@@ -9672,6 +9704,8 @@ export interface components {
             customerName?: string | null;
             /** @description Empty when the cashier's account has no name. */
             cashierName: string;
+            /** @description The extra PC it was made at; null = the main PC. */
+            pcName?: string | null;
             paymentMethod: string;
             /** Format: double */
             totalAmount: number;
@@ -10210,6 +10244,18 @@ export interface components {
             /** @description `HH:mm`; before Web.Api.Employees.ShiftRequest.Start runs past midnight. */
             end: string;
             isActive?: boolean;
+        };
+        /** @description The main PC's "other PCs may connect" switch. */
+        ShopNetworkDto: {
+            enabled: boolean;
+            /** @description False when the switch is on but Windows Firewall would still turn the other PCs away. */
+            firewallOpen: boolean;
+            /** @description What to type on the other PC; the addresses are for when the name is not found. */
+            computerName: string;
+            addresses: string[];
+        };
+        ShopNetworkRequest: {
+            enabled: boolean;
         };
         /** @description What the (unauthenticated) sign-in screen may know: who can be picked, and who signed in last on this PC. */
         SignInOptionsDto: {
@@ -11422,6 +11468,8 @@ export interface components {
             /** Format: int32 */
             sessionId: number;
             cashierName: string;
+            /** @description The extra PC the drawer is at; null = the main PC. */
+            pcName?: string | null;
             /** Format: date-time */
             openedAt: string;
             /** Format: date-time */
@@ -16312,48 +16360,6 @@ export interface operations {
             };
         };
     };
-    pairTill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PairRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PairedDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiProblemDetails"];
-                };
-            };
-            /** @description Too Many Requests */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiProblemDetails"];
-                };
-            };
-        };
-    };
     getDeviceStatus: {
         parameters: {
             query?: never;
@@ -16370,6 +16376,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceStatusDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
                 };
             };
         };
@@ -25380,6 +25404,8 @@ export interface operations {
                 status?: string;
                 from?: string;
                 to?: string;
+                /** @description Only receipts made at this extra PC (a name from `receipts/pcs`), or `@main` for the main PC; omitted = every PC. */
+                pc?: string;
             };
             header?: never;
             path?: never;
@@ -25421,6 +25447,7 @@ export interface operations {
             query?: {
                 from?: string;
                 to?: string;
+                pc?: string;
             };
             header?: never;
             path?: never;
@@ -25435,6 +25462,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptStatsDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    listReceiptPcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
             /** @description Unauthorized */
@@ -27541,6 +27606,131 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiProblemDetails"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    getShopNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopNetworkDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    setShopNetwork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ShopNetworkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopNetworkDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiProblemDetails"];
+                };
+            };
+        };
+    };
+    becomeExtraPc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

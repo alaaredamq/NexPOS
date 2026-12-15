@@ -50,18 +50,18 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 
 ### Packages with several PCs (seats)
 
-Either plan (Basic since 2026-12-15). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the store server plus its tills**. Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; tills are browsers that open the server, so they show the server's ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
+Either plan (Basic since 2026-12-15). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the main PC plus the extra PCs** (called "tills" in the code and in older notes). Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; extra PCs work through it, so they show its ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
 
 ```powershell
 dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --plan pro --seats 3
 ```
 
 - **Compatibility:** a 1-seat key is written exactly as before, so every installed build still accepts it. A multi-seat key (format version 2) is refused by builds that predate seats with "unsupported version", never read as a 1-PC key. Ship the update before issuing multi-seat keys to a customer. A **Basic** key for several PCs is read as 1 PC by builds from before 2026-12-15 (nothing breaks, the extra PCs just do not count until the update).
-- **How seats are enforced (built 2026-11-06):** the server PC is always the first seat. Every other PC is a *till* and must be paired once: on the License page (shown when the key covers more than 1 PC) an administrator presses **Add a till**, which reserves a seat and shows a one-time code (`XXXX-XXXX`, valid 15 minutes). On the till PC, open `/app/pair-till`, type the code, and the PC receives a device cookie (`nexpos_till`, HttpOnly, 5 years). After that it can sell. **Add a till** is refused once `Seats - 1` tills exist; **Remove till** frees the seat and cuts that PC off at its next request. The count is checked on the server from the signed key, **offline**, never by the cloud.
-- **What is gated:** only the sale endpoints (`[RequireSalesLicense]`, and the legacy POS pages/checkout by URL). An unpaired PC can still sign in and read. Refusals are 403 `device_not_registered` or `seats_exceeded`. If a smaller package is installed later, the oldest tills keep their seats and the newest are refused until a seat is freed (the License page flags them "Over the limit").
-- **Pairing is throttled** (5 wrong codes per address per 15 minutes) and only hashes are stored (code and token), in the `TillDevices` table, which is never synced to the cloud.
-- **Not enforceable yet:** the app still listens on `localhost:5000` only, so no other PC can connect and every request counts as the server's own. The check starts to matter the day the server is opened to the shop network ("store server mode", `docs/online/STORE-SERVER.md`). It trusts only the socket address (never `X-Forwarded-For`), so **do not put a reverse proxy on the server PC in front of a multi-seat install** - every request would look local.
-- **Backstop gap:** the sale services (`POSCheckoutService`, `OrderService`) still only repeat the licence check, not the till check, because they have no request to look at. The endpoints are the gate.
+- **How an extra PC gets in (reworked 2026-12-15):** the main PC is always the first seat. On its License page an administrator presses **Let other PCs connect** (Windows asks for permission once), then **Add a PC**, which holds a seat and shows a one-time code (`XXXX-XXXX`, valid 15 minutes). The extra PC gets the same installer: on its first start Coduo POS asks what this PC is, and it takes the main PC's name and the code. **Add a PC** is refused once `Seats - 1` exist; **Remove PC** frees the seat and cuts that PC off at its next request. The count comes from the signed key, **offline**, never from the cloud.
+- **What is gated:** everything. A PC that is not connected gets 403 `device_not_registered` (or `seats_exceeded`) for every address, the sign-in page included (`ShopNetworkGate`, the first middleware). If a smaller package is installed later, the oldest PCs keep their seats and the newest are refused until a seat is freed (the License page flags them "Over the limit").
+- **Pairing is throttled** (5 wrong codes per address per 15 minutes). The code itself never crosses the network: both sides prove that they know it, tied to the main PC's certificate (`PairingProof`). Only hashes are stored on the main PC, in `TillDevices`, which is never synced to the cloud.
+- **The main PC is recognised by the socket address** (never `X-Forwarded-For`), so **do not put a reverse proxy on the main PC in front of a multi-PC install**: every request would look like the main PC's own.
+- How the shop network works: `docs/online/STORE-SERVER.md`, section 8.
 - `issued.csv` gets a `seats` column (last, so older rows still line up).
 
 ### Plans: Basic and Pro (built 2026-11-15)
@@ -197,8 +197,9 @@ What this protects against, and what it does not:
 | Texts (English and Arabic) | `Web/Resources/SharedResource.{en,ar}.resx`, keys `License_*` |
 | Issuer tool (never shipped) | `tools/LicenseIssuer/` |
 | Seats: till registry, pairing, seat cap | `Application/Services/Licensing/TillDeviceService.cs`, `Core/Entities/Licensing/TillDevice.cs` (table `TillDevices`) |
-| Seats: who may sell (server PC vs till) | `Web/Api/Infrastructure/TillGate.cs`, `RequireSalesLicenseAttribute`, `LicenseEnforcementMiddleware` |
-| Seats: API and screens | `Web/Api/Devices/`, `client/src/modules/license/TillsSection.tsx`, `client/src/shell/pages/PairTillPage.tsx` |
+| Seats: who gets in (main PC or an extra one) | `Web/ShopNetwork/ShopNetworkGate.cs`, `CurrentPc.cs` |
+| The extra PC's side | `Web/ExtraPc/` |
+| Seats: API and screens | `Web/Api/Devices/`, `client/src/modules/license/TillsSection.tsx`, `NetworkSwitch.tsx`, `BecomeExtraPc.tsx` |
 | Tests | `Tests/Licensing/` (service, codec), `Tests/Api/License/` (HTTP), `client/src/modules/license/*.test.tsx` |
 | License file on the customer's PC | `%LocalAppData%\NexPOS\license.nxl` (`NEXPOS_LICENSE_PATH` overrides it for testing) |
 

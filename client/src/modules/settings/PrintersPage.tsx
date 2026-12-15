@@ -15,6 +15,7 @@ import { Loader } from '@/ui/Loader'
 import { Select } from '@/ui/Select'
 import { toast } from '@/ui/toast'
 import { zodResolver } from '../_shared/zodResolver'
+import { useDeviceStatus } from '../license/api'
 import { getPrinterName, setPrinterName } from '../products/labels/stickerLabel'
 import { ChipGroup } from '@/ui/ChipGroup'
 import { useInstalledPrinters, usePrintingSettings, useSavePrintingSettings, useSetPrinterMode, useTestDrawer, useTestPrinter, type PrintingSettings } from './api'
@@ -58,6 +59,7 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
   const test = useTestPrinter()
   const testDrawer = useTestDrawer()
   const installed = useInstalledPrinters()
+  const extraPc = useDeviceStatus().data?.name
   const [formErrors, setFormErrors] = useState<string[]>([])
 
   const schema = useMemo(
@@ -128,6 +130,7 @@ function PrintersForm({ initial }: { initial: PrintingSettings }) {
         <h2 id="receipt-printer" className={styles.cardTitle}>
           {t('Set_ReceiptPrinter', { ns: 'common' })}
         </h2>
+        {extraPc && <p className={styles.note}>{t('Pc_Printer_OwnChoice', { ns: 'common', name: extraPc })}</p>}
         <SelectField<FormValues, string>
           control={form.control}
           name="receiptPrinterName"

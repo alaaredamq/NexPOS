@@ -1,4 +1,3 @@
-using Application.DTOs.Licensing;
 using Application.IServices.Licensing;
 using Core.Auditing;
 using Core.Entities.Logging;
@@ -41,15 +40,7 @@ public class LicenseEnforcementMiddleware
 
         if (license.GetState().AllowsSales)
         {
-            // Licensed - but a PC other than the store server must be a paired till to sell (see TillGate).
-            var access = await TillGate.CheckAsync(context);
-            if (access == TillAccess.Allowed)
-            {
-                await _next(context);
-                return;
-            }
-
-            await RefuseDevice(context, blocked, access, localizer, auditTrail);
+            await _next(context);
             return;
         }
 
@@ -79,35 +70,6 @@ public class LicenseEnforcementMiddleware
 
         // The POS script reads {success:false, message} from a normal 200 response (the convention
         // every controller in this app follows). The cart API is plain REST, so it gets a real 403.
-        context.Response.StatusCode = blocked == Blocked.CartApi ? StatusCodes.Status403Forbidden : StatusCodes.Status200OK;
-        await context.Response.WriteAsJsonAsync(body);
-    }
-
-    private static async Task RefuseDevice(
-        HttpContext context, Blocked blocked, TillAccess access, IStringLocalizer<SharedResource> localizer, IAuditTrail auditTrail)
-    {
-        if (blocked != Blocked.Page)
-        {
-            auditTrail.LogBusiness(AuditActions.SaleFailed,
-                $"Sale blocked: this PC is not a registered till ({access}): {context.Request.Method} {context.Request.Path}",
-                "License", AuditOutcome.Denied, AuditLogSeverity.Warning,
-                details: new { device = access.ToString(), area = blocked.ToString() });
-        }
-
-        if (blocked == Blocked.Page)
-        {
-            // The till's own pairing screen (public, so a PC with no seat can still reach it).
-            context.Response.Redirect("/app/pair-till");
-            return;
-        }
-
-        var code = TillGate.CodeFor(access);
-        var body = new
-        {
-            success = false,
-            message = localizer[access == TillAccess.SeatsExceeded ? "License_SeatsExceeded" : "License_DeviceNotRegistered"].Value,
-            errorCode = code
-        };
         context.Response.StatusCode = blocked == Blocked.CartApi ? StatusCodes.Status403Forbidden : StatusCodes.Status200OK;
         await context.Response.WriteAsJsonAsync(body);
     }

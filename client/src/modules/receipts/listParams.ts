@@ -24,6 +24,7 @@ export function readListParams(search: URLSearchParams): ReceiptListParams & { v
     status: status === 'valid' || status === 'void' ? (status as StatusFilter) : 'all',
     from: isDay(search.get('from')) ? (search.get('from') as string) : '',
     to: isDay(search.get('to')) ? (search.get('to') as string) : '',
+    pc: search.get('pc') ?? '',
     view: search.get('view') === 'analytics' ? 'analytics' : 'list',
   }
 }
@@ -41,6 +42,7 @@ export function writeListParams(p: ReceiptListParams & { view: View }): URLSearc
   if (p.status !== 'all') out.set('status', p.status)
   if (p.from) out.set('from', p.from)
   if (p.to) out.set('to', p.to)
+  if (p.pc) out.set('pc', p.pc)
   if (p.view !== 'list') out.set('view', p.view)
   return out
 }

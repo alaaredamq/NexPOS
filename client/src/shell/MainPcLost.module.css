@@ -1,0 +1,37 @@
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 3000; /* above dialogs and toasts: nothing works until the main PC is back */
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: color-mix(in srgb, var(--color-ink) 62%, transparent);
+}
+
+.box {
+  inline-size: 100%;
+  max-inline-size: 520px;
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+}
+
+.box h2 {
+  margin: 0 0 var(--space-3);
+  font-size: 1.35rem;
+}
+
+.box p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-muted);
+}
+
+.box .waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5) 0 0;
+  color: var(--color-text);
+  font-weight: 600;
+}

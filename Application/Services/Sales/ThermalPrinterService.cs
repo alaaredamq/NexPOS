@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Application.IServices.Licensing;
 using Application.IServices.Sales;
 using Application.IServices.Settings;
 using Core.Discounts;
@@ -19,6 +20,7 @@ public class ThermalPrinterService : IThermalPrinterService
     private readonly IStoreSettingsService _storeSettingsService;
     private readonly ISystemSettingsService _systemSettingsService;
     private readonly IReceiptRepository _receiptRepository;
+    private readonly ICurrentPc? _pc;
 
     /// <summary>
     /// Used only when no printer is configured in Settings yet (e.g. right after a fresh
@@ -34,8 +36,10 @@ public class ThermalPrinterService : IThermalPrinterService
         IEscPosBuilder escPos,
         IStoreSettingsService storeSettingsService,
         ISystemSettingsService systemSettingsService,
-        IReceiptRepository receiptRepository)
+        IReceiptRepository receiptRepository,
+        ICurrentPc? pc = null)
     {
+        _pc = pc;
         _printer = printer;
         _escPos = escPos;
         _storeSettingsService = storeSettingsService;
@@ -44,15 +48,22 @@ public class ThermalPrinterService : IThermalPrinterService
     }
 
     /// <summary>
-    /// Resolves the printer to use when a call site doesn't pass one explicitly: the printer
-    /// configured on the Settings page, falling back to <see cref="FallbackPrinter"/> if none
-    /// has been set yet.
+    /// Resolves the printer to use when a call site doesn't pass one explicitly: the one chosen for this PC
+    /// on the Settings page, falling back to <see cref="FallbackPrinter"/> if none has been set yet. An extra PC
+    /// that has not chosen tries the main PC's choice: shops often buy the same printer twice.
     /// </summary>
     private async Task<string> ResolveDefaultPrinterAsync()
     {
+        if (_pc?.Id is not null && await GetExtraPcPrinterAsync() is { Length: > 0 } own) return own;
         var configured = await _systemSettingsService.GetSettingValueAsync(ReceiptPrinterSettingKey, "");
         return string.IsNullOrWhiteSpace(configured) ? FallbackPrinter : configured;
     }
+
+    private string ExtraPcPrinterKey => $"{ReceiptPrinterSettingKey}@{_pc?.Id}";
+
+    public async Task<string> GetExtraPcPrinterAsync() => await _systemSettingsService.GetSettingValueAsync(ExtraPcPrinterKey, "") ?? "";
+
+    public Task SetExtraPcPrinterAsync(string printerName) => _systemSettingsService.SetSettingValueAsync(ExtraPcPrinterKey, printerName);
 
     public List<string> GetAvailablePrinters() => _printer.GetAvailablePrinters();
 

@@ -8,6 +8,8 @@ import { Button } from '@/ui/Button'
 import { formatDate } from '@/ui/format'
 import { Loader } from '@/ui/Loader'
 import { StatusBadge } from '@/ui/StatusBadge'
+import { electron } from '@/core/electron'
+import { BecomeExtraPc } from './BecomeExtraPc'
 import { useActivateLicense, useDeviceStatus, useLicenseDetails } from './api'
 import styles from './license.module.css'
 import { TillsSection } from './TillsSection'
@@ -19,7 +21,7 @@ export default function LicensePage() {
   const { t } = useTranslation('common')
   const session = useSession()
   const license = useLicenseDetails()
-  // On a till PC the licence and Machine ID shown are the store server's (the till is only a browser): say so, and leave activating to the server.
+  // On an extra PC the licence and Machine ID shown are the main PC's: say so, and leave activating to the main PC.
   const isTill = useDeviceStatus().data?.isServer === false
   const activate = useActivateLicense()
   const [key, setKey] = useState('')
@@ -145,7 +147,7 @@ export default function LicensePage() {
           <p className={styles.hint}>{t(isTill ? 'License_ServerMachineIdHelp' : 'License_MachineIdHelp')}</p>
         </section>
 
-        {info.kind && info.seats > 1 && <TillsSection />}
+        {info.kind && info.seats > 1 && <TillsSection isMainPc={!isTill} />}
 
         {!isTill && (
           <form className={styles.section} onSubmit={(event) => void submit(event)} noValidate>
@@ -175,6 +177,8 @@ export default function LicensePage() {
             </div>
           </form>
         )}
+
+        {!isTill && electron.isElectron && <BecomeExtraPc />}
 
         {home && (
           <Link className={styles.back} to={home}>
