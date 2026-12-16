@@ -379,7 +379,7 @@ else
         <dl>
           @foreach (var row in hours)
           {
-          <div class="@(row.Today ? "today" : null)"><dt>@row.Days</dt><dd dir="ltr">@row.Hours</dd></div>
+          <div class="@(row.Today ? "today" : null)"><dt>@row.Days</dt><dd dir="@Model.HoursDir">@row.Hours</dd></div>
           }
         </dl>
       </div>

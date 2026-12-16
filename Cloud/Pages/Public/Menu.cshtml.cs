@@ -229,6 +229,12 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
         return T($"Closed · opens {day}{Clock(o)}", $"مغلق · يفتح {day}{Clock(o)}");
     }
 
+    /// <summary>
+    /// Direction of an hours cell. "09:00–17:00" stays left to right. Arabic on the 12-hour clock must be right to left:
+    /// digits right after ص or م count as Arabic, so a left-to-right cell flips "7:30 ص–12:00 م" into "7:30 م 12:00–ص".
+    /// </summary>
+    public string HoursDir => Arabic && Menu.Clock == MenuClocks.H12 ? "rtl" : "ltr";
+
     /// <summary>The week, Monday first, with days that keep the same hours run together ("Mon – Fri").</summary>
     public List<HoursRow> HoursTable
     {
