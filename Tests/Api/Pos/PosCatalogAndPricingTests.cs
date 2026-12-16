@@ -81,11 +81,11 @@ public sealed class PosCatalogAndPricingTests
     {
         var till = await Till();
 
-        var beverages = await Body(await till.GetAsync("/api/v1/pos/products?categoryId=3&pageSize=50"));
+        var beverages = await Body(await till.GetAsync("/api/v1/pos/products?categoryId=2&pageSize=50"));
         var juice = await Body(await till.GetAsync("/api/v1/pos/products?q=apple%20juice"));
 
         Assert.Equal(8, beverages.GetProperty("total").GetInt32());
-        Assert.All(beverages.GetProperty("items").EnumerateArray(), p => Assert.Equal(3, p.GetProperty("categoryId").GetInt32()));
+        Assert.All(beverages.GetProperty("items").EnumerateArray(), p => Assert.Equal(2, p.GetProperty("categoryId").GetInt32()));
         Assert.Equal("Apple Juice 1L", Assert.Single(juice.GetProperty("items").EnumerateArray()).GetProperty("name").GetString());
     }
 

@@ -12,7 +12,7 @@ namespace Tests.Api.Pos;
 [Collection(ApiCollection.Name)]
 public sealed class SaleDocumentsApiTests
 {
-    private const int Usd = 1, Cash = 1, Product = 45;
+    private const int Usd = 1, Cash = 1, Product = 45, Elias = 8;
 
     private readonly ApiFactory _factory;
 
@@ -33,7 +33,7 @@ public sealed class SaleDocumentsApiTests
         var (admin, _) = await SignedIn(host, ApiFactory.AdminUser, ApiFactory.AdminPin);
         var cart = Cart(Usd, [Line(Product, quantity: 2)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
-        var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, customerId: 9, allowInsufficientStock: true)));
+        var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, customerId: Elias, allowInsufficientStock: true)));
         Assert.True(sold.StatusCode == HttpStatusCode.OK, await sold.Content.ReadAsStringAsync());
         var receiptId = (await Body(sold)).GetProperty("receiptId").GetInt32();
 
@@ -53,7 +53,7 @@ public sealed class SaleDocumentsApiTests
         var (admin, _) = await SignedIn(host, ApiFactory.AdminUser, ApiFactory.AdminPin);
         var cart = Cart(Usd, [Line(Product, quantity: 2)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
-        var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, customerId: 9, allowInsufficientStock: true)));
+        var sold = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/sales/checkout", Checkout(cart, total, Cash, customerId: Elias, allowInsufficientStock: true)));
         Assert.True(sold.StatusCode == HttpStatusCode.OK, await sold.Content.ReadAsStringAsync());
         var receiptId = (await Body(sold)).GetProperty("receiptId").GetInt32();
 
@@ -109,7 +109,7 @@ public sealed class SaleDocumentsApiTests
         var balance = await BalanceOf(till, "Elias Sfeir");
         var cart = Cart(Usd, [Line(Product, quantity: 3)], discountPercentage: 10m);
 
-        await AssertPdf(await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/proforma/pdf", new { cart, customerId = 9, validDays = 14, notes = "Delivery Friday" })));
+        await AssertPdf(await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/proforma/pdf", new { cart, customerId = Elias, validDays = 14, notes = "Delivery Friday" })));
         var print = await till.SendAsync(Json(HttpMethod.Post, "/api/v1/pos/proforma/print", new { cart, customerId = (int?)null }));
         Assert.Equal(HttpStatusCode.OK, print.StatusCode);
         Assert.True((await Body(print)).TryGetProperty("printed", out _));

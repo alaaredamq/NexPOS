@@ -816,28 +816,20 @@ public class ErpDbContext : DbContext
             new Currency("Lebanese Pound", 89500f, false, true, "LBP", "ل.ل") { Id = 3, CreatedAt = seedTimestamp }
         );
 
+        // Every product needs a category and a supplier, and quick-add files under id 1 of each, so a new shop starts with one
+        // neutral row of both and nothing else: no sample customer, categories or contact details. "No Supplier" is the name the
+        // product form and the Excel import look for. These rows are inserted by InitialBaseline, so a change here needs the same
+        // change there (and in the snapshot); shops that already have a database keep the rows they started with.
         modelBuilder.Entity<ProductCategory>().HasData(
-            new ProductCategory("Electronics", "Electronic devices") { Id = 1, CreatedAt = seedTimestamp },
-            new ProductCategory("Clothing", "Apparel and garments") { Id = 2, CreatedAt = seedTimestamp }
+            new ProductCategory("General") { Id = 1, CreatedAt = seedTimestamp }
         );
 
         modelBuilder.Entity<Supplier>().HasData(
-            new Supplier("Default Supplier", "supplier@example.com", "12345678", "Some Address", "Beirut", "Lebanon",
-                "1100")
+            new Supplier("No Supplier")
             {
                 Id = 1,
                 CurrencyId = 1,
                 DiscountRate = 0,
-                IsActive = true,
-                CreatedAt = seedTimestamp
-            }
-        );
-
-        modelBuilder.Entity<Customer>().HasData(
-            new Customer("Alaa", "Reda", "alaa@example.com", "78912345", "Hamra", "Beirut", "Lebanon", "1102")
-            {
-                Id = 1,
-                Balance = 0,
                 IsActive = true,
                 CreatedAt = seedTimestamp
             }
@@ -862,7 +854,6 @@ public class ErpDbContext : DbContext
         // No seed for notifications/audit logs/customer carts
 
         modelBuilder.Entity<AppSetting>().HasData(
-            new AppSetting("SiteName", "My ERP System", "The name of the site", "string") { Id = 1 },
             new AppSetting("MaxCartItems", "100", "Maximum items allowed in cart", "int") { Id = 2 }
         );
 

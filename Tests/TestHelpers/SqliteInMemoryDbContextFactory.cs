@@ -1,3 +1,4 @@
+using Core.Entities.Users;
 using Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,10 @@ public sealed class SqliteInMemoryDbContextFactory : IDisposable
 
         using var context = CreateContext();
         context.Database.EnsureCreated();
+
+        // A new shop has no customers; the sales and debt tests sell to customer 1.
+        context.Customers.Add(new Customer("First", "Customer", "first@example.test") { Id = 1 });
+        context.SaveChanges();
     }
 
     public ErpDbContext CreateContext()

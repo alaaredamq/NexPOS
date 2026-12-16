@@ -68,7 +68,7 @@ test('create, find, view, edit, label and import a product', async ({ page }) =>
   await page.locator('input[type=file]').setInputFiles({
     name: 'products.csv',
     mimeType: 'text/csv',
-    // A new row needs a category and a supplier that exists ("Al Amal Wholesale" is in the demo data; it has no "No Supplier").
+    // A new row needs a category and a supplier that exists ("Al Amal Wholesale" is in the demo data).
     buffer: Buffer.from(
       [
         'Barcode,Name,Category,Supplier,Selling Price',

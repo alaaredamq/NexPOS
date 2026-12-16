@@ -22,6 +22,7 @@ public sealed class OrdersReceiptsApiTests
 {
     private const int Usd = 1, Lbp = 3;
     private const int Cash = 1, Card = 2;
+    private const int Maya = 7, Elias = 8; // demo customers "Maya Bitar" and "Elias Sfeir"
 
     private readonly ApiFactory _factory;
 
@@ -154,7 +155,7 @@ public sealed class OrdersReceiptsApiTests
     public async Task A_sale_shows_up_in_the_orders_list_with_its_number_customer_currency_and_status()
     {
         var (admin, _) = await Admin();
-        var sale = await Sell(admin, quantity: 3, customerId: 9, paymentMethodId: Card);
+        var sale = await Sell(admin, quantity: 3, customerId: Elias, paymentMethodId: Card);
 
         var row = await FindOrder(admin, sale.OrderNumber);
 
@@ -162,7 +163,7 @@ public sealed class OrdersReceiptsApiTests
         Assert.Equal(sale.ReceiptNumber, row.GetProperty("orderNumber").GetString()); // one number for the order and its receipt
         Assert.Matches(@"^01-\d{6}$", sale.OrderNumber);
         Assert.Equal("Elias Sfeir", row.GetProperty("customerName").GetString());
-        Assert.Equal(9, row.GetProperty("customerId").GetInt32());
+        Assert.Equal(Elias, row.GetProperty("customerId").GetInt32());
         Assert.Equal(sale.Total, row.GetProperty("totalAmount").GetDecimal());
         Assert.Equal(Usd, row.GetProperty("currencyId").GetInt32());
         Assert.False(string.IsNullOrEmpty(row.GetProperty("currencyNotation").GetString()));
@@ -188,7 +189,7 @@ public sealed class OrdersReceiptsApiTests
     {
         var (admin, _) = await Admin();
         var older = await Sell(admin);
-        var newer = await Sell(admin, customerId: 9);
+        var newer = await Sell(admin, customerId: Elias);
 
         var newest = await Ok(await admin.GetAsync("/api/v1/orders?pageSize=2"));
         var byDigits = await Ok(await admin.GetAsync($"/api/v1/orders?q={newer.OrderId}"));
@@ -228,14 +229,14 @@ public sealed class OrdersReceiptsApiTests
     public async Task Status_customer_and_date_filters_narrow_the_list()
     {
         var (admin, _) = await Admin();
-        var sale = await Sell(admin, customerId: 9);
+        var sale = await Sell(admin, customerId: Elias);
         await SetStatus(admin, sale.OrderId, 2); // Shipped
         var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
         var yesterday = DateOnly.FromDateTime(DateTime.Now.AddDays(-1)).ToString("yyyy-MM-dd");
 
         var shipped = await Ok(await admin.GetAsync($"/api/v1/orders?status=2&q={sale.OrderNumber}"));
         var delivered = await Ok(await admin.GetAsync($"/api/v1/orders?status=3&q={sale.OrderNumber}"));
-        var ofCustomer = await Ok(await admin.GetAsync("/api/v1/orders?customerId=9&pageSize=200"));
+        var ofCustomer = await Ok(await admin.GetAsync($"/api/v1/orders?customerId={Elias}&pageSize=200"));
         var otherCustomer = await Ok(await admin.GetAsync("/api/v1/orders?customerId=10&pageSize=200"));
         var todayOnly = await Ok(await admin.GetAsync($"/api/v1/orders?from={today}&to={today}&q={sale.OrderNumber}"));
         var yesterdayOnly = await Ok(await admin.GetAsync($"/api/v1/orders?from={yesterday}&to={yesterday}&q={sale.OrderNumber}"));
@@ -279,7 +280,7 @@ public sealed class OrdersReceiptsApiTests
     public async Task The_details_show_lines_totals_the_customer_and_the_receipt()
     {
         var (admin, _) = await Admin();
-        var sale = await Sell(admin, quantity: 3, customerId: 9);
+        var sale = await Sell(admin, quantity: 3, customerId: Elias);
 
         var order = await Ok(await admin.GetAsync($"/api/v1/orders/{sale.OrderId}"));
 
@@ -381,7 +382,7 @@ public sealed class OrdersReceiptsApiTests
     {
         var (admin, _) = await Admin();
         var balance = await BalanceOf(admin, "Elias Sfeir");
-        var sale = await Sell(admin, quantity: 2, customerId: 9, onAccount: true);
+        var sale = await Sell(admin, quantity: 2, customerId: Elias, onAccount: true);
         Assert.Equal(balance + sale.Total, await BalanceOf(admin, "Elias Sfeir"));
 
         var result = await Ok(await SetStatus(admin, sale.OrderId, 4));
@@ -446,7 +447,7 @@ public sealed class OrdersReceiptsApiTests
     public async Task The_export_is_a_utf8_csv_of_the_filtered_list_with_every_page()
     {
         var (admin, _) = await Admin();
-        var sale = await Sell(admin, customerId: 9);
+        var sale = await Sell(admin, customerId: Elias);
 
         var response = await admin.GetAsync($"/api/v1/orders/export?q={sale.OrderNumber}&pageSize=1");
         var bytes = await response.Content.ReadAsByteArrayAsync();
@@ -486,7 +487,7 @@ public sealed class OrdersReceiptsApiTests
     public async Task A_sale_shows_up_in_the_receipts_list_and_the_details_match_it()
     {
         var (admin, _) = await Admin();
-        var sale = await Sell(admin, quantity: 3, customerId: 9, paymentMethodId: Card);
+        var sale = await Sell(admin, quantity: 3, customerId: Elias, paymentMethodId: Card);
 
         var byNumber = await Ok(await admin.GetAsync($"/api/v1/receipts?q={Uri.EscapeDataString(sale.ReceiptNumber!)}"));
         var row = Assert.Single(byNumber.GetProperty("items").EnumerateArray());
@@ -620,7 +621,7 @@ public sealed class OrdersReceiptsApiTests
         var (admin, userId) = await Admin();
         var before = await StockOf(admin, await PieceProduct(admin));
         var balance = await BalanceOf(admin, "Elias Sfeir");
-        var sale = await Sell(admin, quantity: 4, customerId: 9, onAccount: true);
+        var sale = await Sell(admin, quantity: 4, customerId: Elias, onAccount: true);
 
         var result = await Ok(await Void(admin, sale.ReceiptId!.Value, "  Wrong customer  "));
 
@@ -708,8 +709,8 @@ public sealed class OrdersReceiptsApiTests
         var sale = await Sell(admin);
         var (cashier, _) = await CashierBrowser();
 
-        await AssertProblem(await SetCustomer(cashier, "orders", sale.OrderId, 8), HttpStatusCode.Forbidden, "forbidden");
-        await AssertProblem(await SetCustomer(cashier, "receipts", sale.ReceiptId!.Value, 8), HttpStatusCode.Forbidden, "forbidden");
+        await AssertProblem(await SetCustomer(cashier, "orders", sale.OrderId, Maya), HttpStatusCode.Forbidden, "forbidden");
+        await AssertProblem(await SetCustomer(cashier, "receipts", sale.ReceiptId!.Value, Maya), HttpStatusCode.Forbidden, "forbidden");
         Assert.Equal(JsonValueKind.Null, (await Ok(await admin.GetAsync($"/api/v1/orders/{sale.OrderId}"))).GetProperty("customerId").ValueKind);
     }
 
@@ -734,12 +735,12 @@ public sealed class OrdersReceiptsApiTests
         }
 
         var editor = await SignInWith(Perm.Orders_View, Perm.Orders_Edit, Perm.Sales_View, Perm.Sales_Edit);
-        await AssertProblem(await SetCustomer(editor, "orders", sale.OrderId, 8), HttpStatusCode.Forbidden, "forbidden");
-        await AssertProblem(await SetCustomer(editor, "receipts", sale.ReceiptId!.Value, 8), HttpStatusCode.Forbidden, "forbidden");
+        await AssertProblem(await SetCustomer(editor, "orders", sale.OrderId, Maya), HttpStatusCode.Forbidden, "forbidden");
+        await AssertProblem(await SetCustomer(editor, "receipts", sale.ReceiptId!.Value, Maya), HttpStatusCode.Forbidden, "forbidden");
 
         var changer = await SignInWith(Perm.Orders_View, Perm.Sales_View, Perm.Sales_ChangeCustomer);
-        Assert.Equal(8, (await Ok(await SetCustomer(changer, "orders", sale.OrderId, 8))).GetProperty("customerId").GetInt32());
-        Assert.Equal(9, (await Ok(await SetCustomer(changer, "receipts", sale.ReceiptId!.Value, 9))).GetProperty("customerId").GetInt32());
+        Assert.Equal(Maya, (await Ok(await SetCustomer(changer, "orders", sale.OrderId, Maya))).GetProperty("customerId").GetInt32());
+        Assert.Equal(Elias, (await Ok(await SetCustomer(changer, "receipts", sale.ReceiptId!.Value, Elias))).GetProperty("customerId").GetInt32());
     }
 
     [Fact]
@@ -748,16 +749,16 @@ public sealed class OrdersReceiptsApiTests
         var (admin, _) = await Admin();
         var sale = await Sell(admin); // a walk-in cash sale
 
-        var result = await Ok(await SetCustomer(admin, "receipts", sale.ReceiptId!.Value, 8));
+        var result = await Ok(await SetCustomer(admin, "receipts", sale.ReceiptId!.Value, Maya));
 
         Assert.True(result.GetProperty("changed").GetBoolean());
-        Assert.Equal(8, result.GetProperty("customerId").GetInt32());
+        Assert.Equal(Maya, result.GetProperty("customerId").GetInt32());
         Assert.Equal(1, result.GetProperty("receiptsUpdated").GetInt32());
         Assert.Equal(0m, result.GetProperty("debtMoved").GetDecimal());
         var order = await Ok(await admin.GetAsync($"/api/v1/orders/{sale.OrderId}"));
-        Assert.Equal(8, order.GetProperty("customerId").GetInt32());
+        Assert.Equal(Maya, order.GetProperty("customerId").GetInt32());
         var receipt = await Ok(await admin.GetAsync($"/api/v1/receipts/{sale.ReceiptId}"));
-        Assert.Equal(8, receipt.GetProperty("customerId").GetInt32());
+        Assert.Equal(Maya, receipt.GetProperty("customerId").GetInt32());
         Assert.Equal(order.GetProperty("customerName").GetString(), receipt.GetProperty("customerName").GetString());
         Assert.Equal(JsonValueKind.Null, (await Ok(await SetCustomer(admin, "orders", sale.OrderId, null))).GetProperty("customerId").ValueKind);
         Assert.Equal(JsonValueKind.Null, (await Ok(await admin.GetAsync($"/api/v1/receipts/{sale.ReceiptId}"))).GetProperty("customerId").ValueKind);
@@ -767,33 +768,33 @@ public sealed class OrdersReceiptsApiTests
     public async Task Changing_the_customer_of_a_debt_sale_moves_the_debt_and_a_later_void_clears_it_from_the_new_customer()
     {
         var (admin, _) = await Admin();
-        var oldBefore = await AccountOf(admin, 9);
-        var newBefore = await AccountOf(admin, 8);
-        var sale = await Sell(admin, quantity: 2, customerId: 9, onAccount: true);
-        Assert.Equal(oldBefore + sale.Total, await AccountOf(admin, 9));
+        var oldBefore = await AccountOf(admin, Elias);
+        var newBefore = await AccountOf(admin, Maya);
+        var sale = await Sell(admin, quantity: 2, customerId: Elias, onAccount: true);
+        Assert.Equal(oldBefore + sale.Total, await AccountOf(admin, Elias));
 
-        var result = await Ok(await SetCustomer(admin, "orders", sale.OrderId, 8));
+        var result = await Ok(await SetCustomer(admin, "orders", sale.OrderId, Maya));
 
         Assert.Equal(sale.Total, result.GetProperty("debtMoved").GetDecimal());
-        Assert.Equal(oldBefore, await AccountOf(admin, 9));
-        Assert.Equal(newBefore + sale.Total, await AccountOf(admin, 8));
+        Assert.Equal(oldBefore, await AccountOf(admin, Elias));
+        Assert.Equal(newBefore + sale.Total, await AccountOf(admin, Maya));
 
         await Ok(await Void(admin, sale.ReceiptId!.Value));
-        Assert.Equal(oldBefore, await AccountOf(admin, 9));
-        Assert.Equal(newBefore, await AccountOf(admin, 8));
+        Assert.Equal(oldBefore, await AccountOf(admin, Elias));
+        Assert.Equal(newBefore, await AccountOf(admin, Maya));
     }
 
     [Fact]
     public async Task A_debt_sale_cannot_go_back_to_walk_in()
     {
         var (admin, _) = await Admin();
-        var balance = await AccountOf(admin, 9);
-        var sale = await Sell(admin, quantity: 2, customerId: 9, onAccount: true);
+        var balance = await AccountOf(admin, Elias);
+        var sale = await Sell(admin, quantity: 2, customerId: Elias, onAccount: true);
 
         await AssertProblem(await SetCustomer(admin, "orders", sale.OrderId, null), HttpStatusCode.BadRequest, "debt_requires_customer");
 
-        Assert.Equal(9, (await Ok(await admin.GetAsync($"/api/v1/orders/{sale.OrderId}"))).GetProperty("customerId").GetInt32());
-        Assert.Equal(balance + sale.Total, await AccountOf(admin, 9));
+        Assert.Equal(Elias, (await Ok(await admin.GetAsync($"/api/v1/orders/{sale.OrderId}"))).GetProperty("customerId").GetInt32());
+        Assert.Equal(balance + sale.Total, await AccountOf(admin, Elias));
     }
 
     [Fact]
@@ -804,11 +805,11 @@ public sealed class OrdersReceiptsApiTests
         var closed = await Sell(admin);
         await Ok(await SetStatus(admin, closed.OrderId, 4));
 
-        await AssertProblem(await SetCustomer(admin, "orders", closed.OrderId, 8), HttpStatusCode.Conflict, "order_closed");
-        await AssertProblem(await SetCustomer(admin, "receipts", closed.ReceiptId!.Value, 8), HttpStatusCode.Conflict, "receipt_already_void");
+        await AssertProblem(await SetCustomer(admin, "orders", closed.OrderId, Maya), HttpStatusCode.Conflict, "order_closed");
+        await AssertProblem(await SetCustomer(admin, "receipts", closed.ReceiptId!.Value, Maya), HttpStatusCode.Conflict, "receipt_already_void");
         await AssertProblem(await SetCustomer(admin, "orders", open.OrderId, 999999), HttpStatusCode.Conflict, "customer_not_found");
-        await AssertProblem(await SetCustomer(admin, "orders", 999999, 8), HttpStatusCode.NotFound, "order_not_found");
-        await AssertProblem(await SetCustomer(admin, "receipts", 999999, 8), HttpStatusCode.NotFound, "receipt_not_found");
+        await AssertProblem(await SetCustomer(admin, "orders", 999999, Maya), HttpStatusCode.NotFound, "order_not_found");
+        await AssertProblem(await SetCustomer(admin, "receipts", 999999, Maya), HttpStatusCode.NotFound, "receipt_not_found");
         await AssertProblem(await SetCustomer(admin, "orders", open.OrderId, 0), HttpStatusCode.BadRequest, "validation_failed");
     }
 

@@ -490,14 +490,6 @@ namespace Infrastructure.Migrations
                     b.HasData(
                         new
                         {
-                            Id = 1,
-                            Description = "The name of the site",
-                            Name = "SiteName",
-                            Type = "string",
-                            Value = "My ERP System"
-                        },
-                        new
-                        {
                             Id = 2,
                             Description = "Maximum items allowed in cart",
                             Name = "MaxCartItems",
@@ -2278,18 +2270,8 @@ namespace Infrastructure.Migrations
                         {
                             Id = 1,
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Electronic devices",
                             IsActive = true,
-                            Name = "Electronics",
-                            VatTreatment = 0
-                        },
-                        new
-                        {
-                            Id = 2,
-                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Description = "Apparel and garments",
-                            IsActive = true,
-                            Name = "Clothing",
+                            Name = "General",
                             VatTreatment = 0
                         });
                 });
@@ -2530,19 +2512,13 @@ namespace Infrastructure.Migrations
                         new
                         {
                             Id = 1,
-                            Address = "Some Address",
                             Balance = 0m,
-                            City = "Beirut",
-                            Country = "Lebanon",
                             CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
                             CurrencyId = 1,
                             DiscountRate = 0.0,
-                            Email = "supplier@example.com",
                             IsActive = true,
                             IsDeleted = false,
-                            Name = "Default Supplier",
-                            Phone = "12345678",
-                            PostalCode = "1100"
+                            Name = "No Supplier"
                         });
                 });
 
@@ -4058,24 +4034,6 @@ namespace Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Customers");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            Address = "Hamra",
-                            Balance = 0m,
-                            City = "Beirut",
-                            Country = "Lebanon",
-                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "alaa@example.com",
-                            FirstName = "Alaa",
-                            IsActive = true,
-                            IsDeleted = false,
-                            LastName = "Reda",
-                            PhoneNumber = "78912345",
-                            PostalCode = "1102"
-                        });
                 });
 
             modelBuilder.Entity("Core.Entities.Users.CustomerDebtTransaction", b =>

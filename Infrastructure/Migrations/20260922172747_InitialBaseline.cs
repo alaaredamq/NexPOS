@@ -1272,11 +1272,7 @@ namespace Infrastructure.Migrations
             migrationBuilder.InsertData(
                 table: "AppSettings",
                 columns: new[] { "Id", "Description", "Name", "Type", "Value" },
-                values: new object[,]
-                {
-                    { 1, "The name of the site", "SiteName", "string", "My ERP System" },
-                    { 2, "Maximum items allowed in cart", "MaxCartItems", "int", "100" }
-                });
+                values: new object[] { 2, "Maximum items allowed in cart", "MaxCartItems", "int", "100" });
 
             migrationBuilder.InsertData(
                 table: "Currencies",
@@ -1287,11 +1283,6 @@ namespace Infrastructure.Migrations
                     { 2, "EUR", new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), true, false, "Euro", "€", 1.1f, null },
                     { 3, "LBP", new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), true, false, "Lebanese Pound", "ل.ل", 89500f, null }
                 });
-
-            migrationBuilder.InsertData(
-                table: "Customers",
-                columns: new[] { "Id", "Address", "City", "Country", "CreatedAt", "DeletedAt", "Dept", "Email", "FirstName", "IsActive", "IsDeleted", "LastName", "PhoneNumber", "PostalCode", "UpdatedAt" },
-                values: new object[] { 1, "Hamra", "Beirut", "Lebanon", new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), null, 0m, "alaa@example.com", "Alaa", true, false, "Reda", "78912345", "1102", null });
 
             migrationBuilder.InsertData(
                 table: "Discounts",
@@ -1331,11 +1322,7 @@ namespace Infrastructure.Migrations
             migrationBuilder.InsertData(
                 table: "ProductCategories",
                 columns: new[] { "Id", "CreatedAt", "Description", "IsActive", "Name", "UpdatedAt" },
-                values: new object[,]
-                {
-                    { 1, new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Electronic devices", true, "Electronics", null },
-                    { 2, new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), "Apparel and garments", true, "Clothing", null }
-                });
+                values: new object[] { 1, new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), null, true, "General", null });
 
             migrationBuilder.InsertData(
                 table: "Roles",
@@ -1396,7 +1383,7 @@ namespace Infrastructure.Migrations
             migrationBuilder.InsertData(
                 table: "Suppliers",
                 columns: new[] { "Id", "Address", "City", "Country", "CreatedAt", "CurrencyId", "DebtFromSupplier", "DebtToSupplier", "DeletedAt", "DiscountRate", "Email", "IsActive", "IsDeleted", "Name", "OrderNumber", "Phone", "PostalCode", "UpdatedAt" },
-                values: new object[] { 1, "Some Address", "Beirut", "Lebanon", new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), 1, 0m, 0m, null, 0.0, "supplier@example.com", true, false, "Default Supplier", null, "12345678", "1100", null });
+                values: new object[] { 1, null, null, null, new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc), 1, 0m, 0m, null, 0.0, null, true, false, "No Supplier", null, null, null, null });
 
             migrationBuilder.InsertData(
                 table: "Users",

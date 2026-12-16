@@ -18,6 +18,7 @@ public sealed class PosCheckoutTests
 {
     private const int Usd = 1, Eur = 2, Lbp = 3;
     private const int Cash = 1, Card = 2;
+    private const int Hala = 5, Elias = 8; // demo customers "Hala Fakhoury" and "Elias Sfeir"
 
     private readonly ApiFactory _factory;
 
@@ -205,10 +206,10 @@ public sealed class PosCheckoutTests
         var cart = Cart(Usd, [Line(21, quantity: 2)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
 
-        var sale = await Sold(await Sell(till, Checkout(cart, total, paymentMethodId: 0, customerId: 9, addToDebt: true)));
+        var sale = await Sold(await Sell(till, Checkout(cart, total, paymentMethodId: 0, customerId: Elias, addToDebt: true)));
 
         Assert.True(sale.GetProperty("addedToDebt").GetBoolean());
-        Assert.Equal(9, sale.GetProperty("customerId").GetInt32());
+        Assert.Equal(Elias, sale.GetProperty("customerId").GetInt32());
         Assert.Equal("Elias Sfeir", sale.GetProperty("customerName").GetString());
         Assert.Equal(before + total, await BalanceOf(till, "Elias Sfeir"));
     }
@@ -232,7 +233,7 @@ public sealed class PosCheckoutTests
             cashBefore = await drawer.CalculateExpectedCashAsync(sessionId);
         }
 
-        var sale = await Sold(await Sell(till, Checkout(cart, total, Cash, customerId: 9, addToDebt: true, paidNow: paidNow)));
+        var sale = await Sold(await Sell(till, Checkout(cart, total, Cash, customerId: Elias, addToDebt: true, paidNow: paidNow)));
 
         Assert.True(sale.GetProperty("addedToDebt").GetBoolean());
         Assert.Equal(paidNow, sale.GetProperty("paid").GetDecimal());
@@ -251,7 +252,7 @@ public sealed class PosCheckoutTests
             Assert.Equal(cashBefore + paidNow, await scope.ServiceProvider.GetRequiredService<ICashDrawerService>().CalculateExpectedCashAsync(sessionId));
 
         // The customer's statement shows the sale by its receipt number, for the part put on the account.
-        var statement = await Body(await admin.GetAsync("/api/v1/customers/9/statement"));
+        var statement = await Body(await admin.GetAsync($"/api/v1/customers/{Elias}/statement"));
         var line = statement.GetProperty("entries").EnumerateArray().Last();
         Assert.Equal("Sale", line.GetProperty("kind").GetString());
         Assert.Equal(sale.GetProperty("receiptNumber").GetString(), line.GetProperty("reference").GetString());
@@ -271,8 +272,8 @@ public sealed class PosCheckoutTests
         var cart = Cart(Usd, [Line(43)]);
         var total = (await Price(till, cart)).GetProperty("total").GetDecimal();
 
-        await AssertProblem(await Sell(till, Checkout(cart, total, Cash, customerId: 9, addToDebt: true, paidNow: total)), HttpStatusCode.BadRequest, "invalid_amount");
-        await AssertProblem(await Sell(till, Checkout(cart, total, paymentMethodId: 0, customerId: 9, addToDebt: true, paidNow: 0.5m)), HttpStatusCode.BadRequest, "payment_method_invalid");
+        await AssertProblem(await Sell(till, Checkout(cart, total, Cash, customerId: Elias, addToDebt: true, paidNow: total)), HttpStatusCode.BadRequest, "invalid_amount");
+        await AssertProblem(await Sell(till, Checkout(cart, total, paymentMethodId: 0, customerId: Elias, addToDebt: true, paidNow: 0.5m)), HttpStatusCode.BadRequest, "payment_method_invalid");
         Assert.Equal(before, await BalanceOf(till, "Elias Sfeir"));
     }
 
@@ -440,13 +441,13 @@ public sealed class PosCheckoutTests
         var held = await Body(await till.SendAsync(Json(HttpMethod.Post, "/api/v1/carts", new
         {
             cart = Cart(Usd, [Line(31, customPrice: min + 1m)]),
-            customerId = 6,
+            customerId = Hala,
         })));
         var resumed = await Body(await till.GetAsync($"/api/v1/carts/{held.GetProperty("id").GetInt32()}"));
 
         Assert.False(held.GetProperty("isWalkIn").GetBoolean());
         Assert.Equal("Hala Fakhoury", held.GetProperty("customerName").GetString());
-        Assert.Equal(6, resumed.GetProperty("customerId").GetInt32());
+        Assert.Equal(Hala, resumed.GetProperty("customerId").GetInt32());
         Assert.Equal("custom", resumed.GetProperty("lines")[0].GetProperty("priceKind").GetString());
         Assert.Equal(min + 1m, resumed.GetProperty("lines")[0].GetProperty("unitPrice").GetDecimal());
     }

@@ -126,7 +126,9 @@ public static class DemoDataSeeder
             ("Snacks", "Chips, chocolate, nuts and biscuits"),
             ("Pantry", "Rice, oil, pasta, canned goods and spices"),
             ("Household", "Cleaning and paper products"),
-            ("Personal Care", "Soap, shampoo and toothpaste")
+            ("Personal Care", "Soap, shampoo and toothpaste"),
+            ("Electronics", "Electronic devices"),
+            ("Clothing", "Apparel and garments")
         };
 
         var existing = await db.ProductCategories.ToListAsync();
@@ -351,10 +353,6 @@ public static class DemoDataSeeder
             list.Add(c);
         }
         await db.SaveChangesAsync();
-
-        // Include the pre-existing seed customer so debt features show up on a familiar name too.
-        var existing = await db.Customers.Where(c => c.Id == 1).FirstOrDefaultAsync();
-        if (existing != null) list.Insert(0, existing);
         return list;
     }
 
@@ -406,7 +404,7 @@ public static class DemoDataSeeder
         var cashiers = new[] { users.Cashier1, users.Cashier2, users.Manager };
 
         // Customers who buy on credit; their ledger is built alongside the orders.
-        var debtCustomers = customers.Skip(1).Take(4).ToList();
+        var debtCustomers = customers.Take(4).ToList();
         var ledger = new List<(Customer C, decimal Amount, CustomerDebtTransactionType T, string? Note, Order? O, DateTime When, User U)>();
 
         // Seeding into a database that already has real sales: skip receipt numbers that are taken.
@@ -629,7 +627,7 @@ public static class DemoDataSeeder
         }
 
         // An old opening balance for one regular
-        var regular = customers[5];
+        var regular = customers[4];
         db.CustomerDebtTransactions.Add(new CustomerDebtTransaction(regular.Id, users.Manager.Id, 45m,
             CustomerDebtTransactionType.ManualAdjustment, "Opening balance from paper ledger")
         {
