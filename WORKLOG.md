@@ -124,6 +124,20 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-16 — Cash and VAT on "All branches" (website and phone)
+
+- Committed the phone app's branches as `0842763`.
+- New Cash and VAT tabs on the website's and the phone's "All branches", plus a "This quarter" period. Rules in
+  `docs/online/BRANCHES-PLAN.md`, Phase 4.
+- Fixed while there:
+  - Expenses in the All-branches totals were counted on their UTC calendar day. They are moments, so they now count on the local day.
+  - The phone showed "$5.9" for $5.90 (the money helper dropped a trailing zero); amounts with cents now show both digits.
+- Checked:
+  - `flutter analyze` is clean, and all 174 phone tests pass (2 new: drawer and VAT sums).
+  - Against the local test cloud and two demo shops, after real POS calls for drawers, sales, a drop, a VAT purchase, a VAT expense,
+    a return, a short close and a filed month: both the website and the phone equal the POS's own drawer and VAT return figures.
+- Not yet: the VAT boxes' before-VAT amounts; no real phone tried.
+
 ### 2026-12-15 — Branches in the phone app, and "All branches" there
 
 - Committed the owner-website page as `cbb441c`.

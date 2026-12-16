@@ -195,7 +195,25 @@ On a phone it is only in the picker, so the tab bar keeps five tabs. A branch lo
 - **Tried:** against the local test cloud, the phone's figures equal the website's (today $371.18 from 30 receipts, the month $5,216.22
   from 346, 5 low, 1 price differs, 3 expiry batches). The branch login got 404 for another branch. Tests: `test/branches_test.dart`.
 
-**Not yet:** cash (drawer) per branch, VAT box totals, a sales chart by day, and a try on a real phone with two real shops.
+**Cash and VAT, as built 2026-12-16** (website and phone app, same rules; no cloud or POS change, the tables were already mirrored):
+- **Cash tab:** what each open drawer should hold now, per currency, with the cashier and since when; and the shifts closed in the
+  period with expected, counted and short or over. Worked out as `CashDrawerService` does: opening cash (per currency from
+  `CashDrawerCounts`), plus cash sales (a split payment counts only its cash part; a sale that recorded its notes in `ReceiptCash`
+  counts those notes; card and other kinds are left out), less drops. The newest open drawer per cashier counts. A drawer open more than
+  31 days is named but not worked out, so the page never reads that far back. Totals add dollars to dollars and pounds to pounds, with
+  no exchange rate.
+- **VAT tab:** per branch and in total, in pounds as each document saved them: VAT on sales less returns (box 100), on purchases (200),
+  on expenses (210), the net to pay or credit, the last filed period (reopened ones ignored), and "not registered" or "no pounds figure"
+  notes. The credit carried in (box 310) is not taken off; the note says so.
+- **This quarter** was added to the periods, for VAT.
+- **Tried:** on the two local test shops (open drawers by two cashiers with a mixed-currency sale, a card sale and a drop, VAT on, a VAT
+  purchase, a VAT expense, a return, a shift closed $5.90 short, November filed at Beirut). The website and the phone showed exactly
+  the POS's own figures: drawers $155.60 + 1,000,000 L.L. and $151.20 + 1,000,000 L.L.; VAT credit 64,440 and 134,250 L.L.
+- Also fixed: expenses were counted on their UTC calendar day, so a late-night expense could fall on the wrong day; and the phone app
+  showed amounts with cents as "$5.9" instead of "$5.90".
+
+**Not yet:** a sales chart by day, the VAT boxes' amounts before VAT (130, 140 and the before-VAT columns), and a try on a real phone
+with two real shops.
 
 
 **Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.

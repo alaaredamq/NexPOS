@@ -78,8 +78,13 @@ en: {
  sName: 'Name: {0}', sPrice: 'Price {0}', sCost: 'Cost {0}', sMin: 'Minimum {0}', sOn: 'On sale', sOff: 'Stopped', sAdd: 'Add {0}', sRemove: 'Remove {0}', sSet: 'Stock count: {0}',
  cmdErr: 'Could not load your changes.', product: 'Product', pMin: 'Minimum', pPrice: 'Price', pCost: 'Cost', pQty: 'In stock',
  branches: 'All branches', allSub: 'Every branch side by side, added up in this browser with each branch\'s own key.',
- pToday: 'Today', pYesterday: 'Yesterday', pWeek: 'Last 7 days', pMonth: 'This month', pCustom: 'Pick dates', pFrom: 'From', pTo: 'To', period: 'Period',
- tOverview: 'Overview', tSold: 'Products sold', tStock: 'Stock and prices', tExpiry: 'Expiry',
+ pToday: 'Today', pYesterday: 'Yesterday', pWeek: 'Last 7 days', pMonth: 'This month', pQuarter: 'This quarter', pCustom: 'Pick dates', pFrom: 'From', pTo: 'To', period: 'Period',
+ tOverview: 'Overview', tSold: 'Products sold', tStock: 'Stock and prices', tExpiry: 'Expiry', tCash: 'Cash', tVat: 'VAT',
+ cDrawersNow: 'In the drawers now', cDrawer: 'Open drawers', cExpectedNow: 'Expected now', cClosed: 'Closed', cOpenSince: '{0}, since {1}', cTooOld: '{0}, open since {1}: too long ago to work out here',
+ cNoneOpen: 'No drawer is open.', cShifts: 'Closed shifts in this period', cShiftsN: 'Shifts', cExpected: 'Expected', cCounted: 'Counted', cDiff: 'Short or over', cShiftsOff: '{0} with a difference',
+ cNoShifts: 'No shift was closed in this period.', cNote: 'Expected cash is worked out the way each branch\'s POS does it: opening cash, plus cash sales, less cash taken out. Each currency is counted on its own.',
+ vSales: 'VAT on sales', vPurch: 'VAT on purchases', vExp: 'VAT on expenses', vNet: 'Net', vPay: 'to pay', vCredit: 'credit', vFiled: 'Filed up to', vNotFiled: 'Not filed yet',
+ vNotReg: 'Not registered for VAT', vMissing: '{0} with VAT but no pounds figure, left out', vNote: 'In Lebanese pounds, each sale, purchase and expense at its own day\'s rate, as on each branch\'s VAT return (boxes 100, 200 and 210). Returns are taken off the sales. The credit carried in from the last return (box 310) is not taken off here.', vLbp: 'LBP',
  mSales: 'Sales', mExpenses: 'Expenses', mOwed: 'Customers owe', mRcpts: 'Receipts', mAvg: 'Average basket', mBranch: 'Branch', mContact: 'Last contact', mTotal: 'All branches',
  mLoading: 'Reading {0}...', mLocked: '{0} is not counted: it is not open in this browser yet.', mOpen: 'Open it', mFailed: '{0} is not counted: its data could not be read.',
  mQuiet: '{0} last sent its data {1} ago, so its numbers may be behind.', mOther: 'incl. {0}', mNoSales: 'No sales in this period.',
@@ -152,8 +157,13 @@ ar: {
  sName: 'الاسم: {0}', sPrice: 'السعر {0}', sCost: 'التكلفة {0}', sMin: 'الحد الأدنى {0}', sOn: 'معروض للبيع', sOff: 'متوقف', sAdd: 'إضافة {0}', sRemove: 'سحب {0}', sSet: 'جرد المخزون: {0}',
  cmdErr: 'تعذّر تحميل التغييرات.', product: 'منتج', pMin: 'الحد الأدنى', pPrice: 'السعر', pCost: 'التكلفة', pQty: 'المتوفر',
  branches: 'كل الفروع', allSub: 'كل الفروع جنباً إلى جنب، تُجمع في هذا المتصفح بمفتاح كل فرع.',
- pToday: 'اليوم', pYesterday: 'أمس', pWeek: 'آخر 7 أيام', pMonth: 'هذا الشهر', pCustom: 'اختر التاريخ', pFrom: 'من', pTo: 'إلى', period: 'الفترة',
- tOverview: 'نظرة عامة', tSold: 'المنتجات المباعة', tStock: 'المخزون والأسعار', tExpiry: 'الصلاحية',
+ pToday: 'اليوم', pYesterday: 'أمس', pWeek: 'آخر 7 أيام', pMonth: 'هذا الشهر', pQuarter: 'هذا الربع', pCustom: 'اختر التاريخ', pFrom: 'من', pTo: 'إلى', period: 'الفترة',
+ tOverview: 'نظرة عامة', tSold: 'المنتجات المباعة', tStock: 'المخزون والأسعار', tExpiry: 'الصلاحية', tCash: 'النقد', tVat: 'الضريبة',
+ cDrawersNow: 'في الأدراج الآن', cDrawer: 'الأدراج المفتوحة', cExpectedNow: 'المتوقع الآن', cClosed: 'مغلق', cOpenSince: '{0}، منذ {1}', cTooOld: '{0}، مفتوح منذ {1}: قديم جدًا لحسابه هنا',
+ cNoneOpen: 'لا يوجد درج مفتوح.', cShifts: 'الورديات المغلقة في هذه الفترة', cShiftsN: 'الورديات', cExpected: 'المتوقع', cCounted: 'المعدود', cDiff: 'نقص أو زيادة', cShiftsOff: '{0} فيها فرق',
+ cNoShifts: 'لم تُغلق أي وردية في هذه الفترة.', cNote: 'يُحسب النقد المتوقع كما يحسبه نظام نقاط البيع في كل فرع: نقد الافتتاح، زائد المبيعات النقدية، ناقص النقد المسحوب. تُعد كل عملة وحدها.',
+ vSales: 'الضريبة على المبيعات', vPurch: 'الضريبة على المشتريات', vExp: 'الضريبة على المصاريف', vNet: 'الصافي', vPay: 'للدفع', vCredit: 'رصيد', vFiled: 'مقدَّم حتى', vNotFiled: 'لم يُقدَّم بعد',
+ vNotReg: 'غير مسجل في الضريبة', vMissing: '{0} عليها ضريبة بلا مبلغ بالليرة، غير محسوبة', vNote: 'بالليرة اللبنانية، كل بيع وشراء ومصروف بسعر يومه، كما في التصريح الضريبي لكل فرع (الخانات 100 و200 و210). تُطرح المرتجعات من المبيعات. لا يُطرح هنا الرصيد المدوّر من التصريح السابق (الخانة 310).', vLbp: 'ل.ل',
  mSales: 'المبيعات', mExpenses: 'المصاريف', mOwed: 'ديون الزبائن', mRcpts: 'الإيصالات', mAvg: 'متوسط السلة', mBranch: 'الفرع', mContact: 'آخر اتصال', mTotal: 'كل الفروع',
  mLoading: 'جارٍ قراءة {0}...', mLocked: '{0} غير محسوب: لم يُفتح في هذا المتصفح بعد.', mOpen: 'افتحه', mFailed: '{0} غير محسوب: تعذّرت قراءة بياناته.',
  mQuiet: 'أرسل {0} بياناته آخر مرة قبل {1}، لذا قد تكون أرقامه متأخرة.', mOther: 'منها {0}', mNoSales: 'لا مبيعات في هذه الفترة.',
@@ -699,16 +709,32 @@ function freshness() {
    named next to the totals, never left out quietly. Products are matched across branches on the barcode only, never by name. */
 function multiBranch() { return !!(session && session.isAdmin && branches().length > 1); }
 var MKEEP = {
-  Currencies: ['Code', 'Notation', 'IsDefault', 'RateToUSD', 'IsDeleted'],
+  Currencies: ['Code', 'Notation', 'IsDefault', 'IsActive', 'RateToUSD', 'IsDeleted'],
   Products: ['Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'],
   Customers: ['Balance', 'IsDeleted'],
   ProductBatches: ['ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'],
-  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'IsDeleted'],
-  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted'],
-  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted']
+  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'IsDeleted'],
+  StoreSettings: ['VatRegistered'],
+  VatFilings: ['PeriodTo', 'ReopenedAt', 'IsDeleted'],
+  Purchases: ['PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'IsDeleted'],
+  CreditNotes: ['CreditDate', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'],
+  PaymentMethods: ['Name'],
+  Users: ['FirstName', 'LastName', 'Username'],
+  CashDrawerSession: ['UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'],
+  CashDrawerCounts: ['CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'],
+  CashDrop: ['CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'],
+  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'OrderId', 'PaymentMethodId'],
+  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted'],
+  Orders: ['CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'],
+  ReceiptPayments: ['ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'],
+  ReceiptCash: ['ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven']
 };
-/* Read whole: the branch's lists. Receipts and their lines are read newest first, only back to the start of the period. */
-var MWHOLE = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses'];
+/* Read whole: the branch's lists. Receipts and their lines are read newest first, only back to the start of the period (or of an
+   open drawer, for the cash it should hold). */
+var MWHOLE = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
+  'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop'];
+/* A drawer left open longer than this is named, not worked out: it would mean reading that far back on every visit. */
+var DRAWER_DAYS = 31;
 var multi = { gen: 0, period: 'today', from: null, to: null, tab: 'overview', q: '', kf: 'all', show: 200, br: {}, order: [], range: null, loadedFor: null };
 function dayInput(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function fromInput(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
@@ -719,6 +745,7 @@ function periodRange() {
   if (p === 'yesterday') { from.setDate(from.getDate() - 1); to = new Date(from); }
   else if (p === 'week') from.setDate(from.getDate() - 6);
   else if (p === 'month') from.setDate(1);
+  else if (p === 'quarter') from = new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1);
   else if (p === 'custom' && multi.from && multi.to) { from = new Date(multi.from); to = new Date(multi.to); }
   var end = new Date(to); end.setDate(end.getDate() + 1);
   return { from: from, to: to, end: end, key: p + ':' + dayInput(from) + ':' + dayInput(to) };
@@ -764,7 +791,9 @@ function loadBranch(B, range, g) {
     return apiAs(B.id, '/me', g).then(function (m) { B.me = m; })
       .then(function () { return MWHOLE.reduce(function (c, tb) { return c.then(function () { return whole(tb).catch(skip403); }); }, Promise.resolve()); })
       .then(function () {
-        return newest('Receipts', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].ReceiptDate); return d && d < range.from; }); }).catch(skip403);
+        var back = range.from, oldest = openFrom(B);
+        if (oldest && oldest < back) back = oldest;
+        return newest('Receipts', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].ReceiptDate); return d && d < back; }); }).catch(skip403);
       })
       .then(function () {
         /* A receipt's lines sit just above those of earlier receipts: read back until lines of receipts older than the period show. */
@@ -772,6 +801,18 @@ function loadBranch(B, range, g) {
         for (var id in B.rows.Receipts) { var d = utcDate(B.rows.Receipts[id].ReceiptDate); if (d && d >= range.from && d < range.end && (low == null || +id < low)) low = +id; }
         if (low == null) return;
         return newest('ReceiptItems', null, function (got) { return got.some(function (e) { var r = toInt(e[1].ReceiptId); return r != null && r < low - SLACK; }); }).catch(skip403);
+      })
+      .then(function () {
+        /* An open drawer: its sales, how each was paid and which notes changed hands, back to when it was opened. */
+        var oldest = openFrom(B); if (!oldest) return;
+        return newest('Orders', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].OrderDate); return d && d < oldest; }); })
+          .then(function () {
+            var low = null;
+            for (var id in B.rows.Receipts) { var d = utcDate(B.rows.Receipts[id].ReceiptDate); if (d && d >= oldest && (low == null || +id < low)) low = +id; }
+            if (low == null) return;
+            var far = function (got) { return got.some(function (e) { var r = toInt(e[1].ReceiptId); return r != null && r < low - SLACK; }); };
+            return newest('ReceiptPayments', null, far).then(function () { return newest('ReceiptCash', null, far); });
+          }).catch(skip403);
       })
       .then(function () { B.state = 'ok'; });
   }).catch(function (e) {
@@ -805,7 +846,7 @@ function sumsOf(B) {
     if (c !== cur.main) s.other[c.notation] = (s.other[c.notation] || 0) + amount;
   });
   liveOf(B, 'Expenses').forEach(function (e) {
-    var x = e[1]; if (x.Status === 1 || x.Status === '1' || x.Status === 'Cancelled' || !inPeriod(calDay(x.ExpenseDate))) return;
+    var x = e[1]; if (cancelled(x.Status) || !inPeriod(utcDate(x.ExpenseDate))) return;
     s.exp += cur.toMain(toNum(x.Amount), toInt(x.CurrencyId));
   });
   liveOf(B, 'Customers').forEach(function (e) { var b = toNum(e[1].Balance); if (b > 0) s.owed += b; });
@@ -898,17 +939,208 @@ function multiNotes() {
   });
   return out.join('');
 }
+/* ---- cash and VAT across branches ----
+   Both follow each branch's POS: the drawer the way CashDrawerService works it out (opening cash, plus cash sales, less cash taken out,
+   each currency on its own), and VAT the way the VAT return adds it up (each document's own LBP figure, saved on its day). */
+function cancelled(v) { return v === 1 || v === '1' || v === 'Cancelled'; }
+function vatNone(v) { return v == null || v === 0 || v === '0' || v === 'None'; }
+function received(v) { return v == null || v === 0 || v === '0' || v === 'Received'; }
+/* The drawers open now, the newest per cashier: an older open one of the same cashier is a shift its PC never closed. */
+function openDrawers(B) {
+  var by = {};
+  liveOf(B, 'CashDrawerSession').forEach(function (e) {
+    var s = e[1]; if (!flag(s.IsOpen)) return;
+    var u = text(s.UserId), d = utcDate(s.OpenedAt) || new Date(0);
+    if (!by[u] || by[u].at < d) by[u] = { id: e[0], row: s, at: d };
+  });
+  return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.at - b.at; });
+}
+function drawerCutoff() { var d = new Date(); d.setDate(d.getDate() - DRAWER_DAYS); return d; }
+/* How far back the sales must be read for the open drawers, or null when none is open (or each was opened too long ago). */
+function openFrom(B) {
+  var cut = drawerCutoff(), oldest = null;
+  openDrawers(B).forEach(function (o) { if (o.at >= cut && (!oldest || o.at < oldest)) oldest = o.at; });
+  return oldest;
+}
+function personOf(B, id) {
+  var u = (B.rows.Users || {})[toInt(id)]; if (!u) return '';
+  var n = (text(u.FirstName) + ' ' + text(u.LastName)).trim(); return n || text(u.Username);
+}
+/* PaymentKinds.Of on the POS: a name with "cash" (or none) is cash, one with "card" is card, anything else (Whish, debt) is other. */
+function payKind(name) { var n = text(name).toLowerCase(); return !n.trim() || n.indexOf('cash') > -1 ? 'cash' : n.indexOf('card') > -1 ? 'card' : 'other'; }
+function addTo(into, id, v) { into[id] = (into[id] || 0) + v; }
+/* Amounts by currency, the main currency first. */
+function partsOf(by, cur) {
+  return Object.keys(by).map(Number).sort(function (a, b) { return (b === cur.main.id) - (a === cur.main.id) || a - b; })
+    .map(function (id) { return { cur: cur.of(id), v: by[id] }; });
+}
+/* Adds lists of amounts by currency code, so dollars at one branch add to dollars at another without any exchange rate. */
+function sumParts(lists) {
+  var by = {}, order = [];
+  lists.forEach(function (l) { l.forEach(function (p) { var k = p.cur.code || p.cur.notation; if (!by[k]) { by[k] = { cur: p.cur, v: 0 }; order.push(k); } by[k].v += p.v; }); });
+  return order.map(function (k) { return by[k]; });
+}
+function nonZero(parts) { var nz = parts.filter(function (p) { return Math.abs(p.v) > 0.0049; }); return nz.length ? nz : parts.slice(0, 1); }
+function signedList(parts) { return parts.length ? parts.map(function (p) { return (p.v > 0.0049 ? '+' : '') + money(Math.abs(p.v) < 0.005 ? 0 : p.v, p.cur); }).join(' ') : '-'; }
+function whenStr(d) {
+  var o = sameDay(d, new Date()) ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+  return d.toLocaleString(loc(), o);
+}
+/* One branch's cash: what each open drawer should hold now, and how the shifts closed in the period were counted. */
+function cashOf(B) {
+  var cur = curOf(B), cut = drawerCutoff(), currencies = liveOf(B, 'Currencies'), known = {};
+  currencies.forEach(function (e) { known[e[0]] = true; });
+  var idOrMain = function (id) { id = toInt(id); return id != null && known[id] ? id : cur.main.id; };
+  /* What a drawer is counted in: the main currency, then dollars and pounds (DrawerMoney.Kept). */
+  var kept = currencies.filter(function (e) { var r = e[1], code = text(r.Code); return flag(r.IsDefault) || ((r.IsActive == null || flag(r.IsActive)) && (code === 'USD' || code === 'LBP')); }).map(function (e) { return e[0]; });
+  var group = function (table, key) { var by = {}; liveOf(B, table).forEach(function (e) { var k = toInt(e[1][key]); if (k != null) (by[k] = by[k] || []).push(e); }); return by; };
+  var counts = group('CashDrawerCounts', 'CashDrawerSessionId'), drops = group('CashDrop', 'CashDrawerSessionId');
+  var rcOfOrder = group('Receipts', 'OrderId'), paysOf = group('ReceiptPayments', 'ReceiptId'), notesOf = group('ReceiptCash', 'ReceiptId');
+  var methods = B.rows.PaymentMethods || {}, methodOf = function (id) { var m = methods[toInt(id)]; return m ? text(m.Name) : ''; };
+  var sold = {};
+  liveOf(B, 'Orders').forEach(function (e) { var o = e[1], sid = toInt(o.CashDrawerSessionId), st = toInt(o.Status); if (sid != null && st !== 4 && st !== 5) (sold[sid] = sold[sid] || []).push(e); });
+  /* The newest of an order's receipts that has rows in `by`: the newest receipt speaks for the order. */
+  var newestIn = function (rcs, by) { var best = null; rcs.forEach(function (r) { if ((!by || by[r[0]]) && (best == null || r[0] > best)) best = r[0]; }); return best; };
+
+  var open = openDrawers(B).map(function (o) {
+    var s = o.row, who = personOf(B, s.UserId);
+    if (o.at < cut) return { who: who, at: o.at, old: true, parts: [] };
+    var notes = {};
+    (sold[o.id] || []).forEach(function (e) {
+      var ord = e[1], rcs = rcOfOrder[e[0]] || [], last = newestIn(rcs), payR = newestIn(rcs, paysOf), cashR = newestIn(rcs, notesOf);
+      var put = function (method, amount) { if (payKind(method) === 'cash' && cashR == null) addTo(notes, idOrMain(ord.CurrencyId), amount); };
+      var parts = payR != null ? paysOf[payR] : null;
+      if (parts && parts.length > 1) parts.forEach(function (p) { put(methodOf(p[1].PaymentMethodId), toNum(p[1].Amount)); });
+      else put(last != null ? methodOf(B.rows.Receipts[last].PaymentMethodId) : '', toNum(ord.TotalAmount));
+      if (cashR != null) notesOf[cashR].forEach(function (c) { addTo(notes, idOrMain(c[1].CurrencyId), toNum(c[1].Received) - toNum(c[1].ChangeGiven)); });
+    });
+    var opening = {}, out = {};
+    if (counts[o.id]) counts[o.id].forEach(function (c) { opening[toInt(c[1].CurrencyId)] = toNum(c[1].Opening); });
+    else opening[cur.main.id] = toNum(s.OpeningCash);
+    (drops[o.id] || []).forEach(function (d) { addTo(out, idOrMain(d[1].CurrencyId), d[1].CurrencyAmount != null ? toNum(d[1].CurrencyAmount) : toNum(d[1].Amount)); });
+    var ids = {}, by = {};
+    kept.concat(Object.keys(opening), Object.keys(notes), Object.keys(out), [cur.main.id]).forEach(function (id) { if (id != null) ids[+id] = true; });
+    Object.keys(ids).forEach(function (id) { by[id] = (opening[id] || 0) + (notes[id] || 0) - (out[id] || 0); });
+    return { who: who, at: o.at, parts: partsOf(by, cur) };
+  });
+
+  /* Shifts closed in the period: the figures the POS stored when it closed them. */
+  var shifts = 0, off = 0, expected = {}, counted = {}, diff = {};
+  liveOf(B, 'CashDrawerSession').forEach(function (e) {
+    var s = e[1]; if (flag(s.IsOpen) || !inPeriod(utcDate(s.ClosedAt))) return;
+    shifts++;
+    var rows = counts[e[0]]
+      ? counts[e[0]].map(function (c) { var r = c[1]; return { id: idOrMain(r.CurrencyId), exp: r.Expected != null ? toNum(r.Expected) : toNum(r.Opening), act: r.Actual != null ? toNum(r.Actual) : null }; })
+      : [{ id: cur.main.id, exp: s.ExpectedCash != null ? toNum(s.ExpectedCash) : toNum(s.OpeningCash), act: s.ActualCash != null ? toNum(s.ActualCash) : null }];
+    var isOff = false;
+    rows.forEach(function (r) {
+      addTo(expected, r.id, r.exp);
+      if (r.act == null) return;
+      addTo(counted, r.id, r.act); addTo(diff, r.id, r.act - r.exp);
+      if (Math.abs(r.act - r.exp) > 0.009) isOff = true;
+    });
+    if (isOff) off++;
+  });
+  return { B: B, open: open, now: sumParts(open.map(function (o) { return o.parts; })), shifts: shifts, off: off, expected: partsOf(expected, cur), counted: partsOf(counted, cur), diff: partsOf(diff, cur) };
+}
+/* One branch's VAT for the period, in Lebanese pounds as each document saved them (VatReturnService on the POS). */
+function vatOf(B) {
+  var st = liveOf(B, 'StoreSettings')[0], v = { B: B, registered: st ? flag(st[1].VatRegistered) : null, sales: 0, returns: 0, purch: 0, exp: 0, missing: 0, filed: null };
+  liveOf(B, 'Receipts').forEach(function (e) {
+    var r = e[1]; if (!flag(r.TaxIncluded) || flag(r.IsVoid) || !inPeriod(utcDate(r.ReceiptDate))) return;
+    if (r.TaxAmountLbp != null) v.sales += toNum(r.TaxAmountLbp); else if (toNum(r.TaxAmount) !== 0) v.missing++;
+  });
+  liveOf(B, 'CreditNotes').forEach(function (e) {
+    var n = e[1]; if (!inPeriod(utcDate(n.CreditDate))) return;
+    if (n.TaxAmountLbp != null) v.returns += toNum(n.TaxAmountLbp); else if (toNum(n.TaxAmount) !== 0) v.missing++;
+  });
+  liveOf(B, 'Purchases').forEach(function (e) {
+    var p = e[1]; if (vatNone(p.VatMode) || !received(p.Status) || !inPeriod(utcDate(p.PurchaseDate))) return;
+    if (p.VatAmountLbp != null) v.purch += toNum(p.VatAmountLbp); else if (toNum(p.VatAmount) !== 0) v.missing++;
+  });
+  liveOf(B, 'Expenses').forEach(function (e) {
+    var x = e[1]; if (toNum(x.VatAmount) === 0 || cancelled(x.Status) || !inPeriod(utcDate(x.ExpenseDate))) return;
+    if (x.VatAmountLbp != null) v.exp += toNum(x.VatAmountLbp); else v.missing++;
+  });
+  /* The last return still in force: a reopened one no longer locks its days. */
+  liveOf(B, 'VatFilings').forEach(function (e) {
+    var f = e[1]; if (text(f.ReopenedAt) !== '') return;
+    var d = calDay(f.PeriodTo); if (d && (!v.filed || d > v.filed)) v.filed = d;
+  });
+  v.out = v.sales - v.returns; v.net = v.out - v.purch - v.exp;
+  return v;
+}
+function stateWord(B) { return B.state === 'locked' ? t('mBranchCode') : B.state === 'loading' ? t('updating') : t('errGeneric'); }
+function kpiTile(label, value, sub) { var many = value.indexOf('<i>') > -1; return '<div><span>' + label + '</span><b class="num' + (many ? ' ml' : '') + '">' + value + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
+/* Amounts in more than one currency, one under the other: a tile is too narrow for them side by side. */
+function moneyLines(parts, show) { return parts.length > 1 ? parts.map(function (p) { return '<i>' + show([p]) + '</i>'; }).join('') : parts.length ? show(parts) : '-'; }
+function cashPane(oks) {
+  var list = oks.map(cashOf), of = function (B) { return list.filter(function (x) { return x.B === B; })[0]; };
+  var nowAll = nonZero(sumParts(list.map(function (c) { return c.now; }))), openN = list.reduce(function (a, c) { return a + c.open.filter(function (o) { return !o.old; }).length; }, 0);
+  var shifts = list.reduce(function (a, c) { return a + c.shifts; }, 0), offN = list.reduce(function (a, c) { return a + c.off; }, 0);
+  var diffAll = sumParts(list.map(function (c) { return c.diff; }));
+  var band = '<section class="panel mkpi">' + kpiTile(t('cExpectedNow'), openN ? moneyLines(nowAll, moneyList) : '-', t('cDrawer') + ': ' + openN) +
+    kpiTile(t('cShiftsN'), String(shifts), offN ? esc(t('cShiftsOff', offN)) : '') + kpiTile(t('cCounted'), moneyLines(nonZero(sumParts(list.map(function (c) { return c.counted; }))), moneyList)) +
+    kpiTile(t('cDiff'), moneyLines(nonZero(diffAll), signedList)) + '</section>';
+  var nowRows = multi.order.map(function (id) {
+    var B = multi.br[id]; if (!B) return '';
+    var c = of(B);
+    if (!c) return '<tr class="off"><td><b>' + esc(B.name) + '</b><small>' + stateWord(B) + '</small></td><td class="na">-</td><td class="na">-</td></tr>';
+    var who = c.open.length ? c.open.map(function (o) { return '<small>' + esc(t(o.old ? 'cTooOld' : 'cOpenSince', o.who || '-', whenStr(o.at))) + '</small>'; }).join('') : '<small>' + t('cClosed') + '</small>';
+    var n = c.open.filter(function (o) { return !o.old; }).length;
+    return '<tr><td><b>' + esc(B.name) + '</b>' + who + '</td><td>' + n + '</td><td>' + (n ? moneyList(nonZero(c.now)) : '-') + '</td></tr>';
+  }).join('');
+  var nowHtml = '<section class="panel"><div class="ph"><h2>' + t('cDrawersNow') + '</h2></div><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('cDrawer') + '</th><th>' + t('cExpectedNow') + '</th></tr></thead><tbody>' + nowRows +
+    '<tr class="tot"><td>' + t('mTotal') + '</td><td>' + openN + '</td><td>' + (openN ? moneyList(nowAll) : '-') + '</td></tr></tbody></table></div></section>';
+  var shiftRows = multi.order.map(function (id) {
+    var B = multi.br[id]; if (!B) return '';
+    var c = of(B);
+    if (!c) return '<tr class="off"><td><b>' + esc(B.name) + '</b><small>' + stateWord(B) + '</small></td><td class="na" colspan="4">-</td></tr>';
+    if (!c.shifts) return '<tr><td><b>' + esc(B.name) + '</b></td><td>0</td><td class="na">-</td><td class="na">-</td><td class="na">-</td></tr>';
+    var short = c.diff.some(function (p) { return p.v < -0.009; });
+    return '<tr><td><b>' + esc(B.name) + '</b></td><td>' + c.shifts + (c.off ? '<small>' + esc(t('cShiftsOff', c.off)) + '</small>' : '') + '</td><td>' + moneyList(nonZero(c.expected)) + '</td><td>' + moneyList(nonZero(c.counted)) + '</td>' +
+      '<td class="' + (short ? 'out' : '') + '">' + signedList(nonZero(c.diff)) + '</td></tr>';
+  }).join('');
+  var shiftHtml = '<section class="panel"><div class="ph"><h2>' + t('cShifts') + '</h2></div><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('cShiftsN') + '</th><th>' + t('cExpected') + '</th><th>' + t('cCounted') + '</th><th>' + t('cDiff') + '</th></tr></thead><tbody>' + shiftRows +
+    '<tr class="tot"><td>' + t('mTotal') + '</td><td>' + shifts + '</td><td>' + moneyList(nonZero(sumParts(list.map(function (c) { return c.expected; })))) + '</td><td>' + moneyList(nonZero(sumParts(list.map(function (c) { return c.counted; })))) + '</td><td>' + signedList(nonZero(diffAll)) + '</td></tr></tbody></table></div></section>';
+  return band + nowHtml + shiftHtml + '<p class="muted mnote">' + t('cNote') + '</p>';
+}
+/* The pounds as the shops write them (their LBP currency's sign), so this tab and the cash tab agree. */
+function lbpOf(oks) {
+  for (var i = 0; i < oks.length; i++) { var c = liveOf(oks[i], 'Currencies').filter(function (e) { return text(e[1].Code) === 'LBP'; })[0]; if (c) return { code: 'LBP', notation: text(c[1].Notation) || t('vLbp') }; }
+  return { code: 'LBP', notation: t('vLbp') };
+}
+function vatPane(oks) {
+  var list = oks.map(vatOf), lbp = lbpOf(oks), L = function (n) { return money(Math.round(n), lbp); };
+  var sum = function (k) { return list.reduce(function (a, v) { return a + v[k]; }, 0); };
+  var net = function (n) { return L(Math.abs(n)) + '<small>' + (n >= 0 ? t('vPay') : t('vCredit')) + '</small>'; };
+  var dateStr = function (d) { return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' }); };
+  var totNet = sum('net');
+  var band = '<section class="panel mkpi">' + kpiTile(t('vSales'), L(sum('out'))) + kpiTile(t('vPurch'), L(sum('purch'))) + kpiTile(t('vExp'), L(sum('exp'))) +
+    kpiTile(t('vNet'), L(Math.abs(totNet)), totNet >= 0 ? t('vPay') : t('vCredit')) + '</section>';
+  var rowsHtml = multi.order.map(function (id) {
+    var B = multi.br[id]; if (!B) return '';
+    var v = list.filter(function (x) { return x.B === B; })[0];
+    if (!v) return '<tr class="off"><td><b>' + esc(B.name) + '</b><small>' + stateWord(B) + '</small></td><td class="na" colspan="5">-</td></tr>';
+    var notes = (v.registered === false ? '<small>' + t('vNotReg') + '</small>' : '') + (v.missing ? '<small>' + esc(t('vMissing', v.missing)) + '</small>' : '');
+    return '<tr><td><b>' + esc(B.name) + '</b>' + notes + '</td><td>' + L(v.out) + '</td><td>' + L(v.purch) + '</td><td>' + L(v.exp) + '</td><td>' + net(v.net) + '</td>' +
+      '<td>' + (v.filed ? esc(dateStr(v.filed)) : '<span class="muted">' + t('vNotFiled') + '</span>') + '</td></tr>';
+  }).join('');
+  var table = '<section class="panel"><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('vSales') + '</th><th>' + t('vPurch') + '</th><th>' + t('vExp') + '</th><th>' + t('vNet') + '</th><th>' + t('vFiled') + '</th></tr></thead><tbody>' + rowsHtml +
+    '<tr class="tot"><td>' + t('mTotal') + '</td><td>' + L(sum('out')) + '</td><td>' + L(sum('purch')) + '</td><td>' + L(sum('exp')) + '</td><td>' + net(totNet) + '</td><td></td></tr></tbody></table></div></section>';
+  return band + table + '<p class="muted mnote">' + t('vNote') + '</p>';
+}
 function branchesView() {
   var r = multi.range || periodRange(), oks = okBranches();
-  var per = [['today', 'pToday'], ['yesterday', 'pYesterday'], ['week', 'pWeek'], ['month', 'pMonth'], ['custom', 'pCustom']].map(function (p) {
+  var per = [['today', 'pToday'], ['yesterday', 'pYesterday'], ['week', 'pWeek'], ['month', 'pMonth'], ['quarter', 'pQuarter'], ['custom', 'pCustom']].map(function (p) {
     return '<button type="button" data-mper="' + p[0] + '" aria-pressed="' + (multi.period === p[0]) + '">' + t(p[1]) + '</button>';
   }).join('');
   var dates = multi.period === 'custom' ? '<div class="mdates"><label>' + t('pFrom') + ' <input class="inp" type="date" id="mfrom" value="' + dayInput(r.from) + '" max="' + dayInput(new Date()) + '"></label>' +
     '<label>' + t('pTo') + ' <input class="inp" type="date" id="mto" value="' + dayInput(r.to) + '" max="' + dayInput(new Date()) + '"></label></div>' : '';
-  var tabs = [['overview', 'tOverview'], ['sold', 'tSold'], ['stock', 'tStock'], ['expiry', 'tExpiry']].map(function (p) {
+  var tabs = [['overview', 'tOverview'], ['sold', 'tSold'], ['stock', 'tStock'], ['expiry', 'tExpiry'], ['cash', 'tCash'], ['vat', 'tVat']].map(function (p) {
     return '<button type="button" data-mtab="' + p[0] + '" aria-pressed="' + (multi.tab === p[0]) + '">' + t(p[1]) + '</button>';
   }).join('');
-  var body = multi.tab === 'sold' ? soldPane(oks) : multi.tab === 'stock' ? stockPane(oks) : multi.tab === 'expiry' ? expiryPane(oks) : overviewPane(oks);
+  var body = multi.tab === 'sold' ? soldPane(oks) : multi.tab === 'stock' ? stockPane(oks) : multi.tab === 'expiry' ? expiryPane(oks) : multi.tab === 'cash' ? cashPane(oks) : multi.tab === 'vat' ? vatPane(oks) : overviewPane(oks);
   var inner = '<header class="head"><div><h1>' + t('branches') + '</h1><p>' + t('allSub') + '</p></div><div class="hacts"><button type="button" class="btn sm" id="mrfr">' + ic('refresh', 'sm') + t('refresh') + '</button></div></header>' +
     '<div class="tools"><div class="segf" role="group" aria-label="' + t('period') + '">' + per + '</div>' + dates + '</div>' +
     multiNotes() +

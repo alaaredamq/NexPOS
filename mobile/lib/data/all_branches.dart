@@ -20,17 +20,36 @@ class AllBranches extends ChangeNotifier {
 
   /// Only the columns the sums use.
   static const kept = <String, Set<String>>{
-    'Currencies': {'Code', 'Notation', 'IsDefault', 'RateToUSD', 'IsDeleted'},
+    'Currencies': {'Code', 'Notation', 'IsDefault', 'IsActive', 'RateToUSD', 'IsDeleted'},
     'Products': {'Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'},
     'Customers': {'Balance', 'IsDeleted'},
     'ProductBatches': {'ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'},
-    'Expenses': {'ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'IsDeleted'},
-    'Receipts': {'ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted'},
+    'Expenses': {'ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'IsDeleted'},
+    'StoreSettings': {'VatRegistered'},
+    'VatFilings': {'PeriodTo', 'ReopenedAt', 'IsDeleted'},
+    'Purchases': {'PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'IsDeleted'},
+    'CreditNotes': {'CreditDate', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'},
+    'PaymentMethods': {'Name'},
+    'Users': {'FirstName', 'LastName', 'Username'},
+    'CashDrawerSession': {'UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'},
+    'CashDrawerCounts': {'CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'},
+    'CashDrop': {'CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'},
+    'Receipts': {'ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'OrderId', 'PaymentMethodId'},
     'ReceiptItems': {'ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted'},
+    'Orders': {'CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'},
+    'ReceiptPayments': {'ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'},
+    'ReceiptCash': {'ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven'},
   };
 
-  /// Read whole. Receipts and their lines are read newest first, only back to the start of the period.
-  static const whole = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses'];
+  /// Read whole. Receipts and their lines are read newest first, only back to the start of the period (or of an open drawer, for
+  /// the cash it should hold).
+  static const whole = [
+    'Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
+    'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop',
+  ];
+
+  /// A drawer left open longer than this is named, not worked out: it would mean reading that far back on every visit.
+  static const drawerDays = 31;
 
   /// How far below the period's first receipt to keep reading lines: lines of one sale can land a little out of order.
   static const _slack = 3;
@@ -72,6 +91,8 @@ class AllBranches extends ChangeNotifier {
         from = today.subtract(const Duration(days: 6));
       case Period.month:
         from = DateTime(today.year, today.month, 1);
+      case Period.quarter:
+        from = DateTime(today.year, (today.month - 1) ~/ 3 * 3 + 1, 1);
       case Period.picked:
         if (pickedFrom != null && pickedTo != null) {
           from = DateTime(pickedFrom!.year, pickedFrom!.month, pickedFrom!.day);
@@ -117,9 +138,11 @@ class AllBranches extends ChangeNotifier {
       for (final table in whole) {
         await _readWhole(api, key, b, table, gen);
       }
-      // Receipts newest first until one is older than the period.
+      // Receipts newest first until one is older than the period, or than the oldest open drawer.
+      final opened = openFrom(b);
+      final back = opened != null && opened.isBefore(_from) ? opened : _from;
       await _readNewest(api, key, b, 'Receipts', gen,
-          far: (got) => got.any((r) => (utcDate(r['ReceiptDate'])?.toLocal().isBefore(_from)) ?? false));
+          far: (got) => got.any((r) => (utcDate(r['ReceiptDate'])?.toLocal().isBefore(back)) ?? false));
       // A receipt's lines sit just above those of earlier receipts: read back until lines of receipts before the period show.
       int? low;
       b.rows['Receipts']!.forEach((id, r) {
@@ -131,6 +154,24 @@ class AllBranches extends ChangeNotifier {
               final rid = toNum(l['ReceiptId']).toInt();
               return rid > 0 && rid < low! - _slack;
             }));
+      }
+      // An open drawer: its sales, how each was paid and which notes changed hands, back to when it was opened.
+      if (opened != null) {
+        await _readNewest(api, key, b, 'Orders', gen,
+            far: (got) => got.any((o) => (utcDate(o['OrderDate'])?.toLocal().isBefore(opened)) ?? false));
+        int? first;
+        b.rows['Receipts']!.forEach((id, r) {
+          final d = utcDate(r['ReceiptDate'])?.toLocal();
+          if (d != null && !d.isBefore(opened) && (first == null || id < first!)) first = id;
+        });
+        if (first != null) {
+          bool far(List<ShopRow> got) => got.any((x) {
+                final rid = toNum(x['ReceiptId']).toInt();
+                return rid > 0 && rid < first! - _slack;
+              });
+          await _readNewest(api, key, b, 'ReceiptPayments', gen, far: far);
+          await _readNewest(api, key, b, 'ReceiptCash', gen, far: far);
+        }
       }
       if (gen != _gen) return;
       b.state = BranchState.ok;
@@ -223,8 +264,7 @@ class AllBranches extends ChangeNotifier {
     }
     for (final e in b.live('Expenses')) {
       final x = e.value;
-      final status = '${x['Status']}';
-      if (status == '1' || status == 'Cancelled' || !_inPeriod(calendarDay(x['ExpenseDate']))) continue;
+      if (_cancelled(x['Status']) || !_inPeriod(utcDate(x['ExpenseDate'])?.toLocal())) continue;
       s.expenses += cur.toMain(toNum(x['Amount']), _int(x['CurrencyId']));
     }
     for (final e in b.live('Customers')) {
@@ -321,6 +361,248 @@ class AllBranches extends ChangeNotifier {
     return (rows: rows, loose: loose);
   }
 
+  // ---- cash and VAT ----
+  // Both follow each branch's POS: the drawer the way CashDrawerService works it out (opening cash, plus cash sales, less cash taken
+  // out, each currency on its own), and VAT the way the VAT return adds it up (each document's own LBP figure, saved on its day).
+
+  /// The drawers open now, the newest per cashier: an older open one of the same cashier is a shift its PC never closed.
+  List<({int id, ShopRow row, DateTime at})> openDrawers(BranchFigures b) {
+    final by = <String, ({int id, ShopRow row, DateTime at})>{};
+    for (final e in b.live('CashDrawerSession')) {
+      final s = e.value;
+      if (!flag(s['IsOpen'])) continue;
+      final user = '${s['UserId']}';
+      final at = utcDate(s['OpenedAt'])?.toLocal() ?? DateTime(2000);
+      final had = by[user];
+      if (had == null || had.at.isBefore(at)) by[user] = (id: e.key, row: s, at: at);
+    }
+    return by.values.toList()..sort((a, b) => a.at.compareTo(b.at));
+  }
+
+  DateTime get _drawerCutoff => _clock().subtract(const Duration(days: drawerDays));
+
+  /// How far back the sales must be read for the open drawers; null when none is open (or each was opened too long ago).
+  DateTime? openFrom(BranchFigures b) {
+    final cut = _drawerCutoff;
+    DateTime? oldest;
+    for (final o in openDrawers(b)) {
+      if (!o.at.isBefore(cut) && (oldest == null || o.at.isBefore(oldest))) oldest = o.at;
+    }
+    return oldest;
+  }
+
+  /// One branch's cash: what each open drawer should hold now, and how the shifts closed in the period were counted.
+  BranchCash cashOf(BranchFigures b) {
+    final cur = b.currencies;
+    final mainId = cur.main.id ?? 0;
+    final cut = _drawerCutoff;
+    final known = {for (final e in b.live('Currencies')) e.key};
+    int idOrMain(Object? id) {
+      final i = _int(id);
+      return i != null && known.contains(i) ? i : mainId;
+    }
+
+    // What a drawer is counted in: the main currency, then dollars and pounds (DrawerMoney.Kept).
+    final kept = [
+      for (final e in b.live('Currencies'))
+        if (flag(e.value['IsDefault']) ||
+            ((e.value['IsActive'] == null || flag(e.value['IsActive'])) && const {'USD', 'LBP'}.contains(text(e.value['Code']))))
+          e.key,
+    ];
+    Map<int, List<MapEntry<int, ShopRow>>> group(String table, String column) {
+      final by = <int, List<MapEntry<int, ShopRow>>>{};
+      for (final e in b.live(table)) {
+        final k = _int(e.value[column]);
+        if (k != null) (by[k] ??= []).add(e);
+      }
+      return by;
+    }
+
+    final counts = group('CashDrawerCounts', 'CashDrawerSessionId');
+    final drops = group('CashDrop', 'CashDrawerSessionId');
+    final receiptsOf = group('Receipts', 'OrderId');
+    final paysOf = group('ReceiptPayments', 'ReceiptId');
+    final notesOf = group('ReceiptCash', 'ReceiptId');
+    String methodOf(Object? id) => text(b.rows['PaymentMethods']![_int(id)]?['Name']);
+    final sold = <int, List<MapEntry<int, ShopRow>>>{};
+    for (final e in b.live('Orders')) {
+      final sid = _int(e.value['CashDrawerSessionId']);
+      final status = _int(e.value['Status']);
+      if (sid != null && status != 4 && status != 5) (sold[sid] ??= []).add(e); // cancelled and returned sales were handed back
+    }
+    // The newest of an order's receipts that has rows in [by]: the newest receipt speaks for the order.
+    int? newestIn(List<MapEntry<int, ShopRow>> receipts, [Map<int, Object>? by]) {
+      int? best;
+      for (final r in receipts) {
+        if ((by == null || by.containsKey(r.key)) && (best == null || r.key > best)) best = r.key;
+      }
+      return best;
+    }
+
+    void add(Map<int, double> into, int id, double v) => into[id] = (into[id] ?? 0) + v;
+
+    final open = <OpenDrawer>[];
+    for (final o in openDrawers(b)) {
+      final who = _person(b, o.row['UserId']);
+      if (o.at.isBefore(cut)) {
+        open.add(OpenDrawer(who, o.at, const [], tooOld: true));
+        continue;
+      }
+      final notes = <int, double>{};
+      for (final e in sold[o.id] ?? const <MapEntry<int, ShopRow>>[]) {
+        final order = e.value;
+        final receipts = receiptsOf[e.key] ?? const <MapEntry<int, ShopRow>>[];
+        final last = newestIn(receipts), payR = newestIn(receipts, paysOf), cashR = newestIn(receipts, notesOf);
+        // Cash a sale did not say the notes of stayed in its own currency; the notes it did say are added below.
+        void put(String method, double amount) {
+          if (paymentKind(method) == 'cash' && cashR == null) add(notes, idOrMain(order['CurrencyId']), amount);
+        }
+
+        final parts = payR == null ? null : paysOf[payR];
+        if (parts != null && parts.length > 1) {
+          for (final p in parts) {
+            put(methodOf(p.value['PaymentMethodId']), toNum(p.value['Amount']));
+          }
+        } else {
+          put(last == null ? '' : methodOf(b.rows['Receipts']![last]!['PaymentMethodId']), toNum(order['TotalAmount']));
+        }
+        if (cashR != null) {
+          for (final c in notesOf[cashR]!) {
+            add(notes, idOrMain(c.value['CurrencyId']), toNum(c.value['Received']) - toNum(c.value['ChangeGiven']));
+          }
+        }
+      }
+      final opening = <int, double>{};
+      if (counts[o.id] != null) {
+        for (final c in counts[o.id]!) {
+          opening[_int(c.value['CurrencyId']) ?? mainId] = toNum(c.value['Opening']);
+        }
+      } else {
+        opening[mainId] = toNum(o.row['OpeningCash']);
+      }
+      final out = <int, double>{};
+      for (final d in drops[o.id] ?? const <MapEntry<int, ShopRow>>[]) {
+        final v = d.value;
+        add(out, idOrMain(v['CurrencyId']), v['CurrencyAmount'] != null ? toNum(v['CurrencyAmount']) : toNum(v['Amount']));
+      }
+      final ids = {...kept, ...opening.keys, ...notes.keys, ...out.keys, mainId};
+      open.add(OpenDrawer(who, o.at, _parts({for (final id in ids) id: (opening[id] ?? 0) + (notes[id] ?? 0) - (out[id] ?? 0)}, cur)));
+    }
+
+    // Shifts closed in the period: the figures the POS stored when it closed them.
+    var shifts = 0, off = 0;
+    final expected = <int, double>{}, counted = <int, double>{}, diff = <int, double>{};
+    for (final e in b.live('CashDrawerSession')) {
+      final s = e.value;
+      if (flag(s['IsOpen']) || !_inPeriod(utcDate(s['ClosedAt'])?.toLocal())) continue;
+      shifts++;
+      final rows = counts[e.key] != null
+          ? [
+              for (final c in counts[e.key]!)
+                (
+                  id: idOrMain(c.value['CurrencyId']),
+                  expected: c.value['Expected'] != null ? toNum(c.value['Expected']) : toNum(c.value['Opening']),
+                  actual: c.value['Actual'] == null ? null : toNum(c.value['Actual']),
+                ),
+            ]
+          : [
+              (
+                id: mainId,
+                expected: s['ExpectedCash'] != null ? toNum(s['ExpectedCash']) : toNum(s['OpeningCash']),
+                actual: s['ActualCash'] == null ? null : toNum(s['ActualCash']),
+              ),
+            ];
+      var isOff = false;
+      for (final r in rows) {
+        add(expected, r.id, r.expected);
+        final actual = r.actual;
+        if (actual == null) continue;
+        add(counted, r.id, actual);
+        add(diff, r.id, actual - r.expected);
+        if ((actual - r.expected).abs() > 0.009) isOff = true;
+      }
+      if (isOff) off++;
+    }
+    return BranchCash(b, open, shifts, off, _parts(expected, cur), _parts(counted, cur), _parts(diff, cur));
+  }
+
+  /// Amounts by currency, the main currency first.
+  static List<MoneySum> _parts(Map<int, double> by, BranchCurrencies cur) {
+    final mainId = cur.main.id ?? 0;
+    final ids = by.keys.toList()
+      ..sort((a, b) {
+        final am = a == mainId ? 0 : 1, bm = b == mainId ? 0 : 1;
+        return am != bm ? am - bm : a - b;
+      });
+    return [for (final id in ids) MoneySum(cur.of(id))..amount = by[id]!];
+  }
+
+  /// Adds lists of amounts by currency code, so dollars at one branch add to dollars at another without any exchange rate.
+  static List<MoneySum> sumParts(Iterable<List<MoneySum>> lists) {
+    final by = <String, MoneySum>{};
+    for (final l in lists) {
+      for (final p in l) {
+        by.putIfAbsent(p.currency.key, () => MoneySum(p.currency)).amount += p.amount;
+      }
+    }
+    return by.values.toList();
+  }
+
+  /// Leaves out currencies with nothing in them, keeping one so the figure never disappears.
+  static List<MoneySum> nonZero(List<MoneySum> parts) {
+    final some = parts.where((p) => p.amount.abs() > 0.0049).toList();
+    return some.isNotEmpty ? some : parts.take(1).toList();
+  }
+
+  /// One branch's VAT for the period, in Lebanese pounds as each document saved them (VatReturnService on the POS).
+  BranchVat vatOf(BranchFigures b) {
+    final settings = b.live('StoreSettings').firstOrNull;
+    final v = BranchVat(b, settings == null ? null : flag(settings.value['VatRegistered']));
+    for (final e in b.live('Receipts')) {
+      final r = e.value;
+      if (!flag(r['TaxIncluded']) || flag(r['IsVoid']) || !_inPeriod(utcDate(r['ReceiptDate'])?.toLocal())) continue;
+      if (r['TaxAmountLbp'] != null) {
+        v.sales += toNum(r['TaxAmountLbp']);
+      } else if (toNum(r['TaxAmount']) != 0) {
+        v.missing++;
+      }
+    }
+    for (final e in b.live('CreditNotes')) {
+      final n = e.value;
+      if (!_inPeriod(utcDate(n['CreditDate'])?.toLocal())) continue;
+      if (n['TaxAmountLbp'] != null) {
+        v.returns += toNum(n['TaxAmountLbp']);
+      } else if (toNum(n['TaxAmount']) != 0) {
+        v.missing++;
+      }
+    }
+    for (final e in b.live('Purchases')) {
+      final p = e.value;
+      if (_vatNone(p['VatMode']) || !_received(p['Status']) || !_inPeriod(utcDate(p['PurchaseDate'])?.toLocal())) continue;
+      if (p['VatAmountLbp'] != null) {
+        v.purchases += toNum(p['VatAmountLbp']);
+      } else if (toNum(p['VatAmount']) != 0) {
+        v.missing++;
+      }
+    }
+    for (final e in b.live('Expenses')) {
+      final x = e.value;
+      if (toNum(x['VatAmount']) == 0 || _cancelled(x['Status']) || !_inPeriod(utcDate(x['ExpenseDate'])?.toLocal())) continue;
+      if (x['VatAmountLbp'] != null) {
+        v.expenses += toNum(x['VatAmountLbp']);
+      } else {
+        v.missing++;
+      }
+    }
+    // The last return still in force: a reopened one no longer locks its days.
+    for (final e in b.live('VatFilings')) {
+      if (text(e.value['ReopenedAt']).isNotEmpty) continue;
+      final d = calendarDay(e.value['PeriodTo']);
+      if (d != null && (v.filedTo == null || d.isAfter(v.filedTo!))) v.filedTo = d;
+    }
+    return v;
+  }
+
   /// Batches still in stock that have expired or expire within 30 days, at every branch, soonest first.
   List<ExpiryRow> expiry() {
     final now = _clock();
@@ -354,6 +636,23 @@ class AllBranches extends ChangeNotifier {
   }
 }
 
+bool _cancelled(Object? v) => '$v' == '1' || v == 'Cancelled';
+bool _vatNone(Object? v) => v == null || '$v' == '0' || v == 'None';
+bool _received(Object? v) => v == null || '$v' == '0' || v == 'Received';
+
+/// PaymentKinds.Of on the POS: a name with "cash" (or none) is cash, one with "card" is card, anything else (Whish, debt) is other.
+String paymentKind(String name) {
+  final n = name.toLowerCase();
+  return n.trim().isEmpty || n.contains('cash') ? 'cash' : (n.contains('card') ? 'card' : 'other');
+}
+
+String _person(BranchFigures b, Object? id) {
+  final u = b.rows['Users']![_int(id)];
+  if (u == null) return '';
+  final name = '${text(u['FirstName'])} ${text(u['LastName'])}'.trim();
+  return name.isEmpty ? text(u['Username']) : name;
+}
+
 class _Stale implements Exception {}
 
 int? _int(Object? v) => v == null ? null : (v is num ? v.toInt() : int.tryParse('$v'));
@@ -364,7 +663,7 @@ DateTime? calendarDay(Object? v) {
   return m == null ? null : DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
 }
 
-enum Period { today, yesterday, week, month, picked }
+enum Period { today, yesterday, week, month, quarter, picked }
 
 enum BranchState { loading, ok, locked, failed }
 
@@ -422,6 +721,60 @@ class BranchCurrencies {
     if (identical(c, main) || !(c.rate > 0) || !(main.rate > 0)) return amount;
     return amount / c.rate * main.rate;
   }
+}
+
+/// A drawer open now and the cash it should hold, currency by currency (the main one first).
+class OpenDrawer {
+  const OpenDrawer(this.cashier, this.since, this.expected, {this.tooOld = false});
+  final String cashier;
+  final DateTime since;
+  final List<MoneySum> expected;
+
+  /// Opened more than [AllBranches.drawerDays] ago: named, not worked out.
+  final bool tooOld;
+}
+
+class BranchCash {
+  BranchCash(this.figures, this.open, this.shifts, this.off, this.expected, this.counted, this.difference);
+  final BranchFigures figures;
+  final List<OpenDrawer> open;
+
+  /// Shifts closed in the period, and how many of them were counted short or over.
+  final int shifts;
+  final int off;
+  final List<MoneySum> expected;
+  final List<MoneySum> counted;
+
+  /// Counted less expected: negative is a shortage.
+  final List<MoneySum> difference;
+
+  List<MoneySum> get now => AllBranches.sumParts(open.map((o) => o.expected));
+  int get openCount => open.where((o) => !o.tooOld).length;
+}
+
+/// A branch's VAT for the period, in Lebanese pounds.
+class BranchVat {
+  BranchVat(this.figures, this.registered);
+  final BranchFigures figures;
+
+  /// Null when the branch's settings were not read.
+  final bool? registered;
+  double sales = 0;
+  double returns = 0;
+  double purchases = 0;
+  double expenses = 0;
+
+  /// Documents with VAT but no LBP figure (no pounds currency then): left out, as on the POS.
+  int missing = 0;
+
+  /// The last day of the latest VAT return filed and not reopened.
+  DateTime? filedTo;
+
+  /// Box 100, column 2: VAT on sales less VAT given back on returns.
+  double get output => sales - returns;
+
+  /// Before the credit carried in from the last return (box 310).
+  double get net => output - purchases - expenses;
 }
 
 class BranchSums {

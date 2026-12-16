@@ -488,6 +488,7 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}
 .mkpi b{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2;white-space:nowrap}
 .mkpi div:first-child b{font-size:30px}
 .mkpi small{color:var(--muted);font-size:12.5px}
+.mkpi b i{display:block;font-style:normal}.mkpi b.ml,.mkpi div:first-child b.ml{font-size:20px}
 .mdates{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .mdates label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
 .mdates .inp{min-height:44px;width:auto}

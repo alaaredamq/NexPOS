@@ -65,8 +65,8 @@ Future<({FakeApi api, FakeApi beirut, FakeApi jounieh})> twoBranches({Set<String
   await beirut.put('ReceiptItems', 990, {'ReceiptId': 99, 'ProductId': 14, 'ProductName': 'Fresh Milk 1L', 'ProductBarcode': '6001000000142', 'Quantity': 30, 'LineTotal': 50, 'IsDeleted': false});
   await beirut.put('ReceiptItems', 1000, {'ReceiptId': 100, 'ProductId': 14, 'ProductName': 'Fresh Milk 1L', 'ProductBarcode': '6001000000142', 'Quantity': 2, 'LineTotal': 3.2, 'IsDeleted': false});
   await beirut.put('ReceiptItems', 1001, {'ReceiptId': 101, 'ProductId': 15, 'ProductName': 'Labneh', 'ProductBarcode': '6001000000150', 'Quantity': 1, 'LineTotal': 179000, 'IsDeleted': false});
-  await beirut.put('Expenses', 1, {'ExpenseDate': day(today), 'Amount': 4, 'CurrencyId': 1, 'Status': 0, 'IsDeleted': false});
-  await beirut.put('Expenses', 2, {'ExpenseDate': day(today), 'Amount': 100, 'CurrencyId': 1, 'Status': 1, 'IsDeleted': false});
+  await beirut.put('Expenses', 1, {'ExpenseDate': utc(today), 'Amount': 4, 'CurrencyId': 1, 'Status': 0, 'IsDeleted': false});
+  await beirut.put('Expenses', 2, {'ExpenseDate': utc(today), 'Amount': 100, 'CurrencyId': 1, 'Status': 1, 'IsDeleted': false});
   await beirut.put('ProductBatches', 1, {'ProductId': 14, 'ExpiryDate': day(today.add(const Duration(days: 3))), 'Quantity': 6, 'IsDeleted': false});
 
   await jounieh.put('Receipts', 200, {'ReceiptDate': utc(today), 'TotalAmount': 4.5, 'CurrencyId': 1, 'IsVoid': false, 'IsDeleted': false});
@@ -221,6 +221,108 @@ void main() {
       expect(c.jounieh.rowRequests, 0, reason: 'nothing is read that could not be opened');
     });
 
+    test('works out each open drawer the way the POS does, and the shifts closed in the period', () async {
+      final c = await twoBranches();
+      final b = c.beirut;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 10);
+      for (final (id, name) in [(1, 'Cash'), (2, 'Card'), (3, 'Customer Debt')]) {
+        await b.put('PaymentMethods', id, {'Name': name});
+      }
+      await b.put('Users', 3, {'FirstName': 'Layla', 'LastName': 'Haddad', 'Username': 'layla'});
+      await b.put('Users', 4, {'FirstName': 'Sara', 'LastName': 'Khoury', 'Username': 'sara'});
+      // Layla's drawer, opened with $100 and 1,000,000 L.L.; an older open one of hers was never closed by its PC.
+      await b.put('CashDrawerSession', 9, {'UserId': 3, 'OpenedAt': utc(today.subtract(const Duration(days: 2))), 'IsOpen': true, 'OpeningCash': 500, 'IsDeleted': false});
+      await b.put('CashDrawerSession', 10, {'UserId': 3, 'OpenedAt': utc(today.subtract(const Duration(hours: 1))), 'IsOpen': true, 'OpeningCash': 100, 'IsDeleted': false});
+      await b.put('CashDrawerCounts', 1, {'CashDrawerSessionId': 10, 'CurrencyId': 1, 'Opening': 100});
+      await b.put('CashDrawerCounts', 2, {'CashDrawerSessionId': 10, 'CurrencyId': 2, 'Opening': 1000000});
+      // Sara's, open for 40 days: named, not worked out.
+      await b.put('CashDrawerSession', 11, {'UserId': 4, 'OpenedAt': utc(today.subtract(const Duration(days: 40))), 'IsOpen': true, 'OpeningCash': 50, 'IsDeleted': false});
+      Future<void> sale(int order, int receipt, double total, int currency, int method, {int status = 2}) async {
+        await b.put('Orders', order, {'CashDrawerSessionId': 10, 'Status': status, 'CurrencyId': currency, 'TotalAmount': total, 'OrderDate': utc(today), 'IsDeleted': false});
+        await b.put('Receipts', receipt, {
+          'ReceiptDate': utc(today), 'TotalAmount': total, 'CurrencyId': currency, 'IsVoid': status == 4, 'IsDeleted': false, 'OrderId': order, 'PaymentMethodId': method,
+        });
+      }
+
+      await sale(500, 110, 10, 1, 1); // cash, notes not said: $10 in
+      await sale(501, 111, 179000, 2, 1); // paid with $5, 268,500 L.L. change
+      await b.put('ReceiptCash', 1, {'ReceiptId': 111, 'CurrencyId': 1, 'Received': 5, 'ChangeGiven': 0});
+      await b.put('ReceiptCash', 2, {'ReceiptId': 111, 'CurrencyId': 2, 'Received': 0, 'ChangeGiven': 268500});
+      await sale(502, 112, 7, 1, 2); // card: not in the drawer
+      await sale(503, 113, 20, 1, 1); // $12 cash, $8 on the customer's account
+      await b.put('ReceiptPayments', 1, {'ReceiptId': 113, 'PaymentMethodId': 1, 'Amount': 12, 'IsDeleted': false});
+      await b.put('ReceiptPayments', 2, {'ReceiptId': 113, 'PaymentMethodId': 3, 'Amount': 8, 'IsDeleted': false});
+      await sale(504, 114, 50, 1, 1, status: 4); // voided: handed back
+      await b.put('CashDrop', 1, {'CashDrawerSessionId': 10, 'Amount': 10, 'IsDeleted': false});
+      await b.put('CashDrop', 2, {'CashDrawerSessionId': 10, 'Amount': 1.12, 'CurrencyId': 2, 'CurrencyAmount': 100000, 'IsDeleted': false});
+      // Two shifts closed today: one counted $5 short (before per-currency counts), one with 20,000 L.L. over.
+      await b.put('CashDrawerSession', 7, {'UserId': 4, 'OpenedAt': utc(today.subtract(const Duration(hours: 3))), 'ClosedAt': utc(today.subtract(const Duration(hours: 2))), 'IsOpen': false, 'OpeningCash': 50, 'ExpectedCash': 80, 'ActualCash': 75, 'IsDeleted': false});
+      await b.put('CashDrawerSession', 8, {'UserId': 4, 'OpenedAt': utc(today.subtract(const Duration(hours: 2))), 'ClosedAt': utc(today.subtract(const Duration(hours: 1))), 'IsOpen': false, 'OpeningCash': 40, 'IsDeleted': false});
+      await b.put('CashDrawerCounts', 3, {'CashDrawerSessionId': 8, 'CurrencyId': 1, 'Opening': 40, 'Expected': 40, 'Actual': 40});
+      await b.put('CashDrawerCounts', 4, {'CashDrawerSessionId': 8, 'CurrencyId': 2, 'Opening': 0, 'Expected': 500000, 'Actual': 520000});
+
+      final (session, shop, _) = await signInAs(c.api);
+      final all = AllBranches(session, shop);
+      await all.load();
+      final beirut = all.cashOf(all.ready.first);
+      final jounieh = all.cashOf(all.ready.last);
+
+      expect([for (final o in beirut.open) (o.cashier, o.tooOld)], [('Sara Khoury', true), ('Layla Haddad', false)]);
+      expect(beirut.openCount, 1);
+      final layla = beirut.open.last.expected;
+      expect([for (final p in layla) (p.currency.code, p.amount)], [('USD', 117.0), ('LBP', 631500.0)],
+          reason: r'100 + 10 + 5 + 12 - 10 dollars; 1,000,000 - 268,500 change - 100,000 taken out');
+      expect(jounieh.open, isEmpty);
+      expect([for (final p in AllBranches.sumParts([beirut.now, jounieh.now])) (p.currency.code, p.amount)], [('USD', 117.0), ('LBP', 631500.0)]);
+
+      expect(beirut.shifts, 2);
+      expect(beirut.off, 2);
+      expect([for (final p in beirut.difference) (p.currency.code, p.amount)], [('USD', -5.0), ('LBP', 20000.0)]);
+      expect([for (final p in beirut.counted) (p.currency.code, p.amount)], [('USD', 115.0), ('LBP', 520000.0)]);
+    });
+
+    test('adds up VAT in pounds as each branch\'s VAT return does, and says what was filed', () async {
+      final c = await twoBranches();
+      final b = c.beirut;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 10);
+      await b.put('StoreSettings', 1, {'VatRegistered': true});
+      await c.jounieh.put('StoreSettings', 1, {'VatRegistered': false});
+      Future<void> taxed(int id, double vat, double? lbp, {bool voided = false}) => b.put('Receipts', id, {
+            'ReceiptDate': utc(today), 'TotalAmount': 10, 'CurrencyId': 1, 'IsVoid': voided, 'IsDeleted': false,
+            'TaxIncluded': true, 'TaxAmount': vat, 'TaxAmountLbp': lbp,
+          });
+      await taxed(120, 1, 89500);
+      await taxed(121, 0.5, null); // no pounds figure: left out and named
+      await taxed(122, 1, 50000, voided: true);
+      await b.put('CreditNotes', 1, {'CreditDate': utc(today), 'TaxAmount': 0.2, 'TaxAmountLbp': 17900, 'IsDeleted': false});
+      await b.put('Purchases', 1, {'PurchaseDate': utc(today), 'VatMode': 1, 'VatAmount': 0.45, 'VatAmountLbp': 40000, 'Status': 0, 'IsDeleted': false});
+      await b.put('Purchases', 2, {'PurchaseDate': utc(today), 'VatMode': 0, 'VatAmount': 0, 'Status': 0, 'IsDeleted': false});
+      await b.put('Purchases', 3, {'PurchaseDate': utc(today), 'VatMode': 1, 'VatAmount': 1, 'VatAmountLbp': 89500, 'Status': 1, 'IsDeleted': false});
+      await b.put('Expenses', 3, {'ExpenseDate': utc(today), 'Amount': 3, 'CurrencyId': 1, 'Status': 0, 'VatAmount': 0.3, 'VatAmountLbp': 26850, 'IsDeleted': false});
+      await b.put('Expenses', 4, {'ExpenseDate': utc(today), 'Amount': 3, 'CurrencyId': 1, 'Status': 1, 'VatAmount': 0.3, 'VatAmountLbp': 26850, 'IsDeleted': false});
+      await b.put('VatFilings', 1, {'PeriodTo': '2026-09-30 00:00:00', 'IsDeleted': false});
+      await b.put('VatFilings', 2, {'PeriodTo': '2026-10-31 00:00:00', 'ReopenedAt': '2026-11-02 08:00:00', 'IsDeleted': false});
+
+      final (session, shop, _) = await signInAs(c.api);
+      final all = AllBranches(session, shop);
+      await all.load();
+      final beirut = all.vatOf(all.ready.first);
+      final jounieh = all.vatOf(all.ready.last);
+
+      expect(beirut.registered, isTrue);
+      expect(beirut.output, 71600, reason: '89,500 on sales less 17,900 given back on the return');
+      expect(beirut.purchases, 40000, reason: 'neither the purchase without VAT nor the cancelled one');
+      expect(beirut.expenses, 26850, reason: 'the cancelled expense is not counted');
+      expect(beirut.net, 4750);
+      expect(beirut.missing, 1);
+      expect(beirut.filedTo, DateTime(2026, 9, 30), reason: 'the reopened return no longer counts');
+      expect(jounieh.registered, isFalse);
+      expect(jounieh.net, 0);
+      expect(jounieh.filedTo, isNull);
+    });
+
     testWidgets('the admin reaches it from the branch chip on Today', (tester) async {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
@@ -251,6 +353,15 @@ void main() {
       expect(find.text(r'$12'), findsWidgets);
       expect(find.textContaining('Jounieh is not counted'), findsOneWidget);
       expect(find.text('Recovery code needed'), findsOneWidget);
+
+      await tester.tap(find.text('Cash'));
+      await tester.pumpAndSettle();
+      expect(find.text('In the drawers now'), findsOneWidget);
+      expect(find.text('Closed shifts in this period'), findsOneWidget);
+      await tester.tap(find.text('VAT'));
+      await tester.pumpAndSettle();
+      expect(find.text('VAT on sales (100)'), findsOneWidget);
+      expect(find.text('Not filed yet'), findsOneWidget);
     });
   });
 }

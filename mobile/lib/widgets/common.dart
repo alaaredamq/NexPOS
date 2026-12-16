@@ -12,6 +12,7 @@ import 'branch_picker.dart';
 import 'motion.dart';
 
 final _plain = NumberFormat('#,##0.##', 'en');
+final _cents = NumberFormat('#,##0.00', 'en');
 
 /// Whether amounts are wrapped so they keep their order inside Arabic text. Set by the app from its language (see [isolateAmounts]).
 bool _isolateAmounts = false;
@@ -27,7 +28,9 @@ String money(double amount, String notation) {
 }
 
 String _money(double amount, String notation) {
-  final number = _plain.format(amount.abs());
+  // Whole amounts stay whole ($842); an amount with cents shows both digits ($5.90, never $5.9).
+  final abs = amount.abs();
+  final number = (abs * 100).round() % 100 == 0 ? _plain.format(abs.roundToDouble()) : _cents.format(abs);
   final sign = amount < 0 ? '-' : '';
   final isSymbol = notation.length == 1 && !RegExp(r'[A-Za-z0-9]').hasMatch(notation);
   if (notation.isEmpty) return '$sign$number';

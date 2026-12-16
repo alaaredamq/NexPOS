@@ -228,7 +228,7 @@ void main() {
         shop.seed('Customers', 1, {'FirstName': 'Mona', 'LastName': 'Haddad', 'Balance': '842', 'IsDeleted': 0});
       });
 
-      expect(find.text(r'$1,284.5'), findsWidgets);
+      expect(find.text(r'$1,284.50'), findsWidgets);
       expect(find.textContaining('1 item(s) at or below their minimum'), findsOneWidget);
       expect(find.textContaining(r'$842 owed by 1 customer(s)'), findsOneWidget);
     });
@@ -548,7 +548,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(copied, isNot(startsWith(' ')), reason: 'no stray separator when the shop name is empty');
-      expect(copied, contains(r'Sales today: $1,284.5 (1 sales)'));
+      expect(copied, contains(r'Sales today: $1,284.50 (1 sales)'));
       expect(find.textContaining('Summary copied'), findsOneWidget);
     });
 

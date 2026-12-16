@@ -12,7 +12,7 @@ import '../widgets/detail.dart';
 import '../widgets/motion.dart';
 import 'unlock_screen.dart';
 
-/// Every branch side by side, for an admin: what each sold, its stock and prices, and what expires soon, added up on this phone with
+/// Every branch side by side, for an admin: what each sold, its stock and prices, what expires soon, its cash and its VAT, added up on this phone with
 /// each branch's own key. The same page as "All branches" on the owner website.
 class AllBranchesScreen extends StatelessWidget {
   const AllBranchesScreen({super.key});
@@ -22,7 +22,7 @@ class AllBranchesScreen extends StatelessWidget {
     return ChangeNotifierProvider<AllBranches>(
       create: (ctx) => AllBranches(ctx.read<Session>(), ctx.read<ShopData>())..load(),
       child: DefaultTabController(
-        length: 4,
+        length: 6,
         child: Builder(builder: (context) {
           final all = context.watch<AllBranches>();
           return Scaffold(
@@ -47,12 +47,14 @@ class AllBranchesScreen extends StatelessWidget {
                       Tab(text: context.tr('Products sold', 'المنتجات المباعة')),
                       Tab(text: context.tr('Stock and prices', 'المخزون والأسعار')),
                       Tab(text: context.tr('Expiry', 'الصلاحية')),
+                      Tab(text: context.tr('Cash', 'النقد')),
+                      Tab(text: context.tr('VAT', 'الضريبة')),
                     ],
                   ),
                 ]),
               ),
             ),
-            body: const TabBarView(children: [_Overview(), _Sold(), _Stock(), _Expiry()]),
+            body: const TabBarView(children: [_Overview(), _Sold(), _Stock(), _Expiry(), _Cash(), _Vat()]),
           );
         }),
       ),
@@ -108,6 +110,7 @@ class _PeriodBar extends StatelessWidget {
           chip(Period.yesterday, context.tr('Yesterday', 'أمس')),
           chip(Period.week, context.tr('Last 7 days', 'آخر 7 أيام')),
           chip(Period.month, context.tr('This month', 'هذا الشهر')),
+          chip(Period.quarter, context.tr('This quarter', 'هذا الربع')),
           chip(Period.picked, picked()),
         ],
       ),
@@ -578,6 +581,217 @@ class _Expiry extends StatelessWidget {
       Text(
         context.tr('Batches still in stock that have expired or expire within 30 days, at every branch.',
             'الدفعات الموجودة في المخزون المنتهية أو التي تنتهي خلال 30 يومًا في كل الفروع.'),
+        style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
+      ),
+    ]);
+  }
+}
+
+/// Lines of amounts, one currency under the other when there are several.
+String _lines(List<MoneySum> parts, {bool signed = false}) => parts.isEmpty
+    ? '-'
+    : parts.map((p) => '${signed && p.amount > 0.0049 ? '+' : ''}${money(p.amount.abs() < 0.005 ? 0 : p.amount, p.currency.notation)}').join('\n');
+
+String _since(BuildContext context, DateTime d) {
+  final now = DateTime.now();
+  final locale = Localizations.localeOf(context).languageCode;
+  final sameDay = d.year == now.year && d.month == now.month && d.day == now.day;
+  return DateFormat(sameDay ? 'HH:mm' : 'd MMM, HH:mm', locale).format(d);
+}
+
+class _Cash extends StatelessWidget {
+  const _Cash();
+
+  @override
+  Widget build(BuildContext context) {
+    final all = context.watch<AllBranches>();
+    final list = [for (final b in all.ready) all.cashOf(b)];
+    final byId = {for (final c in list) c.figures.branch.id: c};
+    final reading = all.loading;
+    final now = AllBranches.nonZero(AllBranches.sumParts(list.map((c) => c.now)));
+    final open = list.fold<int>(0, (a, c) => a + c.openCount);
+    final shifts = list.fold<int>(0, (a, c) => a + c.shifts);
+    final off = list.fold<int>(0, (a, c) => a + c.off);
+    final diff = AllBranches.nonZero(AllBranches.sumParts(list.map((c) => c.difference)));
+    const muted = TextStyle(fontSize: 13, color: Tokens.muted);
+    final short = diff.any((p) => p.amount < -0.009);
+
+    return _TabList(children: [
+      StatCard(
+        dark: true,
+        label: context.tr('In the drawers now', 'في الأدراج الآن'),
+        value: reading ? '…' : (open == 0 ? '-' : _lines(now)),
+        sub: reading ? context.tr('Reading the branches…', 'جارٍ قراءة الفروع…') : context.tr('$open drawers open', '$open أدراج مفتوحة'),
+      ),
+      SectionTitle(context.tr('Open drawers', 'الأدراج المفتوحة')),
+      RowGroup(children: [
+        for (final b in all.branches)
+          Padding(
+            key: Key('cash-${b.branch.id}'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.branch.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  if (byId[b.branch.id] case final c?) ...[
+                    if (c.open.isEmpty) Text(context.tr('Closed', 'مغلق'), style: muted),
+                    for (final o in c.open)
+                      Text(
+                        o.tooOld
+                            ? context.tr('${o.cashier}, open since ${_since(context, o.since)}: too long ago to work out here',
+                                '${o.cashier}، مفتوح منذ ${_since(context, o.since)}: قديم جدًا لحسابه هنا')
+                            : context.tr('${o.cashier}, since ${_since(context, o.since)}', '${o.cashier}، منذ ${_since(context, o.since)}'),
+                        style: muted,
+                      ),
+                  ] else
+                    Text(_stateText(context, b), style: muted),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                (byId[b.branch.id]?.openCount ?? 0) > 0 ? _lines(AllBranches.nonZero(byId[b.branch.id]!.now)) : '-',
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+            ]),
+          ),
+      ]),
+      SectionTitle(context.tr('Closed shifts in this period', 'الورديات المغلقة في هذه الفترة')),
+      RowGroup(children: [
+        for (final b in all.branches)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b.branch.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  if (byId[b.branch.id] case final c?)
+                    Text(
+                      c.shifts == 0
+                          ? context.tr('No shift closed', 'لم تُغلق أي وردية')
+                          : context.tr(
+                              '${c.shifts == 1 ? '1 shift' : '${c.shifts} shifts'} · expected ${_sumText(AllBranches.nonZero(c.expected))} · counted ${_sumText(AllBranches.nonZero(c.counted))}',
+                              '${c.shifts} ورديات · المتوقع ${_sumText(AllBranches.nonZero(c.expected))} · المعدود ${_sumText(AllBranches.nonZero(c.counted))}'),
+                      style: muted,
+                    )
+                  else
+                    Text(_stateText(context, b), style: muted),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              if (byId[b.branch.id] case final c? when c.shifts > 0)
+                Text(
+                  _lines(AllBranches.nonZero(c.difference), signed: true),
+                  textAlign: TextAlign.end,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.difference.any((p) => p.amount < -0.009) ? Tokens.danger : Tokens.ink),
+                ),
+            ]),
+          ),
+      ]),
+      const SizedBox(height: 10),
+      RowGroup(children: [
+        Fact(context.tr('Shifts closed', 'الورديات المغلقة'), reading ? '…' : '$shifts'),
+        Fact(context.tr('With a difference', 'فيها فرق'), reading ? '…' : '$off'),
+        Fact(context.tr('Short or over, all branches', 'نقص أو زيادة، كل الفروع'), reading || shifts == 0 ? '-' : _lines(diff, signed: true),
+            color: short ? Tokens.danger : null),
+      ]),
+      const SizedBox(height: 12),
+      Text(
+        context.tr(
+          'Expected cash is worked out the way each branch\'s POS does it: opening cash, plus cash sales, less cash taken out. Each currency is counted on its own.',
+          'يُحسب النقد المتوقع كما يحسبه نظام نقاط البيع في كل فرع: نقد الافتتاح، زائد المبيعات النقدية، ناقص النقد المسحوب. تُعد كل عملة وحدها.',
+        ),
+        style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
+      ),
+    ]);
+  }
+}
+
+String _stateText(BuildContext context, BranchFigures b) => switch (b.state) {
+      BranchState.loading => context.tr('Reading…', 'جارٍ القراءة…'),
+      BranchState.locked => context.tr('Recovery code needed', 'يلزم رمز الاسترداد'),
+      _ => context.tr('Could not be read', 'تعذّرت القراءة'),
+    };
+
+class _Vat extends StatelessWidget {
+  const _Vat();
+
+  @override
+  Widget build(BuildContext context) {
+    final all = context.watch<AllBranches>();
+    final list = [for (final b in all.ready) all.vatOf(b)];
+    final byId = {for (final v in list) v.figures.branch.id: v};
+    final reading = all.loading;
+    final locale = Localizations.localeOf(context).languageCode;
+    // The pounds as the shops write them (their LBP currency's sign), as on the cash tab.
+    final lbp = [
+      for (final b in all.ready)
+        for (final e in b.live('Currencies'))
+          if (text(e.value['Code']) == 'LBP') text(e.value['Notation']),
+    ].firstWhere((n) => n.isNotEmpty, orElse: () => context.tr('LBP', 'ل.ل'));
+    String l(double n) => money(n.roundToDouble(), lbp);
+    double sum(double Function(BranchVat v) pick) => list.fold(0, (a, v) => a + pick(v));
+    final net = sum((v) => v.net);
+    const muted = TextStyle(fontSize: 13, color: Tokens.muted);
+
+    return _TabList(children: [
+      StatCard(
+        dark: true,
+        label: net >= 0 ? context.tr('VAT to pay, all branches', 'الضريبة المستحقة، كل الفروع') : context.tr('VAT credit, all branches', 'رصيد الضريبة، كل الفروع'),
+        value: reading ? '…' : l(net.abs()),
+        sub: reading ? context.tr('Reading the branches…', 'جارٍ قراءة الفروع…') : context.tr('Before the credit carried from the last return', 'قبل الرصيد المدوّر من التصريح السابق'),
+      ),
+      const SizedBox(height: 10),
+      RowGroup(children: [
+        Fact(context.tr('VAT on sales (100)', 'الضريبة على المبيعات (100)'), reading ? '…' : l(sum((v) => v.output))),
+        Fact(context.tr('VAT on purchases (200)', 'الضريبة على المشتريات (200)'), reading ? '…' : l(sum((v) => v.purchases))),
+        Fact(context.tr('VAT on expenses (210)', 'الضريبة على المصاريف (210)'), reading ? '…' : l(sum((v) => v.expenses))),
+      ]),
+      SectionTitle(context.tr('By branch', 'حسب الفرع')),
+      RowGroup(children: [
+        for (final b in all.branches)
+          Padding(
+            key: Key('vat-${b.branch.id}'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: switch (byId[b.branch.id]) {
+              null => Row(children: [
+                  Expanded(child: Text(b.branch.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                  Text(_stateText(context, b), style: muted),
+                ]),
+              final v => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(child: Text(b.branch.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                    Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text(l(v.net.abs()), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                      Text(v.net >= 0 ? context.tr('to pay', 'للدفع') : context.tr('credit', 'رصيد'), style: muted),
+                    ]),
+                  ]),
+                  Text(
+                    context.tr('On sales ${l(v.output)}\nOn purchases ${l(v.purchases)}\nOn expenses ${l(v.expenses)}',
+                        'على المبيعات ${l(v.output)}\nعلى المشتريات ${l(v.purchases)}\nعلى المصاريف ${l(v.expenses)}'),
+                    style: muted,
+                  ),
+                  Text(
+                    v.filedTo == null
+                        ? context.tr('Not filed yet', 'لم يُقدَّم بعد')
+                        : context.tr('Filed up to ${DateFormat('d MMM yyyy', locale).format(v.filedTo!)}',
+                            'مقدَّم حتى ${DateFormat('d MMM yyyy', locale).format(v.filedTo!)}'),
+                    style: muted,
+                  ),
+                  if (v.registered == false) Text(context.tr('Not registered for VAT', 'غير مسجل في الضريبة'), style: muted),
+                  if (v.missing > 0)
+                    Text(context.tr('${v.missing} with VAT but no pounds figure, left out', '${v.missing} عليها ضريبة بلا مبلغ بالليرة، غير محسوبة'),
+                        style: const TextStyle(fontSize: 13, color: Tokens.warning)),
+                ]),
+            },
+          ),
+      ]),
+      const SizedBox(height: 12),
+      Text(
+        context.tr(
+          'In Lebanese pounds, each sale, purchase and expense at its own day\'s rate, as on each branch\'s VAT return (boxes 100, 200 and 210). Returns are taken off the sales. The credit carried in from the last return (box 310) is not taken off here.',
+          'بالليرة اللبنانية، كل بيع وشراء ومصروف بسعر يومه، كما في التصريح الضريبي لكل فرع (الخانات 100 و200 و210). تُطرح المرتجعات من المبيعات. لا يُطرح هنا الرصيد المدوّر من التصريح السابق (الخانة 310).',
+        ),
         style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
       ),
     ]);
