@@ -30,8 +30,16 @@ class _UnlockScreenState extends State<UnlockScreen> {
   bool _busy = false;
   bool _showPassword = false;
 
-  /// Password for a login made on the shop PC; the recovery code otherwise, or when the owner asks for it.
-  late bool _withPassword = context.read<Session>().unlocksWithPassword;
+  /// Password for a login made on the shop PC; the recovery code otherwise, or when the owner asks for it. An admin whose phone already
+  /// holds other branches' keys is opening a branch it has not added yet: that takes the branch's recovery code, once.
+  late bool _withPassword =
+      context.read<Session>().unlocksWithPassword && !(context.read<Session>().isAdmin && context.read<ShopData>().hasAnyBranchKey);
+
+  /// The branch being opened, for an admin with more than one.
+  String? get _branchName {
+    final session = context.read<Session>();
+    return session.multiBranch ? session.branch?.name : null;
+  }
   String? _problem;
 
   @override
@@ -61,6 +69,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
         case Unlock.unverified:
           unawaited(data.refresh());
           await showSavedCheck(navigator.context, label: context.tr('Unlocked', 'تم الفتح'));
+          if (result == Unlock.ok && mounted) await _offerToKeep(data);
           navigator.pop();
         case Unlock.invalid:
           Haptics.problem();
@@ -85,6 +94,49 @@ class _UnlockScreenState extends State<UnlockScreen> {
     }
   }
 
+  /// An admin opened a branch with its code after the app restarted, so the password is no longer in memory: offer to type it, so
+  /// the website and the admin's other phones open this branch with the password too. Skipping keeps the branch open on this phone.
+  Future<void> _offerToKeep(ShopData data) async {
+    final session = context.read<Session>();
+    final key = data.key;
+    if (!session.isAdmin || !session.unlocksWithPassword || session.canAddBranchKey || key == null) return;
+    final password = TextEditingController();
+    final name = _branchName ?? '';
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('Open $name everywhere?', 'فتح $name في كل مكان؟')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(ctx.tr('Type your password, and the website and your other phones open $name with it too, without the code.',
+              'اكتب كلمة المرور، فيفتح الموقع وهواتفك الأخرى $name بها أيضًا دون الرمز.')),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('keep-password'),
+            controller: password,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(labelText: ctx.tr('Password', 'كلمة المرور')),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('Not now', 'ليس الآن'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, password.text), child: Text(ctx.tr('Keep it', 'احفظه'))),
+        ],
+      ),
+    );
+    password.dispose();
+    if (typed == null || typed.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = context.tr('Not kept: check the password. $name stays open on this phone.', 'لم يُحفظ: تحقق من كلمة المرور. يبقى $name مفتوحًا على هذا الهاتف.');
+    var kept = false;
+    try {
+      kept = await session.addBranchKeyWith(key, typed);
+    } catch (_) {
+      kept = false;
+    }
+    if (!kept) messenger.showSnackBar(SnackBar(content: Text(failed)));
+  }
+
   Future<void> _unlockWithPassword() async {
     final session = context.read<Session>();
     final data = context.read<ShopData>();
@@ -105,10 +157,14 @@ class _UnlockScreenState extends State<UnlockScreen> {
         await showSavedCheck(navigator.context, label: context.tr('Unlocked', 'تم الفتح'));
         navigator.pop();
       } else {
-        // The provider reset this login's password since: the cloud no longer holds the key locked with it.
+        // The provider reset this login's password since: the cloud no longer holds the key locked with it. Or, for an admin, this
+        // branch was never added: its recovery code opens it once.
         setState(() {
           _withPassword = false;
-          _problem = context.tr(
+          _problem = _branchName != null
+              ? context.tr('$_branchName is not open for your login yet. Enter its recovery code once.',
+                  '$_branchName غير مفتوح لحسابك بعد. أدخل رمز الاسترداد الخاص به مرة واحدة.')
+              : context.tr(
             'This login now needs the recovery code. Or set its password again on the shop PC: Settings > Online > Phone logins.',
             'هذا الحساب يحتاج الآن رمز الاسترداد. أو عيّن كلمة مروره مجددًا على جهاز المحل: الإعدادات > Online > حسابات الهاتف.',
           );
@@ -204,6 +260,11 @@ class _UnlockScreenState extends State<UnlockScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_branchName != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(context.tr('Branch: $_branchName', 'الفرع: $_branchName'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ),
           Text(
             context.tr(
               'On the shop PC open Settings > Online > Recovery code. Type it here, or copy it and press Paste.',

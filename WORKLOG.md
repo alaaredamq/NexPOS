@@ -124,6 +124,24 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-15 — Branches in the phone app, and "All branches" there
+
+- Committed the owner-website page as `cbb441c`.
+- Phone app (`mobile/`):
+  - Admins open every branch they added with one sign-in. Each branch key is kept separately on the phone.
+  - Each call names the chosen branch. A branch login is unchanged.
+  - The branch picker is a chip on Today and a card on Manage.
+  - The "All branches" screen matches the website page.
+  - Details are in `docs/online/BRANCHES-PLAN.md`, Phase 4.
+- Fixed while there:
+  - The shared `Fact` row put short amounts mid-row. They now sit at the end.
+  - The All-branches totals no longer show partial sums while a branch is still being read.
+- Checked:
+  - `flutter analyze` is clean, and all 172 tests pass (9 new in `test/branches_test.dart`).
+  - Against the local test cloud: the same figures as the website, and a branch login refused for another branch (404).
+  - Leaving a branch key with the cloud works, and the next sign-in opens that branch.
+- Not yet: cash and VAT per branch; no real phone tried (no emulator here; the screens were drawn in a test with real fonts and data).
+
 ### 2026-12-15 — Branches phase 4, first part: "All branches" on the owner website
 
 - Committed phase 3 and the sale numbers as `4749e1a`. The owner's own seed edits were left out.

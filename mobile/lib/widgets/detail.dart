@@ -35,10 +35,14 @@ class Fact extends StatelessWidget {
           Expanded(child: Text(label, style: TextStyle(fontSize: strong ? 15 : 14, color: strong ? Tokens.ink : Tokens.muted, fontWeight: strong ? FontWeight.w700 : FontWeight.w400))),
           const SizedBox(width: 12),
           Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+            // Align takes the value's whole share of the row, so a short value sits at its end, not in the middle of the row.
+            child: Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: Text(value, style: TextStyle(fontSize: strong ? 17 : 15, fontWeight: FontWeight.w700, color: color ?? Tokens.ink)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(value, style: TextStyle(fontSize: strong ? 17 : 15, fontWeight: FontWeight.w700, color: color ?? Tokens.ink)),
+              ),
             ),
           ),
         ]),

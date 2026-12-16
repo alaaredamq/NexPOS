@@ -170,7 +170,7 @@ class CurrencyOption {
 
 /// One page of encrypted rows. [payload]s are ciphertext: only the shop's key opens them.
 class RowPage {
-  RowPage({required this.rows, required this.nextCursor, required this.hasMore, this.asOf, this.shopPlan});
+  RowPage({required this.rows, required this.nextCursor, required this.hasMore, this.asOf, this.shopPlan, this.nextBefore});
 
   factory RowPage.fromJson(Map<String, dynamic> json) => RowPage(
         rows: [
@@ -181,6 +181,7 @@ class RowPage {
         hasMore: json['hasMore'] as bool,
         asOf: json['asOfUtc'] == null ? null : DateTime.parse(json['asOfUtc'] as String),
         shopPlan: json['shopPlan'] as String?,
+        nextBefore: (json['nextBefore'] as num?)?.toInt(),
       );
 
   final List<({int id, String payload})> rows;
@@ -192,6 +193,39 @@ class RowPage {
 
   /// The shop's licence plan, `Basic` or `Pro`; null from a cloud or shop PC that does not report it yet.
   final String? shopPlan;
+
+  /// For a newest-first page ([OwnerApi.newestRows]): ask with this as `before` for the next, older page.
+  final int? nextBefore;
+}
+
+/// One branch of the client: its own shop PC, products, stock and key. An admin login may open every branch; a branch login only its own.
+class Branch {
+  const Branch({required this.id, required this.name, this.number = 1, this.code, this.lastSeen, this.wrappedKey});
+
+  factory Branch.fromJson(Map<String, dynamic> json) => Branch(
+        id: json['id'] as String,
+        name: (json['name'] as String?) ?? '',
+        number: (json['number'] as num?)?.toInt() ?? 1,
+        code: json['code'] as String?,
+        lastSeen: json['lastSeenAtUtc'] == null ? null : DateTime.tryParse(json['lastSeenAtUtc'] as String),
+        wrappedKey: json['wrappedKey'] as String?,
+      );
+
+  /// What the phone keeps between starts. The locked key is never kept: it is opened at sign-in and dropped.
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'number': number, 'code': code, 'lastSeenAtUtc': lastSeen?.toIso8601String()};
+
+  final String id;
+  final String name;
+  final int number;
+
+  /// The two digits in front of its sale numbers ("01").
+  final String? code;
+
+  /// When its shop PC last reached the cloud.
+  final DateTime? lastSeen;
+
+  /// This admin's key for the branch, locked with its password; null when the admin has not added the branch yet.
+  final String? wrappedKey;
 }
 
 /// The choices the forms need, built on the phone from the shop's categories, suppliers and currencies.
@@ -221,6 +255,10 @@ class SignedIn {
     this.role = 'owner',
     this.unlocksWithPassword = false,
     this.key,
+    this.isAdmin = false,
+    this.branches = const [],
+    this.keys = const {},
+    this.login,
   });
   final String token;
   final String displayName;
@@ -236,12 +274,34 @@ class SignedIn {
 
   /// The shop key, opened on this phone with the password. Null for a login that needs the recovery code.
   final ShopKey? key;
+
+  /// Sees every branch of the client (a branch login sees only its own and gets no list of the others).
+  final bool isAdmin;
+  final List<Branch> branches;
+
+  /// An admin's keys, branch id -> key, opened with the password. Branches it has not added yet are missing.
+  final Map<String, ShopKey> keys;
+
+  /// An admin's password, stretched, in memory only: it locks the key of a branch added later with its recovery code.
+  final LoginKey? login;
 }
 
 /// Everything the app asks of the cloud. An interface so screens can be tested with a fake.
 abstract class OwnerApi {
   Future<SignedIn> signIn(String email, String password);
   Future<void> signOut();
+
+  /// The same login, asking about one branch (`X-Coduo-Branch`). Null: the login's own branch, or an admin's first.
+  OwnerApi forBranch(String? branchId);
+
+  /// The branches this login may open, with when each last reached the cloud.
+  Future<List<Branch>> branches();
+
+  /// Leaves an admin's key for [branchId], locked with its password, so its next sign-in anywhere opens that branch too.
+  Future<void> putBranchKey(String branchId, String wrappedKey);
+
+  /// One page of a table's rows, highest id first, below [before]: for tables that only grow (receipts and their lines).
+  Future<RowPage> newestRows(String table, {int? before, int limit = 1000});
 
   /// Makes this signed-in login open the shop's data with its password from now on: [locked] is the shop key locked with
   /// [password], which the cloud checks against the login before keeping it.
@@ -260,13 +320,18 @@ abstract class OwnerApi {
 }
 
 class HttpOwnerApi implements OwnerApi {
-  HttpOwnerApi({required String baseUrl, this.token, http.Client? client})
+  HttpOwnerApi({required String baseUrl, this.token, http.Client? client, this.branch})
       : _base = Uri.parse(baseUrl.endsWith('/') ? baseUrl : '$baseUrl/'),
         _http = client ?? http.Client();
+
+  HttpOwnerApi._(this._base, this._http, this.token, this.branch);
 
   final Uri _base;
   final http.Client _http;
   final String? token;
+
+  /// The branch this api asks about; null for the login's own (or an admin's first).
+  final String? branch;
 
   static const _timeout = Duration(seconds: 20);
 
@@ -274,7 +339,29 @@ class HttpOwnerApi implements OwnerApi {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
+        'X-Coduo-Branch': ?branch,
       };
+
+  @override
+  OwnerApi forBranch(String? branchId) => branchId == branch ? this : HttpOwnerApi._(_base, _http, token, branchId);
+
+  @override
+  Future<List<Branch>> branches() async {
+    final json = await _send(() => _http.get(_uri('branches'), headers: _headers)) as Map<String, dynamic>;
+    return [for (final b in (json['branches'] as List? ?? const [])) Branch.fromJson(b as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<void> putBranchKey(String branchId, String wrappedKey) async {
+    await _send(() => _http.put(_uri('branches/${Uri.encodeComponent(branchId)}/key'), headers: _headers, body: jsonEncode({'wrappedKey': wrappedKey})));
+  }
+
+  @override
+  Future<RowPage> newestRows(String table, {int? before, int limit = 1000}) async {
+    final query = {'table': table, 'newest': 'true', 'limit': '$limit', 'before': ?before?.toString()};
+    final json = await _send(() => _http.get(_uri('rows').replace(queryParameters: query), headers: _headers)) as Map<String, dynamic>;
+    return RowPage.fromJson(json);
+  }
 
   Uri _uri(String path) => _base.resolve('owner/v1/$path');
 
@@ -341,6 +428,20 @@ class HttpOwnerApi implements OwnerApi {
     }
 
     final json = await _send(() => _http.post(_uri('auth/login'), headers: _headers, body: jsonEncode(body))) as Map<String, dynamic>;
+    final isAdmin = json['isAdmin'] == true;
+    final branches = [for (final b in (json['branches'] as List? ?? const [])) Branch.fromJson(b as Map<String, dynamic>)];
+    final keys = <String, ShopKey>{};
+    if (isAdmin && derived != null) {
+      // Every branch the admin added comes with its key, locked with this password: opened here, never kept as sent.
+      for (final b in branches) {
+        if (b.wrappedKey == null) continue;
+        try {
+          keys[b.id] = await derived.unwrap(b.wrappedKey!);
+        } on RowDecryptException {
+          // altered on the way, or locked under an older password: that branch asks for its recovery code
+        }
+      }
+    }
     ShopKey? key;
     final wrapped = json['wrappedKey'] as String?;
     if (derived != null && json['unlock'] == 'password' && wrapped != null) {
@@ -359,6 +460,10 @@ class HttpOwnerApi implements OwnerApi {
       siteName: json['siteName'] as String?,
       permissions: (json['permissions'] as num?)?.toInt() ?? 63,
       role: (json['role'] as String?) ?? 'owner',
+      isAdmin: isAdmin,
+      branches: [for (final b in branches) Branch(id: b.id, name: b.name, number: b.number, code: b.code, lastSeen: b.lastSeen)],
+      keys: keys,
+      login: isAdmin ? derived : null,
     );
   }
 

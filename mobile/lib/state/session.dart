@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -56,12 +57,19 @@ class Session extends ChangeNotifier {
   static const _unlockKey = 'unlock_with_password';
   static const _signInKey = 'sign_in_name';
 
+  /// Read by the background check too (`runWatch`), so it looks at the branch the owner last chose.
+  static const adminKey = 'is_admin';
+  static const branchKey = 'branch';
+  static const _branchesKey = 'branches';
+
   final SharedPreferences _prefs;
   final TokenStore _tokens;
   final ApiFactory _apiFactory;
 
   String? _token;
   OwnerApi? _api;
+  OwnerApi? _branchApi;
+  String? _branchApiFor;
 
   String get displayName => _prefs.getString(_nameKey) ?? '';
   String get clientName => _prefs.getString(_clientKey) ?? '';
@@ -76,25 +84,75 @@ class Session extends ChangeNotifier {
   /// What the owner typed to sign in, kept so unlocking again only asks for the password.
   String get signInName => _prefs.getString(_signInKey) ?? '';
 
-  ShopKey? _freshKey;
+  /// Sees every branch (a branch login, or an owner with one shop, sees only its own).
+  bool get isAdmin => _prefs.getBool(adminKey) ?? false;
+
+  /// The branches this login may open, first branch first. Empty from an older cloud.
+  List<Branch> get branches {
+    final saved = _prefs.getString(_branchesKey);
+    if (saved == null) return const [];
+    try {
+      return [for (final b in jsonDecode(saved) as List) Branch.fromJson(b as Map<String, dynamic>)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// An admin with more than one branch: the app offers the branch picker and "All branches".
+  bool get multiBranch => isAdmin && branches.length > 1;
+
+  /// The branch an admin is looking at; null for anyone else (the cloud then answers about the login's own branch).
+  String? get branchId => isAdmin ? _prefs.getString(branchKey) : null;
+
+  /// The branch being looked at, for its name.
+  Branch? get branch {
+    final id = branchId;
+    for (final b in branches) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// Moves an admin to another branch. [ShopData] hears it and opens that branch's own copy with its own key.
+  Future<void> switchBranch(String id) async {
+    if (!isAdmin || id == branchId || !branches.any((b) => b.id == id)) return;
+    await _prefs.setString(branchKey, id);
+    notifyListeners();
+  }
+
+  /// An admin's password, stretched, in memory only (gone on restart and sign-out): locks the key of a branch added with its code.
+  LoginKey? _adminLogin;
+
+  /// Keys opened at the last sign-in, branch id -> key ('' for a login with one shop), handed over once to [ShopData].
+  Map<String, ShopKey> _freshKeys = const {};
 
   /// The password of a console-made login, kept in memory only, from sign-in until the recovery code opens the data: then it locks
   /// the key with it so this login needs only the password next time ([switchToPasswordUnlock]). Gone on restart and sign-out.
   String? _pendingPassword;
 
-  /// The shop key opened at the last sign-in, handed over once (to [ShopData], which keeps it). Null afterwards.
-  ShopKey? takeFreshKey() {
-    final key = _freshKey;
-    _freshKey = null;
-    return key;
+  /// The keys opened at the last sign-in, handed over once (to [ShopData], which keeps them). Empty afterwards.
+  Map<String, ShopKey> takeFreshKeys() {
+    final keys = _freshKeys;
+    _freshKeys = const {};
+    return keys;
   }
 
   /// Whether this login may [permission] (a `Perm` bit).
   bool can(int permission) => permissions & permission == permission;
   bool get signedIn => _token != null && _api != null;
 
-  /// The api to use while signed in. Only call after checking [signedIn].
-  OwnerApi get api => _api!;
+  /// The api to use while signed in, about the branch being looked at. Only call after checking [signedIn].
+  OwnerApi get api {
+    final id = branchId;
+    if (_branchApi == null || _branchApiFor != id) {
+      _branchApi = _api!.forBranch(id);
+      _branchApiFor = id;
+    }
+    return _branchApi!;
+  }
+
+  /// The api about one branch, for "All branches", which reads each branch with its own key.
+  OwnerApi apiFor(String branchId) => _api!.forBranch(branchId);
 
   Locale get locale => Locale(_prefs.getString(_langKey) ?? 'en');
 
@@ -118,9 +176,25 @@ class Session extends ChangeNotifier {
     await _prefs.setString(_roleKey, result.role);
     await _prefs.setBool(_unlockKey, result.unlocksWithPassword);
     await _prefs.setString(_signInKey, email.trim());
+    await _prefs.setBool(adminKey, result.isAdmin);
+    await _prefs.setString(_branchesKey, jsonEncode([for (final b in result.branches) b.toJson()]));
+    if (result.isAdmin) {
+      // The branch looked at before, if still there; else the first this admin can open; else the first.
+      final ids = [for (final b in result.branches) b.id];
+      final before = _prefs.getString(branchKey);
+      final keyed = ids.where(result.keys.containsKey);
+      final chosen = ids.contains(before) ? before : (keyed.isNotEmpty ? keyed.first : (ids.isEmpty ? null : ids.first));
+      if (chosen == null) {
+        await _prefs.remove(branchKey);
+      } else {
+        await _prefs.setString(branchKey, chosen);
+      }
+    }
     _token = result.token;
     _api = _apiFactory(config.cloudUrl, result.token);
-    _freshKey = result.key;
+    _branchApi = null;
+    _adminLogin = result.login;
+    _freshKeys = result.isAdmin ? Map.of(result.keys) : {if (result.key != null) '': result.key!};
     _pendingPassword = result.unlocksWithPassword ? null : password;
     notifyListeners();
   }
@@ -134,7 +208,8 @@ class Session extends ChangeNotifier {
     if (password == null || api == null || unlocksWithPassword) return false;
     try {
       final locked = await LoginKey.lock(key, password, iterations: loginIterations);
-      await api.switchToPasswordUnlock(password, locked);
+      await this.api.switchToPasswordUnlock(password, locked); // an admin's is about the branch it just opened
+      _adminLogin = isAdmin ? locked.login : null;
     } on ApiException catch (e) {
       if (e.code == 'already_password') {
         await _prefs.setBool(_unlockKey, true);
@@ -151,6 +226,30 @@ class Session extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+
+  /// An admin opened the branch it is looking at with that branch's recovery code: lock the key with its password and leave it with
+  /// the cloud, so its next sign-in, here or on the website, opens this branch too. Needs the password from this sign-in, in memory
+  /// ([addBranchKeyWith] takes it typed). Best effort: false when it could not; the key stays on this phone either way.
+  Future<bool> addBranchKey(ShopKey key) async {
+    final login = _adminLogin;
+    final id = branchId;
+    if (!isAdmin || !unlocksWithPassword || login == null || id == null || _api == null) return false;
+    try {
+      await _api!.putBranchKey(id, await login.lockKey(key));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// [addBranchKey] after a restart, with the password typed again: a fresh sign-in checks it with the cloud first.
+  Future<bool> addBranchKeyWith(ShopKey key, String password) async {
+    await unlockWithPassword(password);
+    return addBranchKey(key);
+  }
+
+  /// Whether [addBranchKey] can work without asking for the password.
+  bool get canAddBranchKey => isAdmin && unlocksWithPassword && _adminLogin != null;
 
   /// Opens the shop's data again after the owner locked it, with the password. Signs in again, so the cloud checks the password and
   /// hands the locked key back; nothing that could be guessed against offline is kept on the phone.
@@ -178,6 +277,9 @@ class Session extends ChangeNotifier {
 
   Future<void> _forget() async {
     _pendingPassword = null;
+    _adminLogin = null;
+    _freshKeys = const {};
+    _branchApi = null;
     await _tokens.write(null);
     _token = null;
     _api = null;

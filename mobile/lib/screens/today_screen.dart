@@ -11,6 +11,7 @@ import '../state/home_tabs.dart';
 import '../state/permissions.dart';
 import '../state/session.dart';
 import '../theme.dart';
+import '../widgets/branch_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/decor.dart';
 import '../widgets/detail.dart';
@@ -48,6 +49,7 @@ class TodayScreen extends StatelessWidget {
                     Text('${_greeting(context, now)} · ${DateFormat('EEEE, d MMMM', locale).format(now)}',
                         style: const TextStyle(fontSize: 13, color: Tokens.muted)),
                     Text(session.clientName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                    const BranchChip(),
                   ],
                 ),
               ),

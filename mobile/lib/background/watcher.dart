@@ -239,11 +239,13 @@ Future<bool> runWatch({Notifier? notifier, SharedPreferences? preferences}) asyn
   final prefs = preferences ?? await SharedPreferences.getInstance();
   if (!WatchSettings.isOn(prefs)) return true;
   final token = await const SecureTokenStore().read();
-  final key = await const SecureKeyStore().read();
+  // An admin's phone watches the branch it last looked at, with that branch's key.
+  final branch = (prefs.getBool(Session.adminKey) ?? false) ? prefs.getString(Session.branchKey) : null;
+  final key = await const SecureKeyStore().read(branch ?? '');
   if (token == null || key == null) return true; // signed out or locked: nothing to look at
 
   try {
-    final watcher = ShopWatcher(api: HttpOwnerApi(baseUrl: config.cloudUrl, token: token), key: key, prefs: prefs);
+    final watcher = ShopWatcher(api: HttpOwnerApi(baseUrl: config.cloudUrl, token: token, branch: branch), key: key, prefs: prefs);
     final out = notifier ?? LocalNotifier();
     for (final alert in await watcher.check()) {
       await out.show(alert);

@@ -14,7 +14,29 @@ class FakeApi implements OwnerApi {
 
   /// What actually crossed the wire (the sealed bodies), to prove the cloud never sees plain text.
   final List<Map<String, dynamic>> wire = [];
-  final ShopKey shopKey = ShopKey.parseRecoveryCode(shopRecoveryCode)!;
+  ShopKey shopKey = ShopKey.parseRecoveryCode(shopRecoveryCode)!;
+
+  /// An admin of a client with branches: each branch is a fake of its own (its own rows and key), reached with [forBranch].
+  bool isAdmin = false;
+  final List<Branch> branchList = [];
+  final Map<String, FakeApi> branchApis = {};
+
+  /// The branches whose key the admin left with the cloud: they come back opened at sign-in.
+  final Set<String> keyedBranches = {};
+
+  /// Which branch each call asked about (null: none named).
+  final List<String?> branchesAsked = [];
+  final List<({String branch, String wrappedKey})> keysPut = [];
+
+  /// The admin's stretched password, handed back at sign-in like the real api does after a proof sign-in.
+  LoginKey? adminLogin;
+
+  /// Seals [row] the way the shop PC does, into this fake's cloud copy of [table].
+  Future<void> put(String table, int id, Map<String, dynamic> row) async {
+    final payload = await shopKey.seal(table, '$id', utf8.encode(jsonEncode(row)));
+    (cloudRows[table] ??= []).removeWhere((r) => r.id == id);
+    cloudRows[table]!.add((id: id, payload: payload));
+  }
   final List<Change> stored = [];
   Object? submitError;
   Object? rowsError;
@@ -55,7 +77,41 @@ class FakeApi implements OwnerApi {
       permissions: permissions,
       role: role,
       unlocksWithPassword: passwordUnlocks,
-      key: passwordUnlocks ? shopKey : null,
+      key: passwordUnlocks && !isAdmin ? shopKey : null,
+      isAdmin: isAdmin,
+      branches: List.of(branchList),
+      keys: isAdmin && passwordUnlocks ? {for (final id in keyedBranches) id: branchApis[id]!.shopKey} : const {},
+      login: isAdmin ? adminLogin : null,
+    );
+  }
+
+  @override
+  OwnerApi forBranch(String? branchId) {
+    branchesAsked.add(branchId);
+    return branchId == null ? this : (branchApis[branchId] ?? this);
+  }
+
+  @override
+  Future<List<Branch>> branches() async => List.of(branchList);
+
+  @override
+  Future<void> putBranchKey(String branchId, String wrappedKey) async => keysPut.add((branch: branchId, wrappedKey: wrappedKey));
+
+  @override
+  Future<RowPage> newestRows(String table, {int? before, int limit = 1000}) async {
+    rowRequests++;
+    tablesAsked.add(table);
+    if (forbiddenTables.contains(table)) throw ApiException(403, 'forbidden', 'This login is not allowed to see that.');
+    final all = [...(cloudRows[table] ?? const <({int id, String payload})>[])]..sort((a, b) => b.id.compareTo(a.id));
+    final below = [for (final r in all) if (before == null || r.id < before) r];
+    final page = below.take(limit).toList();
+    return RowPage(
+      rows: page,
+      nextCursor: null,
+      hasMore: below.length > page.length,
+      asOf: asOf,
+      shopPlan: shopPlan,
+      nextBefore: page.isEmpty ? before : page.last.id,
     );
   }
 

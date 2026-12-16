@@ -11,10 +11,14 @@ import '../state/session.dart';
 /// A shop row as the phone keeps it: column name -> value, only the columns the screens use.
 typedef ShopRow = Map<String, dynamic>;
 
-/// Where the shop's key lives. The real one is the phone's secure storage (Keychain / Keystore); tests use memory.
+/// Where the shop's keys live, one per branch. The real one is the phone's secure storage (Keychain / Keystore); tests use memory.
+/// [branch] is the branch id for an admin; '' for a login with one shop (the key every phone kept before branches).
 abstract class KeyStore {
-  Future<ShopKey?> read();
-  Future<void> write(ShopKey? key);
+  Future<ShopKey?> read([String branch = '']);
+  Future<void> write(ShopKey? key, [String branch = '']);
+
+  /// Forgets every branch's key (signing out, or locking the data).
+  Future<void> clearAll();
 }
 
 class SecureKeyStore implements KeyStore {
@@ -22,9 +26,19 @@ class SecureKeyStore implements KeyStore {
   static const _name = 'shop_key';
   static const _storage = FlutterSecureStorage();
 
+  static String _slot(String branch) => branch.isEmpty ? _name : '$_name:$branch';
+
   @override
-  Future<ShopKey?> read() async {
-    final text = await _storage.read(key: _name);
+  Future<void> clearAll() async {
+    final all = await _storage.readAll();
+    for (final name in all.keys.where((k) => k == _name || k.startsWith('$_name:'))) {
+      await _storage.delete(key: name);
+    }
+  }
+
+  @override
+  Future<ShopKey?> read([String branch = '']) async {
+    final text = await _storage.read(key: _slot(branch));
     if (text == null) return null;
     try {
       return ShopKey.fromBase64(text);
@@ -34,16 +48,23 @@ class SecureKeyStore implements KeyStore {
   }
 
   @override
-  Future<void> write(ShopKey? key) =>
-      key == null ? _storage.delete(key: _name) : _storage.write(key: _name, value: key.toBase64());
+  Future<void> write(ShopKey? key, [String branch = '']) =>
+      key == null ? _storage.delete(key: _slot(branch)) : _storage.write(key: _slot(branch), value: key.toBase64());
 }
 
 class MemoryKeyStore implements KeyStore {
-  ShopKey? value;
+  final Map<String, ShopKey> slots = {};
+
+  /// The key of a login with one shop.
+  ShopKey? get value => slots[''];
+  set value(ShopKey? key) => key == null ? slots.remove('') : slots[''] = key;
+
   @override
-  Future<ShopKey?> read() async => value;
+  Future<ShopKey?> read([String branch = '']) async => slots[branch];
   @override
-  Future<void> write(ShopKey? key) async => value = key;
+  Future<void> write(ShopKey? key, [String branch = '']) async => key == null ? slots.remove(branch) : slots[branch] = key;
+  @override
+  Future<void> clearAll() async => slots.clear();
 }
 
 /// How typing the recovery code ended.
@@ -68,8 +89,22 @@ enum Unlock {
 class ShopData extends ChangeNotifier {
   ShopData(this._session, this._keys) {
     _wasSignedIn = _session.signedIn;
+    _slot = _session.branchId ?? '';
     _session.addListener(_onSession);
   }
+
+  /// Which key this copy is opened with: the admin's chosen branch, or '' for a login with one shop.
+  String _slot = '';
+
+  /// Branches whose key this phone holds, for the picker ("needs its recovery code").
+  final Set<String> _keyed = {};
+  bool hasKeyFor(String branchId) => _keyed.contains(branchId);
+
+  /// This phone holds the key of at least one branch: a branch it lacks most likely needs its recovery code, not the password.
+  bool get hasAnyBranchKey => _keyed.isNotEmpty;
+
+  /// A branch's key, for "All branches", which opens each branch with its own. Null when this phone does not hold it.
+  Future<ShopKey?> keyFor(String branchId) => _keys.read(branchId);
 
   /// Table -> the columns worth keeping. Everything else in a row is dropped as soon as it is decrypted.
   static const Map<String, Set<String>> kept = {
@@ -135,11 +170,20 @@ class ShopData extends ChangeNotifier {
 
   Future<void> restore() async {
     if (_session.signedIn) {
-      _key = await _keys.read();
+      _slot = _session.branchId ?? '';
+      _key = await _keys.read(_slot);
+      await _loadKeyed();
     } else {
-      await _keys.write(null); // a key left behind by a sign-in that is gone belongs to nobody
+      await _keys.clearAll(); // keys left behind by a sign-in that is gone belong to nobody
     }
     notifyListeners();
+  }
+
+  Future<void> _loadKeyed() async {
+    _keyed.clear();
+    for (final b in _session.branches) {
+      if (await _keys.read(b.id) != null) _keyed.add(b.id);
+    }
   }
 
   /// Signing out (or an expired sign-in) takes the key and the shop's rows with it, so the next person on this phone starts clean.
@@ -150,14 +194,38 @@ class ShopData extends ChangeNotifier {
 
     // A login made on the shop PC opened the key with its password at sign-in: keep it, as if the recovery code had been typed.
     // Taken here, in the same notification, so the home screen never shows "locked" in between.
-    final fresh = signedIn ? _session.takeFreshKey() : null;
-    if (fresh != null) {
-      _key = fresh;
+    final fresh = signedIn ? _session.takeFreshKeys() : const <String, ShopKey>{};
+    final slot = signedIn ? (_session.branchId ?? '') : '';
+    final moved = slot != _slot;
+    _slot = slot;
+    if (fresh.isNotEmpty) {
+      for (final e in fresh.entries) {
+        unawaited(_keys.write(e.value, e.key));
+        if (e.key.isNotEmpty) _keyed.add(e.key);
+      }
+      if (fresh[slot] != null || moved) {
+        _key = fresh[slot];
+        _resetRows();
+        _error = null;
+        notifyListeners();
+      }
+      if (_key == null) unawaited(_openSlot(slot)); // this branch's key, kept on the phone from its recovery code
+    } else if (moved) {
+      // An admin chose another branch: that branch's own copy, opened with its own key (or its recovery code, once).
+      _key = null;
       _resetRows();
       _error = null;
-      unawaited(_keys.write(fresh));
       notifyListeners();
+      unawaited(_openSlot(slot));
     }
+  }
+
+  Future<void> _openSlot(String slot) async {
+    final key = await _keys.read(slot);
+    if (slot != _slot || key == null) return; // moved on meanwhile
+    _key = key;
+    notifyListeners();
+    unawaited(refresh());
   }
 
   @override
@@ -190,19 +258,28 @@ class ShopData extends ChangeNotifier {
       }
     }
 
-    await _keys.write(key);
+    await _keys.write(key, _slot);
+    if (_slot.isNotEmpty) _keyed.add(_slot);
     _key = key;
     _resetRows();
     notifyListeners();
     // A console-made login: lock this key, proven against the shop's real rows, with the login's password, so next time the
-    // password alone opens the data. Only a checked key: an unverified one could lock the wrong key in for good.
-    if (checked) unawaited(_session.switchToPasswordUnlock(key));
+    // password alone opens the data. An admin whose password already does that leaves this branch's key the same way.
+    // Only a checked key: an unverified one could lock the wrong key in for good.
+    if (checked) {
+      if (_session.isAdmin && _session.unlocksWithPassword) {
+        unawaited(_session.addBranchKey(key));
+      } else {
+        unawaited(_session.switchToPasswordUnlock(key));
+      }
+    }
     return checked ? Unlock.ok : Unlock.unverified;
   }
 
-  /// Forget the key and everything read with it (sign-out, or the owner chose to lock).
+  /// Forget the keys (every branch's) and everything read with them (sign-out, or the owner chose to lock).
   Future<void> clear() async {
-    await _keys.write(null);
+    await _keys.clearAll();
+    _keyed.clear();
     _key = null;
     _resetRows();
     _error = null;
@@ -216,25 +293,31 @@ class ShopData extends ChangeNotifier {
     _cursors.clear();
     _asOf = null;
     _loadedAt = null;
+    _shopPlan = null; // each branch has its own plan
   }
 
   /// Brings the phone up to date with the cloud. With [prune], rows the shop has deleted are dropped too (a few cheap requests; the
   /// shop mostly marks things deleted, which arrives as an ordinary change).
   Future<void> refresh({bool prune = false}) async {
     final key = _key;
+    final slot = _slot;
     if (key == null || _loading || !_session.signedIn) return;
+    final api = _session.api; // fixed to this branch for the whole refresh, like the key
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       for (final table in kept.keys.where(_mayRead)) {
-        await _pullTable(key, table);
+        if (slot != _slot) return; // the admin moved to another branch: these rows are not wanted any more
+        await _pullTable(api, key, table, slot);
+        if (slot != _slot) return;
         notifyListeners(); // small tables first, so the screens fill in as the big ones arrive
       }
       if (prune) {
         for (final table in kept.keys.where(_mayRead)) {
+          if (slot != _slot) return;
           try {
-            final alive = (await _guarded(() => _session.api.rowIds(table))).toSet();
+            final alive = (await _guarded(() => api.rowIds(table))).toSet();
             _rows[table]!.removeWhere((id, _) => !alive.contains(id));
           } on ApiException catch (e) {
             if (e.status != 403) rethrow;
@@ -243,33 +326,43 @@ class ShopData extends ChangeNotifier {
       }
       _loadedAt = DateTime.now();
     } on RowDecryptException {
-      // The shop changed its key (or reset): what we hold is no longer readable. Ask for the new code.
-      await clear();
+      // The shop changed its key (or reset): what we hold is no longer readable. Ask for the new code (this branch's only).
+      await _keys.write(null, slot);
+      _keyed.remove(slot);
+      if (slot == _slot) {
+        _key = null;
+        _resetRows();
+      }
     } catch (e) {
-      _error = e;
+      if (slot == _slot) _error = e;
     } finally {
       _loading = false;
       notifyListeners();
+      if (slot != _slot && _key != null) unawaited(refresh()); // the branch moved while loading: load the one now chosen
     }
   }
 
   /// Whether this login may read [table]. The cloud enforces the same rule; asking only for what is allowed saves refused requests.
   bool _mayRead(String table) => Perm.mayRead(_session.permissions, table);
 
-  Future<void> _pullTable(ShopKey key, String table) async {
+  Future<void> _pullTable(OwnerApi api, ShopKey key, String table, String slot) async {
     final keep = kept[table]!;
     while (true) {
+      if (slot != _slot) return;
       final RowPage page;
       try {
-        page = await _guarded(() => _session.api.rows(table, cursor: _cursors[table]));
+        page = await _guarded(() => api.rows(table, cursor: _cursors[table]));
       } on ApiException catch (e) {
         if (e.status == 403 && e.code == 'forbidden') return; // this login lost access to the table (its role changed): skip it
         rethrow;
       }
+      final opened = <int, ShopRow>{};
       for (final row in page.rows) {
         final plain = await key.decryptRow(table, row.id, row.payload);
-        _rows[table]![row.id] = {for (final c in keep) c: plain[c]};
+        opened[row.id] = {for (final c in keep) c: plain[c]};
       }
+      if (slot != _slot) return; // another branch's rows by now: dropped, never mixed in
+      _rows[table]!.addAll(opened);
       _cursors[table] = page.nextCursor;
       if (page.asOf != null) _asOf = page.asOf;
       if (page.shopPlan != null) _shopPlan = page.shopPlan;

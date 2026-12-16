@@ -8,6 +8,7 @@ import '../l10n.dart';
 import '../screens/unlock_screen.dart';
 import '../state/session.dart';
 import '../theme.dart';
+import 'branch_picker.dart';
 import 'motion.dart';
 
 final _plain = NumberFormat('#,##0.##', 'en');
@@ -216,6 +217,8 @@ class _LockedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<Session>();
+    final branch = session.multiBranch ? session.branch : null;
     return Center(
       child: FadeUp(
         child: Padding(
@@ -225,11 +228,17 @@ class _LockedCard extends StatelessWidget {
           children: [
             const CircleAvatar(radius: 32, backgroundColor: Color(0xFFE1F0F1), foregroundColor: Tokens.primary, child: Icon(Icons.lock_outline, size: 30)),
             const SizedBox(height: 16),
-            Text(context.tr('Unlock your shop\'s data', 'افتح بيانات محلك'),
+            Text(branch == null ? context.tr('Unlock your shop\'s data', 'افتح بيانات محلك') : context.tr('Open ${branch.name}', 'افتح ${branch.name}'),
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+            if (branch != null) const BranchChip(),
             const SizedBox(height: 8),
             Text(
-              context.read<Session>().unlocksWithPassword
+              branch != null
+                  ? context.tr(
+                      'Each branch has its own key, so nobody but you can read it. Enter ${branch.name}\'s recovery code from its shop PC once, or type your password if you already opened it on the website.',
+                      'لكل فرع مفتاحه الخاص بحيث لا يقرأه غيرك. أدخل رمز استرداد ${branch.name} من جهاز المحل مرة واحدة، أو اكتب كلمة المرور إن فتحته على الموقع.',
+                    )
+                  : session.unlocksWithPassword
                   ? context.tr(
                       'Your shop\'s data is encrypted so that nobody but you can read it. Type your password to open it on this phone again.',
                       'بيانات محلك مشفّرة بحيث لا يقرأها غيرك. اكتب كلمة المرور لتفتحها على هذا الهاتف مجددًا.',
@@ -244,7 +253,7 @@ class _LockedCard extends StatelessWidget {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UnlockScreen())),
-              child: Text(context.read<Session>().unlocksWithPassword
+              child: Text(session.unlocksWithPassword || branch != null
                   ? context.tr('Unlock', 'فتح')
                   : context.tr('Enter recovery code', 'أدخل رمز الاسترداد')),
             ),

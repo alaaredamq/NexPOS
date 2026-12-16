@@ -47,10 +47,12 @@ class LoginKey {
     final random = Random.secure();
     final salt = base64.encode(List<int>.generate(16, (_) => random.nextInt(256)));
     final derived = await derive(password, salt, iterations);
-    final sealer = ShopKey.fromBase64(base64.encode(derived._wrap));
-    final wrapped = await sealer.seal('login-key', 'shop', base64.decode(key.toBase64()));
-    return LockedLogin(salt: salt, iterations: iterations, proof: derived.proof, wrappedKey: wrapped);
+    return LockedLogin(salt: salt, iterations: iterations, proof: derived.proof, wrappedKey: await derived.lockKey(key), login: derived);
   }
+
+  /// Locks [key] with this password, as the cloud keeps it: how an admin leaves the key of each branch it adds.
+  Future<String> lockKey(ShopKey key) =>
+      ShopKey.fromBase64(base64.encode(_wrap)).seal('login-key', 'shop', base64.decode(key.toBase64()));
 
   /// Opens the locked shop key from the cloud. Throws [RowDecryptException] when it does not open (another password, or altered).
   Future<ShopKey> unwrap(String wrappedKey) async {
@@ -62,10 +64,13 @@ class LoginKey {
 
 /// A shop key locked with a login's password, in the form the cloud stores (`POST /owner/v1/auth/password-unlock`).
 class LockedLogin {
-  const LockedLogin({required this.salt, required this.iterations, required this.proof, required this.wrappedKey});
+  const LockedLogin({required this.salt, required this.iterations, required this.proof, required this.wrappedKey, this.login});
 
   final String salt;
   final int iterations;
   final String proof;
   final String wrappedKey;
+
+  /// The password it was locked with, stretched: kept in memory by an admin to lock the next branch's key the same way.
+  final LoginKey? login;
 }

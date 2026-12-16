@@ -12,6 +12,7 @@ import '../state/permissions.dart';
 import '../state/notify_settings.dart';
 import '../state/session.dart';
 import '../theme.dart';
+import '../widgets/branch_picker.dart';
 import '../widgets/motion.dart';
 import 'changes_screen.dart';
 import 'data_tabs.dart';
@@ -196,6 +197,20 @@ class _ManageTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 20),
+        if (session.multiBranch) ...[
+          Card(
+            child: ListTile(
+              key: const Key('manage-branch'),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              leading: const CircleAvatar(backgroundColor: Color(0xFFE1F0F1), foregroundColor: Tokens.primary, child: Icon(Icons.storefront_outlined)),
+              title: Text(session.branch?.name ?? context.tr('Choose a branch', 'اختر فرعًا'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(context.tr('Change branch, or see all branches together', 'غيّر الفرع أو اعرض كل الفروع معًا')),
+              trailing: const Icon(Icons.expand_more),
+              onTap: () => showBranchPicker(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         for (final (i, e) in entries.indexed) ...[
           FadeUp(
             index: i + 1,

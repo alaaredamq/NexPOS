@@ -68,8 +68,8 @@ Example: Basic, 2 branches, the first with 2 PCs = 180 + 20 + 150 + (2 x 60) = *
 | A second PC actually selling | Built (phase 2), tried with two copies on one PC only |
 | Receipt and drawer at the second PC | Built (phase 2), not tried on real printers |
 | Several branches per client in the console, each with its own link and Cloud copy | Built |
-| Owner website showing more than one branch | Built (phase 3): an admin picks the branch. The phone app still opens the first branch only |
-| One admin login that opens every branch | Built (phase 3) on the owner website. Not in the phone app yet |
+| Owner website showing more than one branch | Built (phase 3): an admin picks the branch. The phone app too since 2026-12-15 |
+| One admin login that opens every branch | Built (phase 3) on the owner website; in the phone app since 2026-12-15 |
 | Keeping branches apart | Built (phase 3): every login is an admin or belongs to one branch, and the Cloud checks it on every request |
 
 The landing page already promises "as many counters as you need" on Pro and "every branch" on the phone. Neither is true until
@@ -154,8 +154,7 @@ branch 1: data, changes, logins, menu orders and even its name.
 
 Not done in phase 3:
 
-- **Phone app:** no branch picker or admin unlock yet. An admin signing in on the phone gets the first branch (it unlocks with that branch's
-  recovery code as before). A branch login works as before.
+- **Phone app:** done on 2026-12-15, with phase 4 (see there).
 - **Credit notes** (`CN-000001`) have no branch code yet.
 - **SQL Server:** the migration and its data step were run on SQLite only (tests and a fresh database); the SQL Server one was not run.
 - **Branch logins on the menu page** of a client with several branches get "admins only" instead of an orders-only view.
@@ -180,7 +179,23 @@ On a phone it is only in the picker, so the tab bar keeps five tabs. A branch lo
   not be read. A branch quiet for over an hour is named too.
 - Tried on two local test shops: each branch's figures equal its own Today page (sales, receipts, debts), and "All" is their sum.
 
-**Not yet:** the phone app, cash (drawer) per branch, VAT box totals, and a sales chart by day.
+**The phone app, as built 2026-12-15** (`mobile/`):
+- **Signing in:** an admin's sign-in opens every branch key it holds with the password, on the phone. Each key is kept in secure storage
+  under its own name (`shop_key:<branch id>`), never in one slot. The branch list and the chosen branch are kept in preferences.
+- **Branch on every call:** each call names the chosen branch (`X-Coduo-Branch`, `HttpOwnerApi.forBranch`). A branch login names none
+  and works as before, with its one key under `shop_key`.
+- **Branch picker:** a chip under the shop's name on Today, and a card at the top of Manage. It offers "All branches" or one branch.
+  A branch whose key the phone lacks says "Needs its recovery code once".
+- **Switching branch:** this drops the other branch's rows and opens the new one's with its own key. A refresh still running for the
+  old branch is dropped, never mixed in (`ShopData._slot`). Alerts while the app is closed watch the branch last chosen.
+- **Adding a branch:** its recovery code opens it, and its key is locked with the admin's password and left with the cloud
+  (`PUT /branches/{id}/key`), as on the website. After an app restart the password is no longer in memory, so the phone asks for it once.
+- **"All branches":** the website page's rules (`lib/data/all_branches.dart`, `lib/screens/all_branches_screen.dart`). Periods: today,
+  yesterday, 7 days, this month and picked dates. Tabs: overview with each branch, products sold, stock and prices, and expiry.
+- **Tried:** against the local test cloud, the phone's figures equal the website's (today $371.18 from 30 receipts, the month $5,216.22
+  from 346, 5 low, 1 price differs, 3 expiry batches). The branch login got 404 for another branch. Tests: `test/branches_test.dart`.
+
+**Not yet:** cash (drawer) per branch, VAT box totals, a sales chart by day, and a try on a real phone with two real shops.
 
 
 **Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.
