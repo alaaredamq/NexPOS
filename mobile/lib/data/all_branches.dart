@@ -24,18 +24,19 @@ class AllBranches extends ChangeNotifier {
     'Products': {'Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'},
     'Customers': {'Balance', 'IsDeleted'},
     'ProductBatches': {'ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'},
-    'Expenses': {'ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'IsDeleted'},
+    'Expenses': {'ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'LbpRate', 'IsDeleted'},
     'StoreSettings': {'VatRegistered'},
     'VatFilings': {'PeriodTo', 'ReopenedAt', 'IsDeleted'},
-    'Purchases': {'PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'IsDeleted'},
-    'CreditNotes': {'CreditDate', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'},
+    'Purchases': {'PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'Total', 'CurrencyId', 'LbpRate', 'IsDeleted'},
+    'CreditNotes': {'CreditDate', 'ReceiptId', 'CurrencyId', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'},
+    'CreditNoteItems': {'CreditNoteId', 'Amount', 'VatTreatment'},
     'PaymentMethods': {'Name'},
     'Users': {'FirstName', 'LastName', 'Username'},
     'CashDrawerSession': {'UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'},
     'CashDrawerCounts': {'CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'},
     'CashDrop': {'CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'},
-    'Receipts': {'ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'OrderId', 'PaymentMethodId'},
-    'ReceiptItems': {'ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted'},
+    'Receipts': {'ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'LbpRate', 'OrderId', 'PaymentMethodId'},
+    'ReceiptItems': {'ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'VatTreatment', 'IsDeleted'},
     'Orders': {'CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'},
     'ReceiptPayments': {'ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'},
     'ReceiptCash': {'ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven'},
@@ -45,7 +46,7 @@ class AllBranches extends ChangeNotifier {
   /// the cash it should hold).
   static const whole = [
     'Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
-    'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop',
+    'CreditNoteItems', 'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop',
   ];
 
   /// A drawer left open longer than this is named, not worked out: it would mean reading that far back on every visit.
@@ -600,7 +601,102 @@ class AllBranches extends ChangeNotifier {
       final d = calendarDay(e.value['PeriodTo']);
       if (d != null && (v.filedTo == null || d.isAfter(v.filedTo!))) v.filedTo = d;
     }
+    _form(b, v);
     return v;
+  }
+
+  /// Column 1 of the branch's declaration (VatForm on the POS): amounts before VAT in whole pounds, each document at its own day's
+  /// rate - the rate it saved, else the one its pounds VAT implies, else 1 for pounds, else today's rate.
+  void _form(BranchFigures b, BranchVat v) {
+    final cur = {for (final e in b.live('Currencies')) e.key: e.value};
+    final lbp = cur.values.where((c) => text(c['Code']) == 'LBP' && flag(c['IsActive'])).firstOrNull;
+    bool has(Object? x) => x != null && '$x'.isNotEmpty;
+    double rateOf(Object? saved, double vat, Object? vatLbp, Object? currencyId) {
+      if (has(saved)) return toNum(saved);
+      if (vat != 0 && has(vatLbp)) return toNum(vatLbp) / vat;
+      final c = cur[_int(currencyId)];
+      if (c != null && text(c['Code']) == 'LBP') return 1;
+      if (c != null && lbp != null && toNum(c['RateToUSD']) != 0) {
+        v.atTodaysRate++;
+        return toNum(lbp['RateToUSD']) / toNum(c['RateToUSD']);
+      }
+      v.withoutLbp++;
+      return 0;
+    }
+
+    final parts = [0.0, 0.0, 0.0];
+    final lines = <int, List<MapEntry<int, ShopRow>>>{};
+    for (final e in b.live('ReceiptItems')) {
+      final id = _int(e.value['ReceiptId']);
+      if (id != null) (lines[id] ??= []).add(e);
+    }
+    final receipts = b.rows['Receipts']!;
+    for (final e in b.live('Receipts')) {
+      final r = e.value;
+      if (!flag(r['TaxIncluded']) || flag(r['IsVoid']) || !_inPeriod(utcDate(r['ReceiptDate'])?.toLocal())) continue;
+      final its = (lines[e.key] ?? [])..sort((a, b) => a.key.compareTo(b.key));
+      final tax = toNum(r['TaxAmount']), total = toNum(r['TotalAmount']);
+      final paid = [0.0, 0.0, 0.0];
+      if (its.isEmpty) {
+        paid[0] = total; // lines not read: counted as standard-rated
+      } else {
+        final gross = its.map((i) => toNum(i.value['LineTotal'])).toList();
+        final shares = shareDiscount(gross, gross.fold(0.0, (a, g) => a + g) - total);
+        for (var n = 0; n < its.length; n++) {
+          paid[vatTreatment(its[n].value['VatTreatment'])] += gross[n] - shares[n];
+        }
+      }
+      final rate = rateOf(r['LbpRate'], tax, r['TaxAmountLbp'], r['CurrencyId']);
+      parts[0] += (paid[0] - tax) * rate;
+      parts[1] += paid[1] * rate;
+      parts[2] += paid[2] * rate;
+    }
+    final back = <int, List<ShopRow>>{};
+    for (final e in b.live('CreditNoteItems')) {
+      final id = _int(e.value['CreditNoteId']);
+      if (id != null) (back[id] ??= []).add(e.value);
+    }
+    for (final e in b.live('CreditNotes')) {
+      final n = e.value;
+      if (!_inPeriod(utcDate(n['CreditDate'])?.toLocal())) continue;
+      final its = back[e.key] ?? const <ShopRow>[];
+      final sale = receipts[_int(n['ReceiptId'])];
+      // Only returns of sales with VAT: their lines say how they were taxed (null on a sale without VAT).
+      if (sale != null ? !flag(sale['TaxIncluded']) : !its.any((i) => has(i['VatTreatment']))) continue;
+      final amount = [0.0, 0.0, 0.0];
+      for (final i in its) {
+        amount[vatTreatment(i['VatTreatment'])] += toNum(i['Amount']);
+      }
+      final tax = toNum(n['TaxAmount']);
+      Object? saleRate;
+      if (sale != null) {
+        saleRate = has(sale['LbpRate'])
+            ? sale['LbpRate']
+            : toNum(sale['TaxAmount']) != 0 && has(sale['TaxAmountLbp'])
+                ? toNum(sale['TaxAmountLbp']) / toNum(sale['TaxAmount'])
+                : null;
+      }
+      final rate = rateOf(saleRate, -tax, has(n['TaxAmountLbp']) ? -toNum(n['TaxAmountLbp']) : null, n['CurrencyId']);
+      parts[0] -= (amount[0] - tax) * rate;
+      parts[1] -= amount[1] * rate;
+      parts[2] -= amount[2] * rate;
+    }
+    v.box100 = wholePounds(parts[0]);
+    v.box130 = wholePounds(parts[1]);
+    v.box140 = wholePounds(parts[2]);
+    var purchases = 0.0, expenses = 0.0;
+    for (final e in b.live('Purchases')) {
+      final p = e.value;
+      if (!_received(p['Status']) || !_inPeriod(utcDate(p['PurchaseDate'])?.toLocal())) continue;
+      purchases += (toNum(p['Total']) - toNum(p['VatAmount'])) * rateOf(p['LbpRate'], toNum(p['VatAmount']), p['VatAmountLbp'], p['CurrencyId']);
+    }
+    for (final e in b.live('Expenses')) {
+      final x = e.value;
+      if (_cancelled(x['Status']) || !_inPeriod(utcDate(x['ExpenseDate'])?.toLocal())) continue;
+      expenses += (toNum(x['Amount']) - toNum(x['VatAmount'])) * rateOf(x['LbpRate'], toNum(x['VatAmount']), x['VatAmountLbp'], x['CurrencyId']);
+    }
+    v.box200 = wholePounds(purchases);
+    v.box210 = wholePounds(expenses);
   }
 
   /// Batches still in stock that have expired or expire within 30 days, at every branch, soonest first.
@@ -634,6 +730,34 @@ class AllBranches extends ChangeNotifier {
     });
     return out;
   }
+}
+
+/// How a line is taxed: 0 standard, 1 zero-rated, 2 exempt (null, on a sale without VAT, counts as standard as on the POS).
+int vatTreatment(Object? v) {
+  if (v == 'ZeroRated') return 1;
+  if (v == 'Exempt') return 2;
+  final n = _int(v);
+  return n == 1 || n == 2 ? n! : 0;
+}
+
+double _cents(double n) => n.sign * ((n.abs() * 100 + 1e-7).roundToDouble()) / 100;
+
+/// Whole pounds, halves away from zero (as the POS rounds the declaration).
+double wholePounds(double n) => n.sign * (n.abs() + 0.5 + 1e-7).floorToDouble();
+
+/// VatMath.ShareDiscount: a discount split over the lines by what they sell for, cent-rounded, the last line taking what is left.
+List<double> shareDiscount(List<double> gross, double discount) {
+  final all = gross.fold(0.0, (a, g) => a + g);
+  final d = all <= 0 ? 0.0 : (discount < all ? discount : all);
+  var shared = 0.0;
+  return [
+    for (var i = 0; i < gross.length; i++)
+      () {
+        final s = i == gross.length - 1 ? _cents(d - shared) : (all == 0 ? 0.0 : _cents(d * gross[i] / all));
+        shared += s;
+        return s;
+      }(),
+  ];
 }
 
 bool _cancelled(Object? v) => '$v' == '1' || v == 'Cancelled';
@@ -769,6 +893,18 @@ class BranchVat {
 
   /// The last day of the latest VAT return filed and not reopened.
   DateTime? filedTo;
+
+  /// Column 1 of the declaration, before VAT, in whole pounds: sales less returns (standard 100, zero-rated 130, exempt 140), every
+  /// purchase received (200) and every expense recorded (210), with VAT or without.
+  double box100 = 0;
+  double box130 = 0;
+  double box140 = 0;
+  double box200 = 0;
+  double box210 = 0;
+
+  /// Documents that saved no rate of their day (today's rate used), and those left out for want of a pounds currency.
+  int atTodaysRate = 0;
+  int withoutLbp = 0;
 
   /// Box 100, column 2: VAT on sales less VAT given back on returns.
   double get output => sales - returns;

@@ -747,6 +747,14 @@ class _Vat extends StatelessWidget {
         Fact(context.tr('VAT on purchases (200)', 'الضريبة على المشتريات (200)'), reading ? '…' : l(sum((v) => v.purchases))),
         Fact(context.tr('VAT on expenses (210)', 'الضريبة على المصاريف (210)'), reading ? '…' : l(sum((v) => v.expenses))),
       ]),
+      SectionTitle(context.tr('Amounts before VAT', 'المبالغ قبل الضريبة')),
+      RowGroup(children: [
+        Fact(context.tr('Taxable sales (100)', 'المبيعات الخاضعة (100)'), reading ? '…' : l(sum((v) => v.box100))),
+        Fact(context.tr('Zero-rated sales (130)', 'المعفاة مع حق الحسم (130)'), reading ? '…' : l(sum((v) => v.box130))),
+        Fact(context.tr('Exempt sales (140)', 'المعفاة دون حق الحسم (140)'), reading ? '…' : l(sum((v) => v.box140))),
+        Fact(context.tr('Purchases (200)', 'المشتريات (200)'), reading ? '…' : l(sum((v) => v.box200))),
+        Fact(context.tr('Expenses (210)', 'المصاريف (210)'), reading ? '…' : l(sum((v) => v.box210))),
+      ]),
       SectionTitle(context.tr('By branch', 'حسب الفرع')),
       RowGroup(children: [
         for (final b in all.branches)
@@ -771,6 +779,17 @@ class _Vat extends StatelessWidget {
                         'على المبيعات ${l(v.output)}\nعلى المشتريات ${l(v.purchases)}\nعلى المصاريف ${l(v.expenses)}'),
                     style: muted,
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      context.tr('Before VAT: taxable sales ${l(v.box100)}', 'قبل الضريبة: المبيعات الخاضعة ${l(v.box100)}'),
+                      if (v.box130 != 0) context.tr('Zero-rated sales ${l(v.box130)}', 'المعفاة مع حق الحسم ${l(v.box130)}'),
+                      if (v.box140 != 0) context.tr('Exempt sales ${l(v.box140)}', 'المعفاة دون حق الحسم ${l(v.box140)}'),
+                      context.tr('Purchases ${l(v.box200)}', 'المشتريات ${l(v.box200)}'),
+                      context.tr('Expenses ${l(v.box210)}', 'المصاريف ${l(v.box210)}'),
+                    ].join('\n'),
+                    style: muted,
+                  ),
                   Text(
                     v.filedTo == null
                         ? context.tr('Not filed yet', 'لم يُقدَّم بعد')
@@ -782,6 +801,12 @@ class _Vat extends StatelessWidget {
                   if (v.missing > 0)
                     Text(context.tr('${v.missing} with VAT but no pounds figure, left out', '${v.missing} عليها ضريبة بلا مبلغ بالليرة، غير محسوبة'),
                         style: const TextStyle(fontSize: 13, color: Tokens.warning)),
+                  if (v.atTodaysRate > 0)
+                    Text(context.tr('${v.atTodaysRate} saved no rate of their day: today\'s rate used', '${v.atTodaysRate} بلا سعر يومها: حُسبت بسعر اليوم'),
+                        style: const TextStyle(fontSize: 13, color: Tokens.warning)),
+                  if (v.withoutLbp > 0)
+                    Text(context.tr('${v.withoutLbp} left out: the branch has no LBP currency', '${v.withoutLbp} غير محسوبة: لا عملة ليرة في الفرع'),
+                        style: const TextStyle(fontSize: 13, color: Tokens.warning)),
                 ]),
             },
           ),
@@ -791,6 +816,14 @@ class _Vat extends StatelessWidget {
         context.tr(
           'In Lebanese pounds, each sale, purchase and expense at its own day\'s rate, as on each branch\'s VAT return (boxes 100, 200 and 210). Returns are taken off the sales. The credit carried in from the last return (box 310) is not taken off here.',
           'بالليرة اللبنانية، كل بيع وشراء ومصروف بسعر يومه، كما في التصريح الضريبي لكل فرع (الخانات 100 و200 و210). تُطرح المرتجعات من المبيعات. لا يُطرح هنا الرصيد المدوّر من التصريح السابق (الخانة 310).',
+        ),
+        style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        context.tr(
+          'Amounts before VAT are column 1 of each branch\'s declaration (form Q1-2), in whole pounds: sales less returns, split by how each line is taxed, and every purchase received and expense recorded in the period, with VAT or without.',
+          'المبالغ قبل الضريبة هي العمود 1 من التصريح الدوري لكل فرع (ق1-2)، بالليرة من دون كسور: المبيعات ناقص المرتجعات موزعة حسب ضريبة كل سطر، وكل شراء مستلم ومصروف مسجل في الفترة، عليه ضريبة أو لا.',
         ),
         style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
       ),

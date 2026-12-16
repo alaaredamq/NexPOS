@@ -323,6 +323,56 @@ void main() {
       expect(jounieh.filedTo, isNull);
     });
 
+    test('works out the declaration\'s amounts before VAT as the POS does: discount shared, each document at its own day\'s rate', () async {
+      final c = await twoBranches();
+      final j = c.jounieh;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day, 10);
+      Future<void> line(int id, int receipt, double total, Object? treatment) => j.put('ReceiptItems', id, {
+            'ReceiptId': receipt, 'ProductId': 1, 'ProductName': 'x', 'ProductBarcode': '', 'Quantity': 1, 'LineTotal': total, 'VatTreatment': treatment, 'IsDeleted': false,
+          });
+      // $20 paid for $22 of lines: the $2 discount is shared 1.09 / 0.45 / 0.46, as the checkout did; the sale saved its rate (90,000).
+      await j.put('Receipts', 300, {'ReceiptDate': utc(today), 'TotalAmount': 20, 'CurrencyId': 1, 'IsVoid': false, 'IsDeleted': false,
+          'TaxIncluded': true, 'TaxAmount': 1.5, 'TaxAmountLbp': 135000, 'LbpRate': 90000});
+      await line(3001, 300, 12, 0);
+      await line(3002, 300, 5, 1);
+      await line(3003, 300, 5, 'Exempt');
+      // A sale in pounds that saved no rate: its pounds VAT says the rate is 1.
+      await j.put('Receipts', 301, {'ReceiptDate': utc(today), 'TotalAmount': 111000, 'CurrencyId': 2, 'IsVoid': false, 'IsDeleted': false,
+          'TaxIncluded': true, 'TaxAmount': 11000, 'TaxAmountLbp': 11000});
+      await line(3011, 301, 111000, null);
+      // An exempt dollar sale with no rate and no VAT: today's rate (89,500), and named.
+      await j.put('Receipts', 302, {'ReceiptDate': utc(today), 'TotalAmount': 10, 'CurrencyId': 1, 'IsVoid': false, 'IsDeleted': false,
+          'TaxIncluded': true, 'TaxAmount': 0});
+      await line(3021, 302, 10, 2);
+      // A return of the first sale, at that sale's rate; and one of an old sale without VAT, which is not in the declaration.
+      await j.put('CreditNotes', 5, {'CreditDate': utc(today), 'ReceiptId': 300, 'CurrencyId': 1, 'TaxAmount': 0.5, 'TaxAmountLbp': 45000, 'IsDeleted': false});
+      await j.put('CreditNoteItems', 50, {'CreditNoteId': 5, 'Amount': 5.5, 'VatTreatment': 0});
+      await j.put('CreditNotes', 6, {'CreditDate': utc(today), 'ReceiptId': 250, 'CurrencyId': 1, 'TaxAmount': 0, 'IsDeleted': false});
+      await j.put('CreditNoteItems', 60, {'CreditNoteId': 6, 'Amount': 3, 'VatTreatment': null});
+      // Every purchase received counts, with VAT or without; a cancelled one does not.
+      await j.put('Purchases', 1, {'PurchaseDate': utc(today), 'VatMode': 0, 'VatAmount': 0, 'Total': 50, 'CurrencyId': 1, 'LbpRate': 89000, 'Status': 0, 'IsDeleted': false});
+      await j.put('Purchases', 2, {'PurchaseDate': utc(today), 'VatMode': 1, 'VatAmount': 11, 'VatAmountLbp': 990000, 'Total': 111, 'CurrencyId': 1, 'Status': 0, 'IsDeleted': false});
+      await j.put('Purchases', 3, {'PurchaseDate': utc(today), 'VatMode': 0, 'VatAmount': 0, 'Total': 999, 'CurrencyId': 1, 'Status': 1, 'IsDeleted': false});
+      await j.put('Expenses', 1, {'ExpenseDate': utc(today), 'Amount': 2, 'CurrencyId': 1, 'Status': 0, 'VatAmount': 0, 'LbpRate': 89500, 'IsDeleted': false});
+      await j.put('Expenses', 2, {'ExpenseDate': utc(today), 'Amount': 7, 'CurrencyId': 1, 'Status': 1, 'VatAmount': 0, 'LbpRate': 89500, 'IsDeleted': false});
+
+      expect(shareDiscount([12, 5, 5], 2), [1.09, 0.45, 0.46]);
+
+      final (session, shop, _) = await signInAs(c.api);
+      final all = AllBranches(session, shop);
+      await all.load();
+      final v = all.vatOf(all.ready.last);
+
+      expect(v.box100, 496900, reason: '(10.91 - 1.50) x 90,000 + 100,000 - (5.50 - 0.50) x 90,000');
+      expect(v.box130, 409500, reason: '4.55 x 90,000');
+      expect(v.box140, 1303600, reason: '4.54 x 90,000 + 10 x 89,500');
+      expect(v.box200, 13450000, reason: '50 x 89,000 + (111 - 11) x 90,000');
+      expect(v.box210, 179000);
+      expect(v.atTodaysRate, 1);
+      expect(v.withoutLbp, 0);
+    });
+
     testWidgets('the admin reaches it from the branch chip on Today', (tester) async {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
@@ -362,6 +412,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('VAT on sales (100)'), findsOneWidget);
       expect(find.text('Not filed yet'), findsOneWidget);
+      expect(find.text('Amounts before VAT'), findsOneWidget);
+      expect(find.text('Taxable sales (100)'), findsOneWidget);
     });
   });
 }

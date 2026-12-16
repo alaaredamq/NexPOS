@@ -85,6 +85,9 @@ en: {
  cNoShifts: 'No shift was closed in this period.', cNote: 'Expected cash is worked out the way each branch\'s POS does it: opening cash, plus cash sales, less cash taken out. Each currency is counted on its own.',
  vSales: 'VAT on sales', vPurch: 'VAT on purchases', vExp: 'VAT on expenses', vNet: 'Net', vPay: 'to pay', vCredit: 'credit', vFiled: 'Filed up to', vNotFiled: 'Not filed yet',
  vNotReg: 'Not registered for VAT', vMissing: '{0} with VAT but no pounds figure, left out', vNote: 'In Lebanese pounds, each sale, purchase and expense at its own day\'s rate, as on each branch\'s VAT return (boxes 100, 200 and 210). Returns are taken off the sales. The credit carried in from the last return (box 310) is not taken off here.', vLbp: 'LBP',
+  vForm: 'Amounts before VAT', vB100: 'Taxable sales (100)', vB130: 'Zero-rated sales (130)', vB140: 'Exempt sales (140)', vB200: 'Purchases (200)', vB210: 'Expenses (210)',
+  vToday: '{0} saved no rate of their day: today\'s rate used', vNoLbp: '{0} left out: the branch has no LBP currency',
+  vFormNote: 'Column 1 of each branch\'s declaration (form Q1-2), in whole Lebanese pounds, each document at its own day\'s rate: sales less returns before VAT, split by how each line is taxed, and every purchase received and expense recorded in the period, with VAT or without.',
  mSales: 'Sales', mExpenses: 'Expenses', mOwed: 'Customers owe', mRcpts: 'Receipts', mAvg: 'Average basket', mBranch: 'Branch', mContact: 'Last contact', mTotal: 'All branches',
  mLoading: 'Reading {0}...', mLocked: '{0} is not counted: it is not open in this browser yet.', mOpen: 'Open it', mFailed: '{0} is not counted: its data could not be read.',
  mQuiet: '{0} last sent its data {1} ago, so its numbers may be behind.', mOther: 'incl. {0}', mNoSales: 'No sales in this period.',
@@ -164,6 +167,9 @@ ar: {
  cNoShifts: 'لم تُغلق أي وردية في هذه الفترة.', cNote: 'يُحسب النقد المتوقع كما يحسبه نظام نقاط البيع في كل فرع: نقد الافتتاح، زائد المبيعات النقدية، ناقص النقد المسحوب. تُعد كل عملة وحدها.',
  vSales: 'الضريبة على المبيعات', vPurch: 'الضريبة على المشتريات', vExp: 'الضريبة على المصاريف', vNet: 'الصافي', vPay: 'للدفع', vCredit: 'رصيد', vFiled: 'مقدَّم حتى', vNotFiled: 'لم يُقدَّم بعد',
  vNotReg: 'غير مسجل في الضريبة', vMissing: '{0} عليها ضريبة بلا مبلغ بالليرة، غير محسوبة', vNote: 'بالليرة اللبنانية، كل بيع وشراء ومصروف بسعر يومه، كما في التصريح الضريبي لكل فرع (الخانات 100 و200 و210). تُطرح المرتجعات من المبيعات. لا يُطرح هنا الرصيد المدوّر من التصريح السابق (الخانة 310).', vLbp: 'ل.ل',
+  vForm: 'المبالغ قبل الضريبة', vB100: 'المبيعات الخاضعة (100)', vB130: 'المعفاة مع حق الحسم (130)', vB140: 'المعفاة دون حق الحسم (140)', vB200: 'المشتريات (200)', vB210: 'المصاريف (210)',
+  vToday: '{0} بلا سعر يومها: حُسبت بسعر اليوم', vNoLbp: '{0} غير محسوبة: لا عملة ليرة في الفرع',
+  vFormNote: 'العمود 1 من التصريح الدوري لكل فرع (ق1-2)، بالليرة اللبنانية من دون كسور، كل مستند بسعر يومه: المبيعات ناقص المرتجعات قبل الضريبة، موزعة حسب ضريبة كل سطر، وكل شراء مستلم ومصروف مسجل في الفترة، عليه ضريبة أو لا.',
  mSales: 'المبيعات', mExpenses: 'المصاريف', mOwed: 'ديون الزبائن', mRcpts: 'الإيصالات', mAvg: 'متوسط السلة', mBranch: 'الفرع', mContact: 'آخر اتصال', mTotal: 'كل الفروع',
  mLoading: 'جارٍ قراءة {0}...', mLocked: '{0} غير محسوب: لم يُفتح في هذا المتصفح بعد.', mOpen: 'افتحه', mFailed: '{0} غير محسوب: تعذّرت قراءة بياناته.',
  mQuiet: 'أرسل {0} بياناته آخر مرة قبل {1}، لذا قد تكون أرقامه متأخرة.', mOther: 'منها {0}', mNoSales: 'لا مبيعات في هذه الفترة.',
@@ -713,18 +719,19 @@ var MKEEP = {
   Products: ['Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'],
   Customers: ['Balance', 'IsDeleted'],
   ProductBatches: ['ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'],
-  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'IsDeleted'],
+  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'LbpRate', 'IsDeleted'],
   StoreSettings: ['VatRegistered'],
   VatFilings: ['PeriodTo', 'ReopenedAt', 'IsDeleted'],
-  Purchases: ['PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'IsDeleted'],
-  CreditNotes: ['CreditDate', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'],
+  Purchases: ['PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'Total', 'CurrencyId', 'LbpRate', 'IsDeleted'],
+  CreditNotes: ['CreditDate', 'ReceiptId', 'CurrencyId', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'],
+  CreditNoteItems: ['CreditNoteId', 'Amount', 'VatTreatment'],
   PaymentMethods: ['Name'],
   Users: ['FirstName', 'LastName', 'Username'],
   CashDrawerSession: ['UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'],
   CashDrawerCounts: ['CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'],
   CashDrop: ['CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'],
-  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'OrderId', 'PaymentMethodId'],
-  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'IsDeleted'],
+  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'LbpRate', 'OrderId', 'PaymentMethodId'],
+  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'VatTreatment', 'IsDeleted'],
   Orders: ['CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'],
   ReceiptPayments: ['ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'],
   ReceiptCash: ['ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven']
@@ -732,7 +739,7 @@ var MKEEP = {
 /* Read whole: the branch's lists. Receipts and their lines are read newest first, only back to the start of the period (or of an
    open drawer, for the cash it should hold). */
 var MWHOLE = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
-  'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop'];
+  'CreditNoteItems', 'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop'];
 /* A drawer left open longer than this is named, not worked out: it would mean reading that far back on every visit. */
 var DRAWER_DAYS = 31;
 var multi = { gen: 0, period: 'today', from: null, to: null, tab: 'overview', q: '', kf: 'all', show: 200, br: {}, order: [], range: null, loadedFor: null };
@@ -1070,6 +1077,75 @@ function vatOf(B) {
   v.out = v.sales - v.returns; v.net = v.out - v.purch - v.exp;
   return v;
 }
+/* Column 1 of the branch's declaration (VatReturnService's VatForm on the POS): amounts before VAT in whole pounds, each document at
+   its own day's rate - the rate it saved, else the one its pounds VAT implies, else 1 for pounds, else today's rate. */
+function round2(n) { return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100; }
+function whole(n) { return (n < 0 ? -1 : 1) * Math.floor(Math.abs(n) + 0.5 + 1e-7); }
+function treatOf(v) { if (v === 'ZeroRated') return 1; if (v === 'Exempt') return 2; var n = toInt(v); return n == null ? 0 : n; }
+/* VatMath.ShareDiscount: a discount split over the lines by what they sell for, cent-rounded, the last line taking what is left. */
+function shareDiscount(gross, discount) {
+  var all = gross.reduce(function (a, g) { return a + g; }, 0), shared = 0;
+  discount = all <= 0 ? 0 : Math.min(discount, all);
+  return gross.map(function (g, i) {
+    var s = i === gross.length - 1 ? round2(discount - shared) : all === 0 ? 0 : round2(discount * g / all);
+    shared += s; return s;
+  });
+}
+function vatFormOf(B) {
+  var cur = {}, lbp = null, f = { B: B, b100: 0, b130: 0, b140: 0, b200: 0, b210: 0, today: 0, without: 0 };
+  liveOf(B, 'Currencies').forEach(function (e) { cur[e[0]] = e[1]; if (text(e[1].Code) === 'LBP' && flag(e[1].IsActive)) lbp = e[1]; });
+  var rateOf = function (saved, vat, vatLbp, currencyId) {
+    if (saved != null && text(saved) !== '') return toNum(saved);
+    if (toNum(vat) !== 0 && vatLbp != null && text(vatLbp) !== '') return toNum(vatLbp) / toNum(vat);
+    var c = cur[toInt(currencyId)];
+    if (c && text(c.Code) === 'LBP') return 1;
+    if (c && lbp && toNum(c.RateToUSD)) { f.today++; return toNum(lbp.RateToUSD) / toNum(c.RateToUSD); }
+    f.without++; return 0;
+  };
+  var parts = [0, 0, 0];
+  var lines = {};
+  liveOf(B, 'ReceiptItems').forEach(function (e) { var id = toInt(e[1].ReceiptId); (lines[id] = lines[id] || []).push(e); });
+  var receipts = B.rows.Receipts || {};
+  liveOf(B, 'Receipts').forEach(function (e) {
+    var r = e[1]; if (!flag(r.TaxIncluded) || flag(r.IsVoid) || !inPeriod(utcDate(r.ReceiptDate))) return;
+    var its = (lines[e[0]] || []).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    var tax = toNum(r.TaxAmount), total = toNum(r.TotalAmount), paid = [0, 0, 0];
+    if (!its.length) paid[0] = total; /* lines not read: counted as standard-rated */
+    else {
+      var gross = its.map(function (i) { return toNum(i.LineTotal); });
+      var shares = shareDiscount(gross, gross.reduce(function (a, g) { return a + g; }, 0) - total);
+      its.forEach(function (i, n) { var t = treatOf(i.VatTreatment); if (t >= 0 && t <= 2) paid[t] += gross[n] - shares[n]; });
+    }
+    var rate = rateOf(r.LbpRate, tax, r.TaxAmountLbp, r.CurrencyId);
+    parts[0] += (paid[0] - tax) * rate; parts[1] += paid[1] * rate; parts[2] += paid[2] * rate;
+  });
+  var back = {};
+  liveOf(B, 'CreditNoteItems').forEach(function (e) { var id = toInt(e[1].CreditNoteId); (back[id] = back[id] || []).push(e[1]); });
+  liveOf(B, 'CreditNotes').forEach(function (e) {
+    var n = e[1]; if (!inPeriod(utcDate(n.CreditDate))) return;
+    var its = back[e[0]] || [], sale = receipts[toInt(n.ReceiptId)];
+    /* Only returns of sales with VAT: their lines say how they were taxed (null on a sale without VAT). */
+    if (sale ? !flag(sale.TaxIncluded) : !its.some(function (i) { return i.VatTreatment != null && text(i.VatTreatment) !== ''; })) return;
+    var amt = [0, 0, 0];
+    its.forEach(function (i) { var t = treatOf(i.VatTreatment); if (t >= 0 && t <= 2) amt[t] += toNum(i.Amount); });
+    var tax = toNum(n.TaxAmount), saleRate = null;
+    if (sale) saleRate = sale.LbpRate != null && text(sale.LbpRate) !== '' ? sale.LbpRate : toNum(sale.TaxAmount) !== 0 && sale.TaxAmountLbp != null ? toNum(sale.TaxAmountLbp) / toNum(sale.TaxAmount) : null;
+    var rate = rateOf(saleRate, -tax, n.TaxAmountLbp != null && text(n.TaxAmountLbp) !== '' ? -toNum(n.TaxAmountLbp) : null, n.CurrencyId);
+    parts[0] -= (amt[0] - tax) * rate; parts[1] -= amt[1] * rate; parts[2] -= amt[2] * rate;
+  });
+  f.b100 = whole(parts[0]); f.b130 = whole(parts[1]); f.b140 = whole(parts[2]);
+  var p200 = 0, p210 = 0;
+  liveOf(B, 'Purchases').forEach(function (e) {
+    var p = e[1]; if (!received(p.Status) || !inPeriod(utcDate(p.PurchaseDate))) return;
+    p200 += (toNum(p.Total) - toNum(p.VatAmount)) * rateOf(p.LbpRate, p.VatAmount, p.VatAmountLbp, p.CurrencyId);
+  });
+  liveOf(B, 'Expenses').forEach(function (e) {
+    var x = e[1]; if (cancelled(x.Status) || !inPeriod(utcDate(x.ExpenseDate))) return;
+    p210 += (toNum(x.Amount) - toNum(x.VatAmount)) * rateOf(x.LbpRate, x.VatAmount, x.VatAmountLbp, x.CurrencyId);
+  });
+  f.b200 = whole(p200); f.b210 = whole(p210);
+  return f;
+}
 function stateWord(B) { return B.state === 'locked' ? t('mBranchCode') : B.state === 'loading' ? t('updating') : t('errGeneric'); }
 function kpiTile(label, value, sub) { var many = value.indexOf('<i>') > -1; return '<div><span>' + label + '</span><b class="num' + (many ? ' ml' : '') + '">' + value + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; }
 /* Amounts in more than one currency, one under the other: a tile is too narrow for them side by side. */
@@ -1128,7 +1204,19 @@ function vatPane(oks) {
   }).join('');
   var table = '<section class="panel"><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('vSales') + '</th><th>' + t('vPurch') + '</th><th>' + t('vExp') + '</th><th>' + t('vNet') + '</th><th>' + t('vFiled') + '</th></tr></thead><tbody>' + rowsHtml +
     '<tr class="tot"><td>' + t('mTotal') + '</td><td>' + L(sum('out')) + '</td><td>' + L(sum('purch')) + '</td><td>' + L(sum('exp')) + '</td><td>' + net(totNet) + '</td><td></td></tr></tbody></table></div></section>';
-  return band + table + '<p class="muted mnote">' + t('vNote') + '</p>';
+  var forms = oks.map(vatFormOf), fsum = function (k) { return forms.reduce(function (a, x) { return a + x[k]; }, 0); };
+  var boxes = ['b100', 'b130', 'b140', 'b200', 'b210'], heads = ['vB100', 'vB130', 'vB140', 'vB200', 'vB210'];
+  var formRows = multi.order.map(function (id) {
+    var B = multi.br[id]; if (!B) return '';
+    var x = forms.filter(function (y) { return y.B === B; })[0];
+    if (!x) return '<tr class="off"><td><b>' + esc(B.name) + '</b><small>' + stateWord(B) + '</small></td><td class="na" colspan="5">-</td></tr>';
+    var notes = (x.today ? '<small>' + esc(t('vToday', x.today)) + '</small>' : '') + (x.without ? '<small>' + esc(t('vNoLbp', x.without)) + '</small>' : '');
+    return '<tr><td><b>' + esc(B.name) + '</b>' + notes + '</td>' + boxes.map(function (k) { return '<td>' + L(x[k]) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  var formHtml = '<section class="panel"><div class="ph"><h2>' + t('vForm') + '</h2></div><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th>' +
+    heads.map(function (h) { return '<th>' + t(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + formRows +
+    '<tr class="tot"><td>' + t('mTotal') + '</td>' + boxes.map(function (k) { return '<td>' + L(fsum(k)) + '</td>'; }).join('') + '</tr></tbody></table></div></section>';
+  return band + table + formHtml + '<p class="muted mnote">' + t('vNote') + '</p><p class="muted mnote">' + t('vFormNote') + '</p>';
 }
 function branchesView() {
   var r = multi.range || periodRange(), oks = okBranches();

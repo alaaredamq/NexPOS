@@ -212,8 +212,17 @@ On a phone it is only in the picker, so the tab bar keeps five tabs. A branch lo
 - Also fixed: expenses were counted on their UTC calendar day, so a late-night expense could fall on the wrong day; and the phone app
   showed amounts with cents as "$5.9" instead of "$5.90".
 
-**Not yet:** a sales chart by day, the VAT boxes' amounts before VAT (130, 140 and the before-VAT columns), and a try on a real phone
-with two real shops.
+- **Amounts before VAT (2026-12-16):** column 1 of each branch's declaration, per branch and in total: taxable sales (100), zero-rated
+  (130) and exempt (140), less returns, and every purchase received (200) and expense recorded (210), with VAT or without. Worked out as
+  `VatReturnService`'s `VatForm`: a sale's discount (or cash rounding) is shared over its lines as at checkout (`VatMath.ShareDiscount`),
+  each document at its own day's rate (the rate it saved, else the one its pounds VAT implies, else 1 for pounds, else today's rate,
+  which is named), whole pounds. Reads `CreditNoteItems` whole and a few more columns; no cloud or POS change. A return of a sale
+  older than the period is judged by its own lines' VAT treatment and its own pounds VAT, as its sale is not read.
+  Tried on the two test shops after a discounted sale over a standard, a zero-rated and an exempt product, a return of the exempt line,
+  a 10%-off exempt sale, and a purchase and an expense without VAT: every box on the website and the phone equalled the POS's own
+  declaration (all branches: 2,319,840 / 614,865 / 773,280 / 3,938,000 / 3,132,500 L.L.).
+
+**Not yet:** a sales chart by day, and a try on a real phone with two real shops.
 
 
 **Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.

@@ -124,6 +124,13 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-16 — VAT amounts before VAT on "All branches"
+
+- The website's and the phone's VAT tab now also show column 1 of each branch's declaration: boxes 100, 130, 140, 200 and 210, per
+  branch and in total. Rules in `docs/online/BRANCHES-PLAN.md`, Phase 4.
+- Checked: `flutter analyze` clean, all 175 phone tests pass (1 new: discount sharing, zero-rated, exempt, returns, rates). On the
+  local test cloud with two demo shops, every box equals the POS's own VAT report.
+
 ### 2026-12-16 — Cash and VAT on "All branches" (website and phone)
 
 - Committed the phone app's branches as `0842763`.
