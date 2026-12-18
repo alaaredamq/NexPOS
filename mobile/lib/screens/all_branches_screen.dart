@@ -1,5 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show DateFormat;
+import 'package:intl/intl.dart' show DateFormat, NumberFormat;
 import 'package:provider/provider.dart';
 
 import '../data/all_branches.dart';
@@ -229,6 +231,7 @@ class _Overview extends StatelessWidget {
     // Until every branch has answered, a total would be a partial one: none is shown.
     final reading = all.loading;
     String shown(List<MoneySum> parts) => reading ? '…' : _sumText(parts);
+    final chart = reading || sums.isEmpty ? null : all.salesChart();
 
     return _TabList(children: [
       StatCard(
@@ -245,6 +248,11 @@ class _Overview extends StatelessWidget {
         Fact(context.tr('Expenses', 'المصاريف'), shown(AllBranches.addUp(sums, (s) => s.expenses))),
         Fact(context.tr('Customers owe', 'ديون الزبائن'), shown(AllBranches.addUp(sums, (s) => s.owed))),
       ]),
+      if (chart != null)
+        for (final (i, g) in chart.groups.indexed) ...[
+          SectionTitle(chart.groups.length > 1 ? '${_chartTitle(context, chart.step)} (${g.currency.notation})' : _chartTitle(context, chart.step)),
+          SalesChartCard(key: ValueKey('${all.from}|${all.end}|$i'), chart: chart, group: g),
+        ],
       SectionTitle(context.tr('By branch', 'حسب الفرع')),
       RowGroup(children: [
         for (final b in all.branches)
@@ -828,5 +836,250 @@ class _Vat extends StatelessWidget {
         style: const TextStyle(fontSize: 12, color: Tokens.muted, height: 1.5),
       ),
     ]);
+  }
+}
+
+String _chartTitle(BuildContext context, ChartStep step) => switch (step) {
+      ChartStep.hour => context.tr('Sales by hour', 'المبيعات حسب الساعة'),
+      ChartStep.week => context.tr('Sales by week', 'المبيعات حسب الأسبوع'),
+      ChartStep.day => context.tr('Sales by day', 'المبيعات حسب اليوم'),
+    };
+
+/// Branch colours, in a fixed order that stays apart for colour-blind eyes too. A branch keeps its colour by its place in the list.
+const branchColors = [
+  Color(0xFF257DE0), Color(0xFFF47230), Color(0xFF00B894), Color(0xFFF2A600),
+  Color(0xFFEE7FAC), Color(0xFF008A17), Color(0xFF6A4CE2), Color(0xFFEC4647),
+];
+const _otherColor = Color(0xFF9AA7C8);
+Color _colorOf(ChartSeries s) => s.slot < 0 ? _otherColor : branchColors[s.slot % branchColors.length];
+
+/// The smallest round step (1, 2, 2.5 or 5 times a power of ten) that covers the tallest bar in at most five gridlines.
+({double step, int n}) niceScale(double max) {
+  if (!(max > 0)) return (step: 1, n: 4);
+  for (var p = math.pow(10, (math.log(max / 5) / math.ln10).floor()).toDouble();; p *= 10) {
+    for (final m in const [1, 2, 2.5, 5]) {
+      final n = (max / (m * p) - 1e-9).ceil();
+      if (n <= 5) return (step: m * p, n: math.max(n, 1));
+    }
+  }
+}
+
+String _compact(double v) => NumberFormat.compact(locale: 'en').format(v);
+
+/// Sales over the period, each bar stacked by branch. Tapping a bar shows its figures branch by branch.
+class SalesChartCard extends StatefulWidget {
+  const SalesChartCard({super.key, required this.chart, required this.group});
+  final SalesChart chart;
+  final ChartGroup group;
+
+  @override
+  State<SalesChartCard> createState() => _SalesChartCardState();
+}
+
+class _SalesChartCardState extends State<SalesChartCard> {
+  int? picked;
+
+  static String _two(int h) => h < 10 ? '0$h' : '$h';
+
+  /// Bar [c]'s pieces, top to bottom (the first branch at the bottom), [gap] apart, scaled so [top] fills [height].
+  static List<Widget> _stack(ChartGroup g, int c, double top, double height, double gap) {
+    final pieces = [for (final s in g.series.reversed) if (s.values[c] > 0) s];
+    return [
+      for (final (k, s) in pieces.indexed) ...[
+        Container(
+          height: math.max(1.0, s.values[c] / top * height - (k < pieces.length - 1 ? gap : 0)),
+          color: _colorOf(s),
+        ),
+        if (k < pieces.length - 1) SizedBox(height: gap),
+      ],
+    ];
+  }
+
+  /// The same digits as under the bars, in Arabic too.
+  static String _latin(String s) => s.replaceAllMapped(RegExp('[\u0660-\u0669]'), (m) => '${m[0]!.codeUnitAt(0) - 0x0660}');
+
+  String _name(BuildContext context, ChartBucket b) {
+    final locale = Localizations.localeOf(context).languageCode;
+    return _latin(switch (widget.chart.step) {
+      ChartStep.hour => '${_two(b.hour!)}:00–${_two((b.hour! + 1) % 24)}:00',
+      ChartStep.day => DateFormat('EEE d MMM', locale).format(b.from),
+      ChartStep.week =>
+        '${DateFormat('d MMM', locale).format(b.from)} – ${DateFormat('d MMM', locale).format(DateTime(b.end.year, b.end.month, b.end.day - 1))}',
+    });
+  }
+
+  /// The words under bar [i], or null for none: every bar up to 8, every other one up to 14, else the 1st and 15th of each month.
+  String? _tick(BuildContext context, int i) {
+    final chart = widget.chart, n = chart.buckets.length, b = chart.buckets[i];
+    final locale = Localizations.localeOf(context).languageCode;
+    switch (chart.step) {
+      case ChartStep.hour:
+        return i % (n > 14 ? 3 : 2) == 0 ? _two(b.hour!) : null;
+      case ChartStep.day:
+        if (n <= 8) return context.isArabic ? '${b.from.day}' : '${DateFormat('E', locale).format(b.from)}\n${b.from.day}';
+        if (n <= 14) return i.isEven ? '${b.from.day}' : null;
+        final d = b.from.day;
+        return d == 1 ? _latin(DateFormat('d MMM', locale).format(b.from)) : (d == 15 ? '15' : null);
+      case ChartStep.week:
+        return i % (n / 5).ceil() == 0 ? _latin(DateFormat('d MMM', locale).format(b.from)) : null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chart = widget.chart, g = widget.group, totals = g.totals, best = g.best, cur = g.currency.notation;
+    final n = chart.buckets.length;
+    final box = BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Tokens.border));
+    if (best == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 14),
+        decoration: box,
+        child: Center(child: Text(context.tr('No sales in this period.', 'لا مبيعات في هذه الفترة.'), style: const TextStyle(color: Tokens.muted))),
+      );
+    }
+    final scale = niceScale(totals.fold(0.0, math.max));
+    final top = scale.step * scale.n;
+    const plotH = 150.0, gap = 2.0;
+    final barWidth = n > 40 ? 0.8 : 0.72;
+    final muted = const TextStyle(fontSize: 11, color: Tokens.muted);
+    final i = picked;
+
+    final plot = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.scaled(context, const Duration(milliseconds: 700)),
+      curve: Motion.enter,
+      builder: (context, t, _) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 34,
+          height: plotH,
+          child: Stack(clipBehavior: Clip.none, children: [
+            for (var k = 0; k <= scale.n; k++)
+              Positioned(
+                right: 6,
+                bottom: k / scale.n * plotH - 6,
+                child: Text(_compact(scale.step * k), style: muted.copyWith(fontSize: 10.5)),
+              ),
+          ]),
+        ),
+        Expanded(
+          child: SizedBox(
+            height: plotH,
+            child: Stack(children: [
+              for (var k = 0; k <= scale.n; k++)
+                Positioned(left: 0, right: 0, bottom: k / scale.n * plotH - (k == scale.n ? 1 : 0), child: Container(height: 1, color: Tokens.border)),
+              Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (var c = 0; c < n; c++)
+                  Expanded(
+                    child: Semantics(
+                      button: true,
+                      label: '${_name(context, chart.buckets[c])}: ${money(totals[c], cur)}',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => picked = picked == c ? null : c),
+                        child: Container(
+                          decoration: BoxDecoration(color: i == c ? Tokens.canvas : null, borderRadius: BorderRadius.circular(3)),
+                          alignment: Alignment.bottomCenter,
+                          child: totals[c] <= 0
+                              ? null
+                              : FractionallySizedBox(
+                                  widthFactor: barWidth,
+                                  child: ClipRRect(
+                                    borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+                                    child: Column(mainAxisSize: MainAxisSize.min, children: _stack(g, c, top, plotH * t, gap)),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      ]),
+    );
+
+    final ticks = Padding(
+      padding: const EdgeInsetsDirectional.only(start: 34),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var c = 0; c < n; c++)
+          Expanded(
+            child: SizedBox(
+              height: chart.step == ChartStep.day && n <= 8 && !context.isArabic ? 30 : 16,
+              child: OverflowBox(
+                maxWidth: 80,
+                alignment: Alignment.topCenter,
+                child: Text(_tick(context, c) ?? '', textAlign: TextAlign.center, softWrap: false, style: muted.copyWith(height: 1.3)),
+              ),
+            ),
+          ),
+      ]),
+    );
+
+    final many = g.series.length > 1;
+    String nameOf(ChartSeries s) => s.name ?? context.tr('Other branches', 'فروع أخرى');
+    final detail = i == null
+        ? Text(
+            '${switch (chart.step) {
+              ChartStep.hour => context.tr('Busiest hour: ', 'أكثر ساعة بيعاً: '),
+              ChartStep.week => context.tr('Best week: ', 'أفضل أسبوع: '),
+              ChartStep.day => context.tr('Best day: ', 'أفضل يوم: '),
+            }}${_name(context, chart.buckets[best])}${context.isArabic ? '، ' : ', '}${money(totals[best], cur)}',
+            style: const TextStyle(fontSize: 13, color: Tokens.muted),
+          )
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(_name(context, chart.buckets[i]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            if (many)
+              for (final s in g.series)
+                if (s.values[i] > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(children: [
+                      Container(width: 9, height: 9, decoration: BoxDecoration(color: _colorOf(s), borderRadius: BorderRadius.circular(2))),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(nameOf(s), style: const TextStyle(fontSize: 13, color: Tokens.muted))),
+                      Text(money(s.values[i], cur), style: const TextStyle(fontSize: 13)),
+                    ]),
+                  ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(children: [
+                Expanded(
+                    child: Text(many ? context.tr('All branches', 'كل الفروع') : context.tr('Sales', 'المبيعات'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                Text(money(totals[i], cur), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ]);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 16, 14, 12),
+      decoration: box,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // Oldest on the left in both languages, as on the website.
+        Directionality(textDirection: TextDirection.ltr, child: Column(children: [plot, const SizedBox(height: 6), ticks])),
+        if (many) ...[
+          const SizedBox(height: 10),
+          Wrap(spacing: 14, runSpacing: 6, children: [
+            for (final s in g.series)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 11, height: 11, decoration: BoxDecoration(color: _colorOf(s), borderRadius: BorderRadius.circular(3))),
+                const SizedBox(width: 6),
+                Text(nameOf(s), style: const TextStyle(fontSize: 12.5, color: Tokens.muted)),
+              ]),
+          ]),
+        ],
+        const SizedBox(height: 10),
+        const Divider(height: 1, color: Tokens.border),
+        const SizedBox(height: 10),
+        detail,
+        if (i == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(context.tr('Tap a bar to see each branch.', 'اضغط على عمود لترى كل فرع.'), style: const TextStyle(fontSize: 12, color: Tokens.muted)),
+          ),
+      ]),
+    );
   }
 }

@@ -8,6 +8,7 @@ import 'package:nexpos_owner/crypto/shop_key.dart';
 import 'package:nexpos_owner/data/all_branches.dart';
 import 'package:nexpos_owner/data/shop_data.dart';
 import 'package:nexpos_owner/main.dart';
+import 'package:nexpos_owner/screens/all_branches_screen.dart';
 import 'package:nexpos_owner/state/app_lock.dart';
 import 'package:nexpos_owner/state/notify_settings.dart';
 import 'package:nexpos_owner/state/session.dart';
@@ -373,6 +374,61 @@ void main() {
       expect(v.withoutLbp, 0);
     });
 
+    test('charts the sales by hour, day or week, stacked by branch, adding up to the Sales figure', () async {
+      final c = await twoBranches();
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      await c.jounieh.put('Receipts', 201, {'ReceiptDate': utc(today.add(const Duration(hours: 22))), 'TotalAmount': 3, 'CurrencyId': 1, 'IsVoid': false, 'IsDeleted': false});
+      await c.beirut.put('Receipts', 98, {'ReceiptDate': utc(today.subtract(const Duration(days: 100))), 'TotalAmount': 8, 'CurrencyId': 1, 'IsVoid': false, 'IsDeleted': false});
+      final (session, shop, _) = await signInAs(c.api);
+      final all = AllBranches(session, shop);
+      await all.load();
+
+      // Today: by hour, the shop's day (08 to 20) widened to the 22:00 sale.
+      var chart = all.salesChart();
+      expect(chart.step, ChartStep.hour);
+      expect([for (final b in chart.buckets) b.hour], [for (var h = 8; h <= 22; h++) h]);
+      var g = chart.groups.single;
+      expect([for (final s in g.series) s.name], ['Beirut', 'Jounieh']);
+      expect([for (final s in g.series) s.slot], [0, 1], reason: 'the colour follows the branch\'s place in the list');
+      expect(g.series[0].values[2], closeTo(12, 1e-9), reason: r'$10 + 179,000 L.L. at 10:00; the voided $5 is left out');
+      expect(g.series[1].values[2], 4.5);
+      expect(g.series[1].values[14], 3);
+      expect(g.best, 2);
+      final sales = AllBranches.addUp([for (final b in all.ready) all.sumsOf(b)], (s) => s.sales).single.amount;
+      expect(g.totals.fold<double>(0, (a, v) => a + v), closeTo(sales, 1e-9));
+
+      // Last 7 days: one bar a day, yesterday's $50 at Beirut the best.
+      all.setPeriod(Period.week);
+      await until(() => !all.loading);
+      chart = all.salesChart();
+      g = chart.groups.single;
+      expect(chart.step, ChartStep.day);
+      expect(chart.buckets.length, 7);
+      expect(chart.buckets.first.from, today.subtract(const Duration(days: 6)));
+      expect(g.series[0].values[5], 50);
+      expect(g.series[0].values[6], closeTo(12, 1e-9));
+      expect(g.series[1].values[6], 7.5);
+      expect(g.best, 5);
+
+      // Past 92 days: one bar a week.
+      all.setPeriod(Period.picked, from: today.subtract(const Duration(days: 120)), to: today);
+      await until(() => !all.loading);
+      chart = all.salesChart();
+      g = chart.groups.single;
+      expect(chart.step, ChartStep.week);
+      expect(chart.buckets.length, 18, reason: '121 days in weeks, the last one cut short');
+      expect(chart.buckets.last.end, today.add(const Duration(days: 1)));
+      expect(g.totals.fold<double>(0, (a, v) => a + v), closeTo(8 + 50 + 12 + 4.5 + 3, 1e-9));
+    });
+
+    test('rounds the chart\'s scale up to a step of 1, 2, 2.5 or 5', () {
+      expect(niceScale(466.4), (step: 100.0, n: 5));
+      expect(niceScale(30.5), (step: 10.0, n: 4));
+      expect(niceScale(554.16), (step: 200.0, n: 3));
+      expect(niceScale(0), (step: 1.0, n: 4));
+    });
+
     testWidgets('the admin reaches it from the branch chip on Today', (tester) async {
       tester.view.physicalSize = const Size(800, 2200);
       tester.view.devicePixelRatio = 1;
@@ -403,6 +459,15 @@ void main() {
       expect(find.text(r'$12'), findsWidgets);
       expect(find.textContaining('Jounieh is not counted'), findsOneWidget);
       expect(find.text('Recovery code needed'), findsOneWidget);
+      expect(find.text('Sales by hour'), findsOneWidget);
+      expect(find.byType(SalesChartCard), findsOneWidget);
+      expect(find.text(r'Busiest hour: 10:00–11:00, $12'), findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      await tester.tap(find.bySemanticsLabel(r'10:00–11:00: $12'));
+      await tester.pumpAndSettle();
+      expect(find.text('10:00–11:00'), findsOneWidget);
+      expect(find.text('Tap a bar to see each branch.'), findsNothing);
+      semantics.dispose();
 
       await tester.tap(find.text('Cash'));
       await tester.pumpAndSettle();

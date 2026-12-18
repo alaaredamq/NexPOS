@@ -124,6 +124,14 @@ Caveat recorded at proposal time: React will not fix the things that make the PO
 
 ## Session Log
 
+### 2026-12-16 — Sales chart on "All branches"
+
+- The website's and the phone's Overview tab now chart the period's sales, stacked by branch: by hour for one day, by day up to 92
+  days, by week past that. Hover (website) or tap (phone) a bar for each branch's figure; the website also has a table view.
+  Rules in `docs/online/BRANCHES-PLAN.md`, Phase 4.
+- Checked: `flutter analyze` clean, all 177 phone tests pass (2 new: hour/day/week buckets adding up to the Sales figure, the
+  chart's scale). On the local test cloud with two demo shops, every period's bars add up to the Sales figure on both.
+
 ### 2026-12-16 — VAT amounts before VAT on "All branches"
 
 - The website's and the phone's VAT tab now also show column 1 of each branch's declaration: boxes 100, 130, 140, 200 and 210, per

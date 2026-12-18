@@ -6,6 +6,7 @@
   --primary:#1E3A8A; --on-primary:#FFFFFF; --accent:#0E9A8D; --accent-ink:#0A6F66;
   --rail:#0B1633; --rail-ink:#B9C5E8; --rail-hi:#FFFFFF; --rail-on:#3DDBCB;
   --c1:#1E3A8A; --c2:#0E9A8D; --c3:#9AA7C8;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
   --lg-frame:#1E3A8A; --lg-eye:#12B5A5; --lg-word:#0B1633;
   --good:#17794B; --good-bg:#E1F3E9; --warn:#8A5A00; --warn-bg:#FBEFD0; --bad:#B3321F; --bad-bg:#FBE3DE; --info:#1E3A8A; --info-bg:#E3EAFB;
   --shadow:0 1px 2px rgb(11 23 51 / .06), 0 14px 32px -18px rgb(11 23 51 / .28);
@@ -17,6 +18,7 @@
   --primary:#6D8DF0; --on-primary:#071235; --accent:#3DDBCB; --accent-ink:#7FEBDD;
   --rail:#050B1C; --rail-ink:#9AA7C8; --lg-frame:#6D8DF0; --lg-eye:#3DDBCB; --lg-word:#FFFFFF;
   --c1:#6D8DF0; --c2:#3DDBCB; --c3:#4A5A86;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
   --good:#6FD7A2; --good-bg:#12332A; --warn:#F0C262; --warn-bg:#3A2D0C; --bad:#FF9C8A; --bad-bg:#3E1A15; --info:#A9BEFF; --info-bg:#1B2B63;
   --shadow:0 1px 2px rgb(0 0 0 / .4), 0 14px 32px -18px rgb(0 0 0 / .7); color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -24,6 +26,7 @@
   --primary:#6D8DF0; --on-primary:#071235; --accent:#3DDBCB; --accent-ink:#7FEBDD;
   --rail:#050B1C; --rail-ink:#9AA7C8; --lg-frame:#6D8DF0; --lg-eye:#3DDBCB; --lg-word:#FFFFFF;
   --c1:#6D8DF0; --c2:#3DDBCB; --c3:#4A5A86;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
   --good:#6FD7A2; --good-bg:#12332A; --warn:#F0C262; --warn-bg:#3A2D0C; --bad:#FF9C8A; --bad-bg:#3E1A15; --info:#A9BEFF; --info-bg:#1B2B63;
   --shadow:0 1px 2px rgb(0 0 0 / .4), 0 14px 32px -18px rgb(0 0 0 / .7); color-scheme:dark}
 
@@ -494,3 +497,27 @@ table.mt{width:100%;border-collapse:collapse;font-size:14px}
 .mdates .inp{min-height:44px;width:auto}
 .mnote{font-size:13px;margin-top:14px}
 @media (max-width:700px){.mkpi div{padding:0 14px}.mkpi b{font-size:19px}.mkpi div:first-child b{font-size:24px}.mt th:first-child,.mt td:first-child{min-width:128px}.mt th,.mt td{padding:10px 8px}.mkpi{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:16px}.mkpi div:nth-child(3){border-inline-start:0}}
+/* All branches: sales chart, stacked by branch (the colour follows the branch, a 2px surface gap between pieces) */
+.schart{margin-top:14px}
+.schart .sc{cursor:default;outline:none}
+.schart .sc:hover,.schart .sc:focus-visible{background:var(--surface-2);border-radius:4px}
+.schart .sc:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
+.stk{position:absolute;bottom:0;left:14%;right:14%;display:flex;flex-direction:column-reverse;min-height:2px}
+.stk i{display:block;min-height:1px}
+.stk i+i{border-bottom:2px solid var(--surface)}
+.stk i:last-child{border-radius:4px 4px 0 0}
+.schart .xl span{white-space:nowrap;visibility:visible}
+.schart .xl .wd{display:block;font-style:normal;font-family:var(--font)}
+html[lang="ar"] .schart .xl{font-family:'Noto Sans Arabic',var(--font)}
+html[lang="ar"] .schart .xl .wd{font-family:inherit}
+@media (max-width:520px){.schart .xl span.minor{visibility:hidden}.schart .xl{font-size:10.5px}html[lang="ar"] .schart .xl .wd{display:none}}
+.mtip{position:absolute;top:0;z-index:2;min-width:150px;max-width:240px;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);font-size:12.5px;pointer-events:none;display:grid;gap:3px}
+.mtip[hidden]{display:none}
+.mtip b{font-weight:600}
+.mtip span{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.mtip span i{width:9px;height:9px;border-radius:2px;flex:none}
+.mtip em{font-style:normal;margin-inline-start:auto;padding-inline-start:12px;color:var(--ink)}
+.mtip .mtt{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--ink);font-weight:500}
+.mtv{margin-top:14px}
+.mtv summary{cursor:pointer;font-size:13.5px;color:var(--muted);min-height:44px;display:flex;align-items:center;width:max-content}
+.mtv summary:hover{color:var(--ink)}

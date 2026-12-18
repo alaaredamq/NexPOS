@@ -275,6 +275,88 @@ class AllBranches extends ChangeNotifier {
     return s;
   }
 
+  /// Sales over the period, stacked by branch: by hour for one day, by day up to 92 days, by week past that. The same receipts as
+  /// [sumsOf] (not void, in the period, in the branch's main currency), so the bars add up to the Sales figure. One group per main
+  /// currency. A branch keeps its colour by its place in the branch list; past eight branches the eighth onward share one bar.
+  SalesChart salesChart() {
+    final days = DateTime(_end.year, _end.month, _end.day).difference(_from).inHours / 24;
+    final ChartStep step;
+    final buckets = <ChartBucket>[];
+    if (days <= 1.5) {
+      step = ChartStep.hour;
+      for (var h = 0; h < 24; h++) {
+        buckets.add(ChartBucket(DateTime(_from.year, _from.month, _from.day, h), DateTime(_from.year, _from.month, _from.day, h + 1), hour: h));
+      }
+    } else {
+      final n = days > 92.5 ? 7 : 1;
+      step = n == 7 ? ChartStep.week : ChartStep.day;
+      for (var d = _from; d.isBefore(_end);) {
+        var e = DateTime(d.year, d.month, d.day + n);
+        if (e.isAfter(_end)) e = _end;
+        buckets.add(ChartBucket(d, e));
+        d = e;
+      }
+    }
+    int find(DateTime d) {
+      var lo = 0, hi = buckets.length - 1;
+      while (lo <= hi) {
+        final m = (lo + hi) >> 1;
+        if (d.isBefore(buckets[m].from)) {
+          hi = m - 1;
+        } else if (!d.isBefore(buckets[m].end)) {
+          lo = m + 1;
+        } else {
+          return m;
+        }
+      }
+      return -1;
+    }
+
+    final many = branches.length > 8;
+    final groups = <String, ChartGroup>{};
+    for (final b in ready) {
+      final cur = b.currencies;
+      final slot = branches.indexOf(b);
+      final g = groups.putIfAbsent(cur.main.key, () => ChartGroup(cur.main));
+      final v = List<double>.filled(buckets.length, 0, growable: true);
+      for (final e in b.live('Receipts')) {
+        final r = e.value;
+        final d = utcDate(r['ReceiptDate'])?.toLocal();
+        if (flag(r['IsVoid']) || !_inPeriod(d)) continue;
+        final i = find(d!);
+        if (i >= 0) v[i] += cur.toMain(toNum(r['TotalAmount']), _int(r['CurrencyId']));
+      }
+      if (many && slot >= 7) {
+        final other = g.series.where((s) => s.slot < 0).firstOrNull;
+        if (other != null) {
+          for (var i = 0; i < v.length; i++) {
+            other.values[i] += v[i];
+          }
+          continue;
+        }
+        g.series.add(ChartSeries(null, -1, v));
+      } else {
+        g.series.add(ChartSeries(b.branch.name, slot, v));
+      }
+    }
+    var from = 0, to = buckets.length - 1;
+    if (step == ChartStep.hour) {
+      // The shop's day, widened to any hour that sold.
+      bool sold(int i) => groups.values.any((g) => g.series.any((s) => s.values[i] > 0));
+      final hits = [for (var i = 0; i < buckets.length; i++) if (sold(i)) i];
+      from = hits.isEmpty || hits.first > 8 ? 8 : hits.first;
+      to = hits.isEmpty || hits.last < 20 ? 20 : hits.last;
+    }
+    for (final g in groups.values) {
+      g.series.sort((a, b) => (a.slot < 0 ? 1 << 20 : a.slot).compareTo(b.slot < 0 ? 1 << 20 : b.slot));
+      for (final s in g.series) {
+        s.values.removeRange(to + 1, s.values.length);
+        s.values.removeRange(0, from);
+      }
+    }
+    return SalesChart(step, buckets.sublist(from, to + 1), groups.values.toList());
+  }
+
   /// One sum per main currency (one, unless branches keep their books in different ones).
   static List<MoneySum> addUp(List<BranchSums> list, double Function(BranchSums s) pick) {
     final by = <String, MoneySum>{};
@@ -927,6 +1009,51 @@ class BranchSums {
 
   /// Receipt id -> its currency, for the receipts in the period.
   final Map<int, int?> receiptCurrency = {};
+}
+
+enum ChartStep { hour, day, week }
+
+/// One bar's span: an hour, a day or a week (the last one may be cut short by the period's end).
+class ChartBucket {
+  const ChartBucket(this.from, this.end, {this.hour});
+  final DateTime from;
+  final DateTime end;
+  final int? hour;
+}
+
+/// A branch's sales per bar. [slot] is its place in the branch list (its colour); -1 for "other branches" past the eighth.
+class ChartSeries {
+  ChartSeries(this.name, this.slot, this.values);
+  final String? name;
+  final int slot;
+  final List<double> values;
+  double get total => values.fold(0, (a, v) => a + v);
+}
+
+/// The branches that keep their books in one main currency.
+class ChartGroup {
+  ChartGroup(this.currency);
+  final Cur currency;
+  final List<ChartSeries> series = [];
+  double at(int i) => series.fold(0, (a, s) => a + s.values[i]);
+  List<double> get totals => [for (var i = 0; i < (series.isEmpty ? 0 : series.first.values.length); i++) at(i)];
+
+  /// The bar that sold most, or null when nothing sold.
+  int? get best {
+    int? b;
+    final t = totals;
+    for (var i = 0; i < t.length; i++) {
+      if (t[i] > 0 && (b == null || t[i] > t[b])) b = i;
+    }
+    return b;
+  }
+}
+
+class SalesChart {
+  const SalesChart(this.step, this.buckets, this.groups);
+  final ChartStep step;
+  final List<ChartBucket> buckets;
+  final List<ChartGroup> groups;
 }
 
 class MoneySum {

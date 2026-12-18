@@ -222,7 +222,16 @@ On a phone it is only in the picker, so the tab bar keeps five tabs. A branch lo
   a 10%-off exempt sale, and a purchase and an expense without VAT: every box on the website and the phone equalled the POS's own
   declaration (all branches: 2,319,840 / 614,865 / 773,280 / 3,938,000 / 3,132,500 L.L.).
 
-**Not yet:** a sales chart by day, and a try on a real phone with two real shops.
+- **Sales chart (2026-12-16):** on the Overview tab, the period's sales as bars stacked by branch: by hour for one day (08:00 to 20:00,
+  widened to any hour that sold), by day up to 92 days, by week past that. The same receipts as the Sales figure (not void, in the
+  period, each in its branch's main currency at its own rates), so the bars add up to it; one chart per main currency. A branch keeps
+  its colour by its place in the branch list (a fixed colour-blind-safe order of eight; past eight branches the rest share one
+  "Other branches" bar). The website shows each bar's figures on hover or keyboard focus and has "Show as a table"; the phone shows
+  them when a bar is tapped. Both name the best day (or hour, or week). Oldest on the left in Arabic too, as on the Today chart.
+  Tried on the two test shops: today, 7 days, this month and this quarter all add up to the Sales figure (5.68, ,365.32,
+  ,271.90, 4,565.40), and the phone shows the same bars and figures as the website.
+
+**Not yet:** a try on a real phone with two real shops.
 
 
 **Admins only.** On the owner website and the phone app, with a picker at the top: **All branches** or one. A branch login keeps today's pages.

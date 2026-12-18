@@ -91,6 +91,8 @@ en: {
  mSales: 'Sales', mExpenses: 'Expenses', mOwed: 'Customers owe', mRcpts: 'Receipts', mAvg: 'Average basket', mBranch: 'Branch', mContact: 'Last contact', mTotal: 'All branches',
  mLoading: 'Reading {0}...', mLocked: '{0} is not counted: it is not open in this browser yet.', mOpen: 'Open it', mFailed: '{0} is not counted: its data could not be read.',
  mQuiet: '{0} last sent its data {1} ago, so its numbers may be behind.', mOther: 'incl. {0}', mNoSales: 'No sales in this period.',
+ mByDay: 'Sales by day', mByHour: 'Sales by hour', mByWeek: 'Sales by week', mBestDay: 'Best day: {0}, {1}', mBestHour: 'Busiest hour: {0}, {1}', mBestWeek: 'Best week: {0}, {1}',
+ mAsTable: 'Show as a table', mDay: 'Day', mHour: 'Hour', mOtherBr: 'Other branches',
  mNoBarcode: 'Not matched (no barcode)', mNoBarcodeP: 'These have no barcode, so they cannot be matched with the other branches. They are listed by branch.',
  mPriceDiff: 'Prices differ', mLowOut: 'Low or out', mNotThere: 'Not sold at this branch', mQtyTotal: 'Total in stock', mQtySold: 'Sold', mAmount: 'Amount',
  mExpires: 'Expires', mExpired: 'Expired', mInDays: 'In {0} days', mTodayExp: 'Today', mNoExpiry: 'Nothing expires in the next 30 days.', mExpiryP: 'Batches that expire in the next 30 days, or have expired and are still in stock.',
@@ -173,6 +175,8 @@ ar: {
  mSales: 'المبيعات', mExpenses: 'المصاريف', mOwed: 'ديون الزبائن', mRcpts: 'الإيصالات', mAvg: 'متوسط السلة', mBranch: 'الفرع', mContact: 'آخر اتصال', mTotal: 'كل الفروع',
  mLoading: 'جارٍ قراءة {0}...', mLocked: '{0} غير محسوب: لم يُفتح في هذا المتصفح بعد.', mOpen: 'افتحه', mFailed: '{0} غير محسوب: تعذّرت قراءة بياناته.',
  mQuiet: 'أرسل {0} بياناته آخر مرة قبل {1}، لذا قد تكون أرقامه متأخرة.', mOther: 'منها {0}', mNoSales: 'لا مبيعات في هذه الفترة.',
+ mByDay: 'المبيعات حسب اليوم', mByHour: 'المبيعات حسب الساعة', mByWeek: 'المبيعات حسب الأسبوع', mBestDay: 'أفضل يوم: {0}، {1}', mBestHour: 'أكثر ساعة بيعاً: {0}، {1}', mBestWeek: 'أفضل أسبوع: {0}، {1}',
+ mAsTable: 'عرض كجدول', mDay: 'اليوم', mHour: 'الساعة', mOtherBr: 'فروع أخرى',
  mNoBarcode: 'غير مطابقة (بلا باركود)', mNoBarcodeP: 'هذه الأصناف بلا باركود، فلا يمكن مطابقتها مع الفروع الأخرى. معروضة حسب الفرع.',
  mPriceDiff: 'الأسعار مختلفة', mLowOut: 'منخفض أو نفد', mNotThere: 'غير موجود في هذا الفرع', mQtyTotal: 'المجموع في المخزون', mQtySold: 'المباع', mAmount: 'المبلغ',
  mExpires: 'تنتهي', mExpired: 'منتهية', mInDays: 'بعد {0} يوم', mTodayExp: 'اليوم', mNoExpiry: 'لا شيء تنتهي صلاحيته في الأيام الـ30 القادمة.', mExpiryP: 'دفعات تنتهي صلاحيتها في الأيام الـ30 القادمة، أو انتهت وما زالت في المخزون.',
@@ -1251,7 +1255,124 @@ function overviewPane(oks) {
       '<td>' + (s.n ? money(s.sales / s.n, s.cur) : '-') + '</td><td>' + money(s.exp, s.cur) + '</td><td>' + money(s.owed, s.cur) + '</td></tr>';
   }).join('');
   var total = '<tr class="tot"><td>' + t('mTotal') + '</td><td></td><td>' + moneyList(sales) + '</td><td>' + n + '</td><td>' + avg + '</td><td>' + moneyList(exp) + '</td><td>' + moneyList(owed) + '</td></tr>';
-  return band + '<section class="panel"><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('mContact') + '</th><th>' + t('mSales') + '</th><th>' + t('mRcpts') + '</th><th>' + t('mAvg') + '</th><th>' + t('mExpenses') + '</th><th>' + t('mOwed') + '</th></tr></thead><tbody>' + rowsHtml + total + '</tbody></table></div></section>';
+  return band + chartPanels(oks) + '<section class="panel"><div class="mwrap"><table class="mt"><thead><tr><th>' + t('mBranch') + '</th><th>' + t('mContact') + '</th><th>' + t('mSales') + '</th><th>' + t('mRcpts') + '</th><th>' + t('mAvg') + '</th><th>' + t('mExpenses') + '</th><th>' + t('mOwed') + '</th></tr></thead><tbody>' + rowsHtml + total + '</tbody></table></div></section>';
+}
+/* Sales over the period, stacked by branch: by hour for one day, by day up to 92 days, by week past that. The same receipts as the
+   Sales tile (not void, in the period, in the branch's main currency), so the bars add up to it. */
+function chartBuckets(r) {
+  var days = Math.round((r.end - r.from) / 864e5), list = [], d, e;
+  if (days <= 1) {
+    for (var h = 0; h < 24; h++) { d = new Date(r.from); d.setHours(h); e = new Date(r.from); e.setHours(h + 1); list.push({ from: d, end: e, h: h }); }
+    return { kind: 'hour', list: list };
+  }
+  var step = days > 92 ? 7 : 1;
+  for (d = new Date(r.from); d < r.end; d = e) { e = new Date(d); e.setDate(e.getDate() + step); if (e > r.end) e = new Date(r.end); list.push({ from: new Date(d), end: e }); }
+  return { kind: step === 7 ? 'week' : 'day', list: list };
+}
+function bucketOf(list, d) {
+  var lo = 0, hi = list.length - 1;
+  while (lo <= hi) { var m = (lo + hi) >> 1; if (d < list[m].from) hi = m - 1; else if (d >= list[m].end) lo = m + 1; else return m; }
+  return -1;
+}
+/* One chart per main currency (one, unless branches keep their books in different ones). A branch keeps its colour by its place in
+   the branch list; past eight branches the eighth onward share one "Other branches" bar. */
+function salesSeries(oks) {
+  var bk = chartBuckets(multi.range), groups = {}, order = [], many = multi.order.length > 8;
+  oks.forEach(function (B) {
+    var cur = curOf(B), k = cur.main.code || cur.main.notation, slot = multi.order.indexOf(B.id);
+    var g = groups[k] || (groups[k] = { cur: cur.main, series: [] }); if (order.indexOf(k) < 0) order.push(k);
+    var v = bk.list.map(function () { return 0; });
+    liveOf(B, 'Receipts').forEach(function (e) {
+      var r = e[1], d = utcDate(r.ReceiptDate); if (flag(r.IsVoid) || !inPeriod(d)) return;
+      var i = bucketOf(bk.list, d); if (i > -1) v[i] += cur.toMain(toNum(r.TotalAmount), toInt(r.CurrencyId));
+    });
+    var other = many && slot >= 7, s = other ? g.series.filter(function (x) { return x.other; })[0] : null;
+    if (s) s.v = s.v.map(function (x, i) { return x + v[i]; });
+    else g.series.push({ name: other ? t('mOtherBr') : B.name, color: other ? 'var(--c3)' : 'var(--s' + (slot + 1) + ')', slot: other ? 99 : slot, other: other, v: v });
+  });
+  var list = bk.list, from = 0, to = list.length - 1;
+  if (bk.kind === 'hour') { /* the shop's day, widened to any hour that sold */
+    var hit = list.map(function (b, i) { return order.some(function (k) { return groups[k].series.some(function (s) { return s.v[i] > 0; }); }); });
+    from = Math.min(8, hit.indexOf(true) < 0 ? 8 : hit.indexOf(true)); to = Math.max(20, hit.lastIndexOf(true));
+  }
+  return { kind: bk.kind, list: list.slice(from, to + 1), groups: order.map(function (k) {
+    var g = groups[k]; g.series.sort(function (a, b) { return a.slot - b.slot; });
+    g.series.forEach(function (s) { s.v = s.v.slice(from, to + 1); });
+    g.total = g.series[0].v.map(function (x, i) { return g.series.reduce(function (a, s) { return a + s.v[i]; }, 0); });
+    return g;
+  }) };
+}
+/* The smallest round step (1, 2, 2.5 or 5 times a power of ten) that covers the tallest bar in at most five gridlines. */
+function niceScale(max) {
+  if (!(max > 0)) return { step: 1, n: 4 };
+  for (var p = Math.pow(10, Math.floor(Math.log10(max / 5))); ; p *= 10) {
+    var ms = [1, 2, 2.5, 5];
+    for (var i = 0; i < ms.length; i++) { var step = ms[i] * p, n = Math.ceil(max / step - 1e-9); if (n <= 5) return { step: step, n: Math.max(n, 1) }; }
+  }
+}
+function compactNum(v) { try { return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v); } catch (e) { return Math.round(v).toLocaleString('en-US'); } }
+function bucketTick(kind, b, i, n) {
+  if (kind === 'hour') return (b.h < 10 ? '0' : '') + b.h;
+  if (kind === 'day' && n <= 8) return '<i class="wd">' + esc(b.from.toLocaleDateString(loc(), { weekday: 'short' })) + '</i>' + b.from.getDate();
+  return b.from.getDate() === 1 || i === 0 || kind === 'week' ? esc(b.from.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })) : String(b.from.getDate());
+}
+function bucketName(kind, b) {
+  if (kind === 'hour') { var two = function (h) { return (h < 10 ? '0' : '') + h + ':00'; }; return two(b.h) + '–' + two((b.h + 1) % 24); }
+  var o = { weekday: 'short', day: 'numeric', month: 'short' };
+  if (kind === 'day') return b.from.toLocaleDateString(loc(), o);
+  var last = new Date(b.end); last.setDate(last.getDate() - 1);
+  return b.from.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ' – ' + last.toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+}
+function chartPanels(oks) {
+  if (!oks.length || !multi.range) return '';
+  var S = salesSeries(oks), title = t(S.kind === 'hour' ? 'mByHour' : S.kind === 'week' ? 'mByWeek' : 'mByDay');
+  multi.chart = S;
+  return S.groups.map(function (g, gi) {
+    var n = S.list.length, max = Math.max.apply(null, g.total.concat([0])), sc = niceScale(max), top = sc.step * sc.n, sum = g.total.reduce(function (a, x) { return a + x; }, 0);
+    var ylab = '', grid = '';
+    for (var k = 0; k <= sc.n; k++) { ylab += '<span style="bottom:' + (k / sc.n * 100) + '%">' + compactNum(sc.step * k) + '</span>'; grid += '<div class="gl" style="bottom:' + (k / sc.n * 100) + '%"></div>'; }
+    /* Which bars get a date under them: every one up to 14, else the 1st, 8th, 15th and 22nd of each month (by day) or every few.
+       "minor" ones are dropped on a phone. */
+    var mark = function (b, i) {
+      if (n <= 14) return n > 8 && i % 2 ? 'minor' : 'major';
+      if (S.kind === 'day') { var d = b.from.getDate(); return d === 1 || d === 15 ? 'major' : d === 8 || d === 22 ? 'minor' : ''; }
+      var st = Math.ceil(n / 12); return i % st ? '' : (i / st) % 2 ? 'minor' : 'major';
+    }, cols = '', xl = '';
+    S.list.forEach(function (b, i) {
+      var tot = g.total[i], segs = g.series.map(function (s) { return s.v[i] > 0 ? '<i style="height:' + (s.v[i] / tot * 100) + '%;background:' + s.color + '"></i>' : ''; }).join('');
+      cols += '<div class="col sc" tabindex="0" data-sc="' + gi + ':' + i + '" aria-label="' + esc(bucketName(S.kind, b) + ': ' + money(tot, g.cur)) + '">' + (tot > 0 ? '<div class="stk" style="height:' + (tot / top * 100) + '%">' + segs + '</div>' : '') + '</div>';
+      var m = mark(b, i); xl += '<span' + (m === 'minor' ? ' class="minor"' : '') + '>' + (m ? bucketTick(S.kind, b, i, n) : '') + '</span>';
+    });
+    var best = -1; g.total.forEach(function (x, i) { if (x > 0 && (best < 0 || x > g.total[best])) best = i; });
+    var head = '<div class="ph"><h2>' + title + (S.groups.length > 1 ? ' (' + esc(g.cur.notation) + ')' : '') + '</h2></div>' +
+      (best > -1 ? '<p class="muted" style="font-size:13.5px">' + t(S.kind === 'hour' ? 'mBestHour' : S.kind === 'week' ? 'mBestWeek' : 'mBestDay', '<b>' + esc(bucketName(S.kind, S.list[best])) + '</b>', '<b class="num" dir="ltr">' + esc(money(g.total[best], g.cur)) + '</b>') + '</p>' : '<p class="empty">' + t('mNoSales') + '</p>');
+    var legend = g.series.length > 1 ? '<div class="legend">' + g.series.map(function (s) { return '<span><i class="lg-bar" style="background:' + s.color + '"></i>' + esc(s.name) + '</span>'; }).join('') + '</div>' : '';
+    var rows = S.list.map(function (b, i) { return g.total[i] > 0 ? '<tr><td>' + esc(bucketName(S.kind, b)) + '</td>' + (g.series.length > 1 ? g.series.map(function (s) { return '<td>' + (s.v[i] > 0 ? money(s.v[i], g.cur) : '-') + '</td>'; }).join('') : '') + '<td><b>' + money(g.total[i], g.cur) + '</b></td></tr>' : ''; }).join('');
+    var many = g.series.length > 1, table = best < 0 ? '' : '<details class="mtv"><summary>' + t('mAsTable') + '</summary><div class="mwrap"><table class="mt"><thead><tr><th>' + t(S.kind === 'hour' ? 'mHour' : 'mDay') + '</th>' +
+      (many ? g.series.map(function (s) { return '<th>' + esc(s.name) + '</th>'; }).join('') : '') + '<th>' + t(many ? 'mTotal' : 'mSales') + '</th></tr></thead><tbody>' + rows +
+      '<tr class="tot"><td>' + t('mTotal') + '</td>' + (many ? g.series.map(function (s) { return '<td>' + money(s.v.reduce(function (a, x) { return a + x; }, 0), g.cur) + '</td>'; }).join('') : '') + '<td>' + money(sum, g.cur) + '</td></tr></tbody></table></div></details>';
+    return '<section class="panel">' + head + (best < 0 ? '' :
+      '<div class="chart schart" dir="ltr" role="img" aria-label="' + esc(title + ': ' + money(sum, g.cur)) + '"><div class="yax">' + ylab + '</div><div class="plot">' + grid +
+      '<div class="cols" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + cols + '</div><div class="mtip" hidden></div></div><div class="xl" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + xl + '</div></div>' + legend) + table + '</section>';
+  }).join('');
+}
+/* The figures of the bar under the pointer (or keyboard focus): its day, each branch that sold, and the total. */
+function bindChart() {
+  document.querySelectorAll('[data-sc]').forEach(function (c) {
+    var show = function () {
+      var S = multi.chart, p = c.dataset.sc.split(':'), g = S && S.groups[+p[0]], i = +p[1]; if (!g) return;
+      var tip = c.closest('.plot').querySelector('.mtip');
+      tip.innerHTML = '<b>' + esc(bucketName(S.kind, S.list[i])) + '</b>' + (g.series.length > 1 ? g.series.filter(function (s) { return s.v[i] > 0; }).map(function (s) {
+        return '<span><i style="background:' + s.color + '"></i>' + esc(s.name) + '<em class="num">' + esc(money(s.v[i], g.cur)) + '</em></span>';
+      }).join('') : '') + '<span class="mtt">' + t(g.series.length > 1 ? 'mTotal' : 'mSales') + '<em class="num">' + esc(money(g.total[i], g.cur)) + '</em></span>';
+      tip.hidden = false;
+      var plot = c.closest('.plot').getBoundingClientRect(), r = c.getBoundingClientRect(), w = tip.offsetWidth;
+      var x = r.left - plot.left + r.width / 2 - w / 2; tip.style.left = Math.max(0, Math.min(plot.width - w, x)) + 'px';
+    };
+    var hide = function () { var tip = c.closest('.plot').querySelector('.mtip'); if (tip) tip.hidden = true; };
+    c.addEventListener('pointerenter', show); c.addEventListener('focus', show);
+    c.addEventListener('pointerleave', hide); c.addEventListener('blur', hide);
+  });
 }
 function search(list, get) { var q = multi.q.trim().toLowerCase(); return q ? list.filter(function (x) { return get(x).toLowerCase().indexOf(q) > -1; }) : list; }
 function moreFoot(shown, all) { return all > shown ? '<div class="lfoot"><p>' + t('shownOf', shown.toLocaleString('en-US'), all.toLocaleString('en-US')) + '</p><button type="button" class="btn sm" id="mmore">' + t('showMore') + '</button></div>' : ''; }
@@ -1311,6 +1432,7 @@ function bindBranches() {
   document.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { switchBranch(b.dataset.goto); }; });
   var q = $('#mq'); if (q) q.oninput = function () { multi.q = q.value; multi.show = 200; render(); };
   var mm = $('#mmore'); if (mm) mm.onclick = function () { multi.show += 200; render(); };
+  bindChart();
   ['mrfr', 'mretry'].forEach(function (id) { var el = $('#' + id); if (el) el.onclick = function () { loadAll(); }; });
 }
 
