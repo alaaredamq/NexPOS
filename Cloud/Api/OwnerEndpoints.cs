@@ -214,7 +214,12 @@ public static class OwnerEndpoints
         var who = await OwnerAuth.AuthenticateAsync(http, db, time);
         if (who is null) return Unauthorized();
         if (who.BranchNotFound) return OwnerAuth.NoSuchBranch();
-        return Results.Json(new
+        return Results.Json(MeView(who), SyncWire.Json);
+    }
+
+    /// <summary>Who is signed in, and the state of the branch they are looking at.</summary>
+    internal static object MeView(OwnerPrincipal who)
+        => new
         {
             isAdmin = who.IsAdmin,
             branchId = who.Site?.Id,
@@ -233,8 +238,7 @@ public static class OwnerEndpoints
             shopPlan = who.Site?.ShopPlan,
             hasTill = HasTill(who.User, who.Client),
             unlock = who.User.UnlocksWithPassword ? "password" : "recovery_code",
-        }, SyncWire.Json);
-    }
+        };
 
     /// <summary>The database hands dates back without a kind; marked UTC they are sent with a Z, so a phone in another time zone reads them right.</summary>
     private static DateTime? Utc(DateTime? v) => v is null ? null : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc);

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Permissions } from '@/api/permissions'
 import { isApiError } from '@/api/http'
+import { useIsPro } from '@/core/license/license'
 import { Can, useCan } from '@/core/permissions/permissions'
 import { Button } from '@/ui/Button'
 import { ChipGroup } from '@/ui/ChipGroup'
@@ -29,14 +30,22 @@ import {
   type StatusFilter,
   type StockFilter,
 } from './api'
+import { AdjustStockModal } from '../inventory/AdjustStockModal'
+import { useInventorySummary } from '../inventory/api'
 import { ImportDialog } from './ImportDialog'
+import { ProductMinimumStock } from './ProductMinimumStock'
+import { StockAlerts } from './StockAlerts'
 import { useStickerLabel } from './labels/StickerLabelDialog'
 import { formatStickerPrice } from './labels/stickerLabel'
 import { PAGE_SIZES, readListParams, writeListParams } from './listParams'
 import { ProductThumb } from '../_shared/ProductThumb'
 import styles from './ProductsList.module.css'
 
-/** `/products`: summary tiles, filters mirrored in the URL, a server-paged table with row actions, CSV import/export. */
+/**
+ * `/products`: the one page for products and their stock (the Inventory page was folded into it). The low-stock and expiry alerts sit on
+ * top, then the summary tiles, filters mirrored in the URL, a server-paged table with row actions, CSV import/export. On Pro, someone
+ * with the Inventory permissions also gets the stock value tile, the two stock reports, and adjust stock / set minimum on each row.
+ */
 export default function ProductsListPage() {
   const { t } = useTranslation('products')
   const navigate = useNavigate()
@@ -50,8 +59,16 @@ export default function ProductsListPage() {
   const canEdit = useCan(Permissions.Products_Edit)
   const canDelete = useCan(Permissions.Products_Delete)
   const canCreate = useCan(Permissions.Products_Create)
+  // Stock tools come from the Inventory module: a Pro feature with its own permissions (the API refuses them on Basic too).
+  const isPro = useIsPro()
+  const canSeeStock = useCan(Permissions.Inventory_View) && isPro
+  const canEditStock = useCan(Permissions.Inventory_Edit) && isPro
+  const stockSummary = useInventorySummary(canSeeStock)
+  const [adjusting, setAdjusting] = useState<ProductListItem | null>(null)
+  const [minimum, setMinimum] = useState<ProductListItem | null>(null)
   const [importing, setImporting] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const closeMinimum = useCallback(() => setMinimum(null), [])
 
   // Any filter change goes back to page 1; replace keeps typing in the search box out of the history.
   const update = (patch: Partial<ProductListParams>, resetPage = true) =>
@@ -155,6 +172,7 @@ export default function ProductsListPage() {
 
   const filtered = params.q !== '' || params.categoryId !== null || params.status !== 'all' || params.stock !== 'all'
   const s = summary.data
+  const stock = stockSummary.data
 
   return (
     <div className={styles.page}>
@@ -170,9 +188,21 @@ export default function ProductsListPage() {
         <Button loading={exporting} onClick={() => void onExport()}>
           {t('Prod_Export')}
         </Button>
+        {canSeeStock && (
+          <>
+            <Link className={styles.link} to="/inventory/low-stock">
+              {t('LowStockReport', { ns: 'inventory' })}
+            </Link>
+            <Link className={styles.link} to="/inventory/stock-value">
+              {t('StockValueReport', { ns: 'inventory' })}
+            </Link>
+          </>
+        )}
       </PageHeader>
 
-      <div className={styles.tiles}>
+      {s && <StockAlerts lowStock={s.lowStock} outOfStock={s.outOfStock} stockFilter={params.stock} onShowStock={(v) => update({ stock: v })} />}
+
+      <div className={styles.tiles} data-count={canSeeStock ? 5 : 4}>
         <StatTile label={t('TotalProducts')} value={s ? formatNumber(s.total, 0) : '–'} />
         <StatTile label={t('ActiveProducts')} value={s ? formatNumber(s.active, 0) : '–'} tone="success" />
         <StatTile
@@ -182,6 +212,13 @@ export default function ProductsListPage() {
           tone={s && s.lowStock > 0 ? 'danger' : 'default'}
         />
         <StatTile label={t('OutOfStock')} value={s ? formatNumber(s.outOfStock, 0) : '–'} tone={s && s.outOfStock > 0 ? 'danger' : 'default'} />
+        {canSeeStock && (
+          <StatTile
+            label={t('TotalStockValue', { ns: 'inventory' })}
+            value={stock ? formatMoney(stock.totalStockValue, stock.currencyNotation) : '–'}
+            sub={t('AtCostPrice', { ns: 'inventory' })}
+          />
+        )}
       </div>
 
       <DataTable
@@ -236,6 +273,8 @@ export default function ProductsListPage() {
           <>
             <IconButton icon="history" label={t('history.button')} onClick={() => navigate(`/products/${p.id}/history`)} />
             {canEdit && <IconButton icon="edit" label={t('details.edit')} onClick={() => navigate(`/products/${p.id}/edit`)} />}
+            {canEditStock && <IconButton icon="plus" label={t('AdjustStock', { ns: 'inventory' })} onClick={() => setAdjusting(p)} />}
+            {canEditStock && <IconButton icon="warning" label={t('SetMinimumStock', { ns: 'inventory' })} onClick={() => setMinimum(p)} />}
             <IconButton
               icon="print"
               label={t('list.printLabel')}
@@ -257,6 +296,13 @@ export default function ProductsListPage() {
       />
 
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
+      {adjusting && (
+        <AdjustStockModal
+          product={{ id: adjusting.id, name: adjusting.name, currentStock: adjusting.stockQuantity, unit: adjusting.unit ?? null }}
+          onClose={() => setAdjusting(null)}
+        />
+      )}
+      {minimum && <ProductMinimumStock product={minimum} onClose={closeMinimum} />}
       {label.dialog}
     </div>
   )

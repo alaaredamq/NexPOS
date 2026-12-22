@@ -59,6 +59,9 @@ builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
 builder.Services.AddSingleton<DemoAlerts>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DemoAlerts>());
 
+// The owner's website and its data go out compressed (see UseWhen below). Brotli first: rows are base64 text, which it packs by a quarter.
+builder.Services.AddResponseCompression(o => o.EnableForHttps = true);
+
 // Keep the data-protection keys (antiforgery and anything else ASP.NET encrypts) on the data volume, so a redeploy does not void them.
 builder.Services.AddDataProtection().SetApplicationName("NexPOS.Cloud");
 builder.Services.AddOptions<KeyManagementOptions>().Configure<IOptions<CloudOptions>, ILoggerFactory>((keys, cloud, loggers) =>
@@ -111,6 +114,10 @@ app.UseForwardedHeaders();
 app.UseCanonicalAddress();
 app.UseLandingTemplateGuard();
 app.UseOldPortalRedirects();
+// Only /owner, and not its sign-in answers: those carry the session token, and compressing a secret next to something a caller chose
+// (the sign-in name) is how secrets leak over https. The rest is the site's own files and rows that are already encrypted.
+app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/owner") && !ctx.Request.Path.StartsWithSegments("/owner/v1/auth"),
+    owner => owner.UseResponseCompression());
 app.UseStaticFiles(new StaticFileOptions
 {
     // Pages, scripts and styles are not versioned in their URLs, so without this a browser keeps running the copy it saved

@@ -1,4 +1,4 @@
-import type { RouteObject } from 'react-router-dom'
+import { Navigate, useSearchParams, type RouteObject } from 'react-router-dom'
 import { Permissions } from '@/api/permissions'
 import { loadNamespaces } from '@/core/i18n'
 import { RequirePermission } from '@/core/permissions/permissions'
@@ -9,13 +9,17 @@ async function loadInventoryStrings() {
   return null
 }
 
-/** `/app/inventory`, `/app/inventory/low-stock`, `/app/inventory/stock-value` (track C3). Adjusting stock is a dialog on those pages. */
+/**
+ * The Inventory page is now part of the Products page: old links, bookmarks and the Razor redirect land there. The old
+ * `?filter=lowstock` link opens the list filtered to low stock.
+ */
+function InventoryRedirect() {
+  const [search] = useSearchParams()
+  return <Navigate to={search.get('filter') === 'lowstock' ? '/products?stock=low' : '/products'} replace />
+}
+
+/** `/app/inventory/low-stock`, `/app/inventory/stock-value` (track C3): the two stock reports, opened from the Products page. */
 const pages: RouteObject[] = [
-  {
-    path: 'inventory',
-    loader: loadInventoryStrings,
-    lazy: async () => ({ Component: (await import('./InventoryPage')).default }),
-  },
   {
     path: 'inventory/low-stock',
     loader: loadInventoryStrings,
@@ -33,6 +37,8 @@ const pages: RouteObject[] = [
  * checked first, so someone who could never use the page sees Forbidden, not an invitation to upgrade.
  */
 const routes: RouteObject[] = [
+  // Outside the guards: someone who may see products but not stock still lands on the products list.
+  { path: 'inventory', element: <InventoryRedirect /> },
   {
     element: <RequirePermission permission={Permissions.Inventory_View} />,
     children: [{ element: <RequirePlan feature="Inventory" />, children: pages }],

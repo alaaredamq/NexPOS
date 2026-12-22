@@ -90,14 +90,15 @@ public static class NavCatalog
         new NavPage("Employees", "Nav_Employees", "fa-users", null, P(PermissionHelper.Permissions.Employees_View)),
 
         // Products
-        new NavPage("Products", "Products", "fa-box", ProductsGroup, P(PermissionHelper.Permissions.Products_View)),
+        // Products is also the stock page: the Inventory page was folded into it (Dec 2026). Its stock tools stay Pro + Inventory.*,
+        // and the old Inventory controller still lights this entry up.
+        new NavPage("Products", "Products", "fa-box", ProductsGroup, P(PermissionHelper.Permissions.Products_View), new[] { "Inventory" }),
         new NavPage("Categories", "Categories", "fa-tags", ProductsGroup, P(PermissionHelper.Permissions.Categories_View)),
         new NavPage("ProductDisplayOrder", "ProductDisplayOrder", "fa-sort-amount-down", ProductsGroup, P(PermissionHelper.Permissions.MainScreenProducts_Manage)),
         // React-only page: sections for the shop's public online menu (no Razor version).
         new NavPage("OnlineMenu", "OnlineMenu", "fa-utensils", ProductsGroup, P(PermissionHelper.Permissions.Products_Edit)),
 
         // Stock & purchasing
-        new NavPage("Inventory", "Inventory", "fa-warehouse", StockGroup, P(PermissionHelper.Permissions.Inventory_View), Feature: ProFeature.Inventory),
         // Donations: goods (stock out, no sale) or money given away. Every plan, like stock counts.
         new NavPage("Donations", "Nav_Donations", "fa-tags", StockGroup, P(PermissionHelper.Permissions.Products_View)),
         // Expiry dates: every plan, like stock counts (a product's stock split by the day it expires, and the alerts).

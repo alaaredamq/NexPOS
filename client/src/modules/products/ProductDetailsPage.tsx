@@ -1,7 +1,7 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Permissions } from '@/api/permissions'
-import { useSession } from '@/core/auth/useSession'
 import { useIsPro } from '@/core/license/license'
 import { Can, useCan } from '@/core/permissions/permissions'
 import { Button } from '@/ui/Button'
@@ -11,8 +11,8 @@ import { StatusBadge } from '@/ui/StatusBadge'
 import { confirm } from '@/ui/confirm'
 import { formatDate, formatMoney, formatPercent, formatQty } from '@/ui/format'
 import { toast } from '@/ui/toast'
-import { flattenNav } from '@/shell/nav'
 import { ProductExpiryCard } from '../expiry/ProductExpiryCard'
+import { AdjustStockModal } from '../inventory/AdjustStockModal'
 import { productReportHref } from '../reports/productReportHref'
 import { useDeleteProduct, useProduct, type ProductDetail } from './api'
 import { describeUnit, unitNameKey } from './form'
@@ -39,13 +39,14 @@ function Details({ product: p }: { product: ProductDetail }) {
   // Basic has no suppliers: the supplier is left out.
   const pro = useIsPro()
   const navigate = useNavigate()
-  const session = useSession()
   const remove = useDeleteProduct()
   const label = useStickerLabel()
   const money = (amount: number) => formatMoney(amount, p.currencyNotation)
   const canEdit = useCan(Permissions.Products_Edit)
   const canSeeReports = useCan(Permissions.Reports_View)
-  const inventory = flattenNav(session.nav).find((item) => item.key === 'Inventory')
+  // Stock is adjusted right here (the Inventory page is part of Products now): Pro, with Inventory.Edit.
+  const canAdjust = useCan(Permissions.Inventory_Edit) && pro
+  const [adjusting, setAdjusting] = useState(false)
 
   const onDelete = async () => {
     const deleted = await confirm({
@@ -205,16 +206,19 @@ function Details({ product: p }: { product: ProductDetail }) {
                   {t('details.delete')}
                 </Button>
               </Can>
-              {inventory && (
-                <a className={styles.actionLink} href={`${inventory.href}?productId=${p.id}`}>
-                  {t('details.viewInventory')}
-                </a>
+              {canAdjust && (
+                <Button block onClick={() => setAdjusting(true)}>
+                  {t('AdjustStock', { ns: 'inventory' })}
+                </Button>
               )}
             </div>
           </section>
         </div>
       </div>
       {label.dialog}
+      {adjusting && (
+        <AdjustStockModal product={{ id: p.id, name: p.name, currentStock: p.stockQuantity, unit: p.unit ?? null }} onClose={() => setAdjusting(false)} />
+      )}
     </div>
   )
 }

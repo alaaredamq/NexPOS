@@ -45,8 +45,9 @@ export function useInventory(params: InventoryListParams) {
   })
 }
 
-export function useInventorySummary() {
-  return useQuery({ queryKey: inventoryKeys.summary, queryFn: ({ signal }) => http.get<InventorySummary>('/inventory/summary', { signal }) })
+/** `enabled` false skips the call: the products page asks only when the user may see stock (Pro + Inventory.View). */
+export function useInventorySummary(enabled = true) {
+  return useQuery({ queryKey: inventoryKeys.summary, queryFn: ({ signal }) => http.get<InventorySummary>('/inventory/summary', { signal }), enabled })
 }
 
 export function useLowStockReport(params: InventoryListParams) {

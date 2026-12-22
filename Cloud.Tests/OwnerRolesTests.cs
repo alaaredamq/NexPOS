@@ -109,6 +109,29 @@ public class OwnerRolesTests : IClassFixture<CloudFactory>
     // ---- reading ----
 
     [Fact]
+    public async Task Reading_many_tables_at_once_gives_a_limited_login_only_its_own_and_says_which_it_may_not_see()
+    {
+        var shop = await ShopAsync("rolesmany", "staff");
+        await PushRowsAsync(shop.Site, "Products", "Receipts", "Customers", "Expenses");
+        var reads = new object[]
+        {
+            new { table = "Products" }, new { table = "Customers", count = true }, new { table = "Receipts", newest = true },
+            new { table = "Customers", ids = true }, new { table = "Expenses", newest = true },
+        };
+
+        var answer = await shop.By["staff"].PostAsJsonAsync("/owner/v1/read", new { reads });
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        var results = (await answer.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results").EnumerateArray().ToArray();
+
+        foreach (var allowed in new[] { 0, 2 }) Assert.Single(results[allowed].GetProperty("rows").EnumerateArray());
+        foreach (var refused in new[] { 1, 3, 4 })
+        {
+            Assert.True(results[refused].GetProperty("denied").GetBoolean());
+            Assert.Equal(["denied", "table"], results[refused].EnumerateObject().Select(p => p.Name).Order().ToArray()); // not even a count
+        }
+    }
+
+    [Fact]
     public async Task A_login_only_gets_the_tables_its_role_allows()
     {
         var shop = await ShopAsync("rolesread", "manager", "staff");

@@ -4,12 +4,12 @@ import { RequirePermission } from '@/core/permissions/permissions'
 import { loadNamespaces } from '@/core/i18n'
 
 /**
- * `/app/products` (track C1): list, details, create, edit. The route guards are UX only - every API action carries the
+ * `/app/products` (track C1): list, details, create, edit. The list is also the stock page (the Inventory page was folded into it). The route guards are UX only - every API action carries the
  * same `[RequirePermission]` the old controller had. Pages are lazy so the module costs nothing until it is opened.
  */
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({
   Component: (await load()).default,
-  loader: () => loadNamespaces('products', 'common', 'expiry').then(() => null),
+  loader: () => loadNamespaces('products', 'common', 'expiry', 'inventory').then(() => null),
 })
 
 const routes: RouteObject[] = [

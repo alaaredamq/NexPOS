@@ -394,6 +394,8 @@ select.inp{appearance:auto;padding-inline-end:8px}
 .srow .c-id{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .c-cust{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srow .c-cust.none{color:var(--muted)}
+.srow .c-cust .none{color:var(--muted)}
+.srow .c-br{font-weight:600;color:var(--ink)}
 .srow .c-pay{min-width:0;display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden}
 .pdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c1)}
 .pdot[data-p="1"]{background:var(--c2)}.pdot[data-p="2"]{background:var(--warn)}.pdot[data-p="3"]{background:var(--c3)}
@@ -521,3 +523,22 @@ html[lang="ar"] .schart .xl .wd{font-family:inherit}
 .mtv{margin-top:14px}
 .mtv summary{cursor:pointer;font-size:13.5px;color:var(--muted);min-height:44px;display:flex;align-items:center;width:max-content}
 .mtv summary:hover{color:var(--ink)}
+
+/* ---------- signed in: the app fills the whole window ---------- */
+body.in-app{margin:0}
+@media (min-width:901px){
+  body.in-app{padding:0}
+  body.in-app #topbar{position:absolute;top:14px;inset-inline-end:32px;margin:0;z-index:5}
+  body.in-app #app{max-width:none;border:0;border-radius:0;box-shadow:none;overflow:visible}
+  body.in-app .app{min-height:100vh;min-height:100dvh}
+  body.in-app .main{padding-top:80px}
+  /* The menu stays in view while the page scrolls, so its bottom part (user, lock, sign out) is always on screen.
+     On a short window only the page links scroll. */
+  body.in-app .rail{position:sticky;top:0;height:100vh;height:100dvh;align-self:start}
+  body.in-app .rail nav{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin}
+}
+@media (max-width:900px){
+  body.in-app{padding-top:0;padding-left:0;padding-right:0}
+  body.in-app #topbar{margin:0;padding:8px 16px}
+  body.in-app #app{border:0;border-radius:0;box-shadow:none}
+}

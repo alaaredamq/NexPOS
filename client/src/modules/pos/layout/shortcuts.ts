@@ -24,7 +24,8 @@ const FUNCTION_KEYS: Record<string, ShortcutAction> = {
   F9: { type: 'command', command: 'clear' },
 }
 
-const ALT_KEYS: Record<string, string> = { d: 'Dashboard', i: 'Inventory', o: 'Orders', p: 'Products' }
+// Alt+I (inventory) opens Products too: the Inventory page is part of the Products page now.
+const ALT_KEYS: Record<string, string> = { d: 'Dashboard', i: 'Products', o: 'Orders', p: 'Products' }
 
 /**
  * What a key press means at the till, or null. Function keys are used on purpose: letters belong to the scan box, and F5 / F11 / F12

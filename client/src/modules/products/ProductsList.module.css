@@ -12,10 +12,87 @@
   gap: var(--space-3);
 }
 
+.tiles[data-count='5'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .tiles[data-count='5'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .tiles {
+  .tiles,
+  .tiles[data-count='5'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Header links to the two stock reports (Pro). */
+.link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+  padding-inline: var(--space-2);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* The low-stock and expiry alerts above the tiles. */
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-card);
+  background: var(--color-warning-bg);
+  color: var(--color-ink);
+}
+
+.alert[data-tone='danger'] {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.alert > svg {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.alert[data-tone='danger'] > svg {
+  color: var(--color-danger);
+}
+
+.alertText {
+  flex: 1 1 240px;
+  min-inline-size: 0;
+}
+
+.alertNames {
+  color: var(--color-muted);
+}
+
+.alertLink {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.alertLink:hover {
+  text-decoration: underline;
 }
 
 .filters {

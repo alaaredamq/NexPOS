@@ -82,9 +82,12 @@ export function useItemTarget() {
   }
 }
 
-/** The inventory page filtered to low stock, for the "view low stock items" link; null when the user has no Inventory page. */
+/**
+ * The products list filtered to low stock, for the "view low stock items" link (the Inventory page is part of the Products page now);
+ * null when the user cannot open Products.
+ */
 export function useLowStockTarget(): ItemTarget | null {
-  const inventory = flattenNav(useSession().nav).find((item) => item.key === 'Inventory')
-  if (!inventory) return null
-  return inventory.migrated ? { to: `${inventory.routerPath}/low-stock` } : { href: `${inventory.href}?filter=lowstock` }
+  const products = flattenNav(useSession().nav).find((item) => item.key === 'Products')
+  if (!products) return null
+  return products.migrated ? { to: `${products.routerPath}?stock=low` } : { href: products.href }
 }

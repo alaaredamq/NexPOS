@@ -80,7 +80,7 @@ export default function LowStockPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t('LowStockReport')} back={{ to: '/inventory', label: t('BackToInventory') }} count={report.data ? formatNumber(report.data.items.total, 0) : undefined}>
+      <PageHeader title={t('LowStockReport')} back={{ to: '/products', label: t('Prod_BackToProducts', { ns: 'common' }) }} count={report.data ? formatNumber(report.data.items.total, 0) : undefined}>
         <PrintButtons printing={printing} />
       </PageHeader>
       <PrintFailure printing={printing} />

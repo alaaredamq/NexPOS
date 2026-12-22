@@ -216,4 +216,109 @@ public class OwnerEncryptedReadTests : IClassFixture<CloudFactory>
 
         Assert.Equal(HttpStatusCode.PaymentRequired, (await owner.Owner.GetAsync("/owner/v1/rows?table=Products")).StatusCode);
     }
+
+    // ---- POST /read: everything the owner site needs in one trip ----
+
+    private static async Task<JsonElement> ReadAsync(HttpClient http, params object[] reads)
+    {
+        var response = await http.PostAsJsonAsync("/owner/v1/read", new { reads });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static int[] Ids(JsonElement result) => result.GetProperty("rows").EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray();
+
+    [Fact]
+    public async Task One_trip_reads_many_tables_and_says_who_is_signed_in()
+    {
+        var key = DataKey.Generate();
+        var owner = await SeedOwnerAsync("many1@shop.test", "Many One");
+        await PushAsync(owner.Site, key.Cipher(), 0, ("Products", 1, "P1"), ("Products", 2, "P2"), ("Receipts", 1, "R1"), ("Receipts", 2, "R2"), ("Receipts", 3, "R3"));
+
+        var answer = await ReadAsync(owner.Owner,
+            new { table = "Products", count = true },
+            new { table = "Receipts", newest = true, limit = 2, count = true, countFrom = 2 },
+            new { table = "Customers", count = true },
+            new { table = "Products", ids = true });
+        var results = answer.GetProperty("results").EnumerateArray().ToArray();
+
+        Assert.Equal([1, 2], Ids(results[0]));
+        Assert.Equal(2, results[0].GetProperty("count").GetInt32());
+        Assert.StartsWith("e1.", results[0].GetProperty("rows")[0].GetProperty("payload").GetString());
+        Assert.Equal([3, 2], Ids(results[1]));
+        Assert.True(results[1].GetProperty("hasMore").GetBoolean());
+        Assert.Equal(2, results[1].GetProperty("nextBefore").GetInt32());
+        Assert.Equal(2, results[1].GetProperty("count").GetInt32()); // only receipts 2 and up
+        Assert.Empty(Ids(results[2]));
+        Assert.Equal([1, 2], results[3].GetProperty("ids").EnumerateArray().Select(i => i.GetInt32()).ToArray());
+        Assert.Equal((await owner.Owner.GetFromJsonAsync<JsonElement>("/owner/v1/me")).ToString(), answer.GetProperty("me").ToString());
+        Assert.True(answer.TryGetProperty("asOfUtc", out _), "every read says how fresh it is");
+    }
+
+    [Fact]
+    public async Task Reading_again_from_the_cursors_brings_only_what_changed_and_a_count_that_shows_deletions()
+    {
+        var key = DataKey.Generate();
+        var owner = await SeedOwnerAsync("many2@shop.test", "Many Two");
+        await PushAsync(owner.Site, key.Cipher(), 0, ("Products", 1, "P1"), ("Products", 2, "P2"), ("Products", 3, "P3"), ("Receipts", 1, "R1"));
+        var first = (await ReadAsync(owner.Owner, new { table = "Products" }, new { table = "Receipts", newest = true })).GetProperty("results");
+        var products = first[0].GetProperty("nextCursor").GetString();
+        var receipts = first[1].GetProperty("changesCursor").GetString();
+
+        var same = (await ReadAsync(owner.Owner, new { table = "Products", cursor = products, count = true }, new { table = "Receipts", cursor = receipts })).GetProperty("results");
+        Assert.Empty(Ids(same[0]));
+        Assert.Equal(products, same[0].GetProperty("nextCursor").GetString());
+        Assert.Equal(3, same[0].GetProperty("count").GetInt32());
+        Assert.Empty(Ids(same[1]));
+
+        await Task.Delay(5); // arrival times must differ
+        await PushAsync(owner.Site, key.Cipher(), 4, ("Products", 2, "P2 renamed"), ("Receipts", 2, "R2"));
+        var delete = new SyncBatch("", 6, 7, false, [new SyncChange("Products", 1, true, null)]);
+        Assert.Equal(HttpStatusCode.OK, (await _cloud.DeviceClient(owner.Site.Token).PostAsJsonAsync("api/sync/push", delete, SyncWire.Json)).StatusCode);
+
+        var later = (await ReadAsync(owner.Owner, new { table = "Products", cursor = products, count = true }, new { table = "Receipts", cursor = receipts })).GetProperty("results");
+        Assert.Equal([2], Ids(later[0]));
+        Assert.Equal(2, later[0].GetProperty("count").GetInt32()); // the browser holds three: one was deleted
+        Assert.Equal([2], Ids(later[1]));
+    }
+
+    [Fact]
+    public async Task Reading_many_is_refused_like_reading_one()
+    {
+        var one = new { reads = new object[] { new { table = "Products" } } };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _cloud.CreateClient().PostAsJsonAsync("/owner/v1/read", one)).StatusCode);
+
+        var owner = await SeedOwnerAsync("many3@shop.test", "Many Three");
+        foreach (var bad in new object[]
+                 {
+                     new { reads = new object[] { new { table = "" } } },
+                     new { reads = new object[] { new { table = "Products", cursor = "garbage" } } },
+                     new { reads = Enumerable.Repeat<object>(new { table = "Products" }, 41).ToArray() },
+                 })
+            Assert.Equal(HttpStatusCode.BadRequest, (await owner.Owner.PostAsJsonAsync("/owner/v1/read", bad)).StatusCode);
+
+        await _cloud.WithControlDbAsync(async db =>
+        {
+            db.Subscriptions.First(s => s.ClientId == owner.Site.ClientId).ExpiresAt = _cloud.Clock.GetUtcNow().UtcDateTime.AddDays(-30);
+            await db.SaveChangesAsync();
+            return 0;
+        });
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await owner.Owner.PostAsJsonAsync("/owner/v1/read", one)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Rows_travel_compressed_but_sign_in_answers_do_not()
+    {
+        var key = DataKey.Generate();
+        var owner = await SeedOwnerAsync("many4@shop.test", "Many Four");
+        await PushAsync(owner.Site, key.Cipher(), 0, Enumerable.Range(1, 50).Select(i => ("Products", (long)i, $"P{i}")).ToArray());
+        owner.Owner.DefaultRequestHeaders.AcceptEncoding.ParseAdd("br");
+
+        var read = await owner.Owner.PostAsJsonAsync("/owner/v1/read", new { reads = new object[] { new { table = "Products" } } });
+        var login = await owner.Owner.PostAsJsonAsync("/owner/v1/auth/login", new { email = "many4@shop.test", password = "pass-1234-ok" });
+
+        Assert.Equal(["br"], read.Content.Headers.ContentEncoding);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Empty(login.Content.Headers.ContentEncoding);
+    }
 }

@@ -182,5 +182,14 @@
   "cutout.downloading": "Downloading the background remover. You can keep this window open; it starts by itself when ready.",
   "cutout.downloaded": "{{done}} of {{total}} MB",
   "cutout.downloadFailed": "The download did not finish.",
-  "cutout.offline": "No internet on this computer? Copy the file birefnet-lite-512.onnx into:"
+  "cutout.offline": "No internet on this computer? Copy the file birefnet-lite-512.onnx into:",
+  "alerts.lowStock": "Low on stock: {{n}}",
+  "alerts.outOfStock": "Out of stock: {{n}}",
+  "alerts.expired": "Expired batches: {{n}}",
+  "alerts.expiringSoon": "Expiring within {{days}} days: {{n}}",
+  "alerts.showThem": "Show them",
+  "alerts.showAll": "Show all products",
+  "alerts.andMore": "and {{n}} more",
+  "alerts.openExpiry": "Open expiry dates",
+  "alerts.separator": ", "
 }

@@ -182,5 +182,14 @@
   "cutout.downloading": "جارٍ تنزيل أداة إزالة الخلفية. يمكنك إبقاء هذه النافذة مفتوحة؛ ستبدأ تلقائياً عند الجاهزية.",
   "cutout.downloaded": "{{done}} من {{total}} ميغابايت",
   "cutout.downloadFailed": "لم يكتمل التنزيل.",
-  "cutout.offline": "لا يوجد إنترنت على هذا الجهاز؟ انسخ الملف birefnet-lite-512.onnx إلى:"
+  "cutout.offline": "لا يوجد إنترنت على هذا الجهاز؟ انسخ الملف birefnet-lite-512.onnx إلى:",
+  "alerts.lowStock": "مخزون قليل: {{n}}",
+  "alerts.outOfStock": "نفد من المخزون: {{n}}",
+  "alerts.expired": "دفعات منتهية: {{n}}",
+  "alerts.expiringSoon": "تنتهي خلال {{days}} يومًا: {{n}}",
+  "alerts.showThem": "اعرضها",
+  "alerts.showAll": "اعرض كل المنتجات",
+  "alerts.andMore": "و{{n}} غيرها",
+  "alerts.openExpiry": "افتح تواريخ الصلاحية",
+  "alerts.separator": "، "
 }

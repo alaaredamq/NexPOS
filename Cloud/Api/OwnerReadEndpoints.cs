@@ -16,6 +16,7 @@ internal static class OwnerReadEndpoints
     {
         group.MapGet("/lookups", Lookups);
         group.MapGet("/rows", Rows);
+        group.MapPost("/read", ReadMany);
         group.MapGet("/row-ids", RowIds);
     }
 
@@ -72,24 +73,46 @@ internal static class OwnerReadEndpoints
         if (string.IsNullOrWhiteSpace(table) || table.Length > 100)
             return Results.Json(new SyncError("bad_request", "Say which table to read."), SyncWire.Json, statusCode: StatusCodes.Status400BadRequest);
         if (!OwnerRoles.MayRead(who!.User.Can, table)) return NotAllowed();
-        if (newest == true) return Newest(who, mirrors, table, before, limit);
-        if (!TryParseCursor(cursor, out var afterUpdatedAt, out var afterId))
-            return Results.Json(new SyncError("bad_request", "That cursor is not one the cloud gave out."), SyncWire.Json, statusCode: StatusCodes.Status400BadRequest);
+        if (!TryParseCursor(cursor, out _, out _)) return BadCursor();
 
-        var take = Math.Clamp(limit ?? 500, 1, MaxRowsPerPage);
-        // One extra row tells us whether there is another page without a second query.
-        var found = mirrors.ReadEncryptedRows(who!.Site!.Id, table, afterUpdatedAt, afterId, take + 1);
-        var page = found.Take(take).ToList();
-        var next = page.Count == 0 ? cursor : FormatCursor(page[^1]);
+        using var copy = mirrors.OpenCopy(who.Site!.Id);
+        if (newest == true)
+        {
+            var (rows, more, nextBefore, changes) = NewestPage(copy, table, before, limit ?? 100);
+            return Results.Json(new
+            {
+                asOfUtc = AsUtc(who.Site.LastSyncAt),
+                shopPlan = who.Site.ShopPlan,
+                rows,
+                hasMore = more,
+                nextBefore,
+                changesCursor = changes,
+            }, SyncWire.Json);
+        }
+
+        var page = ChangesPage(copy, table, cursor, limit ?? 500);
         return Results.Json(new
         {
             asOfUtc = AsUtc(who.Site.LastSyncAt),
             // Basic or Pro (null until the shop PC reports it): the phone hides what the plan does not include.
             shopPlan = who.Site.ShopPlan,
-            rows = page.Select(r => new { id = r.Id, payload = r.Payload }),
-            nextCursor = next,
-            hasMore = found.Count > take,
+            rows = page.Rows,
+            nextCursor = page.NextCursor,
+            hasMore = page.HasMore,
         }, SyncWire.Json);
+    }
+
+    private sealed record RowView(long Id, string Payload);
+
+    /// <summary>A page of what arrived or changed after <paramref name="cursor"/> (already checked), oldest arrival first.</summary>
+    private static (List<RowView> Rows, bool HasMore, string? NextCursor) ChangesPage(MirrorStore.EncryptedCopy copy, string table, string? cursor, int limit)
+    {
+        TryParseCursor(cursor, out var afterUpdatedAt, out var afterId);
+        var take = Math.Clamp(limit, 1, MaxRowsPerPage);
+        // One extra row tells us whether there is another page without a second query.
+        var found = copy.After(table, afterUpdatedAt, afterId, take + 1);
+        var page = found.Take(take).ToList();
+        return (View(page), found.Count > take, page.Count == 0 ? cursor : FormatCursor(page[^1]));
     }
 
     /// <summary>
@@ -98,22 +121,76 @@ internal static class OwnerReadEndpoints
     /// The first page (no <c>before</c>) also carries <c>changesCursor</c>: the ordinary <c>cursor</c> to ask later for what arrived or
     /// changed since (a new receipt, a void), so a refresh does not start over.
     /// </summary>
-    private static IResult Newest(OwnerPrincipal who, MirrorStore mirrors, string table, long? before, int? limit)
+    private static (List<RowView> Rows, bool HasMore, long? NextBefore, string? ChangesCursor) NewestPage(MirrorStore.EncryptedCopy copy, string table, long? before, int limit)
     {
-        var take = Math.Clamp(limit ?? 100, 1, MaxRowsPerPage);
-        var found = mirrors.ReadNewestEncryptedRows(who.Site!.Id, table, before, take + 1);
+        var take = Math.Clamp(limit, 1, MaxRowsPerPage);
+        var found = copy.Newest(table, before, take + 1);
         var page = found.Take(take).ToList();
-        var last = before is null ? mirrors.LastArrival(who.Site.Id, table) : null;
-        return Results.Json(new
-        {
-            asOfUtc = AsUtc(who.Site.LastSyncAt),
-            shopPlan = who.Site.ShopPlan,
-            rows = page.Select(r => new { id = r.Id, payload = r.Payload }),
-            hasMore = found.Count > take,
-            nextBefore = page.Count == 0 ? before : page[^1].Id,
-            changesCursor = last is null ? null : FormatCursor(last),
-        }, SyncWire.Json);
+        var last = before is null ? copy.LastArrival(table) : null;
+        return (View(page), found.Count > take, page.Count == 0 ? before : page[^1].Id, last is null ? null : FormatCursor(last));
     }
+
+    private static List<RowView> View(List<MirrorStore.EncryptedRow> rows) => rows.Select(r => new RowView(r.Id, r.Payload)).ToList();
+
+    // ---- many tables in one trip ----
+
+    private const int MaxReads = 40;
+    /// <summary>Once an answer holds this many rows the reads left in it come back <c>skipped</c>: ask for them again.</summary>
+    private const int MaxRowsPerAnswer = 6000;
+
+    /// <summary>
+    /// One thing to read. <c>Newest</c>/<c>Before</c>, <c>Cursor</c> and <c>Limit</c> are as in <see cref="Rows"/>. <c>Count</c> also returns
+    /// how many rows the table has (from row id <c>CountFrom</c> up), which tells a browser that keeps a copy whether the shop deleted
+    /// some; <c>Ids</c> returns every row id instead of rows, to find out which.
+    /// </summary>
+    public sealed record ReadItem(string? Table, string? Cursor = null, bool Newest = false, long? Before = null, int? Limit = null,
+        bool Count = false, long? CountFrom = null, bool Ids = false);
+
+    public sealed record ReadRequest(IReadOnlyList<ReadItem>? Reads);
+
+    /// <summary>
+    /// Everything the owner site needs in one trip: <c>me</c> (the same as GET /me) and one result per read, in the order asked, all from one
+    /// snapshot. Asking table by table costs a trip to the cloud each, and on a phone the trips are what one waits for. A table this login
+    /// may not read is <c>denied</c> in its own result instead of failing the rest.
+    /// </summary>
+    private static async Task<IResult> ReadMany(ReadRequest request, HttpContext http, ControlDbContext db, TimeProvider time, MirrorStore mirrors)
+    {
+        var (who, refusal) = await GateAsync(http, db, time);
+        if (refusal is not null) return refusal;
+        var reads = request?.Reads ?? [];
+        if (reads.Count > MaxReads || reads.Any(r => r is null || string.IsNullOrWhiteSpace(r.Table) || r.Table.Length > 100))
+            return Results.Json(new SyncError("bad_request", $"Say which tables to read, at most {MaxReads} at a time."), SyncWire.Json, statusCode: StatusCodes.Status400BadRequest);
+        if (reads.Any(r => !TryParseCursor(r.Cursor, out _, out _))) return BadCursor();
+
+        using var copy = mirrors.OpenCopy(who!.Site!.Id);
+        var sent = 0;
+        var results = new List<object>(reads.Count);
+        foreach (var read in reads)
+        {
+            var table = read.Table!;
+            if (!OwnerRoles.MayRead(who.User.Can, table)) { results.Add(new { table, denied = true }); continue; }
+            if (read.Ids) { results.Add(new { table, ids = copy.Ids(table) }); continue; }
+            if (sent >= MaxRowsPerAnswer) { results.Add(new { table, skipped = true }); continue; }
+
+            long? count = read.Count ? copy.Count(table, read.CountFrom) : null;
+            if (read.Newest)
+            {
+                var (rows, hasMore, nextBefore, changesCursor) = NewestPage(copy, table, read.Before, read.Limit ?? 100);
+                sent += rows.Count;
+                results.Add(new { table, rows, hasMore, nextBefore, changesCursor, count });
+            }
+            else
+            {
+                var (rows, hasMore, nextCursor) = ChangesPage(copy, table, read.Cursor, read.Limit ?? 500);
+                sent += rows.Count;
+                results.Add(new { table, rows, hasMore, nextCursor, count });
+            }
+        }
+        return Results.Json(new { asOfUtc = AsUtc(who.Site.LastSyncAt), me = OwnerEndpoints.MeView(who), results }, SyncWire.Json);
+    }
+
+    private static IResult BadCursor()
+        => Results.Json(new SyncError("bad_request", "That cursor is not one the cloud gave out."), SyncWire.Json, statusCode: StatusCodes.Status400BadRequest);
 
     /// <summary>Every row id the cloud holds for a table, so the phone can forget rows the shop deleted.</summary>
     private static async Task<IResult> RowIds(HttpContext http, ControlDbContext db, TimeProvider time, MirrorStore mirrors, string? table)

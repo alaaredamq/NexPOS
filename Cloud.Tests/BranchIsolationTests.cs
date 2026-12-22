@@ -179,6 +179,15 @@ public class BranchIsolationTests : IClassFixture<CloudFactory>
             Assert.DoesNotContain(shop.One.Name, toOne.Body);
         }
 
+        // The same for many tables in one trip: its own branch without asking, nothing of branch 1.
+        var many = new { reads = new[] { new { table = "Products", count = true }, new { table = "Receipts", count = true } } };
+        var ownMany = await SendAsync(phone.Http, HttpMethod.Post, "/owner/v1/read", null, many);
+        Assert.Equal(HttpStatusCode.OK, ownMany.Status);
+        Assert.DoesNotContain(shop.One.Name, ownMany.Body);
+        var manyOfOne = await SendAsync(phone.Http, HttpMethod.Post, "/owner/v1/read", shop.One.Id, many);
+        Assert.Equal(HttpStatusCode.NotFound, manyOfOne.Status);
+        Assert.Equal(await SendAsync(phone.Http, HttpMethod.Post, "/owner/v1/read", nowhere, many), manyOfOne);
+
         // A change for branch 1 is not queued; one without a header goes to its own branch only.
         var change = new { enc = Sealed(shop.Two.Key, "customer.create", new { firstName = "Nadim" }) };
         var refused = await SendAsync(phone.Http, HttpMethod.Post, "/owner/v1/customers", shop.One.Id, change, "key-to-branch-one");

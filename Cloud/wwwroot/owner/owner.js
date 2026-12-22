@@ -4,6 +4,7 @@
    this browser. Any other login asks for the shop's recovery code once. Then it reads the encrypted copy of the shop through
    /owner/v1 and decrypts it here in the browser (AES-256-GCM, same format as the phone app: "e1." + base64(nonce|ciphertext|tag),
    table and row id bound in as authenticated data). The key never leaves this browser and is kept as a non-extractable CryptoKey.
+   What was read is kept in this browser for the next visit, locked with the same key (see "the copy kept in this browser").
    Changes (new product/customer/supplier, product edit, stock adjustment) go the phone app's way: sealed here with the same key
    (purpose "command", bound to the change type), queued by the cloud, applied by the shop PC, whose sealed answer is opened here. */
 (function () {
@@ -79,7 +80,7 @@ en: {
  cmdErr: 'Could not load your changes.', product: 'Product', pMin: 'Minimum', pPrice: 'Price', pCost: 'Cost', pQty: 'In stock',
  branches: 'All branches', allSub: 'Every branch side by side, added up in this browser with each branch\'s own key.',
  pToday: 'Today', pYesterday: 'Yesterday', pWeek: 'Last 7 days', pMonth: 'This month', pQuarter: 'This quarter', pCustom: 'Pick dates', pFrom: 'From', pTo: 'To', period: 'Period',
- tOverview: 'Overview', tSold: 'Products sold', tStock: 'Stock and prices', tExpiry: 'Expiry', tCash: 'Cash', tVat: 'VAT',
+ tOverview: 'Overview', tRcpts: 'Receipts', mFindRc: 'Receipt number, customer or branch', tSold: 'Products sold', tStock: 'Stock and prices', tExpiry: 'Expiry', tCash: 'Cash', tVat: 'VAT',
  cDrawersNow: 'In the drawers now', cDrawer: 'Open drawers', cExpectedNow: 'Expected now', cClosed: 'Closed', cOpenSince: '{0}, since {1}', cTooOld: '{0}, open since {1}: too long ago to work out here',
  cNoneOpen: 'No drawer is open.', cShifts: 'Closed shifts in this period', cShiftsN: 'Shifts', cExpected: 'Expected', cCounted: 'Counted', cDiff: 'Short or over', cShiftsOff: '{0} with a difference',
  cNoShifts: 'No shift was closed in this period.', cNote: 'Expected cash is worked out the way each branch\'s POS does it: opening cash, plus cash sales, less cash taken out. Each currency is counted on its own.',
@@ -163,7 +164,7 @@ ar: {
  cmdErr: 'تعذّر تحميل التغييرات.', product: 'منتج', pMin: 'الحد الأدنى', pPrice: 'السعر', pCost: 'التكلفة', pQty: 'المتوفر',
  branches: 'كل الفروع', allSub: 'كل الفروع جنباً إلى جنب، تُجمع في هذا المتصفح بمفتاح كل فرع.',
  pToday: 'اليوم', pYesterday: 'أمس', pWeek: 'آخر 7 أيام', pMonth: 'هذا الشهر', pQuarter: 'هذا الربع', pCustom: 'اختر التاريخ', pFrom: 'من', pTo: 'إلى', period: 'الفترة',
- tOverview: 'نظرة عامة', tSold: 'المنتجات المباعة', tStock: 'المخزون والأسعار', tExpiry: 'الصلاحية', tCash: 'النقد', tVat: 'الضريبة',
+ tOverview: 'نظرة عامة', tRcpts: 'الإيصالات', mFindRc: 'رقم الإيصال أو الزبون أو الفرع', tSold: 'المنتجات المباعة', tStock: 'المخزون والأسعار', tExpiry: 'الصلاحية', tCash: 'النقد', tVat: 'الضريبة',
  cDrawersNow: 'في الأدراج الآن', cDrawer: 'الأدراج المفتوحة', cExpectedNow: 'المتوقع الآن', cClosed: 'مغلق', cOpenSince: '{0}، منذ {1}', cTooOld: '{0}، مفتوح منذ {1}: قديم جدًا لحسابه هنا',
  cNoneOpen: 'لا يوجد درج مفتوح.', cShifts: 'الورديات المغلقة في هذه الفترة', cShiftsN: 'الورديات', cExpected: 'المتوقع', cCounted: 'المعدود', cDiff: 'نقص أو زيادة', cShiftsOff: '{0} فيها فرق',
  cNoShifts: 'لم تُغلق أي وردية في هذه الفترة.', cNote: 'يُحسب النقد المتوقع كما يحسبه نظام نقاط البيع في كل فرع: نقد الافتتاح، زائد المبيعات النقدية، ناقص النقد المسحوب. تُعد كل عملة وحدها.',
@@ -196,8 +197,14 @@ function flag(v) { return v === true || v === 1 || v === '1' || (typeof v === 's
 function text(v) { return v == null ? '' : String(v); }
 function toInt(v) { if (v == null) return null; var n = parseInt(v, 10); return isNaN(n) ? null : n; }
 /* The till stores UTC dates as text ("2026-11-07 17:23:57.1234567"). */
+var dates = new Map();
 function utcDate(v) {
   if (v == null) return null;
+  var d = dates.get(v); if (d !== undefined) return d;
+  if (dates.size > 100000) dates.clear();
+  d = readDate(v); dates.set(v, d); return d;
+}
+function readDate(v) {
   var s = String(v).trim().replace(' ', 'T'); if (!s) return null;
   var tail = s.length > 10 ? s.slice(10) : '';
   var hasZone = /Z$/.test(s) || /[+-]\d\d:?\d\d$/.test(tail);
@@ -206,9 +213,14 @@ function utcDate(v) {
 }
 function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
 function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
-function timeStr(d) { return d.toLocaleTimeString(loc(), { hour: 'numeric', minute: '2-digit' }); }
-function dateStr(d) { return d.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }); }
-function dayName(d) { return d.toLocaleDateString(loc(), { weekday: 'long' }); }
+/* Building a formatter costs far more than using it, and a list asks for the same one on every row: keep them. */
+var made = {};
+function dated(d, o) { var k = lang + JSON.stringify(o); return isNaN(d) ? String(d) : (made[k] || (made[k] = new Intl.DateTimeFormat(loc(), o))).format(d); }
+function numbered(n, min, max) { var k = min + '-' + max; return (made[k] || (made[k] = new Intl.NumberFormat('en-US', { minimumFractionDigits: min, maximumFractionDigits: max }))).format(n); }
+var byText = new Intl.Collator().compare;
+function timeStr(d) { return dated(d, { hour: 'numeric', minute: '2-digit' }); }
+function dateStr(d) { return dated(d, { weekday: 'long', day: 'numeric', month: 'long' }); }
+function dayName(d) { return dated(d, { weekday: 'long' }); }
 function agoStr(then, now) {
   var m = Math.max(0, Math.round(((now || new Date()) - then) / 60000));
   if (m < 1) return t('justNow');
@@ -433,8 +445,8 @@ function switchBranch(id) {
   if (id === '*') { go('branches'); return; } /* every branch at once: the current one stays chosen for the other pages */
   if (id === session.branch) { if (route() === 'branches') go('today'); return; }
   session.branch = id; save('coduo-owner', session);
-  me = null; cryptoKey = null; resetData(); state.sel = null; state.useCode = false;
-  keyGet(id).then(function (k) { cryptoKey = k; if (k) { refresh(); go('today'); render(); } else go('unlock'); });
+  cryptoKey = null; state.sel = null; state.useCode = false; state.salesShow = SALES_STEP; cmds.list = null;
+  keyGet(id).then(function (k) { if (shopId() !== id) return; cryptoKey = k; useStore(); if (k) { refresh(); go('today'); } else go('unlock'); });
 }
 function branchPicker(id, withAll) {
   if (!session || !session.isAdmin || branches().length < 2) return '';
@@ -449,8 +461,9 @@ function branchPicker(id, withAll) {
 function ApiError(status, code, message) { this.status = status; this.code = code; this.message = message; }
 /* Which branch an admin's call is about. The cloud answers anything else as "not found"; a branch login needs none. */
 function withBranch(headers) { if (session && session.isAdmin && session.branch) headers['X-Coduo-Branch'] = session.branch; return headers; }
-function api(path) {
+function api(path, branch) {
   var headers = withBranch({ Accept: 'application/json' });
+  if (branch) headers['X-Coduo-Branch'] = branch;
   if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
   var g = gen;
   return fetch(API + path, { headers: headers }).then(handle, function () { throw new ApiError(0, 'network', t('errNet')); })
@@ -485,158 +498,417 @@ function call(method, path, body, idem) {
     .then(handle, function () { throw new ApiError(0, 'network', t('errNet')); });
 }
 
-/* ---------- the shop's data in memory ---------- */
-var KEEP = {
-  Currencies: ['Name', 'Code', 'Notation', 'IsDefault', 'IsActive', 'IsDeleted'],
+/* ---------- the shop's data in memory ----------
+   One store per branch, shared by every page (an admin's "All branches" reads the same stores as Today or Sales), filled from three
+   places: the copy this browser kept from last time (so a page shows at once), then one trip to the cloud for what changed since,
+   then, only when a page needs it, older receipts. */
+/* The columns kept of each table; the rest of a row is dropped as soon as it is opened. */
+var COLS = {
+  Currencies: ['Name', 'Code', 'Notation', 'IsDefault', 'IsActive', 'RateToUSD', 'IsDeleted'],
   PaymentMethods: ['Name', 'IsDefault', 'IsDeleted'],
   Products: ['Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CostPrice', 'CurrencyId', 'CategoryId', 'SupplierId', 'Unit', 'IsActive', 'IsDeleted'],
   ProductCategories: ['Name', 'IsActive', 'IsDeleted'],
   Suppliers: ['Name', 'Phone', 'CurrencyId', 'OrderNumber', 'IsActive', 'IsDeleted'],
   Customers: ['FirstName', 'LastName', 'PhoneNumber', 'Balance', 'IsActive', 'IsDeleted'],
-  Receipts: ['ReceiptNumber', 'ReceiptDate', 'TotalAmount', 'DiscountAmount', 'CurrencyId', 'CustomerName', 'PaymentMethodId', 'IsVoid', 'VoidReason', 'IsDeleted'],
-  ReceiptItems: ['ReceiptId', 'ProductName', 'Quantity', 'Unit', 'UnitPrice', 'LineTotal', 'IsDeleted']
+  Receipts: ['ReceiptNumber', 'ReceiptDate', 'TotalAmount', 'DiscountAmount', 'CurrencyId', 'CustomerName', 'PaymentMethodId', 'IsVoid', 'VoidReason', 'IsDeleted',
+    'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'LbpRate', 'OrderId'],
+  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'UnitPrice', 'LineTotal', 'VatTreatment', 'IsDeleted'],
+  /* only for "All branches" */
+  ProductBatches: ['ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'],
+  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'LbpRate', 'IsDeleted'],
+  StoreSettings: ['VatRegistered'],
+  VatFilings: ['PeriodTo', 'ReopenedAt', 'IsDeleted'],
+  Purchases: ['PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'Total', 'CurrencyId', 'LbpRate', 'IsDeleted'],
+  CreditNotes: ['CreditDate', 'ReceiptId', 'CurrencyId', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'],
+  CreditNoteItems: ['CreditNoteId', 'Amount', 'VatTreatment'],
+  Users: ['FirstName', 'LastName', 'Username'],
+  CashDrawerSession: ['UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'],
+  CashDrawerCounts: ['CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'],
+  CashDrop: ['CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'],
+  Orders: ['CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'],
+  ReceiptPayments: ['ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'],
+  ReceiptCash: ['ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven']
 };
-/* Tables read whole: they are the shop's lists, which stay small. Receipts and their lines only ever grow, so they are read
-   differently (below): newest first a page at a time, and lines only for the receipt that is opened. 'Receipts' here marks when. */
-var ORDER = ['Currencies', 'PaymentMethods', 'Receipts', 'Products', 'ProductCategories', 'Suppliers', 'Customers'];
-var PAGE = 150;
+/* Tables that only ever grow: read newest first, only as far back as a page needs. The cloud cannot search or sort what it cannot
+   read, so it hands them out by the till's own numbering. The function says how far back a row is: a time, or the receipt it belongs to
+   (a receipt's lines and payments are numbered just above those of earlier receipts). Every other table is a list, read whole. */
+function dateMark(col) { return function (o) { var d = utcDate(o[col]); return d ? d.getTime() : null; }; }
+function receiptMark(o) { return toInt(o.ReceiptId); }
+var GROWS = { Receipts: dateMark('ReceiptDate'), Orders: dateMark('OrderDate'), ReceiptItems: receiptMark, ReceiptPayments: receiptMark, ReceiptCash: receiptMark };
+var FIRST_PAGE = 200, FIRST_LINES = 600, PAGE = 1000, OLDER = 300, REUSE_MS = 120000;
+/* Two tills ringing up at once interleave their lines: look this many receipts past the one wanted. */
+var SLACK = 3;
 /* Permission bits, the cloud's OwnerPermissions (the cloud enforces them; this only hides what a login cannot use). */
 var P = { sales: 1, stock: 2, debts: 4, add: 8, edit: 16, financials: 32 };
 function perms() { var p = me && me.permissions != null ? me.permissions : session && session.permissions; return p == null ? 0 : +p; }
 function can(bit) { return (perms() & bit) !== 0; }
 /* The shop runs the Basic licence plan: no suppliers, so they are left out (the shop PC refuses those changes anyway). Stock counts are in every plan.
    Unknown (an older shop PC or cloud) counts as Pro, which is what every shop was before plans. */
-function basic() { return (shopPlan || (me && me.shopPlan)) === 'Basic'; }
-var cryptoKey = null, rows = {}, cursors = {}, denied = {}, asOf = null, shopPlan = null, me = null, busy = false, loadError = null, feed, lines;
-/* Counts each fresh start of the data (an admin moving to another branch): an answer to a read sent before it is dropped, never
-   opened with the new branch's key or mixed into its rows. */
+function basic() { return (me && me.shopPlan) === 'Basic'; }
+
+function freshFeed() { return { started: false, before: null, hasMore: true, min: null, oldest: null, cursor: null, loading: null }; }
+function newStore(id) {
+  var S = { id: id, name: '', key: null, ready: null, loaded: false, dead: false, me: null, asOf: null, state: 'loading', error: null,
+    run: null, done: {}, checkedAt: 0, flying: {}, flights: 0, urgent: 0, denied: {} };
+  return empty(S);
+}
+function empty(S) {
+  S.rows = {}; S.feeds = {}; S.cursor = {}; S.have = {}; S.dirty = {}; S.lines = { done: {}, busy: null }; S.index = null; S.version = (S.version || 0) + 1;
+  Object.keys(COLS).forEach(function (k) { S.rows[k] = {}; if (GROWS[k]) S.feeds[k] = freshFeed(); });
+  return S;
+}
+/* `store` is the branch the pages other than "All branches" show; the names after it are its parts, which those pages read. */
+var stores = {}, cryptoKey = null, store = newStore(''), rows, denied, feed, lines, asOf = null, me = null, busy = false, loadError = null;
+/* Counts each change of branch: an answer to a one-off call (api) sent before it is dropped. */
 var gen = 0;
-function freshFeed() { return { before: null, hasMore: true, oldest: null, loading: null, started: false }; }
-function resetData() {
-  gen++; rows = {}; cursors = {}; denied = {}; asOf = null; busy = false; loadError = null; Object.keys(KEEP).forEach(function (k) { rows[k] = {}; });
-  feed = freshFeed();
-  lines = { of: {}, seen: {}, done: {}, known: [] };
+function look(S) {
+  if (S !== store) return;
+  rows = S.rows; denied = S.denied; feed = S.feeds.Receipts; lines = S.lines; asOf = S.asOf; busy = !!S.run; loadError = S.error;
+  if (S.me) me = S.me;
 }
-resetData();
+look(store);
+function shopId() { return (session && session.isAdmin && session.branch) || ''; }
+/* The store for a branch. With its key, the copy kept in this browser is opened, once. */
+function storeFor(id, k) {
+  var S = stores[id] || (stores[id] = newStore(id));
+  if (k && !S.key) { S.key = k; S.ready = fromBrowser(S); }
+  return S;
+}
+function useStore() {
+  var id = shopId(); gen++;
+  store = cryptoKey ? storeFor(id, cryptoKey) : newStore(id);
+  me = store.me; look(store);
+}
+/* Forgets a branch's data (in memory); whatever is still on its way for it is ignored when it comes. */
+function forget(S) { S.dead = true; if (stores[S.id] === S) delete stores[S.id]; multi.loadedFor = null; }
+function resetData() { forget(store); useStore(); }
+function forgetAll() { Object.keys(stores).forEach(function (id) { forget(stores[id]); }); resetData(); }
 
-function noted(p) { if (p.asOfUtc) asOf = new Date(p.asOfUtc); if (p.shopPlan) shopPlan = p.shopPlan; return p; }
-/* Decrypts a page of rows, keeps the columns this site uses, and hands back [id, row] pairs. */
-function openRows(table, list) {
-  return Promise.all((list || []).map(function (r) {
-    return decryptRow(cryptoKey, table, r.id, r.payload).then(function (plain) {
-      var o = {}; KEEP[table].forEach(function (c) { o[c] = plain[c]; }); rows[table][r.id] = o; return [r.id, o];
-    });
-  }));
+/* ---- the copy kept in this browser ----
+   What was read is kept between visits, so the next one starts with figures on screen and asks the cloud only for what changed.
+   It is locked with the shop's key before it is written (AES-GCM, purpose "browser-copy"), the key the rows travel under, and that
+   key cannot be taken out of the browser. Locking the data, signing in or out, and an ended plan wipe it. */
+var KEPT_ROWS = 20000, KEPT_FORMAT = 1;
+function copyDb() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open('coduo-owner-data', 1);
+    r.onupgradeneeded = function () { r.result.createObjectStore('tables'); };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
 }
-function refused(table) { return function (e) { if (e instanceof ApiError && e.status === 403) { denied[table] = true; return 'denied'; } throw e; }; }
-/* Everything that arrived or changed since the last read (all of it the first time). maxPages: give up past that and say 'toolong'. */
-function pullTable(table, maxPages) {
-  var n = 0;
-  function page() {
-    if (maxPages && ++n > maxPages) return Promise.resolve('toolong');
-    var q = '/rows?table=' + encodeURIComponent(table) + '&limit=1000' + (cursors[table] ? '&cursor=' + encodeURIComponent(cursors[table]) : '');
-    return api(q).then(noted).then(function (p) {
-      return openRows(table, p.rows).then(function () { cursors[table] = p.nextCursor; if (p.hasMore) return page(); });
-    });
-  }
-  return page().catch(refused(table));
-}
-
-/* ---- receipts: newest first, a page at a time ----
-   The cloud cannot search or sort what it cannot read, so it hands receipts out by the till's own numbering, newest first, and this
-   page asks for older ones only when they are needed: the Today screen needs back to the same day last week, the Sales list more as
-   you scroll or search. A refresh then asks only for what arrived or changed since (new receipts, voids), never the history again. */
-function olderReceipts() {
-  if (feed.loading) return feed.loading;
-  if (!feed.hasMore || denied.Receipts) return Promise.resolve();
-  var mine = feed, first = !feed.started;
-  var q = '/rows?table=Receipts&newest=true&limit=' + PAGE + (feed.before != null ? '&before=' + feed.before : '');
-  mine.loading = api(q).then(noted).then(function (p) {
-    if (first) cursors.Receipts = p.changesCursor || null;
-    return openRows('Receipts', p.rows).then(function (got) {
-      if (feed !== mine) return;
-      got.forEach(function (e) { var d = utcDate(e[1].ReceiptDate); if (d && (!mine.oldest || d < mine.oldest)) mine.oldest = d; });
-      mine.started = true; mine.before = p.nextBefore; mine.hasMore = !!p.hasMore && got.length > 0;
-    });
-  }).catch(refused('Receipts')).then(function (r) { mine.loading = null; return r; }, function (e) { mine.loading = null; throw e; });
-  return mine.loading;
-}
-/* Reads older pages until the oldest receipt held is from before `date` (or there are no more). */
-function receiptsSince(date) {
-  if (denied.Receipts || !feed.hasMore || (feed.oldest && feed.oldest < date)) return Promise.resolve();
-  return olderReceipts().then(function () { return receiptsSince(date); });
-}
-function weekBack() { var d = startOfDay(new Date()); d.setDate(d.getDate() - 7); return d; }
-function newReceipts() {
-  if (!feed.started || !cursors.Receipts) { if (feed.started) { rows.Receipts = {}; feed = freshFeed(); } return receiptsSince(weekBack()); }
-  // A whole new copy from the shop PC changes every row at once: then start over from the newest instead of reading it all.
-  return pullTable('Receipts', 3).then(function (r) { if (r === 'toolong') { rows.Receipts = {}; feed = freshFeed(); return receiptsSince(weekBack()); } });
-}
-/* The receipts held in one unbroken run from the newest down (a change to an older one can arrive on its own: it waits its turn). */
-function inRun(id) { return !feed.hasMore || feed.before == null || id >= feed.before; }
-
-/* ---- a receipt's lines, fetched when it is opened ----
-   Lines are numbered by the till as they are rung up, so a receipt's lines sit together, just above those of earlier receipts.
-   The cloud cannot look a receipt up, so this finds the spot by halving the range with one-row reads (about 20 for a million lines),
-   then reads the few pages around it. SLACK covers two tills ringing up at once. */
-var SLACK = 3;
-function linePage(before, limit) {
-  return api('/rows?table=ReceiptItems&newest=true&limit=' + limit + (before != null ? '&before=' + before : '')).then(noted).then(function (p) {
-    return openRows('ReceiptItems', p.rows).then(function (got) {
-      got.forEach(function (e) {
-        var rid = toInt(e[1].ReceiptId); lines.known.push([e[0], rid]);
-        if (!lines.seen[e[0]]) { lines.seen[e[0]] = true; (lines.of[rid] = lines.of[rid] || []).push(e[0]); }
-      });
-      return { got: got, more: !!p.hasMore, next: p.nextBefore };
+function copyTx(mode, work) {
+  return copyDb().then(function (db) {
+    return new Promise(function (res, rej) {
+      var tx = db.transaction('tables', mode), q = work(tx.objectStore('tables'));
+      tx.oncomplete = function () { db.close(); res(q && q.result); };
+      tx.onerror = tx.onabort = function () { db.close(); rej(tx.error); };
     });
   });
 }
-function linesFor(rid) {
-  if (lines.done[rid]) return Promise.resolve();
-  var top = rid + SLACK, lo = 0, hi = null;
-  lines.known.forEach(function (k) { if (k[1] > top) { if (hi == null || k[0] < hi) hi = k[0]; } else if (k[0] > lo) lo = k[0]; });
-  function narrow() {
-    if (hi == null) return linePage(null, 1).then(function (r) {
-      if (!r.got.length) return 'none';
-      var last = r.got[0]; if (toInt(last[1].ReceiptId) <= top) { hi = last[0] + 1; return; }
-      hi = last[0]; return narrow();
+function copyRange(id) { return IDBKeyRange.bound(id + '|', id + '|\uffff'); }
+function copyDrop(id) { return copyTx('readwrite', function (s) { s.delete(copyRange(id)); }).catch(function () {}); }
+function copyClear() { return copyTx('readwrite', function (s) { s.clear(); }).catch(function () {}); }
+function copyAad(name) { return ENC.encode('browser-copy\n' + name); }
+function lockCopy(k, name, obj) {
+  var iv = crypto.getRandomValues(new Uint8Array(12));
+  return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: copyAad(name), tagLength: 128 }, k, ENC.encode(JSON.stringify(obj)))
+    .then(function (ct) { return { name: name, iv: iv, data: ct }; });
+}
+function openCopy(k, r) {
+  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: r.iv, additionalData: copyAad(r.name), tagLength: 128 }, k, r.data)
+    .then(function (plain) { return JSON.parse(new TextDecoder().decode(plain)); });
+}
+/* Resolves when the store holds what this browser kept. A table whose copy will not open, or is from another version of this page, is
+   simply read again. */
+function fromBrowser(S) {
+  return copyTx('readonly', function (s) { return s.getAll(copyRange(S.id)); }).then(function (list) {
+    return Promise.all((list || []).map(function (r) {
+      var table = r.name.slice(S.id.length + 1);
+      return openCopy(S.key, r).then(function (c) {
+        if (c.v !== KEPT_FORMAT) return;
+        if (table === '@') { S.me = c.me; S.asOf = c.asOf ? new Date(c.asOf) : null; return; }
+        var cols = COLS[table]; if (!cols || c.cols !== cols.join()) return;
+        var into = S.rows[table];
+        c.ids.forEach(function (id, i) { var o = {}, v = c.vals[i]; for (var n = 0; n < cols.length; n++) o[cols[n]] = v[n]; into[id] = o; });
+        if (GROWS[table]) { var f = S.feeds[table]; f.started = true; f.before = c.before; f.hasMore = c.hasMore; f.cursor = c.cursor; markBack(S, table, c.ids); }
+        else { S.cursor[table] = c.cursor; S.have[table] = true; }
+      }).catch(function () {});
+    }));
+  }).catch(function () {}).then(function () { S.version++; S.loaded = true; look(S); });
+}
+/* Writes the tables that changed, after a read. Only whole ones: a list that was cut short is read again next time. */
+function toBrowser(S) {
+  if (S.dead || !S.key || !S.key.usages || S.key.usages.indexOf('encrypt') < 0) return;
+  var names = Object.keys(S.dirty); S.dirty = {};
+  var jobs = names.filter(function (table) { return GROWS[table] ? S.feeds[table].started : S.have[table]; }).map(function (table) {
+    var all = S.rows[table], cols = COLS[table], f = S.feeds[table], ids = Object.keys(all).map(Number), c = { v: KEPT_FORMAT, cols: cols.join() };
+    if (f) {
+      c.before = f.before; c.hasMore = f.hasMore; c.cursor = f.cursor;
+      ids = ids.filter(function (id) { return !f.hasMore || f.before == null || id >= f.before; }).sort(function (a, b) { return b - a; });
+      if (ids.length > KEPT_ROWS) { ids.length = KEPT_ROWS; c.hasMore = true; c.before = ids[KEPT_ROWS - 1]; }
+    } else c.cursor = S.cursor[table];
+    c.ids = ids; c.vals = ids.map(function (id) { var o = all[id]; return cols.map(function (col) { return o[col]; }); });
+    return lockCopy(S.key, S.id + '|' + table, c);
+  });
+  jobs.push(lockCopy(S.key, S.id + '|@', { v: KEPT_FORMAT, me: S.me, asOf: S.asOf && S.asOf.toISOString() }));
+  Promise.all(jobs).then(function (done) {
+    if (S.dead) return; /* locked or signed out meanwhile */
+    return copyTx('readwrite', function (s) {
+      Object.keys(S.denied).forEach(function (table) { s.delete(S.id + '|' + table); });
+      done.forEach(function (r) { s.put(r, r.name); });
     });
+  }).catch(function () {}); /* a full or blocked disk only means a slower next visit */
+}
+
+/* ---- reading ---- */
+/* Opens a page of rows, keeps the columns this site uses, and hands back their ids. */
+function openRows(S, table, list) {
+  var cols = COLS[table], into = S.rows[table];
+  return Promise.all((list || []).map(function (r) { return decryptRow(S.key, table, r.id, r.payload); })).then(function (plain) {
+    if (!plain.length || S.rows[table] !== into) return [];
+    S.version++; S.dirty[table] = true;
+    return plain.map(function (p, i) { var o = {}; cols.forEach(function (c) { o[c] = p[c]; }); into[list[i].id] = o; return list[i].id; });
+  });
+}
+/* Notes how far back the rows just read of a growing table go. */
+function markBack(S, table, ids) {
+  var f = S.feeds[table], mark = GROWS[table];
+  ids.forEach(function (id) { var m = mark(S.rows[table][id]); if (m != null && (f.min == null || m < f.min)) f.min = m; });
+  if (table === 'Receipts' && f.min != null) f.oldest = new Date(f.min);
+}
+/* Starts a growing table over from its newest rows: the shop PC sent a whole new copy, or deleted rows (a restored backup does both). */
+function startOver(S, table) {
+  S.rows[table] = {}; S.version++; S.dirty[table] = true;
+  var f = S.feeds[table], fresh = freshFeed(); for (var k in fresh) if (k !== 'loading') f[k] = fresh[k];
+  if (table === 'ReceiptItems') S.lines = { done: {}, busy: null };
+  look(S);
+}
+/* The receipts held in one unbroken run from the newest down (a change to an older one can arrive on its own: it waits its turn). */
+function inRun(id) { return !feed.hasMore || feed.before == null || id >= feed.before; }
+/* Does a growing table go back past `limit`? */
+function reaches(S, table, limit) { var f = S.feeds[table]; return !!S.denied[table] || (f.started && (!f.hasMore || (f.min != null && f.min < limit))); }
+
+/* One trip: several reads, and /me, in one answer (POST /owner/v1/read). */
+function readMany(S, reads) {
+  var headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
+  if (S.id) headers['X-Coduo-Branch'] = S.id;
+  return fetch(API + '/read', { method: 'POST', headers: headers, body: JSON.stringify({ reads: reads }) })
+    .then(function (r) { if (S.dead) throw new ApiError(0, 'stale', ''); return handle(r); }, function () { throw new ApiError(0, 'network', t('errNet')); })
+    .then(function (p) {
+      if (S.dead) throw new ApiError(0, 'stale', '');
+      if (p.asOfUtc) S.asOf = new Date(p.asOfUtc);
+      S.me = p.me;
+      return p.results;
+    });
+}
+
+/* What a page needs: `lists` read whole, and for each growing table how far back (a function that gives the mark to read past, or null
+   for no further than the first page). `later`: not even the first page until it says how far. `now`: the tables the open page shows. */
+function weekBack() { var d = startOfDay(new Date()); d.setDate(d.getDate() - 7); return d; }
+var SHOP_NEED = {
+  lists: ['Currencies', 'PaymentMethods', 'Products', 'ProductCategories', 'Suppliers', 'Customers'],
+  grows: {
+    Receipts: function () { return weekBack().getTime(); },
+    ReceiptItems: function () { return null; } /* the newest lines, so a receipt from today opens without asking */
+  },
+  later: {},
+  now: function () { return route() === 'stock' ? ['Currencies', 'Products'] : ['Currencies', 'PaymentMethods', 'Receipts', 'Customers']; }
+};
+
+/* What is still to be asked for, given what the store holds. */
+function wanted(S) {
+  var R = S.run, out = [], seen = {}, grows = {};
+  R.needs.forEach(function (need) {
+    need.lists.forEach(function (table) {
+      if (seen[table] || S.denied[table] || S.flying[table] || R.done[table]) return;
+      seen[table] = true;
+      out.push(R.ids[table] ? { table: table, ids: true } : { table: table, cursor: S.cursor[table], limit: PAGE, count: true });
+    });
+    Object.keys(need.grows).forEach(function (table) {
+      var limit = need.grows[table](S), g = grows[table] || (grows[table] = { limit: null, first: false });
+      if (limit != null && (g.limit == null || limit < g.limit)) g.limit = limit;
+      if (!need.later[table] || limit != null) g.first = true;
+    });
+  });
+  Object.keys(grows).forEach(function (table) {
+    if (S.denied[table] || S.flying[table]) return;
+    var f = S.feeds[table], g = grows[table];
+    if (!f.started) { if (g.first) out.push({ table: table, newest: true, limit: table === 'ReceiptItems' ? FIRST_LINES : FIRST_PAGE }); }
+    else if (!R.done[table]) out.push({ table: table, cursor: f.cursor, limit: PAGE, count: true, countFrom: f.hasMore ? f.before : null });
+    else if (g.limit != null && !reaches(S, table, g.limit)) out.push({ table: table, newest: true, before: f.before, limit: PAGE });
+  });
+  return out;
+}
+/* Puts one answer in the store. */
+function take(S, R, asked, r) {
+  var table = asked.table, f = S.feeds[table];
+  if (r.denied) { S.denied[table] = true; S.rows[table] = {}; S.version++; return; }
+  if (r.skipped) return; /* the answer was full: it is asked for again */
+  if (r.ids) {
+    var there = {}; r.ids.forEach(function (id) { there[id] = true; });
+    for (var id in S.rows[table]) if (!there[id]) delete S.rows[table][id];
+    S.version++; S.dirty[table] = true; S.have[table] = true; R.done[table] = true;
+    return;
+  }
+  return openRows(S, table, r.rows).then(function (got) {
+    if (!f) {
+      if (r.nextCursor !== S.cursor[table]) { S.cursor[table] = r.nextCursor; S.dirty[table] = true; }
+      if (r.hasMore) return;
+      var n = Object.keys(S.rows[table]).length;
+      /* More rows here than there: the shop deleted some, so ask which are left. Fewer (the cloud's clock was set back): read it all again. */
+      if (n > r.count) { R.ids[table] = true; return; }
+      if (n < r.count && !R.again[table]) { R.again[table] = true; S.cursor[table] = null; return; }
+      if (!S.have[table]) S.dirty[table] = true;
+      S.have[table] = true; R.done[table] = true;
+    } else if (asked.newest) {
+      if (asked.before == null) { f.started = true; f.cursor = r.changesCursor || null; R.done[table] = true; }
+      f.before = r.nextBefore == null ? null : r.nextBefore; f.hasMore = !!r.hasMore && got.length > 0;
+      S.dirty[table] = true; markBack(S, table, got);
+    } else {
+      if (r.nextCursor !== f.cursor) { f.cursor = r.nextCursor; S.dirty[table] = true; }
+      /* A whole new copy from the shop PC changes every row at once: start over from the newest instead of reading it all. */
+      if (r.hasMore) { if ((R.pages[table] = (R.pages[table] || 0) + 1) >= 3) startOver(S, table); return; }
+      var held = 0; for (var h in S.rows[table]) if (asked.countFrom == null || +h >= asked.countFrom) held++;
+      if (held !== r.count && !R.again[table]) { R.again[table] = true; startOver(S, table); return; }
+      R.done[table] = true;
+    }
+  });
+}
+/* Sends what is wanted. A first visit asks for what the open page shows and, when that is in, for the rest; after that everything
+   fits in one small trip. */
+function pump(S) {
+  var R = S.run; if (!R || S.dead) return;
+  var list = wanted(S), names = {};
+  if (!list.length) { if (!S.flights) finish(S, null); return; }
+  R.needs.forEach(function (need) { need.now().forEach(function (table) { names[table] = true; }); });
+  var now = list.filter(function (q) { return names[q.table]; }), urgent = now.length > 0;
+  if (list.some(function (q) { return q.newest || (!GROWS[q.table] && !S.have[q.table]); })) { if (urgent) list = now; else if (S.urgent) return; }
+  list.forEach(function (q) { S.flying[q.table] = true; });
+  S.flights++; if (urgent) S.urgent++;
+  readMany(S, list).then(function (results) { return Promise.all(list.map(function (q, i) { return take(S, R, q, results[i]); })); })
+    .then(function () { return null; }, function (e) { return e; })
+    .then(function (e) {
+      list.forEach(function (q) { delete S.flying[q.table]; });
+      S.flights--; if (urgent) S.urgent--;
+      if (S.dead) return;
+      if (e && S.run === R) finish(S, e); else pump(S);
+      drawSoon(S);
+    });
+}
+function finish(S, e) {
+  var R = S.run, after = Promise.resolve();
+  S.run = null; S.error = e; S.done = R.done; S.state = !e ? 'ok' : e.message === 'wrongkey' ? 'locked' : 'error';
+  if (!e) S.checkedAt = Date.now();
+  if (e && e.status === 402) {
+    /* Reading follows the plan: once it has ended the copy here goes too. /me still answers, and says what state the plan is in. */
+    copyDrop(S.id); empty(S); S.done = {};
+    after = api('/me', S.id).then(function (m) { S.me = m; }, function () {});
+  } else if (S.state !== 'locked') setTimeout(function () { toBrowser(S); }, 0);
+  after.then(function () { if (!S.dead) drawSoon(S); R.end(); });
+}
+/* Brings a store up to date with what `need` asks for. again: ask what changed even if that was just done. Joins a read that is already
+   under way. Resolves when done, also when it failed (S.error says so). */
+function pull(S, need, again) {
+  if (S.dead || !S.key) return Promise.resolve();
+  if (!S.run) {
+    var end, promise = new Promise(function (res) { end = res; }), recent = !again && Date.now() - S.checkedAt < REUSE_MS;
+    S.run = { needs: [], done: recent ? S.done : {}, ids: {}, pages: {}, again: {}, end: end, promise: promise };
+    S.error = null; S.state = 'loading';
+  }
+  var R = S.run; if (R.needs.indexOf(need) < 0) R.needs.push(need);
+  look(S);
+  S.ready.then(function () { if (S.run === R) pump(S); });
+  return R.promise;
+}
+/* Draws after data came in, once for everything that came in together. */
+var drawing = false;
+function drawSoon(S) {
+  look(S);
+  if (drawing || (S !== store && route() !== 'branches')) return;
+  drawing = true;
+  setTimeout(function () { drawing = false; if (session && cryptoKey) render(); }, 0);
+}
+
+/* Older receipts, a page at a time, as the Sales list is scrolled or searched. */
+function olderReceipts() {
+  var S = store, f = feed;
+  if (f.loading) return f.loading;
+  if (!f.started || !f.hasMore || S.denied.Receipts || S.flying.Receipts) return Promise.resolve();
+  var q = { table: 'Receipts', newest: true, before: f.before, limit: OLDER };
+  S.flying.Receipts = true;
+  return (f.loading = readMany(S, [q]).then(function (r) { return take(S, { done: {} }, q, r[0]); }).then(function () { return null; }, function (e) { return e; }).then(function (e) {
+    f.loading = null; delete S.flying.Receipts; look(S);
+    if (S.run) pump(S); else if (!e) toBrowser(S);
+    if (e && e.code !== 'stale') throw e;
+  }));
+}
+
+/* ---- a receipt's lines, fetched when it is opened ----
+   Lines are numbered by the till as they are rung up, so a receipt's lines sit together, just above those of earlier receipts. The
+   newest are already here; for an older receipt the cloud cannot look it up, so this finds the spot by asking for a dozen single rows
+   spread over the range, many times narrower each trip (about 4 trips for a million lines), then reads the page or two around it. */
+var PROBES = 12;
+function linesFor(rid) {
+  var S = store, L = S.lines;
+  if (L.done[rid]) return Promise.resolve();
+  if (reaches(S, 'ReceiptItems', rid - SLACK)) { L.done[rid] = true; return Promise.resolve(); }
+  var top = rid + SLACK, lo = 0, hi = null, last = 0, held = S.rows.ReceiptItems;
+  for (var id in held) { var r = toInt(held[id].ReceiptId), n = +id; if (n > last) last = n; if (r > top) { if (hi == null || n < hi) hi = n; } else if (n > lo) lo = n; }
+  if (hi == null && last) hi = last + 1;
+  function line(before, limit) { return { table: 'ReceiptItems', newest: true, before: before, limit: limit }; }
+  function read(reads) {
+    return readMany(S, reads).then(function (got) {
+      return Promise.all(got.map(function (g) { return openRows(S, 'ReceiptItems', g.rows).then(function (ids) { return { ids: ids, more: g.hasMore, next: g.nextBefore }; }); }));
+    });
+  }
+  function of(id) { return toInt(S.rows.ReceiptItems[id].ReceiptId); }
+  function narrow() {
+    if (hi == null) return read([line(null, 1)]).then(function (got) { if (!got[0].ids.length) return 'none'; hi = got[0].ids[0] + 1; return narrow(); });
     if (hi - lo <= 200) return Promise.resolve();
-    var mid = Math.floor((lo + hi) / 2);
-    return linePage(mid + 1, 1).then(function (r) {
-      var p = r.got[0];
-      if (p && p[0] > lo && toInt(p[1].ReceiptId) > top) hi = p[0]; else lo = mid;
+    var mids = []; for (var i = 1; i <= PROBES; i++) mids.push(Math.floor(lo + (hi - lo) * i / (PROBES + 1)));
+    return read(mids.map(function (m) { return line(m + 1, 1); })).then(function (got) {
+      got.forEach(function (g, i) { var at = g.ids[0]; if (at != null && of(at) > top) { if (at < hi) hi = at; } else if (mids[i] > lo) lo = mids[i]; });
       return narrow();
     });
   }
   function walk(before) {
-    return linePage(before, 200).then(function (r) {
-      var past = r.got.some(function (e) { return toInt(e[1].ReceiptId) < rid - SLACK; });
-      if (r.more && !past) return walk(r.next);
+    return read([line(before, 200)]).then(function (got) {
+      if (got[0].more && !got[0].ids.some(function (id) { return of(id) < rid - SLACK; })) return walk(got[0].next);
     });
   }
-  return narrow().then(function (x) { if (x !== 'none') return walk(hi); }).then(function () { lines.done[rid] = true; });
+  return narrow().then(function (x) { if (x !== 'none') return walk(hi); }).then(function () { L.done[rid] = true; });
+}
+/* The lines held for a receipt. Sorted by receipt once, and again only when rows arrived. */
+function linesOf(S, rid) {
+  if (!S.index || S.index.version !== S.version) {
+    var by = {}, all = S.rows.ReceiptItems;
+    for (var id in all) { if (flag(all[id].IsDeleted)) continue; var r = toInt(all[id].ReceiptId); (by[r] = by[r] || []).push(+id); }
+    S.index = { version: S.version, by: by };
+  }
+  return (S.index.by[rid] || []).slice().sort(function (a, b) { return a - b; }).map(function (id) { return S.rows.ReceiptItems[id]; });
 }
 
+/* Today, Sales, Stock...: brings the open branch up to date. */
 function refresh() {
-  if (!cryptoKey || busy) return Promise.resolve();
-  busy = true; loadError = null; render();
-  var g = gen;
-  var chain = api('/me').then(function (m) { me = m; render(); });
-  ORDER.forEach(function (table) { chain = chain.then(function () { return table === 'Receipts' ? newReceipts() : pullTable(table); }).then(function () { render(); }); });
-  return chain.catch(function (e) {
-    if (g !== gen || (e && e.code === 'stale')) return; /* moved to another branch meanwhile: that one reads for itself */
-    if (e && e.message === 'wrongkey') { lockData(); return; }
-    loadError = e;
-  }).then(function () { if (g === gen) busy = false; render(); });
+  if (!cryptoKey) return Promise.resolve();
+  if (store.dead || store.id !== shopId() || !store.key) useStore();
+  var S = store, p = pull(S, SHOP_NEED, true);
+  S.ready.then(function () { if (S === store && cryptoKey) render(); }); /* what this browser kept, while the cloud is asked */
+  return p.then(function () { if (S === store && S.state === 'locked') return lockData(); });
 }
 /* all: the Lock button, which locks every branch in this browser; otherwise only the key that failed (this branch). */
-function lockData(all) { cryptoKey = null; if (all) resetMulti(); return (all ? keyDel() : keyDrop(keyName())).then(function () { resetData(); go('unlock'); }); }
+function lockData(all) {
+  var id = store.id, name = keyName(); cryptoKey = null;
+  if (all) { resetMulti(); forgetAll(); } else resetData();
+  return (all ? Promise.all([keyDel(), copyClear()]) : Promise.all([keyDrop(name), copyDrop(id)])).then(function () { go('unlock'); });
+}
 function signOut(expired) {
   var token = session && session.token;
-  session = null; cryptoKey = null; me = null; pendingPw = null; adminWrap = null; drop('coduo-owner'); resetData(); resetMulti();
+  session = null; cryptoKey = null; pendingPw = null; adminWrap = null; cmds.list = null; drop('coduo-owner'); resetMulti(); forgetAll();
   if (token && !expired) fetch(API + '/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(function () {});
-  keyDel().then(function () { go('signin'); });
+  Promise.all([keyDel(), copyClear()]).then(function () { go('signin'); });
 }
 
 /* ---------- reports (same rules as the phone app) ---------- */
@@ -653,7 +925,7 @@ function currencies() {
 }
 function money(n, cur) {
   var dec = /^(USD|EUR|GBP|CHF)$/i.test(cur.code) ? 2 : (Math.abs(n) % 1 ? 2 : 0);
-  var num = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  var num = numbered(Math.abs(n), dec, dec);
   var sign = n < 0 ? '-' : '';
   return /^[$€£]$/.test(cur.notation) ? sign + cur.notation + num : sign + num + (cur.notation ? ' ' + cur.notation : '');
 }
@@ -684,24 +956,27 @@ function todayReport(now) {
     pct: lastTotalSoFar > 0 ? (total - lastTotalSoFar) / lastTotalSoFar * 100 : null
   };
 }
-function sales(limit) {
+/* Keeps what `work` made of the open branch's rows until rows arrive. */
+var worked = {};
+function once(name, work) { var w = worked[name]; if (!w || w.of !== store || w.version !== store.version) w = worked[name] = { of: store, version: store.version, out: work() }; return w.out; }
+function sales(limit) { var list = once('sales', allSales); return limit ? list.slice(0, limit) : list; }
+function allSales() {
   var cur = currencies();
-  var list = live('Receipts').filter(function (e) { return inRun(e[0]); }).map(function (e) {
+  return live('Receipts').filter(function (e) { return inRun(e[0]); }).map(function (e) {
     var r = e[1], cid = toInt(r.CurrencyId);
     return { id: e[0], number: text(r.ReceiptNumber), when: utcDate(r.ReceiptDate), total: toNum(r.TotalAmount), discount: toNum(r.DiscountAmount), cur: cur.of(cid), customer: text(r.CustomerName), pay: methodName(toInt(r.PaymentMethodId)), isVoid: flag(r.IsVoid), voidReason: text(r.VoidReason) };
   }).sort(function (a, b) { return (b.when ? b.when.getTime() : 0) - (a.when ? a.when.getTime() : 0); });
-  return limit ? list.slice(0, limit) : list;
 }
-function stockItems() {
+function stockItems() { return once('stock', allStock); }
+function allStock() {
   var cur = currencies(), out = [];
   live('Products').forEach(function (e) {
     var p = e[1]; if (!flag(p.IsActive)) return;
     var q = toNum(p.StockQuantity), min = p.MinimumStock == null ? null : toNum(p.MinimumStock);
-    out.push({ id: e[0], name: text(p.Name), barcode: text(p.Barcode), qty: q, min: min, unit: text(p.Unit), price: toNum(p.SellingPrice), cur: cur.of(toInt(p.CurrencyId)),
+    out.push({ id: e[0], name: text(p.Name), key: text(p.Name).toLowerCase(), barcode: text(p.Barcode), qty: q, min: min, unit: text(p.Unit), price: toNum(p.SellingPrice), cur: cur.of(toInt(p.CurrencyId)),
       level: q <= 0 ? 0 : (min != null && min > 0 && q <= min ? 1 : 2) });
   });
-  out.sort(function (a, b) { return a.level - b.level || a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
-  return out;
+  return out.sort(function (a, b) { return a.level - b.level || byText(a.key, b.key); });
 }
 function debts() {
   var cur = currencies().main, n = 0, sum = 0;
@@ -718,35 +993,9 @@ function freshness() {
    X-Coduo-Branch header, and adds them up here in the browser. A branch that is not open in this browser, or cannot be read, is
    named next to the totals, never left out quietly. Products are matched across branches on the barcode only, never by name. */
 function multiBranch() { return !!(session && session.isAdmin && branches().length > 1); }
-var MKEEP = {
-  Currencies: ['Code', 'Notation', 'IsDefault', 'IsActive', 'RateToUSD', 'IsDeleted'],
-  Products: ['Name', 'Barcode', 'StockQuantity', 'MinimumStock', 'SellingPrice', 'CurrencyId', 'Unit', 'IsActive', 'IsDeleted'],
-  Customers: ['Balance', 'IsDeleted'],
-  ProductBatches: ['ProductId', 'ExpiryDate', 'Quantity', 'IsDeleted'],
-  Expenses: ['ExpenseDate', 'Amount', 'CurrencyId', 'Status', 'VatAmount', 'VatAmountLbp', 'LbpRate', 'IsDeleted'],
-  StoreSettings: ['VatRegistered'],
-  VatFilings: ['PeriodTo', 'ReopenedAt', 'IsDeleted'],
-  Purchases: ['PurchaseDate', 'VatMode', 'VatAmount', 'VatAmountLbp', 'Status', 'Total', 'CurrencyId', 'LbpRate', 'IsDeleted'],
-  CreditNotes: ['CreditDate', 'ReceiptId', 'CurrencyId', 'TaxAmount', 'TaxAmountLbp', 'IsDeleted'],
-  CreditNoteItems: ['CreditNoteId', 'Amount', 'VatTreatment'],
-  PaymentMethods: ['Name'],
-  Users: ['FirstName', 'LastName', 'Username'],
-  CashDrawerSession: ['UserId', 'OpenedAt', 'ClosedAt', 'IsOpen', 'OpeningCash', 'ExpectedCash', 'ActualCash', 'IsDeleted'],
-  CashDrawerCounts: ['CashDrawerSessionId', 'CurrencyId', 'Opening', 'Expected', 'Actual'],
-  CashDrop: ['CashDrawerSessionId', 'Amount', 'CurrencyId', 'CurrencyAmount', 'IsDeleted'],
-  Receipts: ['ReceiptDate', 'TotalAmount', 'CurrencyId', 'IsVoid', 'IsDeleted', 'TaxIncluded', 'TaxAmount', 'TaxAmountLbp', 'LbpRate', 'OrderId', 'PaymentMethodId'],
-  ReceiptItems: ['ReceiptId', 'ProductId', 'ProductName', 'ProductBarcode', 'Quantity', 'Unit', 'LineTotal', 'VatTreatment', 'IsDeleted'],
-  Orders: ['CashDrawerSessionId', 'Status', 'CurrencyId', 'TotalAmount', 'OrderDate', 'IsDeleted'],
-  ReceiptPayments: ['ReceiptId', 'PaymentMethodId', 'Amount', 'IsDeleted'],
-  ReceiptCash: ['ReceiptId', 'CurrencyId', 'Received', 'ChangeGiven']
-};
-/* Read whole: the branch's lists. Receipts and their lines are read newest first, only back to the start of the period (or of an
-   open drawer, for the cash it should hold). */
-var MWHOLE = ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
-  'CreditNoteItems', 'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop'];
 /* A drawer left open longer than this is named, not worked out: it would mean reading that far back on every visit. */
 var DRAWER_DAYS = 31;
-var multi = { gen: 0, period: 'today', from: null, to: null, tab: 'overview', q: '', kf: 'all', show: 200, br: {}, order: [], range: null, loadedFor: null };
+var multi = { run: 0, period: 'today', from: null, to: null, tab: 'overview', q: '', kf: 'all', pf: 'all', sel: null, show: 200, br: {}, order: [], range: null, loadedFor: null };
 function dayInput(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function fromInput(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 /* A calendar day stored by the shop PC ("2026-12-20 00:00:00"): the day as written, not moved by the time zone. */
@@ -761,75 +1010,81 @@ function periodRange() {
   var end = new Date(to); end.setDate(end.getDate() + 1);
   return { from: from, to: to, end: end, key: p + ':' + dayInput(from) + ':' + dayInput(to) };
 }
-function resetMulti() { multi.gen++; multi.br = {}; multi.order = []; multi.loadedFor = null; }
-function apiAs(branchId, path, g) {
-  var headers = { Accept: 'application/json', 'X-Coduo-Branch': branchId };
-  if (session && session.token) headers.Authorization = 'Bearer ' + session.token;
-  return fetch(API + path, { headers: headers }).then(handle, function () { throw new ApiError(0, 'network', t('errNet')); })
-    .then(function (j) { if (g !== multi.gen) throw new ApiError(0, 'stale', ''); return j; });
+function resetMulti() { multi.run++; multi.br = {}; multi.order = []; multi.loadedFor = null; }
+/* ---- reading the branches ----
+   Each branch's store (the one its own pages use) is brought up to date on its own, side by side. A tab's figures are drawn as soon as
+   the store holds what they need, from this browser's copy if it has one, with a note next to them while the cloud is being asked. */
+/* Every table a tab's figures read. A table missing here would show a figure before its rows are in, so add it when a tab reads more.
+   A part is a list, or 'receipts' and 'items' (of the period) or 'drawers' (sales since the open drawers were opened). */
+var TAB_PARTS = {
+  overview: ['Currencies', 'Customers', 'Expenses', 'receipts'],
+  receipts: ['Currencies', 'PaymentMethods', 'receipts', 'items'],
+  sold: ['Currencies', 'Products', 'receipts', 'items'],
+  stock: ['Currencies', 'Products'],
+  expiry: ['Products', 'ProductBatches'],
+  cash: ['Currencies', 'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop', 'drawers'],
+  vat: ['Currencies', 'StoreSettings', 'VatFilings', 'Purchases', 'Expenses', 'CreditNotes', 'CreditNoteItems', 'receipts', 'items']
+};
+var PART_TABLES = { receipts: ['Receipts'], items: ['Receipts', 'ReceiptItems'], drawers: ['CashDrawerSession', 'Receipts', 'Orders', 'ReceiptPayments', 'ReceiptCash'] };
+function tabTables() { return TAB_PARTS[multi.tab].reduce(function (all, p) { return all.concat(PART_TABLES[p] || [p]); }, []); }
+/* The lowest receipt number held from `from` on (and before `end`), less a few: how far back lines and payments must be read. */
+function linesBack(S, from, end) {
+  var low = null, all = S.rows.Receipts;
+  for (var id in all) { if (low != null && +id >= low) continue; var d = utcDate(all[id].ReceiptDate); if (d && d >= from && (!end || d < end)) low = +id; }
+  return low == null ? null : low - SLACK;
 }
-function loadAll() {
+/* An open drawer: its sales, how each was paid and which notes changed hands, back to when it was opened. */
+function drawerBack(S) { var d = openFrom(S); return d && reaches(S, 'Receipts', d.getTime()) ? linesBack(S, d) : null; }
+var ALL_NEED = {
+  lists: ['Currencies', 'Products', 'Customers', 'ProductBatches', 'Expenses', 'StoreSettings', 'VatFilings', 'Purchases', 'CreditNotes',
+    'CreditNoteItems', 'PaymentMethods', 'Users', 'CashDrawerSession', 'CashDrawerCounts', 'CashDrop'],
+  grows: {
+    Receipts: function (S) { var from = multi.range.from, d = openFrom(S); return (d && d < from ? d : from).getTime(); },
+    ReceiptItems: function (S) { return linesBack(S, multi.range.from, multi.range.end); },
+    Orders: function (S) { var d = openFrom(S); return d ? d.getTime() : null; },
+    ReceiptPayments: drawerBack, ReceiptCash: drawerBack
+  },
+  later: { Orders: true, ReceiptPayments: true, ReceiptCash: true },
+  now: function () { return route() === 'branches' ? tabTables() : []; }
+};
+function partReady(S, part) {
+  var r = multi.range, low, d;
+  if (part === 'receipts') return reaches(S, 'Receipts', r.from.getTime());
+  if (part === 'items') { low = linesBack(S, r.from, r.end); return partReady(S, 'receipts') && (low == null || reaches(S, 'ReceiptItems', low)); }
+  if (part === 'drawers') {
+    if (!partReady(S, 'CashDrawerSession')) return false;
+    d = openFrom(S); if (!d) return true;
+    low = drawerBack(S);
+    return reaches(S, 'Orders', d.getTime()) && reaches(S, 'Receipts', d.getTime()) && (low == null || (reaches(S, 'ReceiptPayments', low) && reaches(S, 'ReceiptCash', low)));
+  }
+  return !!(S.have[part] || S.denied[part]);
+}
+/* Does the store hold everything the open tab shows about this branch? */
+function tabReady(B) { return (B.state === 'ok' || B.state === 'loading') && !!B.me && !!multi.range && TAB_PARTS[multi.tab].every(function (p) { return partReady(B, p); }); }
+/* And has the cloud been asked what changed in it? */
+function tabFresh(B) {
+  if (B.state !== 'loading') return true;
+  return !!B.run && tabReady(B) && tabTables().every(function (tb) { return B.run.done[tb] || B.denied[tb] || (B.feeds[tb] && !B.feeds[tb].started); });
+}
+/* fresh: ask every branch what changed (Refresh). Otherwise (another period) an answer from the last two minutes will do, and only
+   receipts from further back are asked for. */
+function loadAll(fresh) {
   if (!multiBranch()) return;
-  var g = ++multi.gen, range = periodRange();
-  multi.range = range; multi.loadedFor = range.key; multi.br = {}; multi.order = branches().map(function (b) { return b.id; });
-  branches().forEach(function (b) { multi.br[b.id] = { id: b.id, name: b.name, state: 'loading', rows: {}, me: null, asOf: null }; });
-  render();
-  branches().forEach(function (b) { loadBranch(multi.br[b.id], range, g).then(function () { if (g === multi.gen) render(); }); });
-}
-function loadBranch(B, range, g) {
-  return keyGet(B.id).then(function (k) {
-    /* Not open here: its totals are left out, but when it last reached the cloud is not secret. */
-    if (!k) { B.state = 'locked'; return apiAs(B.id, '/me', g).then(function (m) { B.me = m; }, function () {}); }
-    Object.keys(MKEEP).forEach(function (tb) { B.rows[tb] = {}; });
-    var open = function (table, list) {
-      return Promise.all((list || []).map(function (r) {
-        return decryptRow(k, table, r.id, r.payload).then(function (plain) { var o = {}; MKEEP[table].forEach(function (c) { o[c] = plain[c]; }); B.rows[table][r.id] = o; return [r.id, o]; });
-      }));
-    };
-    var note = function (p) { if (p.asOfUtc) B.asOf = new Date(p.asOfUtc); return p; };
-    var skip403 = function (e) { if (e instanceof ApiError && e.status === 403) return; throw e; };
-    var whole = function (table, cursor) {
-      return apiAs(B.id, '/rows?table=' + table + '&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), g).then(note).then(function (p) {
-        return open(table, p.rows).then(function () { if (p.hasMore) return whole(table, p.nextCursor); });
-      });
-    };
-    /* Newest first, a page at a time, until `far` says a page reached back past what is needed. */
-    var newest = function (table, before, far) {
-      return apiAs(B.id, '/rows?table=' + table + '&newest=true&limit=1000' + (before != null ? '&before=' + before : ''), g).then(note).then(function (p) {
-        return open(table, p.rows).then(function (got) { if (p.hasMore && got.length && !far(got)) return newest(table, p.nextBefore, far); });
-      });
-    };
-    return apiAs(B.id, '/me', g).then(function (m) { B.me = m; })
-      .then(function () { return MWHOLE.reduce(function (c, tb) { return c.then(function () { return whole(tb).catch(skip403); }); }, Promise.resolve()); })
-      .then(function () {
-        var back = range.from, oldest = openFrom(B);
-        if (oldest && oldest < back) back = oldest;
-        return newest('Receipts', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].ReceiptDate); return d && d < back; }); }).catch(skip403);
-      })
-      .then(function () {
-        /* A receipt's lines sit just above those of earlier receipts: read back until lines of receipts older than the period show. */
-        var low = null;
-        for (var id in B.rows.Receipts) { var d = utcDate(B.rows.Receipts[id].ReceiptDate); if (d && d >= range.from && d < range.end && (low == null || +id < low)) low = +id; }
-        if (low == null) return;
-        return newest('ReceiptItems', null, function (got) { return got.some(function (e) { var r = toInt(e[1].ReceiptId); return r != null && r < low - SLACK; }); }).catch(skip403);
-      })
-      .then(function () {
-        /* An open drawer: its sales, how each was paid and which notes changed hands, back to when it was opened. */
-        var oldest = openFrom(B); if (!oldest) return;
-        return newest('Orders', null, function (got) { return got.some(function (e) { var d = utcDate(e[1].OrderDate); return d && d < oldest; }); })
-          .then(function () {
-            var low = null;
-            for (var id in B.rows.Receipts) { var d = utcDate(B.rows.Receipts[id].ReceiptDate); if (d && d >= oldest && (low == null || +id < low)) low = +id; }
-            if (low == null) return;
-            var far = function (got) { return got.some(function (e) { var r = toInt(e[1].ReceiptId); return r != null && r < low - SLACK; }); };
-            return newest('ReceiptPayments', null, far).then(function () { return newest('ReceiptCash', null, far); });
-          }).catch(skip403);
-      })
-      .then(function () { B.state = 'ok'; });
-  }).catch(function (e) {
-    if (e && e.code === 'stale') return;
-    B.state = e && e.message === 'wrongkey' ? 'locked' : 'error';
+  var range = periodRange(), list = branches(), run = ++multi.run;
+  multi.range = range; multi.loadedFor = range.key; multi.br = {}; multi.order = list.map(function (b) { return b.id; });
+  list.forEach(function (b) {
+    var S = multi.br[b.id] = storeFor(b.id, b.id === shopId() ? cryptoKey : null); S.name = b.name;
+    if (S.key) { pull(S, ALL_NEED, fresh); return; }
+    S.state = 'loading';
+    keyGet(b.id).then(function (k) {
+      if (run !== multi.run || S.dead) return;
+      if (k) { storeFor(b.id, k); pull(S, ALL_NEED, fresh); S.ready.then(function () { drawSoon(S); }); return; }
+      /* Not open here: its totals are left out, but when it last reached the cloud is not secret. */
+      S.state = 'locked'; drawSoon(S);
+      return api('/me', b.id).then(function (m) { S.me = m; drawSoon(S); }, function () {});
+    });
   });
+  render();
 }
 function liveOf(B, table) { var out = [], src = B.rows[table] || {}; for (var id in src) { var r = src[id]; if (!flag(r.IsDeleted)) out.push([+id, r]); } return out; }
 /* A branch's currencies, with RateToUSD (units of the currency for one dollar) to bring any amount into its main currency. */
@@ -846,7 +1101,8 @@ function curOf(B) {
     toMain: function (n, id) { var c = by[id] || main; return c === main || !(c.rate > 0) || !(main.rate > 0) ? n : n / c.rate * main.rate; }
   };
 }
-function okBranches() { return multi.order.map(function (id) { return multi.br[id]; }).filter(function (B) { return B && B.state === 'ok'; }); }
+/* The branches whose figures the open tab can show. */
+function okBranches() { return multi.order.map(function (id) { return multi.br[id]; }).filter(function (B) { return B && tabReady(B); }); }
 function inPeriod(d) { var r = multi.range; return d && d >= r.from && d < r.end; }
 function sumsOf(B) {
   var cur = curOf(B), s = { B: B, cur: cur.main, sales: 0, n: 0, other: {}, exp: 0, owed: 0, rcur: {} };
@@ -888,7 +1144,7 @@ function soldMatrix(sums) {
     var m = map[bc], parts = Object.keys(m.amounts).map(function (k) { return m.amounts[k]; });
     m.qty = Object.keys(m.at).reduce(function (a, id) { return a + m.at[id]; }, 0); m.parts = parts; m.sortBy = parts.reduce(function (a, p) { return a + p.v; }, 0);
     return m;
-  }).sort(function (a, b) { return b.sortBy - a.sortBy || a.name.localeCompare(b.name); });
+  }).sort(function (a, b) { return b.sortBy - a.sortBy || byText(a.name, b.name); });
   loose.sort(function (a, b) { return b.amount - a.amount; });
   return { list: list, loose: loose };
 }
@@ -911,8 +1167,8 @@ function stockMatrix(oks) {
     ids.forEach(function (id) { var it = m.at[id]; m.qty += it.qty; m.unit = m.unit || it.unit; if (it.level < 2) m.low = true; seen[(it.cur.code || it.cur.notation) + ':' + it.price.toFixed(2)] = true; });
     m.priceDiff = Object.keys(seen).length > 1;
     return m;
-  }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
-  loose.sort(function (a, b) { return a.branch.localeCompare(b.branch) || a.name.localeCompare(b.name); });
+  }).sort(function (a, b) { return byText(a.name.toLowerCase(), b.name.toLowerCase()); });
+  loose.sort(function (a, b) { return byText(a.branch, b.branch) || byText(a.name, b.name); });
   return { list: list, loose: loose };
 }
 function expiryList(oks) {
@@ -926,9 +1182,9 @@ function expiryList(oks) {
       out.push({ when: d, days: Math.round((d - today) / 86400000), branch: B.name, name: p ? text(p.Name) : '#' + x.ProductId, barcode: p ? text(p.Barcode) : '', qty: q, unit: p ? text(p.Unit) : '' });
     });
   });
-  return out.sort(function (a, b) { return a.when - b.when || a.name.localeCompare(b.name); });
+  return out.sort(function (a, b) { return a.when - b.when || byText(a.name, b.name); });
 }
-function qtyStr(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function qtyStr(n) { return numbered(n, 0, 3); }
 function contactOf(B) {
   var seen = B.me && B.me.shopLastSeenUtc ? new Date(B.me.shopLastSeenUtc) : null, m = seen ? (new Date() - seen) / 60000 : null;
   return { seen: seen, state: seen == null ? 'off' : m <= 10 ? 'ok' : m <= 60 ? 'late' : 'off' };
@@ -943,7 +1199,7 @@ function multiNotes() {
   var out = [];
   multi.order.forEach(function (id) {
     var B = multi.br[id]; if (!B) return;
-    if (B.state === 'loading') out.push('<div class="banner" role="status">' + ic('refresh', 'spin') + '<span>' + esc(t('mLoading', B.name)) + '</span></div>');
+    if (B.state === 'loading' && !tabFresh(B)) out.push('<div class="banner" role="status">' + ic('refresh', 'spin') + '<span>' + esc(t('mLoading', B.name)) + '</span></div>');
     else if (B.state === 'locked') out.push('<div class="banner bad" role="alert">' + ic('key') + '<span>' + esc(t('mLocked', B.name)) + '</span><button type="button" class="btn sm" data-goto="' + esc(B.id) + '">' + t('mOpen') + '</button></div>');
     else if (B.state === 'error') out.push('<div class="banner bad" role="alert">' + ic('alert') + '<span>' + esc(t('mFailed', B.name)) + '</span><button type="button" class="btn sm" id="mretry">' + t('retry') + '</button></div>');
     else { var c = contactOf(B); if (c.state === 'off' && c.seen) out.push('<div class="banner" role="status">' + ic('clock') + '<span>' + esc(t('mQuiet', B.name, spanStr(c.seen))) + '</span></div>'); }
@@ -1229,10 +1485,10 @@ function branchesView() {
   }).join('');
   var dates = multi.period === 'custom' ? '<div class="mdates"><label>' + t('pFrom') + ' <input class="inp" type="date" id="mfrom" value="' + dayInput(r.from) + '" max="' + dayInput(new Date()) + '"></label>' +
     '<label>' + t('pTo') + ' <input class="inp" type="date" id="mto" value="' + dayInput(r.to) + '" max="' + dayInput(new Date()) + '"></label></div>' : '';
-  var tabs = [['overview', 'tOverview'], ['sold', 'tSold'], ['stock', 'tStock'], ['expiry', 'tExpiry'], ['cash', 'tCash'], ['vat', 'tVat']].map(function (p) {
+  var tabs = [['overview', 'tOverview'], ['receipts', 'tRcpts'], ['sold', 'tSold'], ['stock', 'tStock'], ['expiry', 'tExpiry'], ['cash', 'tCash'], ['vat', 'tVat']].map(function (p) {
     return '<button type="button" data-mtab="' + p[0] + '" aria-pressed="' + (multi.tab === p[0]) + '">' + t(p[1]) + '</button>';
   }).join('');
-  var body = multi.tab === 'sold' ? soldPane(oks) : multi.tab === 'stock' ? stockPane(oks) : multi.tab === 'expiry' ? expiryPane(oks) : multi.tab === 'cash' ? cashPane(oks) : multi.tab === 'vat' ? vatPane(oks) : overviewPane(oks);
+  var body = multi.tab === 'receipts' ? receiptsPane(oks) : multi.tab === 'sold' ? soldPane(oks) : multi.tab === 'stock' ? stockPane(oks) : multi.tab === 'expiry' ? expiryPane(oks) : multi.tab === 'cash' ? cashPane(oks) : multi.tab === 'vat' ? vatPane(oks) : overviewPane(oks);
   var inner = '<header class="head"><div><h1>' + t('branches') + '</h1><p>' + t('allSub') + '</p></div><div class="hacts"><button type="button" class="btn sm" id="mrfr">' + ic('refresh', 'sm') + t('refresh') + '</button></div></header>' +
     '<div class="tools"><div class="segf" role="group" aria-label="' + t('period') + '">' + per + '</div>' + dates + '</div>' +
     multiNotes() +
@@ -1313,15 +1569,15 @@ function niceScale(max) {
 function compactNum(v) { try { return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v); } catch (e) { return Math.round(v).toLocaleString('en-US'); } }
 function bucketTick(kind, b, i, n) {
   if (kind === 'hour') return (b.h < 10 ? '0' : '') + b.h;
-  if (kind === 'day' && n <= 8) return '<i class="wd">' + esc(b.from.toLocaleDateString(loc(), { weekday: 'short' })) + '</i>' + b.from.getDate();
-  return b.from.getDate() === 1 || i === 0 || kind === 'week' ? esc(b.from.toLocaleDateString(loc(), { day: 'numeric', month: 'short' })) : String(b.from.getDate());
+  if (kind === 'day' && n <= 8) return '<i class="wd">' + esc(dated(b.from, { weekday: 'short' })) + '</i>' + b.from.getDate();
+  return b.from.getDate() === 1 || i === 0 || kind === 'week' ? esc(dated(b.from, { day: 'numeric', month: 'short' })) : String(b.from.getDate());
 }
 function bucketName(kind, b) {
   if (kind === 'hour') { var two = function (h) { return (h < 10 ? '0' : '') + h + ':00'; }; return two(b.h) + '–' + two((b.h + 1) % 24); }
   var o = { weekday: 'short', day: 'numeric', month: 'short' };
-  if (kind === 'day') return b.from.toLocaleDateString(loc(), o);
+  if (kind === 'day') return dated(b.from, o);
   var last = new Date(b.end); last.setDate(last.getDate() - 1);
-  return b.from.toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) + ' – ' + last.toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+  return dated(b.from, { day: 'numeric', month: 'short' }) + ' – ' + last.toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 }
 function chartPanels(oks) {
   if (!oks.length || !multi.range) return '';
@@ -1412,11 +1668,78 @@ function expiryPane(oks) {
   var list = search(expiryList(oks), function (x) { return x.name + ' ' + x.barcode + ' ' + x.branch; }), shown = list.slice(0, multi.show);
   var body = shown.map(function (x) {
     var c = x.days < 0 ? chip('bad', 'alert', t('mExpired')) : x.days === 0 ? chip('bad', 'clock', t('mTodayExp')) : chip(x.days <= 7 ? 'warn' : 'mute', 'clock', t('mInDays', x.days));
-    return '<tr><td><b>' + esc(x.name) + '</b><small class="mono">' + esc(x.barcode) + '</small></td><td>' + esc(x.branch) + '</td><td>' + esc(x.when.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td>' + c + '</td><td>' + qtyStr(x.qty) + (x.unit ? ' ' + esc(x.unit) : '') + '</td></tr>';
+    return '<tr><td><b>' + esc(x.name) + '</b><small class="mono">' + esc(x.barcode) + '</small></td><td>' + esc(x.branch) + '</td><td>' + esc(dated(x.when, { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td>' + c + '</td><td>' + qtyStr(x.qty) + (x.unit ? ' ' + esc(x.unit) : '') + '</td></tr>';
   }).join('');
   return '<div class="tools">' + findBox() + '</div><section class="panel"><p class="muted" style="font-size:14px;margin-bottom:8px">' + t('mExpiryP') + '</p>' + (list.length ? '<div class="mwrap"><table class="mt"><thead><tr><th>' + t('cName') + '</th><th>' + t('mBranch') + '</th><th>' + t('mExpires') + '</th><th></th><th>' + t('cQty') + '</th></tr></thead><tbody>' + body + '</tbody></table></div>' + moreFoot(shown.length, list.length) : '<p class="empty">' + t('mNoExpiry') + '</p>') + '</section>';
 }
+/* Every receipt of the period from every open branch, newest first, each named with its branch. Same look as the Sales page. */
+function multiReceipts(oks) {
+  var out = [];
+  oks.forEach(function (B) {
+    var cur = curOf(B), pm = B.rows.PaymentMethods || {};
+    liveOf(B, 'Receipts').forEach(function (e) {
+      var r = e[1], when = utcDate(r.ReceiptDate); if (!inPeriod(when)) return;
+      var cid = toInt(r.CurrencyId), total = toNum(r.TotalAmount), m = pm[toInt(r.PaymentMethodId)];
+      out.push({ key: B.id + ':' + e[0], B: B, id: e[0], branch: B.name, number: text(r.ReceiptNumber), when: when, total: total, discount: toNum(r.DiscountAmount),
+        cur: cur.of(cid), main: cur.main, inMain: cur.toMain(total, cid), customer: text(r.CustomerName), pay: m ? text(m.Name) : '', isVoid: flag(r.IsVoid), voidReason: text(r.VoidReason) });
+    });
+  });
+  return out.sort(function (a, b) { return b.when - a.when; });
+}
+function multiItems(s) {
+  return linesOf(s.B, s.id).map(function (l) {
+    var qty = toNum(l.Quantity), total = toNum(l.LineTotal), price = l.UnitPrice == null ? (qty ? total / qty : 0) : toNum(l.UnitPrice);
+    return { name: text(l.ProductName), qty: qty, unit: text(l.Unit), price: price, total: total };
+  });
+}
+function receiptsPane(oks) {
+  var all = multiReceipts(oks), pays = [];
+  all.forEach(function (s) { if (s.pay && pays.indexOf(s.pay) < 0) pays.push(s.pay); });
+  if (multi.pf !== 'all' && pays.indexOf(multi.pf) < 0) multi.pf = 'all';
+  var seg = ['all'].concat(pays).map(function (k) { return '<button type="button" data-mpf="' + esc(k) + '" aria-pressed="' + (multi.pf === k) + '">' + (k === 'all' ? t('all') : esc(k)) + '</button>'; }).join('');
+  var list = search(all.filter(function (s) { return multi.pf === 'all' || s.pay === multi.pf; }), function (s) { return s.number + ' ' + s.customer + ' ' + s.branch; });
+  var shown = list.slice(0, multi.show);
+
+  // Day totals count the whole day (voids left out), not only the rows shown so far.
+  var days = {};
+  list.forEach(function (s) {
+    var k = startOfDay(s.when).getTime(), d = days[k] || (days[k] = { n: 0, parts: [] });
+    if (!s.isVoid) { d.n++; d.parts.push({ cur: s.main, v: s.inMain }); }
+  });
+  var wide = wideSales();
+  if (wide && shown.length && !shown.some(function (s) { return s.key === multi.sel; })) multi.sel = shown[0].key;
+  if (!wide) multi.sel = null;
+
+  var body = '', lastDay = null;
+  shown.forEach(function (s) {
+    var day = startOfDay(s.when).getTime();
+    if (day !== lastDay) {
+      lastDay = day; var d = days[day];
+      body += '<div class="dayh"><span class="dl">' + dayLabel(new Date(day)) + '</span><span class="dn num">' + (d.n === 1 ? t('nRcpt1') : t('nRcpt', d.n)) + '</span>' +
+        '<span class="dt num">' + moneyList(addUp(d.parts, function (p) { return p.v; })) + '</span></div>';
+    }
+    body += '<button type="button" class="srow' + (s.isVoid ? ' void' : '') + (s.key === multi.sel ? ' sel' : '') + '" data-mrc="' + esc(s.key) + '"' + (s.key === multi.sel ? ' aria-current="true"' : '') + '>' +
+      '<span class="c-time num">' + esc(timeStr(s.when)) + '</span>' +
+      '<span class="c-who"><span class="c-id mono" dir="ltr">' + esc(s.number) + '</span><span class="c-cust"><b class="c-br">' + esc(s.branch) + '</b> · <span' + (s.customer ? '' : ' class="none"') + '>' + esc(s.customer || t('walkIn')) + '</span></span></span>' +
+      '<span class="c-pay">' + (s.isVoid ? chip('bad', 'alert', t('voided')) : s.pay ? '<span class="pdot" data-p="' + pays.indexOf(s.pay) % 4 + '"></span>' + esc(s.pay) : '') + '</span>' +
+      '<span class="c-tot num">' + money(s.total, s.cur) + '</span></button>';
+  });
+  var empty = !list.length ? '<p class="empty">' + (all.length ? t('noMatch') : t('mNoSales')) + '</p>' : '';
+  var chosen = wide && multi.sel ? shown.filter(function (s) { return s.key === multi.sel; })[0] : null;
+  var pane = wide ? '<aside class="rpane" aria-label="' + t('cId') + '">' + (chosen ? receiptCard(chosen, multiItems(chosen)) : '<div class="slip"><p class="muted">' + t('pickOne') + '</p></div>') + '</aside>' : '';
+  return '<div class="tools"><div class="srch"><label class="sr" for="mq">' + t('find') + '</label>' + ic('search', 'sm') + '<input id="mq" type="search" placeholder="' + t('mFindRc') + '" value="' + esc(multi.q) + '" autocomplete="off"></div>' +
+    '<div class="segf" role="group" aria-label="' + t('cPay') + '">' + seg + '</div></div>' +
+    '<div class="split' + (wide ? ' two' : '') + '"><section class="panel ledger" aria-label="' + t('tRcpts') + '">' + body + empty + moreFoot(shown.length, list.length) + '</section>' + pane + '</div>';
+}
+function openMultiReceipt(key) {
+  if (route() === 'branches' && wideSales()) { multi.sel = key; render(); return; }
+  var s = multiReceipts(okBranches()).filter(function (x) { return x.key === key; })[0]; if (!s) return;
+  var d = $('#dlg'); d.innerHTML = receiptCard(s, multiItems(s), true); d.dataset.sale = '';
+  if (!d.open) d.showModal();
+}
 function bindBranches() {
+  document.querySelectorAll('[data-mpf]').forEach(function (b) { b.onclick = function () { multi.pf = b.dataset.mpf; multi.show = 200; render(); }; });
+  document.querySelectorAll('[data-mrc]').forEach(function (b) { b.onclick = function () { openMultiReceipt(b.dataset.mrc); }; });
   document.querySelectorAll('[data-mper]').forEach(function (b) { b.onclick = function () {
     multi.period = b.dataset.mper;
     if (multi.period === 'custom' && !multi.from) { var r = periodRange(); multi.from = r.from; multi.to = r.to; }
@@ -1427,17 +1750,18 @@ function bindBranches() {
     if (a > b) { var x = a; a = b; b = x; }
     multi.from = a; multi.to = b; loadAll();
   }; });
-  document.querySelectorAll('[data-mtab]').forEach(function (b) { b.onclick = function () { multi.tab = b.dataset.mtab; multi.show = 200; render(); }; });
+  document.querySelectorAll('[data-mtab]').forEach(function (b) { b.onclick = function () { multi.tab = b.dataset.mtab; multi.show = 200; multi.order.forEach(function (id) { if (multi.br[id]) pump(multi.br[id]); }); render(); }; });
   document.querySelectorAll('[data-mkf]').forEach(function (b) { b.onclick = function () { multi.kf = b.dataset.mkf; multi.show = 200; render(); }; });
   document.querySelectorAll('[data-goto]').forEach(function (b) { b.onclick = function () { switchBranch(b.dataset.goto); }; });
   var q = $('#mq'); if (q) q.oninput = function () { multi.q = q.value; multi.show = 200; render(); };
   var mm = $('#mmore'); if (mm) mm.onclick = function () { multi.show += 200; render(); };
   bindChart();
-  ['mrfr', 'mretry'].forEach(function (id) { var el = $('#' + id); if (el) el.onclick = function () { loadAll(); }; });
+  ['mrfr', 'mretry'].forEach(function (id) { var el = $('#' + id); if (el) el.onclick = function () { loadAll(true); }; });
 }
 
 /* ---------- router ---------- */
-var state = { salesFilter: 'all', stockFilter: 'all', stockQ: '', salesQ: '', salesLook: 4, stockShow: 200, sel: null };
+var SALES_STEP = 300; /* rows of the Sales list drawn at a time */
+var state = { salesFilter: 'all', stockFilter: 'all', stockQ: '', salesQ: '', salesLook: 4, salesShow: SALES_STEP, salesMore: false, stockShow: 200, sel: null };
 var APP_ROUTES = ['branches', 'today', 'sales', 'stock', 'changes', 'shop'];
 function route() {
   var h = (location.hash || '').slice(1);
@@ -1485,11 +1809,11 @@ function bindSignin() {
       .then(function (r) {
         session = r.session; save('coduo-owner', session);
         pendingPw = session.unlock === 'password' ? null : pw.value;
-        return keepKeys(r).then(function () { return r.key || keyGet(); });
+        return Promise.all([keepKeys(r), copyClear()]).then(function () { return r.key || keyGet(); });
       })
       .then(function (k) {
         if (session.hasTill === false) { location.replace(MENU_URL); return; }
-        if (k) { cryptoKey = k; refresh(); go('today'); } else go(can(P.edit) ? 'start' : 'unlock');
+        if (k) { cryptoKey = k; resetData(); refresh(); go('today'); } else go(can(P.edit) ? 'start' : 'unlock');
       })
       .catch(function (err) { fe.innerHTML = ic('alert', 'sm') + esc(explain(err)); fe.hidden = false; b.disabled = false; b.textContent = t('signBtn'); });
   };
@@ -1675,13 +1999,14 @@ function todayView() {
 }
 
 /* Sales */
+var STRIP_DAYS = 14;
 function salesFiltered() { return !!state.salesQ.trim() || state.salesFilter !== 'all'; }
 function dayLabel(d) {
   var today = startOfDay(new Date()), y = new Date(today); y.setDate(y.getDate() - 1);
-  var full = d.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
+  var full = dated(d, { weekday: 'short', day: 'numeric', month: 'short' });
   if (sameDay(d, today)) return '<b>' + t('legToday') + '</b><span>' + esc(full) + '</span>';
   if (sameDay(d, y)) return '<b>' + t('yesterday') + '</b><span>' + esc(full) + '</span>';
-  return '<b>' + esc(d.toLocaleDateString(loc(), { weekday: 'long' })) + '</b><span>' + esc(d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' })) + '</span>';
+  return '<b>' + esc(dayName(d)) + '</b><span>' + esc(dated(d, { day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' })) + '</span>';
 }
 function compact(n) { return n >= 1000 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : Math.round(n).toLocaleString('en-US'); }
 /* Wide screens show the list and the chosen receipt side by side; narrower ones open the receipt as a sheet. */
@@ -1711,26 +2036,29 @@ function salesView() {
   if (!wide) state.sel = null;
 
   // Takings by day: the newest fortnight held, oldest on the start side. A bar is also the way to that day in the list.
-  var strip = groups.filter(function (gr) { return gr.day; }).slice(0, 14).reverse(), top = 0;
+  var strip = groups.filter(function (gr) { return gr.day; }).slice(0, STRIP_DAYS).reverse(), top = 0;
   strip.forEach(function (gr) { top = Math.max(top, gr.total); });
   var bars = strip.map(function (gr) {
     var d = new Date(gr.day), now = sameDay(d, new Date()), part = lastPartial(groups.indexOf(gr));
     return '<button type="button" class="dbar' + (now ? ' now' : '') + (part ? ' part' : '') + '" data-day="' + gr.day + '" style="--h:' + (top ? gr.total / top : 0).toFixed(3) + '" aria-label="' + esc(d.toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' }) + ': ' + money(gr.total, main)) + '">' +
       '<span class="v num">' + compact(gr.total) + '</span><span class="b"></span><span class="w">' + esc(now ? t('legToday') : d.toLocaleDateString(loc(), { weekday: 'short' })) + '</span><span class="n num">' + d.getDate() + '</span></button>';
   }).join('');
-  // The period totals leave out the oldest day while it may still be missing receipts (unless it is the only one).
+  // The period totals are of those same days. They leave out the oldest day held while it may still be missing receipts (unless it is the only one).
   var newest = groups[0], sum = 0, cnt = 0, days = 0;
-  groups.forEach(function (gr, i) { if (!lastPartial(i) || groups.length === 1) { sum += gr.total; cnt += gr.n; days++; } });
+  groups.slice(0, STRIP_DAYS).forEach(function (gr, i) { if (!lastPartial(i) || groups.length === 1) { sum += gr.total; cnt += gr.n; days++; } });
   var band = strip.length ? '<section class="panel band" aria-labelledby="h-days">' +
     '<div class="kpis"><div><span>' + (newest && sameDay(new Date(newest.day), new Date()) ? t('legToday') : esc(new Date(newest.day).toLocaleDateString(loc(), { weekday: 'long' }))) + '</span><b class="num">' + money(newest.total, main) + '</b><small>' + (newest.n === 1 ? t('nRcpt1') : t('nRcpt', newest.n)) + '</small></div>' +
     '<div><span>' + (days === 1 ? t('daysShown1') : t('daysShown', days)) + '</span><b class="num">' + money(sum, main) + '</b><small>' + (cnt === 1 ? t('nRcpt1') : t('nRcpt', cnt)) + '</small></div>' +
     '<div><span>' + t('avgBasket') + '</span><b class="num">' + (cnt ? money(sum / cnt, main) : '-') + '</b><small>' + esc(state.salesFilter === 'all' ? t('allPay') : state.salesFilter) + '</small></div></div>' +
     '<div class="dstrip" dir="ltr"><h2 id="h-days" class="sr">' + t('byDay') + '</h2>' + bars + '</div></section>' : '';
 
+  var left = state.salesShow, hidden = list.length > left;
   var body = groups.map(function (gr, i) {
+    if (left <= 0) return '';
+    var items = gr.items.slice(0, left); left -= items.length;
     var head = '<div class="dayh" id="d-' + gr.day + '"><span class="dl">' + (gr.day ? dayLabel(new Date(gr.day)) : '<b>-</b>') + '</span>' +
       '<span class="dn num">' + (gr.n === 1 ? t('nRcpt1') : t('nRcpt', gr.n)) + '</span><span class="dt num">' + money(gr.total, main) + (lastPartial(i) ? ' <small>' + t('soFar') + '</small>' : '') + '</span></div>';
-    return head + gr.items.map(function (s) {
+    return head + items.map(function (s) {
       return '<button type="button" class="srow' + (s.isVoid ? ' void' : '') + (s.id === state.sel ? ' sel' : '') + '" data-sale="' + s.id + '"' + (s.id === state.sel ? ' aria-current="true"' : '') + '>' +
         '<span class="c-time num">' + (s.when ? esc(timeStr(s.when)) : '') + '</span>' +
         '<span class="c-who"><span class="c-id mono" dir="ltr">' + esc(s.number) + '</span><span class="c-cust' + (s.customer ? '' : ' none') + '">' + esc(s.customer || t('walkIn')) + '</span></span>' +
@@ -1742,6 +2070,7 @@ function salesView() {
   var back = feed.oldest ? esc(feed.oldest.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })) : '';
   var foot;
   if (denied.Receipts) foot = '<p>' + t('errMayNot') + '</p>';
+  else if (hidden) foot = '<p>' + t('shownOf', state.salesShow.toLocaleString('en-US'), list.length.toLocaleString('en-US')) + '</p><button type="button" class="btn sm" id="older">' + t('showMore') + '</button>';
   else if (feed.loading) foot = '<p class="ld">' + ic('refresh', 'sm spin') + t('loadingOlder') + '</p>';
   else if (!feed.hasMore) foot = feed.started && all.length ? '<p>' + t('allHere') + '</p>' : '';
   else foot = '<p>' + (salesFiltered() ? t('lookedTo', back) : t('backTo', back)) + '</p><button type="button" class="btn sm" id="older">' + t(salesFiltered() ? 'lookMore' : 'older') + '</button>';
@@ -1750,6 +2079,7 @@ function salesView() {
   var chosen = wide && state.sel != null ? all.filter(function (s) { return s.id === state.sel; })[0] : null;
   var pane = wide ? '<aside class="rpane" aria-label="' + t('cId') + '">' + (chosen ? receiptCard(chosen, lines.done[chosen.id] ? itemsOf(chosen.id) : null) : '<div class="slip"><p class="muted">' + t('pickOne') + '</p></div>') + '</aside>' : '';
 
+  state.salesMore = hidden;
   var inner = '<header class="head"><div><h1>' + t('sales') + '</h1><p>' + t('salesSub') + '</p></div><div class="hacts">' + copyChip() + '<button type="button" class="btn sm" id="rfr">' + ic('refresh', 'sm') + t('refresh') + '</button></div></header>' +
     band +
     '<div class="tools"><div class="srch"><label class="sr" for="sq">' + t('findSale') + '</label>' + ic('search', 'sm') + '<input id="sq" type="search" placeholder="' + t('findHint') + '" value="' + esc(state.salesQ) + '" autocomplete="off"></div>' +
@@ -1761,23 +2091,25 @@ function salesView() {
 /* The chosen receipt in the side pane fetches its lines once, then draws again. */
 function fillPane() {
   if (route() !== 'sales' || state.sel == null || lines.done[state.sel] || lines.busy === state.sel) return;
-  var id = state.sel; lines.busy = id;
-  linesFor(id).catch(function () { lines.done[id] = true; }).then(function () { lines.busy = null; if (state.sel === id) render(); });
+  var id = state.sel, L = lines; L.busy = id;
+  linesFor(id).catch(function () { L.done[id] = true; }).then(function () { L.busy = null; if (state.sel === id && lines === L) render(); });
 }
 /* Older receipts: when the end of the list comes into view, or on the button. A search or filter reads a few pages on its own
    (so a match from last month still turns up), then waits for the button rather than walking the whole history unasked. */
 function loadOlder() {
+  if (state.salesMore) { state.salesShow += SALES_STEP; render(); return; }
   if (feed.loading || !feed.hasMore) return;
+  state.salesShow += OLDER;
   var p = olderReceipts(); render();
   p.then(function () { render(); }, function (e) { loadError = e; render(); });
 }
 var seeEnd = null;
 function watchEnd() {
   if (seeEnd) { seeEnd.disconnect(); seeEnd = null; }
-  var end = $('#more'); if (!end || !('IntersectionObserver' in window) || route() !== 'sales' || busy) return;
+  var end = $('#more'); if (!end || !('IntersectionObserver' in window) || route() !== 'sales' || (busy && !state.salesMore)) return;
   seeEnd = new IntersectionObserver(function (es) {
-    if (!es[0].isIntersecting || feed.loading || !feed.hasMore) return;
-    if (salesFiltered()) { if (state.salesLook <= 0) return; state.salesLook--; }
+    if (!es[0].isIntersecting || (!state.salesMore && (feed.loading || !feed.hasMore))) return;
+    if (!state.salesMore && salesFiltered()) { if (state.salesLook <= 0) return; state.salesLook--; }
     loadOlder();
   }, { rootMargin: '400px 0px' });
   seeEnd.observe(end);
@@ -1794,7 +2126,7 @@ function stockView() {
   var more = matched.length > list.length ? '<div class="lfoot"><p>' + t('shownOf', list.length.toLocaleString('en-US'), matched.length.toLocaleString('en-US')) + '</p><button type="button" class="btn sm" id="kmore">' + t('showMore') + '</button></div>' : '';
   var rowsHtml = list.length ? list.map(function (it) {
     var st = it.level === 0 ? ['bad', 'alert', t('outS')] : it.level === 1 ? ['warn', 'alert', t('lowS')] : ['good', 'check', t('inStock')];
-    var q2 = it.qty.toLocaleString('en-US', { maximumFractionDigits: 3 }), m2 = it.min == null ? '-' : it.min.toLocaleString('en-US', { maximumFractionDigits: 3 });
+    var q2 = numbered(it.qty, 0, 3), m2 = it.min == null ? '-' : numbered(it.min, 0, 3);
     // Each row opens the item (details, and Edit / Adjust stock for a login allowed to change it).
     return '<button type="button" class="krow" data-prod="' + it.id + '"><span class="nm"><b>' + esc(it.name) + '</b><small class="mono">' + esc(it.barcode) + '</small><small class="m-only"> ' + q2 + ' / ' + t('min') + ' ' + m2 + ' &nbsp;' + money(it.price, it.cur) + '</small></span>' +
       '<span class="num r d-only">' + q2 + (it.unit ? ' ' + esc(it.unit) : '') + '</span><span class="num r d-only muted">' + m2 + '</span><span class="num r d-only">' + money(it.price, it.cur) + '</span><span class="d-only">' + chip(st[0], st[1], st[2]) + '</span>' +
@@ -1831,15 +2163,15 @@ function receiptCard(s, items, closable) {
   var cur = s.cur;
   var rows2 = items === null ? '<div class="sk"><i></i><i></i><i></i></div><p class="muted ldl">' + t('loadingItems') + '</p>'
     : items.length ? items.map(function (x) {
-      return '<div class="ln"><div class="a">' + esc(x.name) + '<small class="num"><bdi dir="ltr">' + x.qty.toLocaleString('en-US', { maximumFractionDigits: 3 }) + (x.unit ? ' ' + esc(x.unit) : '') + ' × ' + money(x.price, cur) + '</bdi></small></div><b class="num">' + money(x.total, cur) + '</b></div>';
+      return '<div class="ln"><div class="a">' + esc(x.name) + '<small class="num"><bdi dir="ltr">' + numbered(x.qty, 0, 3) + (x.unit ? ' ' + esc(x.unit) : '') + ' × ' + money(x.price, cur) + '</bdi></small></div><b class="num">' + money(x.total, cur) + '</b></div>';
     }).join('') : '<p class="muted">' + t('noItems') + '</p>';
   var when = s.when ? s.when.toLocaleString(loc(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   var count = items && items.length ? items.reduce(function (a, x) { return a + x.qty; }, 0) : null;
   return '<div class="slip' + (s.isVoid ? ' void' : '') + '">' +
     '<div class="sh"><span class="k">' + t('cId') + '</span>' + (s.isVoid ? chip('bad', 'alert', t('voided')) : s.pay ? '<span class="chip mute">' + esc(s.pay) + '</span>' : '') + '</div>' +
     '<h2 id="dlg-t" class="mono" dir="ltr">' + esc(s.number) + '</h2>' +
-    '<p class="sm2">' + esc(when) + '</p>' +
-    '<dl class="who"><div><dt>' + t('cCust') + '</dt><dd>' + esc(s.customer || t('walkIn')) + '</dd></div>' + (count != null ? '<div><dt>' + t('cItems') + '</dt><dd class="num">' + count.toLocaleString('en-US', { maximumFractionDigits: 3 }) + '</dd></div>' : '') + '</dl>' +
+    '<p class="sm2">' + esc(when) + (s.branch ? ' · <b>' + esc(s.branch) + '</b>' : '') + '</p>' +
+    '<dl class="who"><div><dt>' + t('cCust') + '</dt><dd>' + esc(s.customer || t('walkIn')) + '</dd></div>' + (count != null ? '<div><dt>' + t('cItems') + '</dt><dd class="num">' + numbered(count, 0, 3) + '</dd></div>' : '') + '</dl>' +
     '<div class="lines">' + rows2 + '</div>' +
     (s.discount > 0 ? '<div class="ln disc"><div class="a">' + t('discount') + '</div><b class="num">-' + money(s.discount, cur) + '</b></div>' : '') +
     '<div class="tt"><span>' + t('rTotal') + '</span><span class="num">' + money(s.total, cur) + '</span></div>' +
@@ -1861,8 +2193,7 @@ function openSale(id) {
 }
 
 function itemsOf(receiptId) {
-  return (lines.of[receiptId] || []).slice().sort(function (a, b) { return a - b; }).map(function (lid) { return rows.ReceiptItems[lid]; }).filter(function (r) { return r && !flag(r.IsDeleted); })
-    .map(function (r) { return { name: text(r.ProductName), qty: toNum(r.Quantity), unit: text(r.Unit), price: toNum(r.UnitPrice), total: toNum(r.LineTotal) }; });
+  return linesOf(store, receiptId).map(function (r) { return { name: text(r.ProductName), qty: toNum(r.Quantity), unit: text(r.Unit), price: toNum(r.UnitPrice), total: toNum(r.LineTotal) }; });
 }
 
 /* ---------- changes: the phone app's five, sealed to the shop ---------- */
@@ -1913,7 +2244,7 @@ function loadChanges() {
 }
 function renderKeepFocus() { if ($('#dlg').open) return; render(); }
 
-function nfmt(v) { return toNum(v).toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+function nfmt(v) { return numbered(toNum(v), 0, 3); }
 function changeTitle(c) {
   if (c.hidden) return t('hiddenC');
   var k = kindOf(c.type), p = c.payload || {};
@@ -2151,11 +2482,13 @@ function render() {
   // Data arriving while someone types in a search box must not take the cursor away.
   var fa = document.activeElement, fid = fa && (fa.id === 'sq' || fa.id === 'kq' || fa.id === 'mq') ? fa.id : null, pos = fid ? fa.selectionStart : 0;
   if (r === 'menu') { location.replace(MENU_URL); return; }
+  if (APP_ROUTES.indexOf(r) > -1 && store.key && !store.loaded) { var waiting = store; store.ready.then(function () { if (store === waiting && cryptoKey) render(); }); return; }
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   $('#topbar').innerHTML = topBar();
   var lg = $('#login'), ap = $('#app');
   var isApp = APP_ROUTES.indexOf(r) > -1;
   lg.hidden = isApp; ap.hidden = !isApp;
+  document.body.classList.toggle('in-app', isApp);
   if (r === 'signin') { lg.innerHTML = signinView(); bindSignin(); }
   else if (r === 'unlock') { if (withPassword()) { lg.innerHTML = unlockPwView(); bindUnlockPw(); } else { lg.innerHTML = unlockView(); bindUnlock(); } }
   else if (r === 'start') { lg.innerHTML = startView(); $('#sout').onclick = function () { signOut(); }; }
@@ -2188,12 +2521,15 @@ function bind() {
   var rf = $('#rfr'); if (rf) rf.onclick = function () { refresh(); };
   var rt = $('#retry'); if (rt) rt.onclick = function () { refresh(); };
   document.querySelectorAll('[data-sale]').forEach(function (b) { b.onclick = function () { openSale(+b.dataset.sale); }; });
-  document.querySelectorAll('[data-sf]').forEach(function (b) { b.onclick = function () { state.salesFilter = b.dataset.sf; state.salesLook = 4; render(); }; });
+  document.querySelectorAll('[data-sf]').forEach(function (b) { b.onclick = function () { state.salesFilter = b.dataset.sf; state.salesLook = 4; state.salesShow = SALES_STEP; render(); }; });
   document.querySelectorAll('[data-kf]').forEach(function (b) { b.onclick = function () { state.stockFilter = b.dataset.kf; state.stockShow = 200; render(); }; });
-  function wire(id, key) { var q = $('#' + id); if (q) q.oninput = function () { state[key] = q.value; state.salesLook = 4; state.stockShow = 200; render(); }; }
+  function wire(id, key) { var q = $('#' + id); if (q) q.oninput = function () { state[key] = q.value; state.salesLook = 4; state.salesShow = SALES_STEP; state.stockShow = 200; render(); }; }
   wire('sq', 'salesQ'); wire('kq', 'stockQ');
   var ol = $('#older'); if (ol) ol.onclick = function () { state.salesLook = 4; loadOlder(); };
-  document.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () { var h = document.getElementById('d-' + b.dataset.day); if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; });
+  document.querySelectorAll('[data-day]').forEach(function (b) { b.onclick = function () {
+    // A day further down than the list was drawn: draw down to it first.
+    var h, id = 'd-' + b.dataset.day; while (!(h = document.getElementById(id)) && state.salesMore) { state.salesShow += SALES_STEP; render(); }
+    if (h) h.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; });
   // A narrow screen shows the newest days first; where someone scrolled the bars to stays put when the page draws again.
   var ds = document.querySelector('.dstrip');
   if (ds) { ds.scrollLeft = state.stripLeft == null ? ds.scrollWidth : state.stripLeft; ds.onscroll = function () { state.stripLeft = ds.scrollLeft >= ds.scrollWidth - ds.clientWidth - 2 ? null : ds.scrollLeft; }; }
@@ -2206,7 +2542,7 @@ function bind() {
 }
 $('#dlg').addEventListener('click', function (e) { if ((e.target.hasAttribute && e.target.hasAttribute('data-close')) || e.target === this) this.close(); });
 /* The Sales screen changes shape (side pane or sheet) at a width: draw again when the window crosses it. */
-matchMedia('(min-width:1180px)').addEventListener('change', function () { if (route() === 'sales' && !$('#dlg').open) render(); });
+matchMedia('(min-width:1180px)').addEventListener('change', function () { if ((route() === 'sales' || (route() === 'branches' && multi.tab === 'receipts')) && !$('#dlg').open) render(); });
 window.addEventListener('hashchange', function () {
   var d = $('#dlg'); if (d.open) d.close();
   if (route() === 'changes') loadChanges(); else clearTimeout(cmds.timer);
@@ -2221,8 +2557,8 @@ if (session) {
   }, function () {});
   Promise.all([keyGet(), asked]).then(function (r) {
     var k = r[0];
-    if (k && session && session.hasTill !== false) { cryptoKey = k; refresh(); if (route() === 'changes') loadChanges(); }
-    render();
+    if (k && session && session.hasTill !== false) { cryptoKey = k; useStore(); refresh(); if (route() === 'changes') loadChanges(); }
+    else render();
   });
 } else render();
 })();

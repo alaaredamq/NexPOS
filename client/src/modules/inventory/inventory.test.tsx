@@ -5,7 +5,11 @@ import { loadNamespaces, setLanguage } from '@/core/i18n'
 import { Permissions } from '@/api/permissions'
 import { toast } from '@/ui/toast'
 import { fakeApi, json, mountModule, problem, sessionWith, stubMatchMedia, type FakeApi } from '../_shared/testApp'
-import routes from './routes'
+import productRoutes from '../products/routes'
+import inventoryRoutes from './routes'
+
+// The Inventory page is part of the Products page now: its stock tools are tested there, the two reports on their own pages.
+const routes = [...productRoutes, ...inventoryRoutes]
 
 const item = (id: number, name: string, overrides = {}) => ({
   id,
@@ -25,14 +29,37 @@ const item = (id: number, name: string, overrides = {}) => ({
   ...overrides,
 })
 
+/** A row of the products list (what the merged page shows). */
+const product = (id: number, name: string, overrides = {}) => ({
+  id,
+  name,
+  barcode: `BC${id}`,
+  categoryId: 1,
+  categoryName: 'Drinks',
+  effectiveVatTreatment: 'Standard',
+  supplierId: 1,
+  supplierName: null,
+  currencyId: 1,
+  currencyNotation: '$',
+  purchasePrice: 2,
+  sellingPrice: 3,
+  stockQuantity: 10,
+  unit: 'piece',
+  isActive: true,
+  isPack: false,
+  stockLevel: 'ok',
+  ...overrides,
+})
+
 const page = <T,>(items: T[]) => ({ items, total: items.length, page: 1, pageSize: 25 })
 const summary = { totalProducts: 3, lowStockCount: 2, outOfStockCount: 1, totalStockValue: 1234.5, currencyNotation: '$' }
+const noExpiry = { alertDays: 30, expiredBatches: 0, soonBatches: 0, batches: [] }
 
 let api: FakeApi
 
 beforeAll(async () => {
   stubMatchMedia()
-  await loadNamespaces('common', 'inventory', 'print')
+  await loadNamespaces('common', 'inventory', 'print', 'products', 'expiry')
 })
 
 beforeEach(async () => {
@@ -42,58 +69,119 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const VIEW = [Permissions.Inventory_View]
-const EDIT = [Permissions.Inventory_View, Permissions.Inventory_Edit]
+const VIEW = [Permissions.Products_View, Permissions.Inventory_View]
+const EDIT = [Permissions.Products_View, Permissions.Inventory_View, Permissions.Inventory_Edit]
 
 function open(path: string, ...permissions: string[]) {
-  api = fakeApi(sessionWith(...permissions))
-  api.routes['GET /api/v1/inventory'] = () =>
-    json(page([item(1, 'Cola', { status: 'ok' }), item(2, 'Chips', { currentStock: 3, status: 'low' }), item(3, 'Water', { currentStock: 0, status: 'out' })]))
+  return openAs(sessionWith(...permissions), path)
+}
+
+function openAs(session: ReturnType<typeof sessionWith>, path: string, expiry: unknown = noExpiry) {
+  api = fakeApi(session)
+  api.routes['GET /api/v1/products'] = () =>
+    json(page([product(1, 'Cola'), product(2, 'Chips', { stockQuantity: 3, stockLevel: 'low' }), product(3, 'Water', { stockQuantity: 0, stockLevel: 'out' })]))
+  api.routes['GET /api/v1/products/summary'] = () => json({ total: 3, active: 3, lowStock: 1, outOfStock: 1, lowStockThreshold: 5 })
+  api.routes['GET /api/v1/products/lookups'] = () =>
+    json({ categories: [{ id: 1, name: 'Drinks' }], suppliers: [], currencies: [], defaultSupplierId: 1, defaultCurrencyId: 1 })
+  api.routes['GET /api/v1/expiry'] = () => json(expiry)
   api.routes['GET /api/v1/inventory/summary'] = () => json(summary)
   return mountModule(path, routes)
 }
 
-describe('inventory list', () => {
-  it('shows the status the server decided and the four tiles', async () => {
-    open('/inventory', ...VIEW)
+describe('products page as the stock page', () => {
+  it('adds the stock value tile and both report links on Pro with Inventory.View', async () => {
+    open('/products', ...VIEW)
 
     expect(await screen.findByText('Cola')).toBeInTheDocument()
-    const table = screen.getByRole('table')
-    expect(within(table).getByText('In Stock')).toBeInTheDocument()
-    expect(within(table).getByText('Low Stock')).toBeInTheDocument()
-    expect(within(table).getByText('Out of Stock')).toBeInTheDocument()
     expect(await screen.findByText(/1,234.50/)).toBeInTheDocument()
     expect(screen.getByText('Total Stock Value')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Low Stock Report' })).toHaveAttribute('href', '/inventory/low-stock')
+    expect(screen.getByRole('link', { name: 'Stock Value Report' })).toHaveAttribute('href', '/inventory/stock-value')
   })
 
-  it('asks the API for the sort the user clicked, and keeps it in the URL', async () => {
-    const router = open('/inventory', ...VIEW)
-    await screen.findByText('Cola')
+  it('the old /inventory address opens the products page, and its low-stock link the filtered list', async () => {
+    let router = open('/inventory', ...VIEW)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/products'))
+    expect(await screen.findByText('Cola')).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Current Stock/ }))
-
-    await waitFor(() => expect(router.state.location.search).toBe('?sort=stock&dir=asc'))
-    await waitFor(() => expect(api.calls.some((c) => c.url.includes('sort=stock') && c.url.includes('dir=asc'))).toBe(true))
+    router = open('/inventory?filter=lowstock', ...VIEW)
+    await waitFor(() => expect(router.state.location.search).toBe('?stock=low'))
   })
 
   it('a viewer sees no adjust or minimum buttons', async () => {
-    open('/inventory', ...VIEW)
+    open('/products', ...VIEW)
     await screen.findByText('Cola')
 
     expect(screen.queryByRole('button', { name: 'Adjust Stock' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Set Minimum Stock' })).not.toBeInTheDocument()
   })
 
-  it('without Inventory.View the route bounces to the forbidden page', async () => {
-    const router = open('/inventory', Permissions.Orders_View)
+  it('without Inventory.View the list still works, with no stock tools, and the reports bounce to forbidden', async () => {
+    let router = open('/products', Permissions.Products_View, Permissions.Inventory_Edit)
+    await screen.findByText('Cola')
+    expect(screen.queryByText('Total Stock Value')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Low Stock Report' })).not.toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/inventory/summary'))).toBe(false)
 
+    router = open('/inventory/low-stock', Permissions.Products_View)
     await waitFor(() => expect(router.state.location.pathname).toBe('/forbidden'))
+  })
+
+  it('on Basic there are no stock tools, even with every permission', async () => {
+    const basic = sessionWith(...EDIT)
+    openAs({ ...basic, license: { ...basic.license, plan: 'Basic' } }, '/products')
+    await screen.findByText('Cola')
+
+    expect(screen.queryByRole('button', { name: 'Adjust Stock' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Total Stock Value')).not.toBeInTheDocument()
+    expect(api.calls.some((c) => c.url.includes('/inventory/'))).toBe(false)
+  })
+})
+
+describe('alerts above the list', () => {
+  it('shows low and out of stock, and "Show them" filters the list', async () => {
+    const router = open('/products', Permissions.Products_View)
+
+    const alert = (await screen.findByText('Low on stock: 1')).closest('[role="status"]') as HTMLElement
+    expect(within(alert).getByText('Out of stock: 1')).toBeInTheDocument()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Show them' }))
+
+    await waitFor(() => expect(router.state.location.search).toBe('?stock=low'))
+    expect(await within(alert).findByRole('button', { name: 'Show all products' })).toBeInTheDocument()
+  })
+
+  it('shows expired and soon-to-expire stock with the product names and a link to the expiry page', async () => {
+    const batch = (id: number, productName: string, status: string) => ({
+      id, productId: id, productName, barcode: null, expiryDate: '2026-12-20', daysLeft: 2, status, quantity: 1, initialQuantity: 1, unit: null,
+    })
+    openAs(sessionWith(Permissions.Products_View), '/products', {
+      alertDays: 14,
+      expiredBatches: 1,
+      soonBatches: 4,
+      batches: [batch(1, 'Milk', 'expired'), batch(2, 'Yogurt', 'soon'), batch(3, 'Cheese', 'soon'), batch(4, 'Labneh', 'soon'), batch(5, 'Milk', 'soon'), batch(6, 'Rice', 'ok')],
+    })
+
+    const alert = (await screen.findByText('Expired batches: 1')).closest('[role="status"]') as HTMLElement
+    expect(within(alert).getByText('Expiring within 14 days: 4')).toBeInTheDocument()
+    expect(within(alert).getByText('Milk, Yogurt, Cheese')).toBeInTheDocument()
+    expect(alert).toHaveTextContent('and 1 more')
+    expect(alert).not.toHaveTextContent('Rice')
+    expect(within(alert).getByRole('link', { name: 'Open expiry dates' })).toHaveAttribute('href', '/expiry')
+  })
+
+  it('shows nothing when stock and dates are fine', async () => {
+    openAs(sessionWith(Permissions.Products_View), '/products')
+    api.routes['GET /api/v1/products/summary'] = () => json({ total: 3, active: 3, lowStock: 0, outOfStock: 0, lowStockThreshold: 5 })
+    await screen.findByText('Cola')
+
+    expect(screen.queryByText(/Low on stock/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Expired batches/)).not.toBeInTheDocument()
   })
 })
 
 describe('adjust stock', () => {
   const openAdjust = async () => {
-    open('/inventory', ...EDIT)
+    open('/products', ...EDIT)
     await screen.findByText('Cola')
     fireEvent.click(screen.getAllByRole('button', { name: 'Adjust Stock' })[0]!)
     return screen.findByRole('dialog', { name: 'Adjust Stock' })
@@ -151,7 +239,8 @@ describe('adjust stock', () => {
 
 describe('minimum stock', () => {
   it('puts the current minimum in the box and saves the new one', async () => {
-    open('/inventory', ...EDIT)
+    open('/products', ...EDIT)
+    api.routes['GET /api/v1/products/1'] = () => json({ id: 1, name: 'Cola', minStockLevel: 5 })
     api.routes['PUT /api/v1/inventory/1/minimum-stock'] = () => json(item(1, 'Cola', { minimumStock: 8 }))
     await screen.findByText('Cola')
 

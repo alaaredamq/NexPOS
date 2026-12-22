@@ -96,7 +96,7 @@ export default function StockValuePage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t('StockValueReport')} back={{ to: '/inventory', label: t('BackToInventory') }} count={data ? formatNumber(data.items.total, 0) : undefined}>
+      <PageHeader title={t('StockValueReport')} back={{ to: '/products', label: t('Prod_BackToProducts', { ns: 'common' }) }} count={data ? formatNumber(data.items.total, 0) : undefined}>
         <PrintButtons printing={printing} />
       </PageHeader>
       <PrintFailure printing={printing} />

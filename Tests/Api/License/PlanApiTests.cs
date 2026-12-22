@@ -54,9 +54,11 @@ public sealed class PlanApiTests : CatalogApiTestBase, IDisposable
 
         var nav = Tests.Api.Infrastructure.NavTree.Pages(session);
         JsonElement Item(string key) => nav.Single(i => i.GetProperty("key").GetString() == key);
-        Assert.True(Item("Inventory").GetProperty("locked").GetBoolean());
+        Assert.True(Item("Suppliers").GetProperty("locked").GetBoolean());
         Assert.True(Item("AuditLogs").GetProperty("locked").GetBoolean());
-        Assert.Equal("Inventory", Item("Inventory").GetProperty("feature").GetString());
+        Assert.Equal("Suppliers", Item("Suppliers").GetProperty("feature").GetString());
+        // The Inventory page is part of Products now: no menu entry of its own.
+        Assert.DoesNotContain(nav, i => i.GetProperty("key").GetString() == "Inventory");
         Assert.False(Item("Products").GetProperty("locked").GetBoolean());
         Assert.False(Item("Customers").GetProperty("locked").GetBoolean());
     }

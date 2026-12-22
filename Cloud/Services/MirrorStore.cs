@@ -180,88 +180,121 @@ public sealed class MirrorStore(IOptions<CloudOptions> options)
     public sealed record EncryptedRow(long Id, string Payload, string UpdatedAt);
 
     /// <summary>
-    /// Up to <paramref name="limit"/> encrypted rows of one table, oldest arrival first, strictly after the cursor
-    /// (<paramref name="afterUpdatedAt"/>, <paramref name="afterId"/>). The table name is a bound parameter, never part of the SQL.
+    /// Opens a shop's encrypted rows for reading: one connection and one snapshot for everything read from it, so a push that lands in
+    /// between cannot make two answers disagree. A shop that has sent nothing reads as empty. Dispose it when done.
     /// </summary>
-    public IReadOnlyList<EncryptedRow> ReadEncryptedRows(Guid siteId, string table, string? afterUpdatedAt, long afterId, int limit)
+    public EncryptedCopy OpenCopy(Guid siteId)
     {
-        var rows = new List<EncryptedRow>();
-        if (!Exists(siteId)) return rows;
-        using var connection = OpenReadOnly(siteId);
-        if (!HasEncryptedTable(connection)) return rows;
-
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT RowId, Payload, UpdatedAt FROM {SyncSchema.Q(MirrorApplier.EncryptedTable)}
-            WHERE TableName = $t AND ($u IS NULL OR UpdatedAt > $u OR (UpdatedAt = $u AND RowId > $id))
-            ORDER BY UpdatedAt, RowId LIMIT $limit
-            """;
-        cmd.Parameters.AddWithValue("$t", table);
-        cmd.Parameters.AddWithValue("$u", (object?)afterUpdatedAt ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$id", afterId);
-        cmd.Parameters.AddWithValue("$limit", limit);
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read()) rows.Add(new EncryptedRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
-        return rows;
+        if (!Exists(siteId)) return new EncryptedCopy(null);
+        var connection = OpenReadOnly(siteId);
+        try
+        {
+            if (HasEncryptedTable(connection)) return new EncryptedCopy(connection);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+        connection.Dispose();
+        return new EncryptedCopy(null);
     }
 
-    /// <summary>
-    /// Up to <paramref name="limit"/> encrypted rows of one table, highest row id first, below <paramref name="beforeId"/> (null: from the top).
-    /// The till numbers rows as it creates them, so for receipts this is newest first: a long history can be read a page at a time
-    /// instead of all at once. The server still learns nothing it did not have: the row ids are already in the clear.
-    /// </summary>
-    public IReadOnlyList<EncryptedRow> ReadNewestEncryptedRows(Guid siteId, string table, long? beforeId, int limit)
-    {
-        var rows = new List<EncryptedRow>();
-        if (!Exists(siteId)) return rows;
-        using var connection = OpenReadOnly(siteId);
-        if (!HasEncryptedTable(connection)) return rows;
-
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT RowId, Payload, UpdatedAt FROM {SyncSchema.Q(MirrorApplier.EncryptedTable)}
-            WHERE TableName = $t AND ($b IS NULL OR RowId < $b)
-            ORDER BY RowId DESC LIMIT $limit
-            """;
-        cmd.Parameters.AddWithValue("$t", table);
-        cmd.Parameters.AddWithValue("$b", (object?)beforeId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$limit", limit);
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read()) rows.Add(new EncryptedRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
-        return rows;
-    }
-
-    /// <summary>The row of a table that arrived last (null for an empty table): the point to ask "what changed since" from.</summary>
-    public EncryptedRow? LastArrival(Guid siteId, string table)
-    {
-        if (!Exists(siteId)) return null;
-        using var connection = OpenReadOnly(siteId);
-        if (!HasEncryptedTable(connection)) return null;
-
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"""
-            SELECT RowId, UpdatedAt FROM {SyncSchema.Q(MirrorApplier.EncryptedTable)}
-            WHERE TableName = $t ORDER BY UpdatedAt DESC, RowId DESC LIMIT 1
-            """;
-        cmd.Parameters.AddWithValue("$t", table);
-        using var reader = cmd.ExecuteReader();
-        return reader.Read() ? new EncryptedRow(reader.GetInt64(0), "", reader.GetString(1)) : null;
-    }
-
-    /// <summary>Ids of every encrypted row of one table. A phone uses it to drop rows the shop has since deleted.</summary>
+    /// <inheritdoc cref="EncryptedCopy.Ids"/>
     public IReadOnlyList<long> EncryptedRowIds(Guid siteId, string table)
     {
-        var ids = new List<long>();
-        if (!Exists(siteId)) return ids;
-        using var connection = OpenReadOnly(siteId);
-        if (!HasEncryptedTable(connection)) return ids;
+        using var copy = OpenCopy(siteId);
+        return copy.Ids(table);
+    }
 
-        using var cmd = connection.CreateCommand();
-        cmd.CommandText = $"SELECT RowId FROM {SyncSchema.Q(MirrorApplier.EncryptedTable)} WHERE TableName = $t ORDER BY RowId";
-        cmd.Parameters.AddWithValue("$t", table);
-        using var reader = cmd.ExecuteReader();
-        while (reader.Read()) ids.Add(reader.GetInt64(0));
-        return ids;
+    /// <summary>One shop's encrypted rows, as of the moment it was opened (<see cref="OpenCopy"/>). Table names are bound parameters, never part of the SQL.</summary>
+    public sealed class EncryptedCopy : IDisposable
+    {
+        private static readonly string Rows = SyncSchema.Q(MirrorApplier.EncryptedTable);
+        private readonly SqliteConnection? _connection;
+        private readonly SqliteTransaction? _snapshot;
+
+        internal EncryptedCopy(SqliteConnection? connection)
+        {
+            _connection = connection;
+            _snapshot = connection?.BeginTransaction(deferred: true);
+        }
+
+        /// <summary>
+        /// Up to <paramref name="limit"/> rows of one table, oldest arrival first, strictly after the cursor
+        /// (<paramref name="afterUpdatedAt"/>, <paramref name="afterId"/>).
+        /// </summary>
+        public IReadOnlyList<EncryptedRow> After(string table, string? afterUpdatedAt, long afterId, int limit)
+            // The condition is left out when there is no cursor, not written as "$u IS NULL OR ...": that form cannot use the index to jump
+            // to the cursor, so every page would walk all the ones before it.
+            => Read($"""
+                SELECT RowId, Payload, UpdatedAt FROM {Rows}
+                WHERE TableName = $t {(afterUpdatedAt is null ? "" : "AND (UpdatedAt, RowId) > ($u, $id)")}
+                ORDER BY UpdatedAt, RowId LIMIT $limit
+                """, table, limit, afterUpdatedAt is null ? [] : [("$u", afterUpdatedAt), ("$id", afterId)]);
+
+        /// <summary>
+        /// Up to <paramref name="limit"/> rows of one table, highest row id first, below <paramref name="beforeId"/> (null: from the top).
+        /// The till numbers rows as it creates them, so for receipts this is newest first: a long history can be read a page at a time
+        /// instead of all at once. The server still learns nothing it did not have: the row ids are already in the clear.
+        /// </summary>
+        public IReadOnlyList<EncryptedRow> Newest(string table, long? beforeId, int limit)
+            => Read($"""
+                SELECT RowId, Payload, UpdatedAt FROM {Rows}
+                WHERE TableName = $t {(beforeId is null ? "" : "AND RowId < $b")}
+                ORDER BY RowId DESC LIMIT $limit
+                """, table, limit, beforeId is null ? [] : [("$b", beforeId.Value)]);
+
+        /// <summary>The row of a table that arrived last (null for an empty table): the point to ask "what changed since" from.</summary>
+        public EncryptedRow? LastArrival(string table)
+            => Read($"SELECT RowId, '', UpdatedAt FROM {Rows} WHERE TableName = $t ORDER BY UpdatedAt DESC, RowId DESC LIMIT $limit", table, 1, []).FirstOrDefault();
+
+        /// <summary>How many rows a table has, from row id <paramref name="fromId"/> up (null: all). A browser that holds more has rows the shop deleted.</summary>
+        public long Count(string table, long? fromId)
+        {
+            if (_connection is null) return 0;
+            using var cmd = Command($"SELECT COUNT(*) FROM {Rows} WHERE TableName = $t {(fromId is null ? "" : "AND RowId >= $from")}", table);
+            if (fromId is not null) cmd.Parameters.AddWithValue("$from", fromId);
+            return (long)cmd.ExecuteScalar()!;
+        }
+
+        /// <summary>Ids of every row of one table. A phone uses it to drop rows the shop has since deleted.</summary>
+        public IReadOnlyList<long> Ids(string table)
+        {
+            var ids = new List<long>();
+            if (_connection is null) return ids;
+            using var cmd = Command($"SELECT RowId FROM {Rows} WHERE TableName = $t ORDER BY RowId", table);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) ids.Add(reader.GetInt64(0));
+            return ids;
+        }
+
+        private List<EncryptedRow> Read(string sql, string table, int limit, (string Name, object Value)[] parameters)
+        {
+            var rows = new List<EncryptedRow>();
+            if (_connection is null) return rows;
+            using var cmd = Command(sql, table);
+            cmd.Parameters.AddWithValue("$limit", limit);
+            foreach (var (name, value) in parameters) cmd.Parameters.AddWithValue(name, value);
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) rows.Add(new EncryptedRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
+            return rows;
+        }
+
+        private SqliteCommand Command(string sql, string table)
+        {
+            var cmd = _connection!.CreateCommand();
+            cmd.Transaction = _snapshot;
+            cmd.CommandText = sql;
+            cmd.Parameters.AddWithValue("$t", table);
+            return cmd;
+        }
+
+        public void Dispose()
+        {
+            _snapshot?.Dispose();
+            _connection?.Dispose();
+        }
     }
 
     private SqliteConnection OpenReadOnly(Guid siteId)
