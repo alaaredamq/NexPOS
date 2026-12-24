@@ -14,7 +14,7 @@
     string D(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "-";
 
     var kindLabel = Model.Kind is { } kind ? SharedLocalizer[$"License_Kind_{kind}"].Value : "-";
-    var isTimeLimited = Model.Kind is LicenseKind.Provisional or LicenseKind.Trial;
+    var isTimeLimited = Model.Kind is LicenseKind.Yearly or LicenseKind.Trial;
     var errorKey = TempData["LicenseError"] as string;
 }
 

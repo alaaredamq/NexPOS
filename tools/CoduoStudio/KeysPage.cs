@@ -23,13 +23,13 @@ internal sealed class KeysPage : StudioPage
     private readonly Label _untilCaption = Kit.Caption("Expires on");
     private readonly Label _untilHint = Kit.Hint();
     // Any day on the calendar: the type only suggests its usual length until a day is picked by hand.
-    private readonly DateField _until = new(DateTime.Today, DateTime.Today.AddYears(10), DateTime.Today.AddDays(45));
+    private readonly DateField _until = new(DateTime.Today, DateTime.Today.AddYears(10), DateTime.Today.AddDays(365));
     private bool _untilPicked;
     private bool _settingUntil;
     private readonly NumericUpDown _seats = new() { Minimum = 1, Maximum = LicenseCodec.MaxSeats, Value = 1 };
 
-    // Order matters: Provisional, Trial, Full (see Generate).
-    private readonly Segmented _kind = new(("Provisional", "Instalment sale"), ("Trial", "Evaluation"), ("Full", "Paid, never expires")) { SelectedIndex = 0 };
+    // Order matters: Yearly, Trial (see Generate). Keys that never end (Full) are no longer sold: every plan is yearly.
+    private readonly Segmented _kind = new(("Yearly", "Paid for a year"), ("Trial", "Evaluation")) { SelectedIndex = 0 };
 
     // No default on purpose: a key must never come out as Pro because nobody looked at this choice.
     private readonly Segmented _plan = new(("Basic", "Selling, no suppliers"), ("Pro", "Every feature"));
@@ -175,17 +175,16 @@ internal sealed class KeysPage : StudioPage
         RefreshCloudState();
     }
 
-    /// <summary>The usual length of each type (Provisional, Trial, Full), only to suggest a day.</summary>
-    private static readonly int[] UsualDays = [45, 14, 365];
+    /// <summary>The usual length of each type (Yearly, Trial), only to suggest a day.</summary>
+    private static readonly int[] UsualDays = [365, 14];
 
     private void RefreshKind()
     {
-        var full = _kind.SelectedIndex == 2;
-        _untilCaption.Text = full ? "Updates until" : "Expires on";
+        _untilCaption.Text = "Expires on";
         if (!_untilPicked)
         {
             _settingUntil = true;
-            _until.Value = DateTime.Today.AddDays(UsualDays[Math.Clamp(_kind.SelectedIndex, 0, 2)]);
+            _until.Value = DateTime.Today.AddDays(UsualDays[Math.Clamp(_kind.SelectedIndex, 0, 1)]);
             _settingUntil = false;
         }
         RefreshUntilHint();
@@ -196,9 +195,7 @@ internal sealed class KeysPage : StudioPage
         var today = DateOnly.FromDateTime(DateTime.Today);
         var until = DateOnly.FromDateTime(_until.Value);
         var length = until == today ? "Today" : Span(today, until) + " from today";
-        _untilHint.Say(Muted, _kind.SelectedIndex == 2
-            ? $"{length}. The POS never stops; versions released after this day will not run on this key."
-            : $"{length}. Then a grace week, then the POS stops selling.");
+        _untilHint.Say(Muted, $"{length}. Then a grace week, then the POS stops selling.");
     }
 
     /// <summary>"1 year 2 months", "3 months 4 days", "12 days": the time between two days, counted the way people pay.</summary>
@@ -278,7 +275,7 @@ internal sealed class KeysPage : StudioPage
     {
         var seats = (int)_seats.Value;
         LicensePlan? plan = _plan.SelectedIndex switch { 0 => LicensePlan.Basic, 1 => LicensePlan.Pro, _ => null };
-        // What a year costs; a trial is free, so it shows nothing. (Choice order of the type: Provisional, Trial, Full.)
+        // What a year costs; a trial is free, so it shows nothing. (Choice order of the type: Yearly, Trial.)
         _price.Say(Muted, plan is { } p && _kind.SelectedIndex != 1
             ? $"{Usd(PlanPrices.Licence(p, seats, furtherBranch: false))} a year\n{Usd(PlanPrices.Licence(p, seats, furtherBranch: true))} as a further branch"
             : "");
@@ -397,8 +394,7 @@ internal sealed class KeysPage : StudioPage
             if (!MachineId.TryParse(_machine.Text, out var machine) || machine.IsEmpty)
                 throw new UserException("Enter a valid Machine ID (XXXXX-XXXXX-XXXXX-XXXXX).");
 
-            // Choice order is Provisional, Trial, Full; the enum order is Full, Provisional, Trial.
-            var kind = _kind.SelectedIndex switch { 0 => LicenseKind.Provisional, 1 => LicenseKind.Trial, _ => LicenseKind.Full };
+            var kind = _kind.SelectedIndex == 1 ? LicenseKind.Trial : LicenseKind.Yearly;
 
             var today = DateOnly.FromDateTime(DateTime.Now);
             var until = DateOnly.FromDateTime(_until.Value);
@@ -427,9 +423,7 @@ internal sealed class KeysPage : StudioPage
             _output.Text = keyText;
             _copy.Enabled = _save.Enabled = true;
             var pcs = seats == 1 ? "1 PC" : $"{seats} PCs";
-            _summary.Say(Ink, kind == LicenseKind.Full
-                ? $"{machine.Format()}  ·  Full {plan}  ·  {pcs}  ·  updates until {until:yyyy-MM-dd}  ·  serial {payload.SerialText}"
-                : $"{machine.Format()}  ·  {kind} {plan}  ·  {pcs}  ·  expires {until:yyyy-MM-dd} ({Span(today, until)})  ·  serial {payload.SerialText}");
+            _summary.Say(Ink, $"{machine.Format()}  ·  {kind} {plan}  ·  {pcs}  ·  expires {until:yyyy-MM-dd} ({Span(today, until)})  ·  serial {payload.SerialText}");
         }
         catch (UserException ex)
         {

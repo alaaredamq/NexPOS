@@ -10,7 +10,9 @@ import { attentionTarget } from './Clients'
 import { motion } from 'motion/react'
 
 /** The usual length of each type, only to suggest the end day: any day can be picked. */
-const USUAL_DAYS: Record<string, number> = { full: 365, provisional: 45, trial: 14 }
+const USUAL_DAYS: Record<string, number> = { yearly: 365, trial: 14 }
+/** Every paid key is yearly: renewing an old Full (never-ending) or Provisional key issues a Yearly one. */
+const issuable = (kind: string) => (kind.toLowerCase() === 'trial' ? 'trial' : 'yearly')
 
 const SHOW = [['current', 'In force'], ['attention', 'Ending or ended'], ['unassigned', 'Not linked'], ['all', 'All, with replaced']] as const
 
@@ -154,7 +156,7 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
   const [params] = useSearchParams()
   const options = useFinanceOptions()
   const { run, busy } = useAction()
-  const [f, setF] = useState({ clientId: params.get('client') ?? '', customer: '', machineId: '', plan: '', kind: 'full', seats: '1', until: addDays(isoToday(), USUAL_DAYS.full), paid: '', method: 'Cash', note: '', passphrase: '' })
+  const [f, setF] = useState({ clientId: params.get('client') ?? '', customer: '', machineId: '', plan: '', kind: 'yearly', seats: '1', until: addDays(isoToday(), USUAL_DAYS.yearly), paid: '', method: 'Cash', note: '', passphrase: '' })
   const [error, setError] = useState<string | null>(null)
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }))
   // The end day follows the type (its usual length) until it is picked by hand.
@@ -169,9 +171,9 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
   useEffect(() => {
     if (!renew) return
     api.licence(Number(renew)).then((l) => setF((x) => ({ ...x, clientId: l.clientId ? String(l.clientId) : '', customer: l.clientId ? '' : l.customer, machineId: l.machineId,
-      plan: l.plan.toLowerCase(), kind: l.kind.toLowerCase(), seats: String(l.seats),
+      plan: l.plan.toLowerCase(), kind: issuable(l.kind), seats: String(l.seats),
       // A renewal carries on from the old end when it has not passed yet, so paying early loses nothing.
-      until: addDays(l.validUntil && l.validUntil > isoToday() ? l.validUntil : isoToday(), USUAL_DAYS[l.kind.toLowerCase()] ?? 365) }))).catch(() => { })
+      until: addDays(l.validUntil && l.validUntil > isoToday() ? l.validUntil : isoToday(), USUAL_DAYS[issuable(l.kind)]) }))).catch(() => { })
   }, [renew])
   useEffect(() => { const c = params.get('client'); if (c) setF((x) => ({ ...x, clientId: c })) }, [params])
 
@@ -231,8 +233,7 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
         <div>
           <label htmlFor="i-kind">Type</label>
           <select id="i-kind" value={f.kind} onChange={setKind}>
-            <option value="full">Full: perpetual, the date ends the updates plan</option>
-            <option value="provisional">Provisional: expires (instalment sale)</option>
+            <option value="yearly">Yearly: paid for a year, ends on the date</option>
             <option value="trial">Trial: expires (evaluation)</option>
           </select>
         </div>
@@ -241,7 +242,7 @@ function IssueForm({ clients, onIssued }: { clients: { id: number; name: string 
           <input id="i-seats" type="number" min={1} max={255} required value={f.seats} onChange={set('seats')} />
         </div>
       </div>
-      <label htmlFor="i-until">{f.kind === 'full' ? 'Updates until' : 'Ends on'} <span className="opt">({f.kind === 'full' ? 'the POS never stops; versions released after this day will not run on this key' : 'the last day it sells; then a grace week, then the POS stops'})</span></label>
+      <label htmlFor="i-until">Ends on <span className="opt">(the last day it sells; then a grace week, then the POS stops)</span></label>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <input id="i-until" type="date" required value={f.until} min={today} max={addDays(today, 3650)} onChange={(e) => { setPicked(true); set('until')(e) }} style={{ width: 'auto' }} />
         {f.until && <span className="muted">{f.until === today ? 'today' : span(today, f.until) + ' from today'}</span>}

@@ -83,9 +83,9 @@ public class Site
     /// only what it includes; the shop PC itself refuses a Pro change.
     /// </summary>
     public string? ShopPlan { get; set; }
-    /// <summary>From the same verified key: <c>Full</c>, <c>Provisional</c> or <c>Trial</c>. For the admin portal.</summary>
+    /// <summary>From the same verified key: <c>Full</c>, <c>Yearly</c> or <c>Trial</c>. For the admin portal.</summary>
     public string? ShopLicenseKind { get; set; }
-    /// <summary>From the same verified key: Full = last day of the updates plan; Provisional/Trial = the day it expires.</summary>
+    /// <summary>From the same verified key: Full = last day of the updates plan; Yearly/Trial = the day it expires.</summary>
     public DateOnly? ShopLicenseUntil { get; set; }
     /// <summary>From the same verified key: how many PCs the package covers (always 1 on Basic).</summary>
     public int? ShopLicenseSeats { get; set; }

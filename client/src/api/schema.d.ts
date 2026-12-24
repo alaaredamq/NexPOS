@@ -7412,7 +7412,7 @@ export interface components {
             buildDate: string;
             /** @description Present once a licence is installed. */
             customer?: string | null;
-            /** @description `Full`, `Provisional` or `Trial`; null while nothing is installed. */
+            /** @description `Full`, `Yearly` or `Trial`; null while nothing is installed. */
             kind?: string | null;
             serial?: string | null;
             /**
@@ -7426,7 +7426,7 @@ export interface components {
             issuedOn?: string | null;
             /** @description `yyyy-MM-dd`. A time-limited licence: the last valid day. A full one: the last day of its updates plan. */
             validUntil?: string | null;
-            /** @description True for `Provisional` and `Trial`: Web.Api.License.Contracts.LicenseDto.ValidUntil is then an expiry, not an updates date. */
+            /** @description True for `Yearly` and `Trial`: Web.Api.License.Contracts.LicenseDto.ValidUntil is then an expiry, not an updates date. */
             isTimeLimited: boolean;
             /** Format: int32 */
             daysLeft?: number | null;

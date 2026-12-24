@@ -57,45 +57,6 @@ public class AuthService : IAuthService
             details: new { method, mustChangePin = user.MustChangePin, mustChangePassword = user.MustChangePassword },
             userId: user.Id, username: user.Username);
 
-    public async Task<LoginResult> LoginAsync(string username, string password, string? ipAddress = null, string? userAgent = null)
-    {
-        var user = await _userService.GetByUsernameAsync(username);
-        if (user == null)
-            return RefuseLogin("password", username, null, "unknown user", "Invalid username or password");
-
-        if (!user.IsActive)
-            return RefuseLogin("password", username, user, "account is disabled", "Account is disabled");
-
-        if (!await _userService.ValidatePasswordAsync(user, password))
-            return RefuseLogin("password", username, user, "wrong password", "Invalid username or password");
-
-        AttributeToUser(user);
-
-        // Update last login
-        user.UpdateLastLogin();
-        await _userService.UpdateAsync(user.Id, user);
-
-        // Generate tokens
-        var accessToken = _jwtService.GenerateAccessToken(user);
-        var sessionToken = _jwtService.GenerateSessionToken();
-        var refreshToken = _jwtService.GenerateRefreshToken();
-
-        // Create session
-        var session = new UserSession(
-            user.Id,
-            sessionToken,
-            DateTime.UtcNow.AddHours(24), // 24 hour session
-            ipAddress,
-            userAgent,
-            refreshToken
-        );
-
-        await _sessionRepository.SaveAsync(session);
-
-        RecordSignIn(user, "password");
-        return LoginResult.Success(accessToken, sessionToken, refreshToken, user);
-    }
-
     public async Task<LoginResult> LoginWithPinAsync(string username, string pin, string? ipAddress = null, string? userAgent = null)
     {
         var user = await _userService.GetByUsernameAsync(username);

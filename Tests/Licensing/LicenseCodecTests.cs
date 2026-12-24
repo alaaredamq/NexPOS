@@ -12,13 +12,13 @@ public class LicenseCodecTests
     public void Encode_then_Decode_returns_every_field()
     {
         using var issuer = new LicenseTestIssuer();
-        var key = issuer.Issue(LicenseKind.Provisional, TestMachines.ShopPc, Issued, Until, "Alaa Mini Market", 0xDEADBEEF);
+        var key = issuer.Issue(LicenseKind.Yearly, TestMachines.ShopPc, Issued, Until, "Alaa Mini Market", 0xDEADBEEF);
 
         var result = LicenseCodec.Decode(key, issuer.PublicKeySpki);
 
         Assert.True(result.Success);
         var payload = result.Payload!;
-        Assert.Equal(LicenseKind.Provisional, payload.Kind);
+        Assert.Equal(LicenseKind.Yearly, payload.Kind);
         Assert.Equal(Issued, payload.IssuedOn);
         Assert.Equal(Until, payload.ValidUntil);
         Assert.Equal(0xDEADBEEFu, payload.Serial);

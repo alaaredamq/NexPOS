@@ -197,7 +197,7 @@ public sealed class LicenseApiTests : CatalogApiTestBase
         var (api, issuer, _) = ApiOver(today);
         using var _ = issuer;
 
-        var expiring = api.Activate(issuer.Issue(LicenseKind.Provisional, TestMachines.ShopPc, today.AddDays(-20), today.AddDays(3)));
+        var expiring = api.Activate(issuer.Issue(LicenseKind.Yearly, TestMachines.ShopPc, today.AddDays(-20), today.AddDays(3)));
         Assert.Equal("ExpiringSoon", expiring.Status);
         Assert.Equal("warning", expiring.Severity);
         Assert.True(expiring.ShowsWarning);

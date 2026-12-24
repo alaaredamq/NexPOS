@@ -15,7 +15,7 @@ public sealed class IssueInput
     public string? MachineId { get; set; }
     /// <summary>The name written in the key; the client's name when empty.</summary>
     public string? Customer { get; set; }
-    /// <summary>full, provisional or trial.</summary>
+    /// <summary>yearly or trial. ("provisional" is the old name of yearly; "full" is refused: no more pay-once keys.)</summary>
     public string? Kind { get; set; }
     /// <summary>basic or pro. Required: a key must never come out Pro because nobody looked.</summary>
     public string? Plan { get; set; }
@@ -40,6 +40,13 @@ public sealed record ImportResult(int Added, int AlreadyKnown, int Assigned, IRe
 public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, FinanceBook finance, PortalFormat fmt, IOptions<CloudOptions> options)
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>
+    /// The key type "Provisional" was renamed "Yearly" on 2026-12-22 (same byte in the key). Run at start-up so the book shows one name.
+    /// A branch's ShopLicenseKind needs nothing: the till's next ping writes it again.
+    /// </summary>
+    public static Task<int> RenameOldProvisionalAsync(ControlDbContext db)
+        => db.Licenses.Where(l => l.Kind == "Provisional").ExecuteUpdateAsync(u => u.SetProperty(l => l.Kind, nameof(LicenseKind.Yearly)));
 
     // ---- reading ----
 
@@ -68,7 +75,7 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
             var when = l.ValidUntil.ToString("yyyy-MM-dd", Inv);
             var reason = r.Status switch
             {
-                LicenseStatus.EndingSoon => $"{l.Kind} licence ends {when}. Issue the next key (a Full key once it is paid off).",
+                LicenseStatus.EndingSoon => $"{l.Kind} licence ends {when}. Issue next year's key.",
                 LicenseStatus.Grace => $"{l.Kind} licence ended {when}: the POS stops selling after {l.ValidUntil.AddDays(LicenseRules.GraceDays).ToString("yyyy-MM-dd", Inv)}.",
                 _ => $"{l.Kind} licence ended {when}: the POS has stopped selling.",
             };
@@ -118,10 +125,10 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
 
         var kind = input.Kind?.Trim().ToLowerInvariant() switch
         {
-            "full" => LicenseKind.Full,
-            "provisional" => LicenseKind.Provisional,
+            "yearly" or "provisional" => LicenseKind.Yearly,
             "trial" => LicenseKind.Trial,
-            _ => throw new AdminRuleException("bad_kind", "Pick the type: Full, Provisional or Trial."),
+            "full" => throw new AdminRuleException("bad_kind", "Keys that never end are no longer sold. Issue a Yearly key."),
+            _ => throw new AdminRuleException("bad_kind", "Pick the type: Yearly or Trial."),
         };
         var plan = input.Plan?.Trim().ToLowerInvariant() switch
         {
@@ -137,7 +144,7 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
         if (input.Until is { } u) until = u;
         else
         {
-            var days = input.Days ?? kind switch { LicenseKind.Full => 365, LicenseKind.Provisional => 45, _ => 14 };
+            var days = input.Days ?? kind switch { LicenseKind.Yearly => 365, _ => 14 };
             if (days is < 1 or > 3650) throw new AdminRuleException("bad_length", "The length must be from 1 to 3650 days.");
             until = today.AddDays(days);
         }
@@ -305,7 +312,8 @@ public sealed class LicenseBook(ControlDbContext db, LicenseSigner signer, Finan
             var f = SplitCsv(lines[i]);
             if (f.Count < 6
                 || !DateOnly.TryParseExact(f[0], "yyyy-MM-dd", Inv, DateTimeStyles.None, out var issued)
-                || !Enum.TryParse<LicenseKind>(f[2], true, out var kind)
+                // Logs written before 2026-12-22 call Yearly keys "Provisional".
+                || !Enum.TryParse<LicenseKind>(f[2].Equals("Provisional", StringComparison.OrdinalIgnoreCase) ? nameof(LicenseKind.Yearly) : f[2], true, out var kind)
                 || !DateOnly.TryParseExact(f[3], "yyyy-MM-dd", Inv, DateTimeStyles.None, out var until)
                 || !Common.Licensing.MachineId.TryParse(f[4], out var machine) || machine.IsEmpty
                 || !uint.TryParse(f[5], NumberStyles.HexNumber, Inv, out var serial))

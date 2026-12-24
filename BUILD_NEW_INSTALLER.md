@@ -126,13 +126,12 @@ Release builds only let a shop sell once the PC has a license key (Debug builds 
 2. On **your** PC, from the repo root:
 
    ```powershell
-   dotnet run --project tools/LicenseIssuer -- issue --machine <MACHINE-ID> --customer "<shop name>" --kind full --plan pro
+   dotnet run --project tools/LicenseIssuer -- issue --machine <MACHINE-ID> --customer "<shop name>" --kind yearly --plan pro
    ```
 
    | `--kind` | Meaning | Default length |
    |---|---|---|
-   | `full` | Perpetual till. The date is the end of the **updates plan**; builds compiled after it will not run. | 365 days |
-   | `provisional` | Expires. For instalment sales: issue the `full` key after the last payment. | 45 days |
+   | `yearly` | Every paid key: one year of the subscription. Expires; renew with a new key. (`full` is no longer issued.) | 365 days |
    | `trial` | Expires. For evaluations. | 14 days |
 
    Use `--days N` or `--until 2027-12-31` to change the length.

@@ -90,11 +90,6 @@ public class UserService : IUserService
             entityId: user.Id, entityLabel: user.Username);
     }
 
-    public async Task<bool> ValidatePasswordAsync(User user, string password)
-    {
-        return BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
-    }
-
     public async Task SetPinAsync(int userId, string pin, bool requireChangeOnNextLogin = true)
     {
         var user = await _repo.GetByIdAsync(userId);

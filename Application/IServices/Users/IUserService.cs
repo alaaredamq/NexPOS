@@ -17,7 +17,6 @@ public interface IUserService : IBaseService
     Task<User> CreateWithPinAsync(User user, string pin);
     Task UpdateAsync(int id, User user);
     Task UpdatePasswordAsync(int userId, string currentPassword, string newPassword);
-    Task<bool> ValidatePasswordAsync(User user, string password);
     /// <summary>
     /// Sets (or resets) a user's PIN. <paramref name="requireChangeOnNextLogin"/> should be true
     /// when an admin is setting it on someone else's behalf, false when users set their own.

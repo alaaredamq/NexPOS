@@ -79,7 +79,7 @@ public sealed class ApiConventionTests
     public void Api_controllers_are_named_Api_dot_name_for_the_audit_trail()
     {
         var model = new ControllerModel(typeof(FakeApiController).GetTypeInfo(), Array.Empty<object>()) { ControllerName = "Fake" };
-        var legacy = new ControllerModel(typeof(Web.Controllers.AuthController).GetTypeInfo(), Array.Empty<object>()) { ControllerName = "Auth" };
+        var legacy = new ControllerModel(typeof(Web.Controllers.CartsController).GetTypeInfo(), Array.Empty<object>()) { ControllerName = "Carts" };
         var convention = new ApiControllerNameConvention();
 
         convention.Apply(model);
@@ -87,7 +87,7 @@ public sealed class ApiConventionTests
         convention.Apply(legacy);
 
         Assert.Equal("Api.Fake", model.ControllerName);
-        Assert.Equal("Auth", legacy.ControllerName);
+        Assert.Equal("Carts", legacy.ControllerName);
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------------------

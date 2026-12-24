@@ -45,9 +45,9 @@ public class UserServiceTests
         var created = await sut.CreateWithPinAsync(user, "4321");
 
         Assert.NotEqual("temp_hash", created.PasswordHash);
-        // Not the PIN, and not empty/guessable values someone might try on the legacy password endpoint.
+        // Not the PIN, and not empty/guessable values. (Nothing signs in by password any more, but the column stays filled.)
         foreach (var guess in new[] { "4321", "", "password", "temp_hash", "admin" })
-            Assert.False(await sut.ValidatePasswordAsync(created, guess), $"'{guess}' must not unlock the password");
+            Assert.False(BCrypt.Net.BCrypt.Verify(guess, created.PasswordHash), $"'{guess}' must not unlock the password");
     }
 
     [Fact]

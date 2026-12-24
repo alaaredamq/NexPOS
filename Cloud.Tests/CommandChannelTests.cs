@@ -92,10 +92,10 @@ public class CommandChannelTests : IClassFixture<CloudFactory>
         await PingAsync(null);
         Assert.Null((await SiteAsync()).ShopPlan);
 
-        await PingAsync(_cloud.IssueLicense(LicensePlan.Basic, LicenseKind.Provisional, until: new DateOnly(2026, 12, 20)));
+        await PingAsync(_cloud.IssueLicense(LicensePlan.Basic, LicenseKind.Yearly, until: new DateOnly(2026, 12, 20)));
         Assert.Equal("Basic", (await owner.Http.GetFromJsonAsync<JsonElement>("/owner/v1/me")).GetProperty("shopPlan").GetString());
         var basic = await SiteAsync();
-        Assert.Equal(("Provisional", new DateOnly(2026, 12, 20), 1), (basic.ShopLicenseKind, basic.ShopLicenseUntil, basic.ShopLicenseSeats));
+        Assert.Equal(("Yearly", new DateOnly(2026, 12, 20), 1), (basic.ShopLicenseKind, basic.ShopLicenseUntil, basic.ShopLicenseSeats));
 
         // A key the issuer did not sign (here: a "Pro" key made with some other private key) is ignored, as is garbage: the last good plan stays.
         using (var forger = LicenseCodec.CreatePrivateKey())

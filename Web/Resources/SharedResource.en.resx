@@ -2358,7 +2358,7 @@
   <data name="License_UpdatesUntil" xml:space="preserve"><value>Updates until</value></data>
   <data name="License_ExpiresOn" xml:space="preserve"><value>Expires on</value></data>
   <data name="License_Kind_Full" xml:space="preserve"><value>Full</value></data>
-  <data name="License_Kind_Provisional" xml:space="preserve"><value>Provisional</value></data>
+  <data name="License_Kind_Yearly" xml:space="preserve"><value>Yearly</value></data>
   <data name="License_Kind_Trial" xml:space="preserve"><value>Trial</value></data>
   <data name="License_MachineId" xml:space="preserve"><value>Machine ID</value></data>
   <data name="License_MachineIdHelp" xml:space="preserve"><value>Send this code to your provider. The license key you receive works only on this computer.</value></data>

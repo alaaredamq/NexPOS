@@ -5,7 +5,7 @@ namespace Application.IServices.Auth;
 
 public interface IAuthService
 {
-    Task<LoginResult> LoginAsync(string username, string password, string? ipAddress = null, string? userAgent = null);
+    // Sign-in is by PIN only. The old password sign-in (POST api/Auth/login) was removed on 2026-12-22.
     Task<LoginResult> LoginWithPinAsync(string username, string pin, string? ipAddress = null, string? userAgent = null);
     Task LogoutAsync(string sessionToken);
     Task<UserSession?> ValidateSessionAsync(string sessionToken);

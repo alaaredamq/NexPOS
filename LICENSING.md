@@ -8,11 +8,11 @@ Release builds need a key. Debug builds never ask for one (set `NEXPOS_LICENSE_E
 
 | Key kind | What the date means | What happens |
 |---|---|---|
-| **Full** | End of the *updates plan* | The till never expires. Builds compiled after the date refuse to run (nobody gets a surprise update: there is no auto-updater). |
-| **Provisional** | Expiry date | For instalment sales. Issue a Full key after the last payment. |
+| **Yearly** | Expiry date | Every paid key. Each plan is a yearly subscription: renew with a new key. (Called *Provisional* before 2026-12-22; same key byte, so older builds end it on time.) |
+| **Full** | End of the *updates plan* | **No longer issued** (the tools refuse it); only old keys in shops. The till never expires; builds compiled after the date refuse to run. |
 | **Trial** | Expiry date | For evaluations. |
 
-**Provisional and Trial timeline** (D = expiry date, the last valid day):
+**Yearly and Trial timeline** (D = expiry date, the last valid day):
 
 | When | State | What the user sees | Selling |
 |---|---|---|---|
@@ -35,13 +35,13 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 2. On your PC, from the repo root:
 
    ```powershell
-   dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind full|provisional|trial --plan basic|pro
+   dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind yearly|trial --plan basic|pro
    ```
 
    | Option | Meaning |
    |---|---|
    | `--plan basic` or `--plan pro` | **Required.** The edition (see *Plans* below). |
-   | `--days N` or `--until yyyy-MM-dd` | Length. Defaults: full 365 days, provisional 45, trial 14. |
+   | `--days N` or `--until yyyy-MM-dd` | Length. Defaults: yearly 365 days, trial 14. |
    | `--out <file>` | Also save the key to a file. |
    | `--allow-past` | Allow an end date in the past (only for testing the expiry screens). |
    | `--key <path>` | Use a private key somewhere else. |
@@ -53,7 +53,7 @@ A key that is missing, damaged, or issued for another PC gives the same "selling
 Either plan (Basic since 2026-12-15). A key can cover more than one PC: `--seats N` (1 to 255, default 1) is the package size, **the main PC plus the extra PCs** (called "tills" in the code and in older notes). Coduo Studio (the GUI keygen) has a "PCs in the package" box for the same thing. The key is still bound to the **store server's** Machine ID; extra PCs work through it, so they show its ID and need no key of their own. The seat count is part of the signed key, so it cannot be raised by editing it.
 
 ```powershell
-dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind full --plan pro --seats 3
+dotnet run --project tools/LicenseIssuer -- issue --machine <server ID> --customer "<name>" --kind yearly --plan pro --seats 3
 ```
 
 - **Compatibility:** a 1-seat key is written exactly as before, so every installed build still accepts it. A multi-seat key (format version 2) is refused by builds that predate seats with "unsupported version", never read as a 1-PC key. Ship the update before issuing multi-seat keys to a customer. A **Basic** key for several PCs is read as 1 PC by builds from before 2026-12-15 (nothing breaks, the extra PCs just do not count until the update).
@@ -103,7 +103,7 @@ Per year, in US dollars. `Common/Licensing/PlanPrices.cs` holds them for Coduo S
 - **The landing page still shows the old offer** (Basic: 1 PC and 3 users; Pro: as many counters as you need). It changes when a second PC
   can really sell: `docs/online/BRANCHES-PLAN.md`, phase 2. Do not sell an extra PC before that.
 
-Renewing is the same thing: issue a new key and paste it in. A newer key replaces an older one; an older key can never replace a newer one (same day: Full beats time-limited).
+Renewing is the same thing: issue a new key and paste it in. A newer key replaces an older one; an older key can never replace a newer one (same day: an old Full key beats a time-limited one).
 
 If a customer reinstalls Windows or swaps a disk, the key normally still works (2 of the PC's 4 hardware fingerprints must still match). For a new PC, issue a key for the new Machine ID and move their data with Backup/Restore.
 

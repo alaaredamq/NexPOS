@@ -8,12 +8,6 @@ public class LoginViewModel
     [Display(Name = "Username")]
     public string Username { get; set; } = string.Empty;
 
-    // Kept for the legacy JWT API path (AuthController) - the actual web login (AccountController)
-    // uses Pin instead, per Q2's "PIN for all roles, single login path" decision.
-    [DataType(DataType.Password)]
-    [Display(Name = "Password")]
-    public string Password { get; set; } = string.Empty;
-
     [Required(ErrorMessage = "PIN is required")]
     [RegularExpression(@"^\d{4}$", ErrorMessage = "PIN must be exactly 4 digits")]
     [DataType(DataType.Password)]
@@ -31,11 +25,3 @@ public class LoginViewModel
 
 /// <summary>What the (unauthenticated) sign-in screen is allowed to know about a user: a name to pick.</summary>
 public record SignInUserViewModel(string Username, string DisplayName, string Initials);
-
-public class LoginResultViewModel
-{
-    public bool Success { get; set; }
-    public string? Token { get; set; }
-    public string? Message { get; set; }
-    public string? ReturnUrl { get; set; }
-}

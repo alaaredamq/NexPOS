@@ -235,8 +235,8 @@ Release builds need an **offline license key** tied to one PC. Every customer ge
 
 | Key | Meaning | When the date passes |
 |---|---|---|
-| **Full** | Date is the end of the updates plan | The till never expires; newer builds refuse to run |
-| **Provisional** | Expiry date, for instalment sales | 7-day grace, then selling stops |
+| **Yearly** | Expiry date: every paid key (plans are yearly subscriptions) | 7-day grace, then selling stops |
+| **Full** | Old keys only, no longer issued: date is the end of the updates plan | The till never expires; newer builds refuse to run |
 | **Trial** | Expiry date, for evaluations | 7-day grace, then selling stops |
 
 Even when selling is stopped, products, orders, reports, backups and settings keep working. Customer data is never touched.
@@ -244,7 +244,7 @@ Even when selling is stopped, products, orders, reports, backups and settings ke
 Issue a key from a customer's Machine ID:
 
 ```powershell
-dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind full --plan pro
+dotnet run --project tools/LicenseIssuer -- issue --machine <ID> --customer "<name>" --kind yearly --plan pro
 ```
 
 Full details in [`LICENSING.md`](LICENSING.md).

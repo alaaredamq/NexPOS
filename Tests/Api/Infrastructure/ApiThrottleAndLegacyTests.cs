@@ -42,7 +42,7 @@ public sealed class ApiThrottleAndLegacyTests
         // The Razor pages' jQuery calls /api/* without it; the header gate is for /api/v1 only until cutover.
         var browser = _factory.CreateBrowser();
 
-        var response = await browser.PostAsJsonAsync("/api/auth/login", new { username = "nobody", password = "x", pin = "1234" });
+        var response = await browser.GetAsync("/api/Health");
 
         Assert.NotEqual(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.DoesNotContain("client_header_required", await response.Content.ReadAsStringAsync());

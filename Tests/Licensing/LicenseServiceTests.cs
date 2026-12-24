@@ -140,7 +140,7 @@ public class LicenseServiceTests : IDisposable
     [InlineData("2027-03-01", LicenseStatus.Expired, false)]          // months later
     public void Provisional_license_timeline(string today, LicenseStatus expected, bool allowsSales)
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         var state = Service(DateOnly.Parse(today)).GetState();
 
@@ -164,7 +164,7 @@ public class LicenseServiceTests : IDisposable
     [InlineData("2026-11-01", 0)]
     public void Warning_counts_down_the_days_left(string today, int daysLeft)
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         var state = Service(DateOnly.Parse(today)).GetState();
 
@@ -180,7 +180,7 @@ public class LicenseServiceTests : IDisposable
     [InlineData("2026-11-08", 0)]
     public void Grace_period_counts_down_the_days_until_selling_stops(string today, int daysUntilStop)
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         var state = Service(DateOnly.Parse(today)).GetState();
 
@@ -192,7 +192,7 @@ public class LicenseServiceTests : IDisposable
     [Fact]
     public void An_expired_license_still_reports_who_it_was_for_so_the_screen_can_say_so()
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         var state = Service(new DateOnly(2026, 12, 25)).GetState();
 
@@ -206,7 +206,7 @@ public class LicenseServiceTests : IDisposable
     [Fact]
     public void EnsureSalesAllowed_passes_while_selling_is_allowed()
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         Service(new DateOnly(2026, 10, 28)).EnsureSalesAllowed();   // warning week
         Service(new DateOnly(2026, 11, 8)).EnsureSalesAllowed();    // last grace day
@@ -217,7 +217,7 @@ public class LicenseServiceTests : IDisposable
     [InlineData("2027-01-01")]
     public void EnsureSalesAllowed_throws_once_the_grace_week_is_over(string today)
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
 
         var ex = Assert.Throws<LicenseRequiredException>(() => Service(DateOnly.Parse(today)).EnsureSalesAllowed());
         Assert.Equal(LicenseStatus.Expired, ex.Status);
@@ -319,7 +319,7 @@ public class LicenseServiceTests : IDisposable
     [Fact]
     public void Renewing_an_expired_provisional_license_with_a_full_one_brings_selling_back()
     {
-        Store(LicenseKind.Provisional, Expiry);
+        Store(LicenseKind.Yearly, Expiry);
         var service = Service(new DateOnly(2026, 12, 1));
         Assert.Equal(LicenseStatus.Expired, service.GetState().Status);
 
@@ -335,7 +335,7 @@ public class LicenseServiceTests : IDisposable
     public void An_older_key_cannot_replace_a_newer_one()
     {
         var newer = _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, new DateOnly(2026, 11, 20), new DateOnly(2027, 11, 20));
-        var older = _issuer.Issue(LicenseKind.Provisional, TestMachines.ShopPc, new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 15));
+        var older = _issuer.Issue(LicenseKind.Yearly, TestMachines.ShopPc, new DateOnly(2026, 10, 1), new DateOnly(2026, 11, 15));
         var service = Service(new DateOnly(2026, 11, 25));
         Assert.True(service.Activate(newer).Success);
 
@@ -351,7 +351,7 @@ public class LicenseServiceTests : IDisposable
     public void Same_day_full_beats_time_limited_in_either_order()
     {
         var day = new DateOnly(2026, 10, 15);
-        var provisional = _issuer.Issue(LicenseKind.Provisional, TestMachines.ShopPc, day, new DateOnly(2026, 11, 29));
+        var provisional = _issuer.Issue(LicenseKind.Yearly, TestMachines.ShopPc, day, new DateOnly(2026, 11, 29));
         var full = _issuer.Issue(LicenseKind.Full, TestMachines.ShopPc, day, new DateOnly(2027, 10, 15));
 
         var service = Service(day);

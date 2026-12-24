@@ -881,7 +881,7 @@ class Licence {
   final String machineId;
   final String customer;
 
-  /// `Full`, `Provisional` or `Trial`.
+  /// `Yearly` or `Trial` (`Full` on old keys).
   final String kind;
 
   /// `Basic` or `Pro`.

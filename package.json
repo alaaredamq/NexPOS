@@ -1,6 +1,6 @@
 {
   "name": "nexpos-desktop-app",
-  "version": "2.6.7",
+  "version": "2.6.8",
   "testVersion": "2.6.23",
   "description": "Coduo POS Desktop Application",
   "main": "electron-main.js",

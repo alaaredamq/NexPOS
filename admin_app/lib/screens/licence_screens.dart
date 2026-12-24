@@ -212,7 +212,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
   final _passphrase = TextEditingController();
   late int? _clientId = widget.clientId ?? widget.renew?.clientId;
   late String? _clientName = widget.clientName ?? widget.renew?.clientName;
-  String _kind = 'full';
+  String _kind = 'yearly';
   late String? _plan = widget.renew?.plan.toLowerCase();
   late int _seats = widget.renew?.seats ?? 1;
   bool _customLength = false;
@@ -224,13 +224,12 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
   List<String> _methods = const ['Cash'];
 
   static const _kinds = [
-    ('full', 'Full', 'Bought: never stops; the date ends its updates plan'),
-    ('provisional', 'Provisional', 'Instalments: stops at the date unless renewed'),
+    ('yearly', 'Yearly', 'Paid for a year: stops at the date unless renewed'),
     ('trial', 'Trial', 'To try it: stops at the date'),
   ];
 
   /// The usual length of each kind, as the cloud uses when none is given.
-  int get _defaultDays => switch (_kind) { 'provisional' => 45, 'trial' => 14, _ => 365 };
+  int get _defaultDays => switch (_kind) { 'trial' => 14, _ => 365 };
 
   @override
   void initState() {
@@ -396,7 +395,7 @@ class _IssueLicenceScreenState extends State<IssueLicenceScreen> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(_customLength ? 'Until a day I pick' : 'The usual length: $_defaultDays days'),
-                    subtitle: Text(_kind == 'full' ? 'For a Full key this is the end of its updates plan' : 'The day the key stops'),
+                    subtitle: const Text('The day the key stops'),
                     value: _customLength,
                     onChanged: (on) => setState(() {
                       _customLength = on;

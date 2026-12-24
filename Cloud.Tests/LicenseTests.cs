@@ -64,20 +64,25 @@ public class LicenseTests
 
         // The passphrase is needed every time, and a wrong one signs nothing.
         var wrong = await app.PostAsJsonAsync($"{Api}/licenses/issue",
-            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "pro", passphrase = "not it" });
+            new { clientId = seeded.ClientId, machineId = Machine, kind = "yearly", plan = "pro", passphrase = "not it" });
         Assert.Equal("wrong_passphrase", (await JsonAsync(wrong, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
         Assert.Equal(0, await cloud.WithControlDbAsync(db => db.Licenses.CountAsync()));
 
         var noPcs = await app.PostAsJsonAsync($"{Api}/licenses/issue",
-            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "basic", seats = 0, passphrase = CloudFactory.SigningPassphrase });
+            new { clientId = seeded.ClientId, machineId = Machine, kind = "yearly", plan = "basic", seats = 0, passphrase = CloudFactory.SigningPassphrase });
         Assert.Equal("bad_seats", (await JsonAsync(noPcs, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
         var noPlan = await app.PostAsJsonAsync($"{Api}/licenses/issue",
-            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", passphrase = CloudFactory.SigningPassphrase });
+            new { clientId = seeded.ClientId, machineId = Machine, kind = "yearly", passphrase = CloudFactory.SigningPassphrase });
         Assert.Equal("bad_plan", (await JsonAsync(noPlan, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+        // Every plan is a yearly subscription: a key that never ends is no longer issued.
+        var forever = await app.PostAsJsonAsync($"{Api}/licenses/issue",
+            new { clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "pro", passphrase = CloudFactory.SigningPassphrase });
+        Assert.Equal("bad_kind", (await JsonAsync(forever, HttpStatusCode.BadRequest)).GetProperty("code").GetString());
+        Assert.Equal(0, await cloud.WithControlDbAsync(db => db.Licenses.CountAsync()));
 
         var issued = await JsonAsync(await app.PostAsJsonAsync($"{Api}/licenses/issue", new
         {
-            clientId = seeded.ClientId, machineId = Machine.ToLowerInvariant(), kind = "provisional", plan = "pro", seats = 3, days = 45,
+            clientId = seeded.ClientId, machineId = Machine.ToLowerInvariant(), kind = "yearly", plan = "pro", seats = 3, days = 45,
             paymentAmount = 200, paymentMethod = "Whish", passphrase = CloudFactory.SigningPassphrase,
         }), HttpStatusCode.Created);
         var license = issued.GetProperty("license");
@@ -87,7 +92,7 @@ public class LicenseTests
         var decoded = LicenseCodec.Decode(key, Convert.FromBase64String(LicenseCodec.ExportPublicKeyBase64(cloud.LicenseIssuer)));
         Assert.True(decoded.Success);
         Assert.Equal(Machine, decoded.Payload!.Machine.Format());
-        Assert.Equal(LicenseKind.Provisional, decoded.Payload.Kind);
+        Assert.Equal(LicenseKind.Yearly, decoded.Payload.Kind);
         Assert.Equal(3, decoded.Payload.Seats);
         Assert.Equal("Key Market", decoded.Payload.Customer);
         Assert.Equal(new DateOnly(2026, 11, 5).AddDays(45), decoded.Payload.ValidUntil);
@@ -109,7 +114,7 @@ public class LicenseTests
         cloud.Clock.Now = cloud.Clock.Now.AddDays(1);
         await JsonAsync(await app.PostAsJsonAsync($"{Api}/licenses/issue", new
         {
-            clientId = seeded.ClientId, machineId = Machine, kind = "full", plan = "pro", seats = 3, passphrase = CloudFactory.SigningPassphrase,
+            clientId = seeded.ClientId, machineId = Machine, kind = "yearly", plan = "pro", seats = 3, passphrase = CloudFactory.SigningPassphrase,
         }), HttpStatusCode.Created);
         var current = await JsonAsync(await app.GetAsync($"{Api}/clients/{seeded.ClientId}/licenses"), HttpStatusCode.OK);
         Assert.Contains(current.EnumerateArray(), l => l.GetProperty("id").GetInt32() == id && l.GetProperty("status").GetString() == "Superseded");
@@ -117,7 +122,7 @@ public class LicenseTests
 
         // The client's history says what was signed.
         var events = await JsonAsync(await app.GetAsync($"{Api}/clients/{seeded.ClientId}/events"), HttpStatusCode.OK);
-        Assert.Contains(events.EnumerateArray(), e => e.GetProperty("text").GetString()!.StartsWith("Licence key issued: Pro · Provisional · 3 PCs"));
+        Assert.Contains(events.EnumerateArray(), e => e.GetProperty("text").GetString()!.StartsWith("Licence key issued: Pro · Yearly · 3 PCs"));
     }
 
     [Fact]
@@ -128,7 +133,7 @@ public class LicenseTests
 
         var issued = await JsonAsync(await app.PostAsJsonAsync($"{Api}/licenses/issue", new
         {
-            customer = "Corner Shop", machineId = Machine, kind = "full", plan = "basic", seats = 3, passphrase = CloudFactory.SigningPassphrase,
+            customer = "Corner Shop", machineId = Machine, kind = "yearly", plan = "basic", seats = 3, passphrase = CloudFactory.SigningPassphrase,
         }), HttpStatusCode.Created);
 
         var license = issued.GetProperty("license");
@@ -236,7 +241,7 @@ public class LicenseTests
         using var cloud = new CloudFactory();
         var seeded = await cloud.SeedSiteAsync(clientName: "Till Shop");
         var till = cloud.DeviceClient(seeded.Token);
-        var key = cloud.IssueLicense(LicensePlan.Basic, LicenseKind.Provisional, until: new DateOnly(2026, 11, 12));
+        var key = cloud.IssueLicense(LicensePlan.Basic, LicenseKind.Yearly, until: new DateOnly(2026, 11, 12));
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/sync/ping");
         request.Headers.TryAddWithoutValidation(SyncHeaders.License, key);
         Assert.Equal(HttpStatusCode.OK, (await till.SendAsync(request)).StatusCode);
@@ -251,9 +256,9 @@ public class LicenseTests
         // It ends within two weeks: the overview says so, and Finance lists it as a renewal.
         var app = await ApiAsync(cloud);
         var overview = await JsonAsync(await app.GetAsync($"{Api}/overview"), HttpStatusCode.OK);
-        Assert.Contains(overview.GetProperty("attention").EnumerateArray(), a => a.GetProperty("reason").GetString()!.StartsWith("Provisional licence ends 2026-11-12"));
+        Assert.Contains(overview.GetProperty("attention").EnumerateArray(), a => a.GetProperty("reason").GetString()!.StartsWith("Yearly licence ends 2026-11-12"));
         var finance = await JsonAsync(await app.GetAsync($"{Api}/finance/summary"), HttpStatusCode.OK);
-        Assert.Contains(finance.GetProperty("renewals").EnumerateArray(), r => r.GetProperty("what").GetString() == "Provisional licence ends");
+        Assert.Contains(finance.GetProperty("renewals").EnumerateArray(), r => r.GetProperty("what").GetString() == "Yearly licence ends");
 
         // Checking in again does not add it twice.
         using var again = new HttpRequestMessage(HttpMethod.Get, "/api/sync/ping");
@@ -299,5 +304,19 @@ public class LicenseTests
         var made = await JsonAsync(await app.PostAsJsonAsync($"{Api}/clients", new { name = "Api Offline", online = false }), HttpStatusCode.Created);
         Assert.Equal("pos", made.GetProperty("client").GetProperty("type").GetString());
         Assert.Equal(JsonValueKind.Null, made.GetProperty("link").ValueKind);
+    }
+
+    [Fact]
+    public async Task Keys_recorded_as_Provisional_are_shown_as_Yearly_after_the_rename()
+    {
+        using var cloud = new CloudFactory();
+        await cloud.WithControlDbAsync(async db =>
+        {
+            db.Licenses.Add(new License { MachineId = Machine, Kind = "Provisional", Plan = "Pro", Serial = "0000ABCD", Customer = "Old Shop", Source = LicenseSources.Keygen });
+            return await db.SaveChangesAsync();
+        });
+
+        Assert.Equal(1, await cloud.WithControlDbAsync(Cloud.Services.LicenseBook.RenameOldProvisionalAsync));
+        Assert.Equal("Yearly", await cloud.WithControlDbAsync(db => db.Licenses.Select(l => l.Kind).SingleAsync()));
     }
 }

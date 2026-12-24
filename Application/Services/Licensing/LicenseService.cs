@@ -12,7 +12,7 @@ namespace Application.Services.Licensing
     ///
     /// Rules:
     /// - Full keys never expire; they only refuse builds released after the updates-until date.
-    /// - Provisional/Trial keys: warning during the last <see cref="LicenseOptions.WarningDays"/> days,
+    /// - Yearly/Trial keys: warning during the last <see cref="LicenseOptions.WarningDays"/> days,
     ///   then <see cref="LicenseOptions.GraceDays"/> days of "renew now" (selling still works),
     ///   then the POS and new sales stop. Data is never touched.
     /// </summary>

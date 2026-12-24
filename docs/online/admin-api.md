@@ -202,7 +202,7 @@ statusLabel, serial, key, source, paymentId, note, createdAtUtc, createdBy }`. `
 `status` is `Active`, `EndingSoon` (time-limited, 14 days or less), `Grace` (ended, the shop still sells for 7 days), `Expired`,
 `Updates` (Full key), `UpdatesEnding` (updates plan ends within 30 days), `UpdatesEnded` or `Superseded` (a newer key exists for that PC).
 
-**Issuing:** `kind` is `full`, `provisional` or `trial`; `plan` is `basic` or `pro` (required, never assumed); `seats` (the PCs covered) is
+**Issuing:** `kind` is `yearly` or `trial` (`provisional` is accepted as the old name of yearly; `full` is refused with `bad_kind`); `plan` is `basic` or `pro` (required, never assumed); `seats` (the PCs covered) is
 1–255, on either plan. Length: `until` (yyyy-MM-dd), else `days`, else 365 / 45 / 14 by kind. `customer` defaults to the client's name (cut to
 60 bytes). `paymentAmount` also records a "POS licence" payment in Finance, linked to the key. Errors: `wrong_passphrase` (400),
 `passphrase_required` (400), `rate_limited` (429, after 5 wrong passphrases), `signer_off` / `signer_missing` / `signer_notprotected` /

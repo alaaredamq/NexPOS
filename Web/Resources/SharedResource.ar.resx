@@ -2358,7 +2358,7 @@
   <data name="License_UpdatesUntil" xml:space="preserve"><value>التحديثات حتى</value></data>
   <data name="License_ExpiresOn" xml:space="preserve"><value>ينتهي في</value></data>
   <data name="License_Kind_Full" xml:space="preserve"><value>كامل</value></data>
-  <data name="License_Kind_Provisional" xml:space="preserve"><value>مؤقت</value></data>
+  <data name="License_Kind_Yearly" xml:space="preserve"><value>سنوي</value></data>
   <data name="License_Kind_Trial" xml:space="preserve"><value>تجريبي</value></data>
   <data name="License_MachineId" xml:space="preserve"><value>معرّف الجهاز</value></data>
   <data name="License_MachineIdHelp" xml:space="preserve"><value>أرسل هذا الرمز إلى مزوّدك. مفتاح الترخيص الذي ستستلمه يعمل على هذا الجهاز فقط.</value></data>

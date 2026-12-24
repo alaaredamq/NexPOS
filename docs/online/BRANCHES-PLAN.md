@@ -72,8 +72,8 @@ Example: Basic, 2 branches, the first with 2 PCs = 180 + 20 + 150 + (2 x 60) = *
 | One admin login that opens every branch | Built (phase 3) on the owner website; in the phone app since 2026-12-15 |
 | Keeping branches apart | Built (phase 3): every login is an admin or belongs to one branch, and the Cloud checks it on every request |
 
-The landing page already promises "as many counters as you need" on Pro and "every branch" on the phone. Neither is true until
-phases 2 and 4 are done.
+On 2026-12-22 the owner asked for the new prices on the landing page, so it now lists the price of each branch and each extra PC
+(the "as many counters as you need" line on Pro is gone). An extra PC is on sale before phase 2 has been tried on two real PCs.
 
 ## 4. Phases
 
@@ -83,7 +83,7 @@ phases 2 and 4 are done.
 - Let a Basic key cover several PCs: `PlanRules`, `LicenseCodec`, and the three places that issue keys (Coduo Studio, `LicenseIssuer`,
   the console).
 - Console: the licence form shows the yearly price (plan, first or further branch, extra PCs), and **Paid in full** copies it into the payment.
-- `LICENSING.md` updated. **The landing page changes only when phase 2 works**, so an extra PC is never sold before it can sell.
+- `LICENSING.md` updated. The landing page shows these prices since 2026-12-22 (the owner asked for it before phase 2 was tried on real PCs).
 - Old installs: a build from before this reads a Basic key for 3 PCs as 1 PC. Update the shop first, then send the key.
 
 Done when: a Basic key for 3 PCs activates, shows "1 of 3 PCs", and a 4th user can be added.

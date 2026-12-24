@@ -20,15 +20,15 @@ internal static class Program
           pubkey   [--key <path>]
                    Print the public key (Base64) that is embedded in the app.
 
-          issue    --machine <ID> --customer "<name>" --kind full|provisional|trial --plan basic|pro
+          issue    --machine <ID> --customer "<name>" --kind yearly|trial --plan basic|pro
                    [--seats <n>] [--days <n> | --until yyyy-MM-dd] [--key <path>] [--out <file>]
                    Sign a license for a store server. --seats is the package size: how many PCs may sell,
                    the server included (default 1; 1..255), on either plan.
                      basic        selling and everything around it; no inventory page, suppliers, purchases or audit log
                      pro          everything
-                     full         perpetual; the date is the end of the updates plan   (default 365 days)
-                     provisional  expires on the date (instalment sales)               (default 45 days)
+                     yearly       paid for a year; expires on the date                 (default 365 days)
                      trial        expires on the date (evaluation)                     (default 14 days)
+                   Keys that never end (full) are no longer sold: every plan is yearly.
 
           inspect  <key text | file>
                    Decode a key and verify it against the public key embedded in the app.
@@ -128,10 +128,10 @@ internal static class Program
 
         var kind = Required(options, "kind").ToLowerInvariant() switch
         {
-            "full" => LicenseKind.Full,
-            "provisional" => LicenseKind.Provisional,
+            "yearly" or "provisional" => LicenseKind.Yearly, // provisional: the old name
             "trial" => LicenseKind.Trial,
-            var other => throw new CliException($"Unknown kind '{other}'. Use full, provisional or trial.")
+            "full" => throw new CliException("Keys that never end are no longer sold. Use --kind yearly."),
+            var other => throw new CliException($"Unknown kind '{other}'. Use yearly or trial.")
         };
 
         // Required, so a key can never come out as Pro just because the flag was forgotten.
@@ -156,7 +156,7 @@ internal static class Program
         }
         else
         {
-            var defaultDays = kind switch { LicenseKind.Full => 365, LicenseKind.Provisional => 45, _ => 14 };
+            var defaultDays = kind switch { LicenseKind.Yearly => 365, _ => 14 };
             var days = defaultDays;
             if (options.TryGetValue("days", out var daysText) && (!int.TryParse(daysText, out days) || days <= 0))
                 throw new CliException("--days must be a positive number.");
@@ -187,9 +187,7 @@ internal static class Program
         Console.WriteLine($"Type     : {kind}");
         Console.WriteLine($"Plan     : {plan}{(plan == LicensePlan.Basic ? " (needs a build that knows plans)" : "")}");
         Console.WriteLine($"PCs      : {seats}{(seats == 1 ? "" : " (server + " + (seats - 1) + " till" + (seats == 2 ? "" : "s") + "; needs a build that knows multi-seat keys)")}");
-        Console.WriteLine(kind == LicenseKind.Full
-            ? $"Updates  : until {until:yyyy-MM-dd} (the till itself never expires)"
-            : $"Expires  : {until:yyyy-MM-dd}  (warns {until.AddDays(-7):yyyy-MM-dd}, grace until {until.AddDays(7):yyyy-MM-dd}, then the POS stops)");
+        Console.WriteLine($"Expires  : {until:yyyy-MM-dd}  (warns {until.AddDays(-7):yyyy-MM-dd}, grace until {until.AddDays(7):yyyy-MM-dd}, then the POS stops)");
         Console.WriteLine($"Serial   : {payload.SerialText}");
         Console.WriteLine();
         Console.WriteLine("License key (send this to the customer):");

@@ -57,7 +57,7 @@ namespace Application.DTOs.Licensing
 
         public bool Includes(ProFeature feature) => PlanRules.Includes(Plan, feature);
 
-        /// <summary>Full licenses: last day of the updates plan. Provisional/Trial: last valid day.</summary>
+        /// <summary>Full licenses: last day of the updates plan. Yearly/Trial: last valid day.</summary>
         public DateOnly? ValidUntil { get; init; }
 
         /// <summary>ExpiringSoon only: days until the license expires (0 = expires today).</summary>

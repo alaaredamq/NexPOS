@@ -36,7 +36,7 @@ public sealed record LicenseDto
     /// <summary>Present once a licence is installed.</summary>
     public string? Customer { get; init; }
 
-    /// <summary><c>Full</c>, <c>Provisional</c> or <c>Trial</c>; null while nothing is installed.</summary>
+    /// <summary><c>Full</c>, <c>Yearly</c> or <c>Trial</c>; null while nothing is installed.</summary>
     public string? Kind { get; init; }
 
     public string? Serial { get; init; }
@@ -53,7 +53,7 @@ public sealed record LicenseDto
     /// <summary><c>yyyy-MM-dd</c>. A time-limited licence: the last valid day. A full one: the last day of its updates plan.</summary>
     public string? ValidUntil { get; init; }
 
-    /// <summary>True for <c>Provisional</c> and <c>Trial</c>: <see cref="ValidUntil"/> is then an expiry, not an updates date.</summary>
+    /// <summary>True for <c>Yearly</c> and <c>Trial</c>: <see cref="ValidUntil"/> is then an expiry, not an updates date.</summary>
     public required bool IsTimeLimited { get; init; }
 
     public int? DaysLeft { get; init; }

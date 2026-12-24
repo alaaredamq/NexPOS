@@ -117,8 +117,8 @@ every shop tracks quantity.
   stored as local clock values; the new code reads them as UTC. The first run after upgrading can fire up to the UTC offset
   (2–3 h) late once, and the old `LastRun` displays shifted until that run rewrites both. Self-healing; to avoid even that,
   open and re-save each schedule (or tell me and I'll add a one-time migration of those two columns).
-- **Legacy password sign-in endpoint** (`POST api/Auth/login`) still exists for accounts that already have a password. New
-  accounts can't use it (random password). Since login is PIN-only you may want to remove the endpoint entirely.
+- **DONE 2026-12-22, removed at the owner's request:** ~~**Legacy password sign-in endpoint** (`POST api/Auth/login`) still exists for accounts that already have a password. New
+  accounts can't use it (random password). Since login is PIN-only you may want to remove the endpoint entirely.~~
 - **Date-only values in JSON:** every stored timestamp now gets a `Z`; a *date* (birth date, exchange-rate valid-from) is
   sent the same way. In Lebanon's zone that still shows the right day; a browser **west** of UTC would show the previous
   day. If that ever matters, mark such values `Kind=Local` where produced (as the sales report does) or use `DateOnly`.

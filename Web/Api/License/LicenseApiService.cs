@@ -71,7 +71,7 @@ public sealed class LicenseApiService : ILicenseApiService
             Plan = state.Plan.ToString(),
             IssuedOn = Day(state.IssuedOn),
             ValidUntil = Day(state.ValidUntil),
-            IsTimeLimited = state.Kind is LicenseKind.Provisional or LicenseKind.Trial,
+            IsTimeLimited = state.Kind is LicenseKind.Yearly or LicenseKind.Trial,
             DaysLeft = state.DaysLeft,
             DaysUntilStop = state.DaysUntilStop,
             SalesStopAfter = Day(state.SalesStopAfter),

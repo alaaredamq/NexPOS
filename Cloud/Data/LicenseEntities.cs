@@ -17,13 +17,13 @@ public class License
     public Site? Site { get; set; }
     /// <summary>XXXXX-XXXXX-XXXXX-XXXXX, the PC the key is bound to.</summary>
     public string MachineId { get; set; } = "";
-    /// <summary>Full, Provisional or Trial (Common.Licensing.LicenseKind).</summary>
+    /// <summary>Full, Yearly or Trial (Common.Licensing.LicenseKind).</summary>
     public string Kind { get; set; } = "";
     /// <summary>Basic or Pro.</summary>
     public string Plan { get; set; } = "";
     public int Seats { get; set; } = 1;
     public DateOnly IssuedOn { get; set; }
-    /// <summary>Full: last day of the updates plan. Provisional/Trial: last valid day.</summary>
+    /// <summary>Full: last day of the updates plan. Yearly/Trial: last valid day.</summary>
     public DateOnly ValidUntil { get; set; }
     /// <summary>The key's serial (8 hex digits), as issued.csv and the issuer print it.</summary>
     public string Serial { get; set; } = "";
