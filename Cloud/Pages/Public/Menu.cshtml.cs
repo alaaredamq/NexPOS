@@ -277,8 +277,8 @@ public class MenuModel(ControlDbContext db, PortalFormat clock) : PageModel
         }
     }
 
-    /// <summary>Digits of the WhatsApp number, for sending the order there.</summary>
-    public string? WhatsAppDigits => string.IsNullOrWhiteSpace(Menu.WhatsApp) ? null : new string(Menu.WhatsApp.Where(char.IsAsciiDigit).ToArray());
+    /// <summary>The WhatsApp number with its country code, digits only, for sending the order there.</summary>
+    public string? WhatsAppDigits => MenuContact.WhatsAppNumber(Menu.WhatsApp);
     /// <summary>The order sheet's WhatsApp button: the owner left it on, and there is a number.</summary>
     public string? OrderWhatsApp => Menu.ShowWhatsApp ? WhatsAppDigits : null;
     /// <summary>Whether "Send order" sends it to the shop (its order list or its till), or the order is only shown to staff.</summary>

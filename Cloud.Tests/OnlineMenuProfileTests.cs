@@ -85,6 +85,41 @@ public class OnlineMenuProfileTests : IClassFixture<CloudFactory>
         Assert.Contains("Find us", html);
     }
 
+    [Theory]
+    [InlineData("03 987 654", "9613987654")]
+    [InlineData("76 111 222", "96176111222")]
+    [InlineData("3 987 654", "9613987654")]
+    [InlineData("70-555 111", "96170555111")]
+    [InlineData("+961 71 333 444", "96171333444")]
+    [InlineData(" +33 6 12 34 56 78", "33612345678")]
+    [InlineData("00961 3 123 456", "9613123456")]
+    [InlineData("961 3 123 456", "9613123456")]
+    [InlineData("no phone", null)]
+    [InlineData("+", null)]
+    [InlineData("0", null)]
+    [InlineData("00", null)]
+    [InlineData("  ", null)]
+    [InlineData(null, null)]
+    public void A_whatsapp_number_gets_lebanons_code_when_it_was_typed_without_one(string? typed, string? number)
+    {
+        Assert.Equal(number, MenuContact.WhatsAppNumber(typed));
+        Assert.Equal(number is null ? null : "https://wa.me/" + number, MenuContact.WhatsAppLink(typed));
+        Assert.Equal(number is null ? null : "https://wa.me/" + number + "?text=Hello%2C%20you", MenuContact.WhatsAppLink(typed, "Hello, you"));
+    }
+
+    [Fact]
+    public async Task A_local_whatsapp_number_works_in_the_menus_button_and_for_sending_the_order()
+    {
+        var owner = await OwnerAsync("profile-wa");
+        await Ok(owner.PostAsJsonAsync("/menu/v1/editor", new { title = "Shop WA" }));
+        var state = await Ok(owner.PutAsJsonAsync("/menu/v1/settings", new { isPublished = true, whatsApp = "03 987 654" }));
+        await Ok(owner.PostAsJsonAsync("/menu/v1/items", new { name = "Manakish", price = 2 }));
+
+        var html = await _cloud.CreateClient().GetStringAsync("/m/" + state.GetProperty("menu").GetProperty("slug").GetString());
+        Assert.Contains("href=\"https://wa.me/9613987654\"", html);
+        Assert.Contains("data-wa=\"9613987654\"", html);
+    }
+
     [Fact]
     public async Task Contact_details_that_cannot_be_links_are_refused_and_empty_ones_clear()
     {
