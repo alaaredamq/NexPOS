@@ -1,0 +1,315 @@
+{
+ "id": 1,
+ "name": "Cedar Bakery",
+ "phone": "03 123 456",
+ "email": "cedar@example.com",
+ "notes": "Pays by Whish on the 1st.",
+ "isActive": true,
+ "createdAtUtc": "2026-12-25T23:19:16.4580405",
+ "hasOnline": true,
+ "hasPos": true,
+ "type": "online",
+ "menuLive": true,
+ "subscription": {
+  "state": "Active",
+  "plan": "Online",
+  "startsAtUtc": "2026-12-25T23:19:16.4580405",
+  "expiresAtUtc": "2027-06-23T20:59:59",
+  "suspended": false,
+  "graceEndsAtUtc": "2027-06-30T20:59:59"
+ },
+ "subscriptionState": "Active",
+ "sites": [
+  {
+   "id": "1370b243-bf6b-4f9b-a1ed-3740dc528b20",
+   "clientId": 1,
+   "name": "Hamra",
+   "machineId": "ABCDE-J2345-ABCDE-J2345",
+   "isDisabled": false,
+   "createdAtUtc": "2026-12-25T23:19:16.4605572",
+   "number": 1,
+   "code": null,
+   "connection": "WaitingForShop",
+   "connectionLabel": "Waiting for the shop",
+   "connectionHelp": "A link was created and has not been used yet.",
+   "health": "Never",
+   "lastSeenAtUtc": null,
+   "lastSyncAtUtc": null,
+   "resyncRequested": false,
+   "shop": {
+    "plan": null,
+    "licenseKind": null,
+    "licenseUntil": null,
+    "seats": null
+   },
+   "pulse": [
+    {
+     "hourUtc": "2026-12-25T00:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T01:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T02:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T03:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T04:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T05:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T06:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T07:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T08:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T09:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T10:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T11:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T12:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T13:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T14:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T15:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T16:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T17:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T18:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T19:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T20:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T21:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T22:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T23:00:00Z",
+     "contacts": 0
+    }
+   ]
+  },
+  {
+   "id": "e51c49bd-a197-46cd-9e0c-07108cd73c36",
+   "clientId": 1,
+   "name": "Achrafieh",
+   "machineId": null,
+   "isDisabled": false,
+   "createdAtUtc": "2026-12-25T23:19:16.913378",
+   "number": 2,
+   "code": "B2",
+   "connection": "WaitingForShop",
+   "connectionLabel": "Waiting for the shop",
+   "connectionHelp": "A link was created and has not been used yet.",
+   "health": "Never",
+   "lastSeenAtUtc": null,
+   "lastSyncAtUtc": null,
+   "resyncRequested": false,
+   "shop": {
+    "plan": null,
+    "licenseKind": null,
+    "licenseUntil": null,
+    "seats": null
+   },
+   "pulse": [
+    {
+     "hourUtc": "2026-12-25T00:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T01:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T02:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T03:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T04:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T05:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T06:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T07:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T08:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T09:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T10:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T11:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T12:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T13:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T14:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T15:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T16:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T17:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T18:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T19:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T20:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T21:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T22:00:00Z",
+     "contacts": 0
+    },
+    {
+     "hourUtc": "2026-12-25T23:00:00Z",
+     "contacts": 0
+    }
+   ]
+  }
+ ],
+ "logins": [
+  {
+   "id": 1,
+   "signIn": "hamra@example.com",
+   "displayName": "Rami",
+   "role": "manager",
+   "permissions": 31,
+   "isActive": true,
+   "createdAtUtc": "2026-12-25T23:19:17.0294285",
+   "lastSignInAtUtc": null,
+   "isAdmin": false,
+   "siteId": "1370b243-bf6b-4f9b-a1ed-3740dc528b20"
+  },
+  {
+   "id": 2,
+   "signIn": "owner@example.com",
+   "displayName": "Nadim",
+   "role": "owner",
+   "permissions": 63,
+   "isActive": true,
+   "createdAtUtc": "2026-12-25T23:19:17.1271192",
+   "lastSignInAtUtc": null,
+   "isAdmin": true,
+   "siteId": null
+  }
+ ],
+ "payments": {
+  "count": 2,
+  "total": 520,
+  "last12Months": 520,
+  "last": {
+   "id": 1,
+   "clientId": 1,
+   "payer": "Cedar Bakery",
+   "amount": 460,
+   "date": "2026-12-22",
+   "method": "Whish Money",
+   "purpose": "Online subscription + POS licence",
+   "purposes": [
+    "Online subscription",
+    "POS licence"
+   ],
+   "reference": null,
+   "note": null,
+   "createdAtUtc": "2026-12-25T23:19:17.1435663",
+   "createdBy": "demo"
+  }
+ },
+ "attention": []
+}

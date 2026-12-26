@@ -1,5 +1,11 @@
 import 'package:intl/intl.dart';
 
+/// Whether a text reads from the right (Arabic).
+bool isRtl(String text) => Bidi.detectRtlDirectionality(text);
+
+/// "1 item", "3 items"; with [many] when it is not just an s.
+String plural(int n, String one, [String? many]) => '${NumberFormat('#,##0', 'en_US').format(n)} ${n == 1 ? one : many ?? '${one}s'}';
+
 /// "$1,650" or "$12.50": whole amounts without decimals, the rest with two.
 String formatMoney(double amount, String currency) {
   final whole = amount == amount.roundToDouble();
@@ -28,7 +34,8 @@ String ago(DateTime? d, {DateTime? now}) {
 String until(DateTime? d, {DateTime? now}) {
   if (d == null) return '';
   final today = now ?? DateTime.now();
-  final days = DateTime(d.year, d.month, d.day).difference(DateTime(today.year, today.month, today.day)).inDays;
+  // Counted in UTC, where every day has 24 hours: a clock change on the way (summer time) would lose a day.
+  final days = DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
   if (days == 0) return 'today';
   if (days == 1) return 'tomorrow';
   if (days == -1) return 'yesterday';
@@ -72,4 +79,23 @@ double? parseAmount(String text) {
   if (t.isEmpty) return null;
   final v = double.tryParse(t);
   return v == null || v.isNaN || v.isInfinite ? null : v;
+}
+
+/// A phone number as WhatsApp wants it: digits with the country code. A Lebanese number is often written without one ("03 123 456",
+/// "70 555 111"); such a number is Lebanon's. Null when it holds no number.
+String? whatsAppNumber(String phone) {
+  final international = phone.trim().startsWith('+');
+  var digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
+  if (international) return digits.isEmpty ? null : digits;
+  if (digits.startsWith('00')) return digits.length > 4 ? digits.substring(2) : null;
+  if (digits.startsWith('0')) digits = digits.substring(1);
+  if (digits.isEmpty) return null;
+  // Lebanese numbers have 7 (3 123 456) or 8 (70 123 456) digits after the leading 0.
+  return digits.length <= 8 ? '961$digits' : digits;
+}
+
+/// A WhatsApp chat with [phone], with [text] ready to send; null when it holds no number.
+String? whatsAppLink(String phone, {String? text}) {
+  final number = whatsAppNumber(phone);
+  return number == null ? null : 'https://wa.me/$number${text == null || text.isEmpty ? '' : '?text=${Uri.encodeComponent(text)}'}';
 }

@@ -137,6 +137,35 @@ class InfoRow extends StatelessWidget {
   }
 }
 
+/// A page's title over the client it belongs to.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.title, this.client, {super.key});
+  final String title;
+  final String? client;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(title, overflow: TextOverflow.ellipsis),
+        if (client?.isNotEmpty == true)
+          Text(client!, overflow: TextOverflow.ellipsis, style: TextStyle(color: Tokens.muted, fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 0)),
+      ]);
+}
+
+/// Text a person typed, in the direction of its own language (Arabic reads from the right).
+class PlainText extends StatelessWidget {
+  const PlainText(this.text, {super.key, this.style, this.maxLines});
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) => Text(text,
+      style: style,
+      maxLines: maxLines,
+      overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      textDirection: isRtl(text) ? TextDirection.rtl : TextDirection.ltr);
+}
+
 class MutedText extends StatelessWidget {
   const MutedText(this.text, {super.key, this.size = 14});
   final String text;
@@ -314,11 +343,29 @@ class PageList extends StatelessWidget {
   }
 }
 
-void toast(BuildContext context, String message) {
+/// A short message at the bottom. With [action] it stays a little longer, with a button for what usually comes next.
+void toast(BuildContext context, String message, {(String, VoidCallback)? action}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating));
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      persist: false,
+      duration: Duration(seconds: action == null ? 4 : 8),
+      action: action == null ? null : SnackBarAction(label: action.$1, onPressed: action.$2),
+    ));
 }
+
+/// Waits for two answers at once. Unlike a record's own `wait`, a refusal is thrown as it is, so the page can show its sentence.
+extension BothOf<A, B> on (Future<A>, Future<B>) {
+  Future<(A, B)> get both async {
+    final all = await Future.wait<Object?>([$1, $2]);
+    return (all[0] as A, all[1] as B);
+  }
+}
+
+/// Opens a page.
+Future<T?> openPage<T>(BuildContext context, Widget page) => Navigator.push<T>(context, MaterialPageRoute(builder: (_) => page));
 
 /// Runs a change against the cloud: a refusal is shown as its message, success as [done]. Returns whether it worked.
 Future<bool> act(BuildContext context, Future<void> Function() work, {String? done}) async {
@@ -330,6 +377,10 @@ Future<bool> act(BuildContext context, Future<void> Function() work, {String? do
     if (context.mounted) toast(context, e.message);
   } on OfflineException catch (e) {
     if (context.mounted) toast(context, '$e');
+  } catch (e, stack) {
+    // A mistake in the app (an answer it could not read): say so instead of looking as if nothing happened.
+    FlutterError.reportError(FlutterErrorDetails(exception: e, stack: stack, library: 'coduo admin'));
+    if (context.mounted) toast(context, 'Something went wrong. Pull down to refresh and check whether it was done.');
   }
   return false;
 }
@@ -546,10 +597,138 @@ class AttentionTile extends StatelessWidget {
   }
 }
 
+/// One line of a menu of pages: what it is, how it stands in a few words, and where it leads.
+class HubRow extends StatelessWidget {
+  const HubRow({super.key, required this.icon, required this.title, this.status, this.pill, this.color, this.onTap});
+  final IconData icon;
+  final String title;
+
+  /// How it stands, under the title ("2 branches · 1 connected").
+  final String? status;
+  final Widget? pill;
+
+  /// The icon's colour, for one that needs a look.
+  final Color? color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Tokens.accent;
+    return ListTile(
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      minTileHeight: 60,
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: c.withAlpha(0x1C), borderRadius: BorderRadius.circular(13), border: Border.all(color: c.withAlpha(0x40))),
+        child: Icon(icon, size: 20, color: c),
+      ),
+      // The pill sits beside the title, or under it on a narrow phone or with large text: neither squeezes the other.
+      title: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 3, children: [
+        Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: Tokens.hi, fontSize: 15.5)),
+        ?pill,
+      ]),
+      subtitle: status == null ? null : Text(status!),
+      trailing: onTap == null ? null : Icon(Icons.chevron_right, color: Tokens.muted, size: 20),
+    );
+  }
+}
+
+/// A search field for a list, with a button that clears it.
+class SearchBox extends StatefulWidget {
+  const SearchBox({super.key, required this.hint, required this.onChanged});
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<SearchBox> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _changed() {
+    setState(() {});
+    widget.onChanged(_text.text);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _text,
+        autocorrect: false,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _text.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    _text.clear();
+                    _changed();
+                  },
+                ),
+        ),
+        onChanged: (_) => _changed(),
+      );
+}
+
+/// Filter chips on one line that scrolls sideways: (code, label, how many).
+class FilterChips extends StatelessWidget {
+  const FilterChips({super.key, required this.options, required this.selected, required this.onSelected});
+  final List<(String, String, int?)> options;
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // A few chips: all built at once, so each can be scrolled to.
+        child: Row(children: [
+          for (final (code, label, n) in options)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: ChoiceChip(label: Text(n == null ? label : '$label  $n'), selected: selected == code, onSelected: (_) => onSelected(code)),
+            ),
+        ]),
+      );
+}
+
+/// A sheet of things to do, one line each; gives back the code of the one picked.
+Future<String?> pickAction(BuildContext context, List<(String, IconData, String, String?)> options, {String? title}) => showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                child: Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Tokens.hi)),
+              ),
+            for (final (code, icon, label, help) in options) HubRow(icon: icon, title: label, status: help, onTap: () => Navigator.pop(context, code)),
+          ]),
+        ),
+      ),
+    );
+
 /// A big number with a small label over it (the money and count tiles). Give [amount] and the figure counts up to it, like the
 /// console's (in the provider's money unless [format] says otherwise); or give a ready [value].
 class StatTile extends StatelessWidget {
-  const StatTile({super.key, required this.label, this.value, this.amount, this.format, this.note, this.color})
+  const StatTile({super.key, required this.label, this.value, this.amount, this.format, this.note, this.color, this.onTap})
       : assert(value != null || amount != null);
   final String label;
   final String? value;
@@ -559,6 +738,7 @@ class StatTile extends StatelessWidget {
 
   /// The figure's colour; plain (the brightest text, no glow) when not given.
   final Color? color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -572,6 +752,7 @@ class StatTile extends StatelessWidget {
       shadows: color == Tokens.hi ? null : [Shadow(color: color.withValues(alpha: .45), blurRadius: 14)],
     );
     return Glass(
+      onTap: onTap,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: TextStyle(color: Tokens.muted, fontSize: 12.5, fontWeight: FontWeight.w500), maxLines: 2),

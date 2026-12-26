@@ -8,10 +8,14 @@ import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import '../widgets/console.dart' show OuterShadow;
+import 'site_screen.dart' show showConnectionLink;
 
 /// "New client": what they bought decides what comes next (a branch link, a licence key, or a phone login for the menu).
 class NewClientScreen extends StatefulWidget {
-  const NewClientScreen({super.key});
+  const NewClientScreen({super.key, this.from});
+
+  /// The demo request this client comes from: its number and what they wrote are filled in.
+  final DemoRequest? from;
 
   @override
   State<NewClientScreen> createState() => _NewClientScreenState();
@@ -19,14 +23,21 @@ class NewClientScreen extends StatefulWidget {
 
 class _NewClientScreenState extends State<NewClientScreen> {
   final _name = TextEditingController();
-  final _phone = TextEditingController();
+  late final _phone = TextEditingController(text: widget.from?.phone);
   final _email = TextEditingController();
-  final _notes = TextEditingController();
+  late final _notes = TextEditingController(text: _asked);
   ClientType _type = ClientType.online;
   /// The last day of Online they paid for; null is none yet (not allowed for the menu, which is offline without paid time).
   DateTime? _until;
   bool _busy = false;
   String? _error;
+
+  String? get _asked {
+    final d = widget.from;
+    if (d == null) return null;
+    final about = [d.business, ?d.plan, ?d.name].where((x) => x.trim().isNotEmpty).join(', ');
+    return 'Asked for a demo on ${formatDay(d.createdAt)}${about.isEmpty ? '' : ': $about'}';
+  }
 
   @override
   void dispose() {
@@ -74,23 +85,13 @@ class _NewClientScreenState extends State<NewClientScreen> {
       );
       if (!mounted) return;
       if (created.link != null) {
-        await showShownOnce(
-          context,
-          ShownOnce(
-            title: 'Send this link to ${created.client.name}',
-            text: created.link!,
-            expiresAt: created.linkExpiresAt,
-            whatsAppUrl:
-                'https://wa.me/?text=${Uri.encodeComponent('Coduo POS Online: open Coduo POS > Settings > Online, paste this link and press Connect.\n${created.link}')}',
-            note: 'Their first branch is ready. They paste this in Coduo POS > Settings > Online on the shop PC.',
-          ),
-        );
+        await showConnectionLink(context, created.client.name, LinkResult(url: created.link!, expiresAt: created.linkExpiresAt), note: 'Their first branch is ready.');
       }
       if (mounted) Navigator.pop(context, created.client.id);
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } on OfflineException catch (e) {
-      setState(() => _error = '$e');
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

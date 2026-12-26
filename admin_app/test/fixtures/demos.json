@@ -1,0 +1,46 @@
+{
+ "unseen": 3,
+ "latestId": 3,
+ "email": {
+  "on": false,
+  "to": []
+ },
+ "items": [
+  {
+   "id": 3,
+   "name": "Rita",
+   "phone": "+961 71 333 444",
+   "business": "Clothes shop, Jounieh",
+   "plan": "Basic",
+   "phoneLink": "tel:+96171333444",
+   "whatsAppLink": "https://wa.me/96171333444?text=Hello%20Rita%2C%20this%20is%20Coduo%20POS.%20You%20asked%20for%20a%20demo.",
+   "createdAtUtc": "2026-12-25T23:19:17.813487",
+   "seenAtUtc": null,
+   "doneAtUtc": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "phone": "76 111 222",
+   "business": "مطعم فلافل في طرابلس",
+   "plan": null,
+   "phoneLink": "tel:76111222",
+   "whatsAppLink": "https://wa.me/76111222?text=Hello%2C%20this%20is%20Coduo%20POS.%20You%20asked%20for%20a%20demo.",
+   "createdAtUtc": "2026-12-25T23:19:17.8016693",
+   "seenAtUtc": null,
+   "doneAtUtc": null
+  },
+  {
+   "id": 1,
+   "name": "Hassan",
+   "phone": "03 987 654",
+   "business": "Mini market in Saida, two cash desks",
+   "plan": "Pro",
+   "phoneLink": "tel:03987654",
+   "whatsAppLink": "https://wa.me/03987654?text=Hello%20Hassan%2C%20this%20is%20Coduo%20POS.%20You%20asked%20for%20a%20demo.",
+   "createdAtUtc": "2026-12-25T23:19:17.7601548",
+   "seenAtUtc": null,
+   "doneAtUtc": null
+  }
+ ]
+}

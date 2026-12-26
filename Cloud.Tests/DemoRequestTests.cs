@@ -104,7 +104,10 @@ public class DemoRequestTests
         var failed = await visitor.PostAsync(Ask, new FormUrlEncodedContent(new Dictionary<string, string> { ["business"] = "Pharmacy", ["phone"] = "" }));
         Assert.Equal("/?demo=failed#contact", failed.Headers.Location?.OriginalString);
 
-        Assert.Single((await JsonAsync(await admin.GetAsync($"{Api}/demo-requests"))).GetProperty("items").EnumerateArray());
+        var item = Assert.Single((await JsonAsync(await admin.GetAsync($"{Api}/demo-requests"))).GetProperty("items").EnumerateArray());
+        // Typed without a country code, as most shops do: WhatsApp needs it.
+        Assert.Equal("03 123 456", item.GetProperty("phone").GetString());
+        Assert.StartsWith("https://wa.me/9613123456?text=", item.GetProperty("whatsAppLink").GetString());
     }
 
     private static CloudFactory WithMail(string alertTo = "me@coduo.test, partner@coduo.test")
@@ -165,7 +168,9 @@ public class DemoRequestTests
         // Mended: the next slip goes out.
         cloud.Mailbox.Fail = null;
         await JsonAsync(await visitor.PostAsJsonAsync(Ask, new { business = "Pharmacy in Tyre", phone = "03123456" }), HttpStatusCode.Created);
-        Assert.Contains("Pharmacy in Tyre", (await cloud.Mailbox.NextAsync()).Subject);
+        var mail = await cloud.Mailbox.NextAsync();
+        Assert.Contains("Pharmacy in Tyre", mail.Subject);
+        Assert.Contains("https://wa.me/9613123456?text=", mail.Text);
     }
 
     [Fact]

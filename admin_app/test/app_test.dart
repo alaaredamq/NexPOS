@@ -10,10 +10,8 @@ import 'package:coduo_admin/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/drive.dart';
 import 'support/fake_cloud.dart';
-
-/// The page's own vertical list (text fields have scrollables of their own).
-final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
 
 /// The app against a fake cloud that answers with the real cloud's responses.
 void main() {
@@ -25,20 +23,7 @@ void main() {
     session = Session(store: MemoryTokenStore(), client: cloud.client);
   });
 
-  Future<void> start(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(AdminApp(session: session));
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> signIn(WidgetTester tester) async {
-    await tester.enterText(find.widgetWithText(TextField, 'Username'), 'owner');
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'correct-horse-battery');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-    await tester.pumpAndSettle();
-  }
+  Future<void> start(WidgetTester tester) => startApp(tester, session);
 
   testWidgets('a wrong password says so; the right one opens the overview', (tester) async {
     await start(tester);
@@ -54,7 +39,7 @@ void main() {
     expect(await session.store.read('admin_token'), 'nxa_test');
   });
 
-  testWidgets('clients list, then a client page with every section', (tester) async {
+  testWidgets('clients list, then a client page with a line for every subject, each opening its own page', (tester) async {
     await start(tester);
     await signIn(tester);
     await tester.tap(find.text('Clients').last);
@@ -63,20 +48,33 @@ void main() {
     expect(find.text('Juice Corner'), findsOneWidget);
     expect(find.text('Offline Grocer'), findsOneWidget);
 
-    // The "Menu only" filter asks the cloud for it.
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Menu only'));
+    // The chips and the search narrow the list on the phone, at once.
+    final asked = cloud.sent('GET', '/clients').length;
+    await press(tester, chip('Menu only'));
+    expect(find.text('Juice Corner'), findsOneWidget);
+    expect(find.text('Cedar Bakery'), findsNothing);
+    await press(tester, chip('All'));
+    await tester.enterText(find.byType(TextField), 'cedar');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Menu only'));
-    await tester.pumpAndSettle();
-    expect(cloud.requests.last.url.queryParameters['filter'], 'menu');
+    expect(find.text('Juice Corner'), findsNothing);
+    expect(cloud.sent('GET', '/clients').length, asked);
 
     await tester.tap(find.text('Cedar Bakery'));
     await tester.pumpAndSettle();
-    expect(find.text('ONLINE SUBSCRIPTION'), findsWidgets);
-    expect(find.text('Change the end date'), findsOneWidget);
-    for (final section in ['BRANCHES', 'POS LICENCES', 'PAYMENTS', 'PHONE LOGINS', 'HISTORY']) {
-      await tester.scrollUntilVisible(find.text(section), 200, scrollable: page);
-      expect(find.text(section), findsOneWidget, reason: section);
+    for (final (line, inside) in [
+      ('Online subscription', 'Change the end date'),
+      ('Online menu', 'Import items from Excel'),
+      ('Branches', 'Main branch'),
+      ('Licences', 'Issue a key'),
+      ('Payments', 'Record a payment'),
+      ('Phone logins', 'Add a login'),
+      ('History', 'History'),
+    ]) {
+      await press(tester, find.text(line));
+      expect(find.text(inside), findsWidgets, reason: line);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('What they bought'), findsOneWidget, reason: 'back on the client from $line');
     }
   });
 
@@ -89,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The fixture ends on 24 Dec 2027; type 10 Mar 2028 in the calendar's text mode.
-    await tester.tap(find.text('Change the end date'));
+    await tester.tap(find.text('Renew'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
@@ -106,10 +104,7 @@ void main() {
   testWidgets('a new online-menu-only client cannot have "None yet" and is offered a year', (tester) async {
     await start(tester);
     await signIn(tester);
-    await tester.tap(find.text('Clients').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New client'));
-    await tester.pumpAndSettle();
+    await add(tester, 'New client');
 
     expect(find.textContaining('None yet'), findsOneWidget); // POS + Online may start with none
     await tester.enterText(find.widgetWithText(TextField, 'Shop name'), 'Juice Corner');
@@ -135,10 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Collected'), findsOneWidget);
 
-    await tester.tap(find.text('Record'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Payment (money in)'));
-    await tester.pumpAndSettle();
+    await add(tester, 'Payment');
     await tester.enterText(find.widgetWithText(TextField, 'Where it came from'), 'Owner capital');
     await tester.enterText(find.widgetWithText(TextField, r'Amount ($)'), '1,200');
     await tester.tap(find.widgetWithText(FilterChip, 'Set-up / installation'));
@@ -169,11 +161,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cedar Bakery'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Record'), 200, scrollable: page);
-    await tester.ensureVisible(find.text('Record'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Record'));
-    await tester.pumpAndSettle();
+    await press(tester, find.text('Payments'));
+    await press(tester, find.text('Record a payment'));
     await tester.enterText(find.widgetWithText(TextField, r'Amount ($)'), '120');
     // Done typing: the keyboard closes (a focused field would pull the list back to itself).
     await tester.testTextInput.receiveAction(TextInputAction.done);

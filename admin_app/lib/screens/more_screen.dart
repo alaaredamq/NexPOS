@@ -9,32 +9,101 @@ import '../util/format.dart';
 import '../widgets/common.dart';
 import '../widgets/console.dart';
 import '../widgets/fx.dart';
+import 'demos_screen.dart';
+import 'licences_screen.dart';
+import 'menus_screen.dart';
 
-/// The account: who is signed in, on which devices (sign a lost phone out), and sign-out.
+/// The lists that cover every client at once (demo requests, online menus, licences), then the app itself: its look, your account
+/// and signing out.
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final session = context.watch<Session>();
-    final me = session.me;
     return Scaffold(
       appBar: const ConsoleAppBar(title: 'More'),
+      body: PageList(
+        bottomPadding: 24,
+        children: [
+          SectionCard(
+            title: 'All clients together',
+            children: [
+              ListenableBuilder(
+                listenable: session.demos,
+                builder: (context, _) => HubRow(
+                  icon: Icons.waving_hand_outlined,
+                  title: 'Demo requests',
+                  status: session.demos.open == 0 ? 'Shops that ask from the website' : '${session.demos.open} to call back',
+                  pill: session.demos.unseen > 0 ? Pill('${session.demos.unseen} new', tone: Tone.ok) : null,
+                  onTap: () => openPage<void>(context, const DemosScreen()),
+                ),
+              ),
+              HubRow(
+                icon: Icons.restaurant_menu,
+                title: 'Online menus',
+                status: 'See or fill in a client\'s menu, import from Excel',
+                onTap: () => openPage<void>(context, const MenusScreen()),
+              ),
+              HubRow(
+                icon: Icons.key_outlined,
+                title: 'Licences',
+                status: 'Every POS key: ending, not linked, all',
+                onTap: () => openPage<void>(context, const LicencesScreen()),
+              ),
+            ],
+          ),
+          const _AppearanceCard(),
+          SectionCard(
+            title: 'Your account',
+            children: [
+              HubRow(
+                icon: Icons.person_outline,
+                title: session.me?.username ?? 'Account',
+                status: 'Signed-in devices and cloud address',
+                onTap: () => openPage<void>(context, const AccountScreen()),
+              ),
+              HubRow(
+                icon: Icons.open_in_browser,
+                title: 'Open the console',
+                status: 'The same, in the browser',
+                onTap: () => openUrl(context, '${session.cloudUrl}/console'),
+              ),
+              HubRow(
+                icon: Icons.logout,
+                color: Tokens.bad,
+                title: 'Sign out',
+                onTap: () async {
+                  if (await confirm(context, title: 'Sign out?', message: 'You will need your username and password to sign in again.', yes: 'Sign out')) {
+                    if (context.mounted) await context.read<Session>().signOut();
+                  }
+                },
+              ),
+            ],
+          ),
+          Center(child: Text('CODUO ADMIN 1.1', style: monoCaps(size: 10.5, color: Tokens.muted, spacing: 2))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Who is signed in, on which devices (sign a lost phone out), and which cloud the app talks to.
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<Session>();
+    final me = session.me;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Account')),
       body: Loader<List<SessionInfo>>(
         load: (api) => api.sessions(),
         builder: (context, sessions, reload) => PageList(
+          bottomPadding: 24,
           children: [
             _Who(username: me?.username ?? ''),
-            const _AppearanceCard(),
-            SectionCard(
-              title: 'Signed in',
-              children: [
-                InfoRow('Username', me?.username ?? ''),
-                InfoRow('Cloud', session.cloudUrl),
-                InfoRow('Currency', me?.currency ?? ''),
-                InfoRow('Time zone', me?.timeZone ?? ''),
-              ],
-            ),
             SectionCard(
               title: 'Devices signed in',
               children: [
@@ -58,7 +127,7 @@ class MoreScreen extends StatelessWidget {
                               if (!await confirm(context, title: 'Sign this device out?', message: '${s.deviceName ?? 'It'} must sign in again to open anything.', yes: 'Sign out', danger: true)) {
                                 return;
                               }
-                              if (context.mounted && await act(context, () => api.revokeSession(s.id), done: 'Signed out')) await reload();
+                              if (context.mounted) await act(context, () => api.revokeSession(s.id), done: 'Signed out');
                             },
                             child: const Text('Sign out'),
                           ),
@@ -66,31 +135,12 @@ class MoreScreen extends StatelessWidget {
               ],
             ),
             SectionCard(
+              title: 'Settings',
               children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.open_in_browser),
-                  title: const Text('Open the console'),
-                  subtitle: const Text('Everything here, and the menu editor, in the browser'),
-                  onTap: () => openUrl(context, '${session.cloudUrl}/console'),
-                ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.logout, color: Tokens.bad),
-                  title: Text(
-                    'Sign out',
-                    style: TextStyle(color: Tokens.bad, fontWeight: FontWeight.w600),
-                  ),
-                  onTap: () async {
-                    if (await confirm(context, title: 'Sign out?', message: 'You will need your username and password to sign in again.', yes: 'Sign out')) {
-                      if (context.mounted) await context.read<Session>().signOut();
-                    }
-                  },
-                ),
+                InfoRow('Cloud', session.cloudUrl),
+                InfoRow('Currency', me?.currency ?? ''),
+                InfoRow('Time zone', me?.timeZone ?? ''),
               ],
-            ),
-            Center(
-              child: Text('CODUO ADMIN 1.0', style: monoCaps(size: 10.5, color: Tokens.muted, spacing: 2)),
             ),
           ],
         ),
