@@ -1,0 +1,44 @@
+[
+ {
+  "clientId": 2,
+  "clientName": "Juice Corner",
+  "isActive": true,
+  "type": "menu",
+  "live": true,
+  "state": "draft",
+  "menu": {
+   "title": "Juice Corner",
+   "slug": "juice-corner",
+   "url": "http://localhost:5290/m/juice-corner",
+   "previewUrl": "http://localhost:5290/m/juice-corner?preview=48990b27cb159ce8ffbb9502",
+   "sections": 2,
+   "items": 3,
+   "hidden": 0,
+   "noPicture": 3,
+   "fromPos": false,
+   "currency": "$",
+   "updatedAtUtc": "2026-12-25T23:19:17.5352853Z"
+  },
+  "editorUrl": "/owner/menu.html?client=2&from=console"
+ },
+ {
+  "clientId": 1,
+  "clientName": "Cedar Bakery",
+  "isActive": true,
+  "type": "online",
+  "live": true,
+  "state": "none",
+  "menu": null,
+  "editorUrl": "/owner/menu.html?client=1&from=console"
+ },
+ {
+  "clientId": 4,
+  "clientName": "Tripoli Sweets",
+  "isActive": true,
+  "type": "online",
+  "live": false,
+  "state": "none",
+  "menu": null,
+  "editorUrl": "/owner/menu.html?client=4&from=console"
+ }
+]

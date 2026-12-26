@@ -55,6 +55,7 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 | POST | `/clients/{id}/online/enable` | | `{ id, hasOnline, link }`. A client with no branch gets its "Main branch", and `link { url, code, expiresAtUtc }` comes back once. |
 | POST | `/clients/{id}/online/disable` | | `{ id, hasOnline, hasPos, type }`. POS only from now on: branches and data stay; the portal stops asking about them. Refused (`menu_only`) for a menu-only client, whose only purchase is Online. |
 | POST | `/clients/{id}/pos/enable` | | `{ id, hasOnline, hasPos, type, link }`. A menu-only client bought the POS: it becomes POS + Online, keeping its months and menu, and gets its "Main branch"; `link` comes back once. |
+| POST | `/clients/{id}/pos/disable` | | `{ id, hasOnline, hasPos, type, link: null }`. Online menu only from now on, for a shop with no Coduo POS: its branches that never connected are removed; its months, menu and logins stay. Refused if a branch has connected or a licence key is on record. |
 | POST | `/clients/{id}/deactivate` | | `{ id, isActive }`. All its branches are refused by the cloud; the shops keep selling. |
 | DELETE | `/clients/{id}` | | 204. Removes branches, cloud data, subscription and history. **Payments stay** (detached, payer name kept). |
 | GET | `/clients/{id}/events` | `?take=50` (max 500) | History, newest first: `[{ id, atUtc, text }]` |
@@ -74,7 +75,7 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/clients/{id}/sites` | `{ name, machineId? }` | 201 site detail |
+| POST | `/clients/{id}/sites` | `{ name, machineId? }` | 201 `{ detail, link { url, code, expiresAtUtc } }`: `detail` is the site detail below; the connection link is shown once. |
 | GET | `/sites/{id}` | | `{ site, data { held, encrypted, counts }, tokens[], openLink, syncLog[] }` |
 | PUT | `/sites/{id}` | `{ name, machineId? }` | Site detail |
 | DELETE | `/sites/{id}` | | 204. Deletes the branch's cloud data. Nothing at the shop is touched. |
@@ -87,14 +88,15 @@ Each item in `pulse` is `{ hourUtc, contacts }`, oldest first, ending with the c
 
 `site.connection` is one of `NotLinked`, `WaitingForShop`, `LinkExpired`, `Connected`, `Disconnected`.
 `site.health` is one of `Never`, `Ok`, `Stale`, `Down`.
+`site.number` is the branch's number within its client (1 is the first) and `site.code` its short code (`B2`; null for the first).
 
 ## Phone logins (the shop owner's sign-in to the phone app and owner website)
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/clients/{id}/logins` | | `[{ id, signIn, displayName, role, permissions, isActive, createdAtUtc, lastSignInAtUtc }]` |
-| POST | `/clients/{id}/logins` | `{ signIn, displayName?, password?, role? }` | 201 `{ login, password, message, whatsAppUrl }`. With no password, one is made up. The password is shown once. `message` is the text to send the owner (also in `whatsAppUrl`): for an online-menu-only client it points to the owner website instead of asking for the recovery code. |
-| PUT | `/clients/{id}/logins/{loginId}` | `{ role?, isActive? }` | The login. A role change or disable signs its phones out. |
+| GET | `/clients/{id}/logins` | | `[{ id, signIn, displayName, role, permissions, isActive, createdAtUtc, lastSignInAtUtc, isAdmin, siteId }]`. An admin login (`isAdmin`, `siteId` null) sees every branch; the others only the branch `siteId`. |
+| POST | `/clients/{id}/logins` | `{ signIn, displayName?, password?, role?, siteId?, isAdmin? }` | 201 `{ login, password, message, whatsAppUrl }`. With no password, one is made up. The password is shown once. `message` is the text to send the owner (also in `whatsAppUrl`): for an online-menu-only client it points to the owner website instead of asking for the recovery code. |
+| PUT | `/clients/{id}/logins/{loginId}` | `{ role?, isActive?, isAdmin?, siteId? }` | The login. `isAdmin: true` makes it an admin; `isAdmin: false` with `siteId` a login of that branch only. A role or branch change, or a disable, signs its phones out. |
 | POST | `/clients/{id}/logins/{loginId}/reset-password` | | `{ login, password, message, whatsAppUrl }` (shown once) |
 | DELETE | `/clients/{id}/logins/{loginId}` | | 204 |
 

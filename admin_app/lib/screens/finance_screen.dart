@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../api/models.dart';
+import '../state/session.dart';
 import '../theme.dart';
+import '../util/files.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import '../widgets/console.dart';
 import '../widgets/fx.dart';
 import 'client_screen.dart';
+import 'licence_screens.dart' show LicenceScreen;
+import 'open.dart';
 import 'payment_forms.dart';
 
-/// The portal's Finance page: money in and out for a month (or year), the budget, the trend, renewals due and every line.
+/// Money in and out for a month (or year), the budget, the trend, renewals due and every line. Payments and expenses are
+/// recorded with + in the tab bar.
 class FinanceScreen extends StatefulWidget {
   const FinanceScreen({super.key});
 
@@ -24,31 +30,30 @@ class _FinanceScreenState extends State<FinanceScreen> {
   String? _period;
   FinanceSummary? _shown;
 
-  Future<void> _reload() async => _page.currentState?.reload();
+  /// What the lines at the bottom are narrowed to.
+  String _find = '';
+  bool _saving = false;
 
   void _go(String? period) {
     setState(() => _period = period);
-    _reload();
+    _page.currentState?.reload();
   }
 
-  Future<void> _open(Widget screen) async {
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => screen));
-    if (saved == true) await _reload();
+  /// Every payment and expense of the period on screen, as a CSV file for Excel or the accountant.
+  Future<void> _save() async {
+    final api = context.read<Session>().api;
+    setState(() => _saving = true);
+    await act(context, () async {
+      final file = await api.exportFinance(_shown?.query);
+      final saved = await Files.save(file.name, file.bytes, 'text/csv');
+      if (saved && mounted) toast(context, '${_shown?.label ?? 'Finance'} saved');
+    });
+    if (mounted) setState(() => _saving = false);
   }
 
-  Future<void> _add() async {
-    final what = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: Icon(Icons.south_west, color: Tokens.ok), title: const Text('Payment (money in)'), onTap: () => Navigator.pop(context, 'payment')),
-          ListTile(leading: Icon(Icons.north_east, color: Tokens.bad), title: const Text('Expense (money out)'), onTap: () => Navigator.pop(context, 'expense')),
-        ]),
-      ),
-    );
-    if (what == 'payment') await _open(const PaymentFormScreen());
-    if (what == 'expense') await _open(const ExpenseFormScreen());
+  bool _found(FinanceLine l) {
+    final q = _find.trim().toLowerCase();
+    return q.isEmpty || '${l.who} ${l.details} ${l.note ?? ''}'.toLowerCase().contains(q);
   }
 
   String get _monthForBudget {
@@ -64,17 +69,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
       appBar: ConsoleAppBar(
         title: 'Finance',
         actions: [
-          IconButton(
-            tooltip: 'Budget',
-            icon: const Icon(Icons.savings_outlined),
-            onPressed: () async {
-              await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => BudgetScreen(month: _monthForBudget)));
-              await _reload();
-            },
-          ),
+          IconButton(tooltip: 'Save as CSV', icon: const Icon(Icons.download_outlined), onPressed: s == null || _saving ? null : _save),
+          IconButton(tooltip: 'Budget', icon: const Icon(Icons.savings_outlined), onPressed: () => openPage<void>(context, BudgetScreen(month: _monthForBudget))),
         ],
       ),
-      floatingActionButton: GlowFab(onPressed: _add, icon: Icons.add, label: 'Record'),
       body: Column(children: [
         // The period: previous / next, and month or the whole year, on a glass strip; the label slides when it changes.
         Padding(
@@ -133,8 +131,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               ),
               if (s.attention.isNotEmpty)
                 SectionCard(title: 'Needs you', edge: Tokens.warn, children: [
-                  for (final a in s.attention)
-                    AttentionTile(a, onTap: a.clientId == null ? null : () => _openClient(context, a.clientId!, reload)),
+                  for (final a in s.attention) AttentionTile(a, onTap: attentionPage(a) == null ? null : () => openAttention(context, a)),
                 ]),
               if (s.income != null || s.spending != null)
                 SectionCard(title: 'Budget', children: [
@@ -153,7 +150,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: Text('${r.what} ${until(r.endsAt)} · ${formatDay(r.endsAt)}'),
                         trailing: r.lastPaid == null ? null : Text('last ${context.money(r.lastPaid!)}', style: TextStyle(color: Tokens.muted)),
-                        onTap: () => _openClient(context, r.clientId, reload),
+                        onTap: () => openPage<void>(context, r.licenseId == null ? ClientScreen(clientId: r.clientId) : LicenceScreen(licenceId: r.licenseId!)),
                       ),
                   ],
                 ),
@@ -162,7 +159,10 @@ class _FinanceScreenState extends State<FinanceScreen> {
               if (s.byCategory.isNotEmpty) _ShareCard('Money out, by category', s.byCategory),
               SectionCard(title: 'Every payment and expense', children: [
                 if (s.lines.isEmpty) const MutedText('Nothing in this period.'),
-                for (final l in s.lines)
+                if (s.lines.length > 5) ...[SearchBox(hint: 'Search name, details or note', onChanged: (v) => setState(() => _find = v)), const SizedBox(height: 4)],
+                if (s.lines.length > 5 && !s.lines.any(_found)) const Padding(padding: EdgeInsets.only(top: 8), child: MutedText('No line matches.')),
+                // A short list has no search box, so nothing typed for another month narrows it.
+                for (final l in s.lines.length > 5 ? s.lines.where(_found) : s.lines)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: Container(
@@ -184,7 +184,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                           color: l.isPayment ? Tokens.ok : Tokens.ink,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         )),
-                    onTap: () => _open(l.isPayment ? PaymentFormScreen(paymentId: l.id, clientName: l.clientId == null ? null : l.who) : ExpenseFormScreen(expenseId: l.id)),
+                    onTap: () => openPage<bool>(context, l.isPayment ? PaymentFormScreen(paymentId: l.id, clientName: l.clientId == null ? null : l.who) : ExpenseFormScreen(expenseId: l.id)),
                   ),
               ]),
             ]),
@@ -195,11 +195,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
   }
 
   static String? _change(String? change) => change == null ? null : '$change on the period before';
-
-  Future<void> _openClient(BuildContext context, int id, Future<void> Function() reload) async {
-    await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientScreen(clientId: id)));
-    await reload();
-  }
 }
 
 class _BudgetBar extends StatelessWidget {

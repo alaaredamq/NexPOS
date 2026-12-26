@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -44,37 +45,46 @@ class AdminApi {
 
   static const _timeout = Duration(seconds: 25);
 
+  /// A file goes up or comes down: a phone's connection may need longer.
+  static const _fileTimeout = Duration(seconds: 90);
+
   Uri _uri(String path, [Map<String, String?>? query]) {
     final q = {for (final e in (query ?? const {}).entries) if (e.value != null && e.value!.isNotEmpty) e.key: e.value!};
     return Uri.parse('$baseUrl/api/admin/v1$path').replace(queryParameters: q.isEmpty ? null : q);
   }
 
-  Future<dynamic> _send(String method, String path, {Object? body, Map<String, String?>? query}) async {
+  /// Sends a request and gives back an accepted answer; a refusal is thrown as [ApiException]. The body is JSON, or [file] as it is.
+  /// [quiet] is for a change no other screen shows (a request marked as seen): nothing loads again after it.
+  Future<http.Response> _exchange(String method, String path,
+      {Object? body, Uint8List? file, String? fileType, Map<String, String?>? query, bool quiet = false, String accept = 'application/json'}) async {
     final request = http.Request(method, _uri(path, query));
-    request.headers['Accept'] = 'application/json';
+    request.headers['Accept'] = accept;
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
-    if (body != null) {
+    if (file != null) {
+      request.headers['Content-Type'] = fileType!;
+      request.bodyBytes = file;
+    } else if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
     http.Response response;
     try {
-      response = await http.Response.fromStream(await _http.send(request).timeout(_timeout));
+      final timeout = file != null || accept != 'application/json' ? _fileTimeout : _timeout;
+      response = await http.Response.fromStream(await _http.send(request).timeout(timeout)).timeout(timeout);
     } on TimeoutException {
       throw OfflineException('timeout');
     } on http.ClientException catch (e) {
       throw OfflineException(e.message);
     }
-    final text = utf8.decode(response.bodyBytes);
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (method != 'GET' && !path.startsWith('/auth/')) onChanged?.call();
-      return text.isEmpty ? null : jsonDecode(text);
+      if (method != 'GET' && !quiet && !path.startsWith('/auth/')) onChanged?.call();
+      return response;
     }
 
     var code = 'error';
     var message = 'The cloud answered ${response.statusCode}.';
     try {
-      final error = jsonDecode(text);
+      final error = jsonDecode(utf8.decode(response.bodyBytes));
       if (error is Map) {
         code = error['code'] as String? ?? code;
         message = error['message'] as String? ?? message;
@@ -82,6 +92,19 @@ class AdminApi {
     } catch (_) {/* not JSON: keep the generic message */}
     if (response.statusCode == 401 && path != '/auth/login') onUnauthorized?.call();
     throw ApiException(response.statusCode, code, message);
+  }
+
+  Future<dynamic> _send(String method, String path,
+      {Object? body, Uint8List? file, String? fileType, Map<String, String?>? query, bool quiet = false}) async {
+    final response = await _exchange(method, path, body: body, file: file, fileType: fileType, query: query, quiet: quiet);
+    final text = utf8.decode(response.bodyBytes);
+    return text.isEmpty ? null : jsonDecode(text);
+  }
+
+  /// A file from the cloud, with the name it gives it.
+  Future<CloudFile> _file(String path, {Map<String, String?>? query, required String name}) async {
+    final response = await _exchange('GET', path, query: query, accept: '*/*');
+    return CloudFile(fileNameOf(response.headers['content-disposition']) ?? name, response.bodyBytes);
   }
 
   Future<Json> _object(String method, String path, {Object? body, Map<String, String?>? query}) async =>
@@ -144,6 +167,10 @@ class AdminApi {
     return j['link'] is Map ? LinkResult.fromJson((j['link'] as Map).cast<String, dynamic>()) : null;
   }
 
+  /// They bought only the online menu: the POS, and branches that never connected, go. Refused once a branch has connected or a
+  /// licence key is on record.
+  Future<void> makeMenuOnly(int id) => _send('POST', '/clients/$id/pos/disable');
+
   Future<List<ClientEvent>> events(int id, {int take = 50}) async =>
       (await _list('/clients/$id/events', query: {'take': '$take'})).map(ClientEvent.fromJson).toList();
 
@@ -158,8 +185,9 @@ class AdminApi {
 
   // ---- branches ----
 
-  Future<SiteDetail> addSite(int clientId, String name, {String? machineId}) async =>
-      SiteDetail.fromJson(await _object('POST', '/clients/$clientId/sites', body: {'name': name, 'machineId': machineId}));
+  /// Adds a branch; its connection link comes with it (shown once).
+  Future<NewSite> addSite(int clientId, String name, {String? machineId}) async =>
+      NewSite.fromJson(await _object('POST', '/clients/$clientId/sites', body: {'name': name, 'machineId': machineId}));
 
   Future<SiteDetail> site(String id) async => SiteDetail.fromJson(await _object('GET', '/sites/$id'));
 
@@ -178,12 +206,18 @@ class AdminApi {
 
   Future<List<OwnerLogin>> logins(int clientId) async => (await _list('/clients/$clientId/logins')).map(OwnerLogin.fromJson).toList();
 
-  Future<LoginHandOver> addLogin(int clientId, {required String signIn, String? displayName, String? password, String role = 'owner'}) async =>
-      LoginHandOver.fromJson(await _object('POST', '/clients/$clientId/logins',
-          body: {'signIn': signIn, 'displayName': displayName, 'password': password, 'role': role}));
+  /// A login sees one branch ([siteId]) or, as an [admin], every branch and the total. A client with several branches needs one of the
+  /// two; an online-menu-only client neither.
+  Future<LoginHandOver> addLogin(int clientId,
+          {required String signIn, String? displayName, String? password, String role = 'owner', String? siteId, bool admin = false}) async =>
+      LoginHandOver.fromJson(await _object('POST', '/clients/$clientId/logins', body: {
+        'signIn': signIn, 'displayName': displayName, 'password': password, 'role': role,
+        if (admin) 'isAdmin': true else 'siteId': ?siteId,
+      }));
 
-  Future<OwnerLogin> updateLogin(int clientId, int loginId, {String? role, bool? isActive}) async =>
-      OwnerLogin.fromJson(await _object('PUT', '/clients/$clientId/logins/$loginId', body: {'role': role, 'isActive': isActive}));
+  Future<OwnerLogin> updateLogin(int clientId, int loginId, {String? role, bool? isActive, bool? isAdmin, String? siteId}) async =>
+      OwnerLogin.fromJson(await _object('PUT', '/clients/$clientId/logins/$loginId',
+          body: {'role': ?role, 'isActive': ?isActive, 'isAdmin': ?isAdmin, 'siteId': ?siteId}));
 
   Future<LoginHandOver> resetPassword(int clientId, int loginId) async =>
       LoginHandOver.fromJson(await _object('POST', '/clients/$clientId/logins/$loginId/reset-password'));
@@ -254,7 +288,52 @@ class AdminApi {
 
   Future<void> deleteBudget(String month) => _send('DELETE', '/finance/budgets/$month');
 
+  /// Every payment and expense of a period as a CSV file.
+  Future<CloudFile> exportFinance([String? period]) {
+    final parts = (period ?? '').split('=');
+    return _file('/finance/export', query: parts.length == 2 ? {parts[0]: parts[1]} : null, name: 'finance.csv');
+  }
+
+  // ---- demo requests ----
+
+  /// [show] is `open` (to call back, the default), `done` or `all`.
+  Future<DemoList> demoRequests({String show = 'open'}) async => DemoList.fromJson(await _object('GET', '/demo-requests', query: {'show': show}));
+
+  /// Every request counts as seen: the badge clears.
+  Future<void> seeDemoRequests() => _send('POST', '/demo-requests/seen', quiet: true);
+  Future<void> setDemoDone(int id, bool done) => _send('PUT', '/demo-requests/$id', body: {'done': done});
+  Future<void> deleteDemoRequest(int id) => _send('DELETE', '/demo-requests/$id');
+
+  /// Tries the server's email settings; answers with who it was sent to.
+  Future<List<String>> sendDemoTestEmail() async => stringList(((await _send('POST', '/demo-requests/test-email', quiet: true)) as Map)['sentTo']);
+
+  // ---- online menus ----
+
+  /// Every client with Online or a menu, the last changed first.
+  Future<List<MenuRow>> menus() async => (await _list('/menus')).map(MenuRow.fromJson).toList();
+
+  /// The items spreadsheet made for this menu: its sections in a dropdown and a price column per order type.
+  Future<CloudFile> menuTemplate(int clientId) => _file('/clients/$clientId/menu/template', name: 'menu-items.xlsx');
+
+  static const _xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  /// Reads and checks a filled spreadsheet. Nothing is saved.
+  Future<MenuImportResult> checkMenuFile(int clientId, Uint8List file) async =>
+      MenuImportResult.fromJson(((await _send('POST', '/clients/$clientId/menu/import', file: file, fileType: _xlsx, quiet: true)) as Map).cast<String, dynamic>());
+
+  /// Checks the lines again after a correction, or with [apply] puts them on the menu.
+  Future<MenuImportResult> importMenuRows(int clientId, List<MenuImportRow> rows, {required bool apply}) async =>
+      MenuImportResult.fromJson(((await _send('POST', '/clients/$clientId/menu/import/rows',
+              query: {if (apply) 'apply': 'true'}, body: {'rows': [for (final r in rows) r.toJson()]}, quiet: !apply)) as Map)
+          .cast<String, dynamic>());
+
   // ---- licences ----
+
+  Future<Prices> prices() async => Prices.fromJson(await _object('GET', '/licenses/prices'));
+
+  /// The issued.csv next to the private key on the provider's PC: every key issued there, without the key text.
+  Future<LicenceImport> importLicences(Uint8List csv) async =>
+      LicenceImport.fromJson(((await _send('POST', '/licenses/import', file: csv, fileType: 'text/csv')) as Map).cast<String, dynamic>());
 
   /// [show] is `current` (default), `attention`, `unassigned` or `all`.
   Future<List<Licence>> licences({String show = 'current', String? search, int? clientId}) async =>
@@ -303,6 +382,26 @@ class AdminApi {
       Licence.fromJson(await _object('PUT', '/licenses/$id', body: {'clientId': clientId, 'note': note}));
 
   Future<void> deleteLicence(int id) => _send('DELETE', '/licenses/$id');
+}
+
+/// A file the cloud made.
+class CloudFile {
+  CloudFile(this.name, this.bytes);
+  final String name;
+  final Uint8List bytes;
+}
+
+/// The file name in a Content-Disposition header, the UTF-8 one (filename*) when there is one: menus have Arabic names.
+String? fileNameOf(String? header) {
+  if (header == null) return null;
+  final wide = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false).firstMatch(header)?.group(1);
+  if (wide != null) {
+    try {
+      return Uri.decodeComponent(wide.trim());
+    } catch (_) {/* badly encoded: use the plain one */}
+  }
+  final plain = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(header)?.group(1)?.trim();
+  return plain == null || plain.isEmpty ? null : plain;
 }
 
 String isoDay(DateTime d) =>

@@ -1,0 +1,17 @@
+{
+ "login": {
+  "id": 1,
+  "signIn": "hamra@example.com",
+  "displayName": "Rami",
+  "role": "manager",
+  "permissions": 31,
+  "isActive": true,
+  "createdAtUtc": "2026-12-25T23:19:17.0294285Z",
+  "lastSignInAtUtc": null,
+  "isAdmin": false,
+  "siteId": "1370b243-bf6b-4f9b-a1ed-3740dc528b20"
+ },
+ "password": "X554wBUWZa85",
+ "message": "Coduo POS app login\nSign in with: hamra@example.com\nPassword: X554wBUWZa85\n\nAfter signing in the app asks for the recovery code. Find it on the shop PC: Coduo POS > Settings > Online > Show recovery code.\nبعد تسجيل الدخول سيطلب التطبيق رمز الاسترداد. تجده على جهاز المحل: Coduo POS > الإعدادات > Online > إظهار رمز الاسترداد.",
+ "whatsAppUrl": "https://wa.me/?text=Coduo%20POS%20app%20login%0ASign%20in%20with%3A%20hamra%40example.com%0APassword%3A%20X554wBUWZa85%0A%0AAfter%20signing%20in%20the%20app%20asks%20for%20the%20recovery%20code.%20Find%20it%20on%20the%20shop%20PC%3A%20Coduo%20POS%20%3E%20Settings%20%3E%20Online%20%3E%20Show%20recovery%20code.%0A%D8%A8%D8%B9%D8%AF%20%D8%AA%D8%B3%D8%AC%D9%8A%D9%84%20%D8%A7%D9%84%D8%AF%D8%AE%D9%88%D9%84%20%D8%B3%D9%8A%D8%B7%D9%84%D8%A8%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20%D8%B1%D9%85%D8%B2%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D8%B1%D8%AF%D8%A7%D8%AF.%20%D8%AA%D8%AC%D8%AF%D9%87%20%D8%B9%D9%84%D9%89%20%D8%AC%D9%87%D8%A7%D8%B2%20%D8%A7%D9%84%D9%85%D8%AD%D9%84%3A%20Coduo%20POS%20%3E%20%D8%A7%D9%84%D8%A5%D8%B9%D8%AF%D8%A7%D8%AF%D8%A7%D8%AA%20%3E%20Online%20%3E%20%D8%A5%D8%B8%D9%87%D8%A7%D8%B1%20%D8%B1%D9%85%D8%B2%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D8%B1%D8%AF%D8%A7%D8%AF."
+}
