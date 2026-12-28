@@ -114,9 +114,24 @@ class Attention {
   final int? clientId;
   final String? portalPath;
 
+  Uri? get _page => portalPath == null ? null : Uri.tryParse(portalPath!);
+  String get _path => (_page?.path ?? '').toLowerCase();
+
   /// A licence item links to the Licences page, not to a client page.
   /// The cloud names the console page it is about; a cloud from before the console named its old portal page.
-  bool get isLicence => (portalPath?.startsWith('/console/licences') ?? false) || (portalPath?.startsWith('/admin/Licenses') ?? false);
+  bool get isLicence => _path.startsWith('/console/licences') || _path.startsWith('/admin/licenses');
+
+  /// The licence to renew ("/console/licences?renew=5#issue").
+  int? get renewLicenceId => isLicence ? int.tryParse(_page?.queryParameters['renew'] ?? '') : null;
+
+  /// Which licences to list ("/console/licences?show=unassigned").
+  String? get licenceList => isLicence ? _page?.queryParameters['show'] : null;
+
+  /// The branch it is about ("/console/sites/{id}").
+  String? get siteId => _path.startsWith('/console/sites/') ? _page!.pathSegments.last : null;
+
+  /// About the client's payments ("/console/clients/5#payments").
+  bool get isPayments => _path.startsWith('/console/clients/') && _page?.fragment == 'payments';
 }
 
 class Overview {
@@ -269,6 +284,8 @@ class Site {
     required this.clientId,
     required this.name,
     this.machineId,
+    this.number = 1,
+    this.code,
     required this.isDisabled,
     required this.connection,
     required this.connectionLabel,
@@ -291,6 +308,8 @@ class Site {
       clientId: j['clientId'] as int? ?? 0,
       name: j['name'] as String? ?? '',
       machineId: j['machineId'] as String?,
+      number: j['number'] as int? ?? 1,
+      code: j['code'] as String?,
       isDisabled: j['isDisabled'] == true,
       connection: j['connection'] as String? ?? '',
       connectionLabel: j['connectionLabel'] as String? ?? '',
@@ -311,6 +330,12 @@ class Site {
   final int clientId;
   final String name;
   final String? machineId;
+
+  /// 1 for the client's first branch, 2 for the next... It starts the branch's sale numbers ("02-000001").
+  final int number;
+
+  /// "B2" and up, on the branch's invoices; none for the first branch.
+  final String? code;
   final bool isDisabled;
 
   /// `NotLinked`, `WaitingForShop`, `LinkExpired`, `Connected` or `Disconnected`.
@@ -330,6 +355,9 @@ class Site {
   final List<PulseCell> pulse;
 
   bool get connected => connection == 'Connected';
+
+  /// "Branch 2 · B2", or "Branch 1".
+  String get numberLabel => code == null ? 'Branch $number' : 'Branch $number · $code';
 }
 
 class SiteDetail {
@@ -376,24 +404,40 @@ class DeviceToken {
 }
 
 class SyncLogLine {
-  SyncLogLine({this.receivedAt, required this.changes, required this.outcome, this.error});
+  SyncLogLine({this.receivedAt, required this.changes, required this.outcome, this.error, this.initial = false, this.durationMs});
 
   factory SyncLogLine.fromJson(Json j) => SyncLogLine(
         receivedAt: utc(j['receivedAtUtc']),
         changes: j['changes'] as int? ?? 0,
         outcome: j['outcome'] as String? ?? '',
         error: j['error'] as String?,
+        initial: j['initial'] == true,
+        durationMs: (j['durationMs'] as num?)?.toInt(),
       );
 
   final DateTime? receivedAt;
   final int changes;
   final String outcome;
   final String? error;
+
+  /// The first upload: the whole shop, not a change.
+  final bool initial;
+  final int? durationMs;
 }
 
 /// A phone login: what the shop owner (or their staff) types in the owner app or on the owner website.
 class OwnerLogin {
-  OwnerLogin({required this.id, required this.signIn, this.displayName, required this.role, required this.isActive, this.createdAt, this.lastSignInAt});
+  OwnerLogin({
+    required this.id,
+    required this.signIn,
+    this.displayName,
+    required this.role,
+    required this.isActive,
+    this.createdAt,
+    this.lastSignInAt,
+    this.isAdmin = false,
+    this.siteId,
+  });
 
   factory OwnerLogin.fromJson(Json j) => OwnerLogin(
         id: j['id'] as int,
@@ -403,6 +447,8 @@ class OwnerLogin {
         isActive: j['isActive'] != false,
         createdAt: utc(j['createdAtUtc']),
         lastSignInAt: utc(j['lastSignInAtUtc']),
+        isAdmin: j['isAdmin'] == true,
+        siteId: j['siteId'] as String?,
       );
 
   final int id;
@@ -414,6 +460,10 @@ class OwnerLogin {
   final bool isActive;
   final DateTime? createdAt;
   final DateTime? lastSignInAt;
+
+  /// Sees every branch and the total; otherwise only the branch [siteId] (null: none given yet).
+  final bool isAdmin;
+  final String? siteId;
 }
 
 class ClientDetail {
@@ -534,6 +584,22 @@ class LinkResult {
   final String? code;
   final DateTime? expiresAt;
   final String? whatsAppUrl;
+}
+
+/// A branch just added, and its connection link (shown once).
+class NewSite {
+  NewSite(this.detail, this.link);
+
+  /// Clouds before the console answered with the branch alone.
+  factory NewSite.fromJson(Json j) => j['detail'] is Map
+      ? NewSite(
+          SiteDetail.fromJson((j['detail'] as Map).cast<String, dynamic>()),
+          j['link'] is Map ? LinkResult.fromJson((j['link'] as Map).cast<String, dynamic>()) : null,
+        )
+      : NewSite(SiteDetail.fromJson(j), null);
+
+  final SiteDetail detail;
+  final LinkResult? link;
 }
 
 class LoginHandOver {
@@ -915,4 +981,279 @@ class IssuedLicence {
   factory IssuedLicence.fromJson(Json j) => IssuedLicence(Licence.fromJson((j['license'] as Map).cast<String, dynamic>()), j['whatsAppUrl'] as String?);
   final Licence licence;
   final String? whatsAppUrl;
+}
+
+/// What a POS licence costs for a year, in US dollars.
+class Prices {
+  Prices({required this.basic, required this.pro, required this.extraPc, required this.onlinePerBranch});
+
+  factory Prices.fromJson(Json j) {
+    PlanPrice plan(Object? v) => PlanPrice.fromJson(v is Map ? v.cast<String, dynamic>() : const {});
+    return Prices(basic: plan(j['basic']), pro: plan(j['pro']), extraPc: money(j['extraPc']), onlinePerBranch: money(j['onlinePerBranch']));
+  }
+
+  final PlanPrice basic;
+  final PlanPrice pro;
+  final double extraPc;
+  final double onlinePerBranch;
+}
+
+class PlanPrice {
+  PlanPrice({required this.firstBranch, required this.furtherBranch});
+  factory PlanPrice.fromJson(Json j) => PlanPrice(firstBranch: money(j['firstBranch']), furtherBranch: money(j['furtherBranch']));
+
+  /// A client's first branch pays the full price, each further one less.
+  final double firstBranch;
+  final double furtherBranch;
+}
+
+/// What came of importing issued.csv.
+class LicenceImport {
+  LicenceImport({required this.added, required this.alreadyKnown, required this.linked, required this.problems});
+  factory LicenceImport.fromJson(Json j) => LicenceImport(
+        added: j['added'] as int? ?? 0,
+        alreadyKnown: j['alreadyKnown'] as int? ?? 0,
+        linked: j['linked'] as int? ?? 0,
+        problems: stringList(j['problems']),
+      );
+  final int added;
+  final int alreadyKnown;
+  final int linked;
+  final List<String> problems;
+}
+
+// ---- demo requests ----
+
+/// A shop that sent the demo slip on the landing page.
+class DemoRequest {
+  DemoRequest({required this.id, this.name, required this.phone, required this.business, this.plan, this.phoneLink, this.whatsAppLink, this.createdAt, this.seenAt, this.doneAt});
+
+  factory DemoRequest.fromJson(Json j) => DemoRequest(
+        id: j['id'] as int,
+        name: j['name'] as String?,
+        phone: j['phone'] as String? ?? '',
+        business: j['business'] as String? ?? '',
+        plan: j['plan'] as String?,
+        phoneLink: j['phoneLink'] as String?,
+        whatsAppLink: j['whatsAppLink'] as String?,
+        createdAt: utc(j['createdAtUtc']),
+        seenAt: utc(j['seenAtUtc']),
+        doneAt: utc(j['doneAtUtc']),
+      );
+
+  final int id;
+  final String? name;
+  final String phone;
+
+  /// What they sell, in their own words.
+  final String business;
+  final String? plan;
+  final String? phoneLink;
+  final String? whatsAppLink;
+  final DateTime? createdAt;
+  final DateTime? seenAt;
+  final DateTime? doneAt;
+
+  bool get done => doneAt != null;
+}
+
+class DemoList {
+  DemoList({required this.unseen, required this.latestId, required this.emailOn, required this.emailTo, required this.items});
+
+  factory DemoList.fromJson(Json j) {
+    final email = (j['email'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return DemoList(
+      unseen: j['unseen'] as int? ?? 0,
+      latestId: j['latestId'] as int? ?? 0,
+      emailOn: email['on'] == true,
+      emailTo: stringList(email['to']),
+      items: jsonList(j['items']).map(DemoRequest.fromJson).toList(),
+    );
+  }
+
+  /// How many nobody opened yet, whatever the list shows.
+  final int unseen;
+  final int latestId;
+
+  /// Whether the server also emails each new request, and to whom.
+  final bool emailOn;
+  final List<String> emailTo;
+  final List<DemoRequest> items;
+}
+
+// ---- online menus ----
+
+/// A client's online menu in the list of all of them.
+class MenuRow {
+  MenuRow({required this.clientId, required this.clientName, required this.isActive, required this.type, required this.live, required this.state, required this.editorPath, this.menu});
+
+  factory MenuRow.fromJson(Json j) => MenuRow(
+        clientId: j['clientId'] as int,
+        clientName: j['clientName'] as String? ?? '',
+        isActive: j['isActive'] != false,
+        type: ClientType.parse(j['type']),
+        live: j['live'] == true,
+        state: j['state'] as String? ?? 'none',
+        editorPath: j['editorUrl'] as String? ?? '/owner/menu.html?client=${j['clientId']}',
+        menu: j['menu'] is Map ? MenuInfo.fromJson((j['menu'] as Map).cast<String, dynamic>()) : null,
+      );
+
+  final int clientId;
+  final String clientName;
+  final bool isActive;
+  final ClientType type;
+
+  /// The public page answers: Online time is running and the client is active.
+  final bool live;
+
+  /// `none` (no menu yet), `draft` (not published) or `published`.
+  final String state;
+
+  /// The menu editor as this client, on the cloud ("/owner/menu.html?client=2").
+  final String editorPath;
+  final MenuInfo? menu;
+
+  bool get published => state == 'published';
+}
+
+class MenuInfo {
+  MenuInfo({required this.title, required this.slug, required this.url, required this.previewUrl, required this.sections, required this.items, required this.hidden, required this.noPicture, required this.fromPos, required this.currency, this.updatedAt});
+
+  factory MenuInfo.fromJson(Json j) => MenuInfo(
+        title: j['title'] as String? ?? '',
+        slug: j['slug'] as String? ?? '',
+        url: j['url'] as String? ?? '',
+        previewUrl: j['previewUrl'] as String? ?? '',
+        sections: j['sections'] as int? ?? 0,
+        items: j['items'] as int? ?? 0,
+        hidden: j['hidden'] as int? ?? 0,
+        noPicture: j['noPicture'] as int? ?? 0,
+        fromPos: j['fromPos'] == true,
+        currency: j['currency'] as String? ?? '',
+        updatedAt: utc(j['updatedAtUtc']),
+      );
+
+  final String title;
+  final String slug;
+  final String url;
+
+  /// Shows the menu as guests will see it, before it is published too.
+  final String previewUrl;
+  final int sections;
+  final int items;
+  final int hidden;
+  final int noPicture;
+
+  /// Its items follow the shop's POS, instead of being filled in by hand.
+  final bool fromPos;
+  final String currency;
+  final DateTime? updatedAt;
+}
+
+/// One line of an items spreadsheet, as typed (so a wrong price can be shown and corrected).
+class MenuImportRow {
+  MenuImportRow({
+    required this.row,
+    this.section = '',
+    this.name = '',
+    this.description = '',
+    this.price = '',
+    this.typePrices = const {},
+    this.hidden = '',
+    this.soldOut = '',
+  });
+
+  factory MenuImportRow.fromJson(Json j) => MenuImportRow(
+        row: j['row'] as int? ?? 0,
+        section: j['section'] as String? ?? '',
+        name: j['name'] as String? ?? '',
+        description: j['description'] as String? ?? '',
+        price: j['price'] as String? ?? '',
+        typePrices: {for (final e in ((j['typePrices'] as Map?) ?? const {}).entries) '${e.key}': '${e.value ?? ''}'},
+        hidden: j['hidden'] as String? ?? '',
+        soldOut: j['soldOut'] as String? ?? '',
+      );
+
+  /// Its row in the file.
+  final int row;
+  final String section;
+  final String name;
+  final String description;
+  final String price;
+
+  /// A price for one order type (dine-in, delivery...), by the type's id.
+  final Map<String, String> typePrices;
+  final String hidden;
+  final String soldOut;
+
+  Json toJson() => {
+        'row': row,
+        'section': section,
+        'name': name,
+        'description': description,
+        'price': price,
+        'typePrices': typePrices,
+        'hidden': hidden,
+        'soldOut': soldOut,
+      };
+
+  static bool yes(String v) => const {'yes', 'y', 'true', '1', 'نعم'}.contains(v.trim().toLowerCase());
+}
+
+/// A line after the cloud checked it: what will happen to it, and the price as the menu will show it.
+class MenuImportItem {
+  MenuImportItem(this.line, {required this.status, this.message, required this.fromPos, this.priceText, required this.typePriceTexts});
+
+  factory MenuImportItem.fromJson(Json j) => MenuImportItem(
+        MenuImportRow.fromJson(j),
+        status: j['status'] as String? ?? 'skip',
+        message: j['message'] as String?,
+        fromPos: j['fromPos'] == true,
+        priceText: j['priceText'] as String?,
+        typePriceTexts: [for (final t in jsonList(j['typePriceTexts'])) '${t['type']} ${t['price']}'],
+      );
+
+  final MenuImportRow line;
+
+  /// `add`, `update`, `same` or `skip` (it has a problem and is left out).
+  final String status;
+  final String? message;
+  final bool fromPos;
+  final String? priceText;
+  final List<String> typePriceTexts;
+
+  bool get problem => status == 'skip';
+}
+
+class MenuImportResult {
+  MenuImportResult({required this.applied, required this.added, required this.updated, required this.unchanged, required this.skipped, required this.newSections, required this.sections, required this.orderTypes, required this.items});
+
+  factory MenuImportResult.fromJson(Json j) => MenuImportResult(
+        applied: j['applied'] == true,
+        added: j['added'] as int? ?? 0,
+        updated: j['updated'] as int? ?? 0,
+        unchanged: j['unchanged'] as int? ?? 0,
+        skipped: j['skipped'] as int? ?? 0,
+        newSections: stringList(j['newSections']),
+        sections: stringList(j['sections']),
+        orderTypes: [for (final t in jsonList(j['orderTypes'])) ('${t['id']}', t['name'] as String? ?? '')],
+        items: jsonList(j['items']).map(MenuImportItem.fromJson).toList(),
+      );
+
+  final bool applied;
+  final int added;
+  final int updated;
+  final int unchanged;
+  final int skipped;
+  final List<String> newSections;
+
+  /// The menu's sections before the import.
+  final List<String> sections;
+
+  /// The menu's order types: (id, name).
+  final List<(String, String)> orderTypes;
+  final List<MenuImportItem> items;
+
+  /// What pressing "Add" would change.
+  int get toAdd => added + updated;
 }

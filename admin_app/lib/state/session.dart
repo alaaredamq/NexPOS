@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../api/admin_api.dart';
 import '../api/models.dart';
 import '../config.dart';
+import 'demo_alerts.dart';
 
 /// Where the sign-in is kept between launches. The token opens everything, so it goes to the phone's secure storage
 /// (Keychain / Android Keystore), never plain preferences.
@@ -69,6 +70,9 @@ class Session extends ChangeNotifier {
 
   void dataChanged() => dataVersion.value++;
 
+  /// Demo requests waiting (the badge on Home).
+  final DemoAlerts demos = DemoAlerts();
+
   AdminApi _newApi(String? token) => AdminApi(cloudUrl, client: client, token: token, onUnauthorized: _expired, onChanged: dataChanged);
 
   /// Picks up the sign-in from the last launch. Offline is fine: the screens say so and retry.
@@ -110,6 +114,7 @@ class Session extends ChangeNotifier {
   Future<void> _forget() async {
     _api = null;
     me = null;
+    demos.clear();
     await store.write(_tokenKey, null);
     notifyListeners();
   }

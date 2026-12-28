@@ -1,0 +1,13 @@
+{
+ "currency": "USD",
+ "basic": {
+  "firstBranch": 180,
+  "furtherBranch": 150
+ },
+ "pro": {
+  "firstBranch": 240,
+  "furtherBranch": 200
+ },
+ "extraPc": 20,
+ "onlinePerBranch": 60
+}

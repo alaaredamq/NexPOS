@@ -1,0 +1,64 @@
+{
+ "applied": true,
+ "rows": 3,
+ "added": 3,
+ "updated": 0,
+ "unchanged": 0,
+ "skipped": 0,
+ "newSections": [
+  "Juices",
+  "Cocktails"
+ ],
+ "issues": [],
+ "moreIssues": false,
+ "currency": "$",
+ "sections": [],
+ "orderTypes": [],
+ "items": [
+  {
+   "row": 2,
+   "section": "Juices",
+   "name": "Orange juice",
+   "description": "",
+   "price": "3.5",
+   "typePrices": {},
+   "hidden": "",
+   "soldOut": "",
+   "status": "add",
+   "message": null,
+   "fromPos": false,
+   "priceText": "$3.50",
+   "typePriceTexts": []
+  },
+  {
+   "row": 4,
+   "section": "Cocktails",
+   "name": "Avocado cocktail",
+   "description": "With honey and nuts",
+   "price": "6",
+   "typePrices": {},
+   "hidden": "",
+   "soldOut": "",
+   "status": "add",
+   "message": null,
+   "fromPos": false,
+   "priceText": "$6",
+   "typePriceTexts": []
+  },
+  {
+   "row": 5,
+   "section": "",
+   "name": "عصير رمان",
+   "description": "",
+   "price": "4",
+   "typePrices": {},
+   "hidden": "",
+   "soldOut": "",
+   "status": "add",
+   "message": null,
+   "fromPos": false,
+   "priceText": "$4",
+   "typePriceTexts": []
+  }
+ ]
+}

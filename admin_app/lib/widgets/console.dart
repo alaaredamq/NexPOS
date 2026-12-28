@@ -206,26 +206,33 @@ class GradientText extends StatelessWidget {
       );
 }
 
-/// "● PROVIDER CONSOLE ———— 14:32:07": the console's HUD line.
+/// "● PROVIDER CONSOLE ———— 14:32:07": the console's HUD line. Where buttons beside the title leave little room, the clock goes.
 class Hud extends StatelessWidget {
   const Hud({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      GlowDot(color: Tokens.accent, blink: true),
-      const SizedBox(width: 8),
-      Text('PROVIDER CONSOLE', style: monoCaps(size: 10.5, color: Tokens.accent, spacing: 1.7)),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Container(
-          height: 1,
-          decoration: BoxDecoration(gradient: LinearGradient(colors: [Tokens.lineBase.withAlpha(0x40), Tokens.lineBase.withAlpha(0x00)])),
+    return LayoutBuilder(
+      builder: (context, room) => Row(children: [
+        GlowDot(color: Tokens.accent, blink: true),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: (room.maxWidth - 40).clamp(0, double.infinity)),
+          child: Text('PROVIDER CONSOLE', maxLines: 1, overflow: TextOverflow.ellipsis, style: monoCaps(size: 10.5, color: Tokens.accent, spacing: 1.7)),
         ),
-      ),
-      const SizedBox(width: 12),
-      LiveClock(style: monoCaps(size: 10.5, spacing: 1.2).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-    ]);
+        const SizedBox(width: 12),
+        Expanded(
+          child: Container(
+            height: 1,
+            decoration: BoxDecoration(gradient: LinearGradient(colors: [Tokens.lineBase.withAlpha(0x40), Tokens.lineBase.withAlpha(0x00)])),
+          ),
+        ),
+        if (room.maxWidth >= MediaQuery.textScalerOf(context).scale(260)) ...[
+          const SizedBox(width: 12),
+          LiveClock(style: monoCaps(size: 10.5, spacing: 1.2).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+        ],
+      ]),
+    );
   }
 }
 
@@ -261,12 +268,21 @@ class ConsoleNavItem {
   final String label;
 }
 
-/// The console's rail, laid along the bottom: glass, with one glowing highlight that springs to the tab you pick.
+/// The console's rail, laid along the bottom: glass, with one glowing highlight that springs to the tab you pick, and the "Add"
+/// button in the middle.
 class ConsoleNavBar extends StatelessWidget {
-  const ConsoleNavBar({super.key, required this.selected, required this.onSelect, required this.items});
+  const ConsoleNavBar({super.key, required this.selected, required this.onSelect, required this.items, required this.onAdd, this.badges = const {}});
   final int selected;
   final ValueChanged<int> onSelect;
   final List<ConsoleNavItem> items;
+  final VoidCallback onAdd;
+
+  /// A number on a tab's icon, by the tab's place.
+  final Map<int, int> badges;
+
+  /// The Add button's slot, in the middle of the tabs.
+  int get _add => items.length ~/ 2;
+  int _slotOf(int tab) => tab < _add ? tab : tab + 1;
 
   @override
   Widget build(BuildContext context) {
@@ -293,20 +309,22 @@ class ConsoleNavBar extends StatelessWidget {
               child: SizedBox(
                 height: 66,
                 child: LayoutBuilder(builder: (context, box) {
-                  final slot = box.maxWidth / items.length;
+                  final slot = box.maxWidth / (items.length + 1);
                   return Stack(children: [
                     AnimatedPositioned(
                       duration: calm ? Duration.zero : const Duration(milliseconds: 520),
                       curve: spring,
-                      left: slot * selected + 5,
+                      left: slot * _slotOf(selected) + 5,
                       top: 6,
                       width: slot - 10,
                       height: 54,
                       child: const _NavGlow(),
                     ),
                     Row(children: [
-                      for (var i = 0; i < items.length; i++)
-                        Expanded(child: _NavButton(item: items[i], selected: i == selected, onTap: () => onSelect(i))),
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i == _add) Expanded(child: Center(child: _AddButton(onTap: onAdd))),
+                        Expanded(child: _NavButton(item: items[i], selected: i == selected, badge: badges[i] ?? 0, onTap: () => onSelect(i))),
+                      ],
                     ]),
                   ]);
                 }),
@@ -358,11 +376,47 @@ class _NavGlow extends StatelessWidget {
   }
 }
 
+/// "+": the one place to add anything (a client, a payment, an expense, a key), whatever tab is open.
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(17);
+    return Tooltip(
+      message: 'Add',
+      child: Container(
+        width: 50,
+        height: 50,
+        decoration: BoxDecoration(
+          gradient: Tokens.grad,
+          borderRadius: r,
+          boxShadow: [BoxShadow(color: Tokens.palette.gradGlow.withAlpha(0x99), blurRadius: 20, offset: const Offset(0, 6), spreadRadius: -6)],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: r,
+            splashColor: const Color(0x40FFFFFF),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Icon(Icons.add, color: Tokens.onGrad, size: 27, semanticLabel: 'Add'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NavButton extends StatelessWidget {
-  const _NavButton({required this.item, required this.selected, required this.onTap});
+  const _NavButton({required this.item, required this.selected, required this.onTap, this.badge = 0});
   final ConsoleNavItem item;
   final bool selected;
   final VoidCallback onTap;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -376,18 +430,24 @@ class _NavButton extends StatelessWidget {
           onTap();
         },
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedScale(
-            scale: selected ? 1.14 : 1,
-            duration: const Duration(milliseconds: 420),
-            curve: spring,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              child: Icon(
-                item.icon,
-                key: ValueKey(selected),
-                size: 23,
-                color: selected ? Tokens.accent : Tokens.rail,
-                shadows: selected ? [Shadow(color: Tokens.accent.withAlpha(0xCC), blurRadius: 10)] : null,
+          Badge.count(
+            count: badge,
+            isLabelVisible: badge > 0,
+            backgroundColor: Tokens.accent,
+            textColor: Tokens.onGrad,
+            child: AnimatedScale(
+              scale: selected ? 1.14 : 1,
+              duration: const Duration(milliseconds: 420),
+              curve: spring,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: Icon(
+                  item.icon,
+                  key: ValueKey(selected),
+                  size: 23,
+                  color: selected ? Tokens.accent : Tokens.rail,
+                  shadows: selected ? [Shadow(color: Tokens.accent.withAlpha(0xCC), blurRadius: 10)] : null,
+                ),
               ),
             ),
           ),

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
@@ -7,10 +5,10 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/console.dart';
 import '../widgets/fx.dart';
-import 'client_form.dart';
 import 'client_screen.dart';
+import 'open.dart';
 
-/// Every client, searchable, with the portal's filters.
+/// Every client. The search and the filters work on the loaded list, so they answer as you type, and each filter says how many it has.
 class ClientsScreen extends StatefulWidget {
   const ClientsScreen({super.key});
 
@@ -28,114 +26,67 @@ class _ClientsScreenState extends State<ClientsScreen> {
     ('menu', 'Menu only'),
   ];
 
-  final _search = TextEditingController();
-  final _list = GlobalKey<LoaderState<List<ClientRow>>>();
   String _filter = 'all';
-  Timer? _debounce;
+  String _search = '';
 
-  @override
-  void dispose() {
-    _search.dispose();
-    _debounce?.cancel();
-    super.dispose();
-  }
+  static bool _in(ClientRow r, String filter) => filter == 'all' || r.tags.contains(filter);
 
-  void _reload() => _list.currentState?.reload();
-
-  Future<void> _create() async {
-    final id = await Navigator.push<int>(context, MaterialPageRoute(builder: (_) => const NewClientScreen()));
-    _reload();
-    if (id != null && mounted) {
-      await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientScreen(clientId: id)));
-      _reload();
-    }
+  /// By name, email or phone; a phone is found however its digits are spaced.
+  bool _found(ClientRow r) {
+    final q = _search.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    if (r.name.toLowerCase().contains(q) || (r.email ?? '').toLowerCase().contains(q) || (r.phone ?? '').toLowerCase().contains(q)) return true;
+    final digits = q.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length > 2 && RegExp(r'^[0-9 +()-]+$').hasMatch(q) && (r.phone ?? '').replaceAll(RegExp(r'[^0-9]'), '').contains(digits);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const ConsoleAppBar(title: 'Clients'),
-      floatingActionButton: GlowFab(onPressed: _create, icon: Icons.add, label: 'New client'),
-      body: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              hintText: 'Search name, phone or email',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _search.clear();
-                        _reload();
-                        setState(() {});
-                      },
-                    ),
+      body: Loader<List<ClientRow>>(
+        load: (api) => api.clients(),
+        builder: (context, all, reload) {
+          final rows = all.where((r) => _in(r, _filter) && _found(r)).toList();
+          return Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: SearchBox(hint: 'Search name, phone or email', onChanged: (v) => setState(() => _search = v)),
             ),
-            onChanged: (_) {
-              setState(() {});
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 350), _reload);
-            },
-          ),
-        ),
-        // A few chips: all built at once, so each can be scrolled to.
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final (code, label) in _filters)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
-                  child: ChoiceChip(
-                    label: Text(label),
-                    selected: _filter == code,
-                    onSelected: (_) {
-                      setState(() => _filter = code);
-                      _reload();
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Loader<List<ClientRow>>(
-            key: _list,
-            load: (api) => api.clients(search: _search.text.trim(), filter: _filter == 'all' ? null : _filter),
-            builder: (context, rows, reload) => rows.isEmpty
-                ? ListView(children: [
-                    EmptyState(
-                      icon: Icons.storefront_outlined,
-                      title: _search.text.isEmpty && _filter == 'all' ? 'No clients yet' : 'No client matches',
-                      message: _search.text.isEmpty && _filter == 'all' ? 'Add the first shop you sell to.' : null,
-                    ),
-                  ])
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    itemCount: rows.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) => Rise(
-                      index: i,
-                      sideways: true,
-                      child: ClientCard(
-                        rows[i],
-                        onTap: () async {
-                          await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ClientScreen(clientId: rows[i].id)));
-                          await reload();
-                        },
+            FilterChips(
+              options: [for (final (code, label) in _filters) (code, label, all.where((r) => _in(r, code)).length)],
+              selected: _filter,
+              onSelected: (code) => setState(() => _filter = code),
+            ),
+            Expanded(
+              child: rows.isEmpty
+                  ? ListView(children: [
+                      if (all.isEmpty)
+                        EmptyState(
+                          icon: Icons.storefront_outlined,
+                          title: 'No clients yet',
+                          message: 'Add the first shop you sell to.',
+                          action: FilledButton.icon(onPressed: () => newClient(context), icon: const Icon(Icons.add), label: const Text('New client')),
+                        )
+                      else
+                        const EmptyState(icon: Icons.search_off, title: 'No client matches'),
+                    ])
+                  : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      itemCount: rows.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, i) => Rise(
+                        key: ValueKey(rows[i].id),
+                        index: i,
+                        sideways: true,
+                        child: ClientCard(rows[i], onTap: () => openPage<void>(context, ClientScreen(clientId: rows[i].id))),
                       ),
                     ),
-                  ),
-          ),
-        ),
-      ]),
+            ),
+          ]);
+        },
+      ),
     );
   }
 }

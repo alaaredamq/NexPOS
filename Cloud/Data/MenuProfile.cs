@@ -151,9 +151,25 @@ public static partial class MenuContact
 
     public static string? PhoneLink(string? phone) => string.IsNullOrWhiteSpace(phone) ? null : "tel:" + (phone.TrimStart().StartsWith('+') ? "+" : "") + Digits(phone);
 
-    /// <summary>A wa.me link, with a message filled in when given.</summary>
+    /// <summary>
+    /// A phone number as WhatsApp wants it: digits with the country code. A Lebanese number is often written without one ("03 123 456",
+    /// "70 555 111"); such a number is Lebanon's. Null when it holds no number. The admin phone app has the same rule (whatsAppNumber in format.dart).
+    /// </summary>
+    public static string? WhatsAppNumber(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return null;
+        var digits = Digits(phone);
+        if (phone.TrimStart().StartsWith('+')) return digits.Length == 0 ? null : digits;
+        if (digits.StartsWith("00", StringComparison.Ordinal)) return digits.Length > 4 ? digits[2..] : null;
+        if (digits.StartsWith('0')) digits = digits[1..];
+        if (digits.Length == 0) return null;
+        // Lebanese numbers have 7 (3 123 456) or 8 (70 123 456) digits after the leading 0.
+        return digits.Length <= 8 ? "961" + digits : digits;
+    }
+
+    /// <summary>A wa.me link, with a message filled in when given. Null when there is no number to write to.</summary>
     public static string? WhatsAppLink(string? number, string? text = null)
-        => string.IsNullOrWhiteSpace(number) ? null : "https://wa.me/" + Digits(number) + (text is null ? "" : "?text=" + Uri.EscapeDataString(text));
+        => WhatsAppNumber(number) is { } to ? "https://wa.me/" + to + (text is null ? "" : "?text=" + Uri.EscapeDataString(text)) : null;
 
     public static string? InstagramLink(string? v) => Social(v, "https://instagram.com/");
     public static string? FacebookLink(string? v) => Social(v, "https://facebook.com/");

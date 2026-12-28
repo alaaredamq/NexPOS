@@ -10,11 +10,13 @@ import '../widgets/common.dart';
 
 /// A day picker field: shows the day, opens the calendar on tap.
 class DayField extends StatelessWidget {
-  const DayField({super.key, required this.label, required this.value, required this.onChanged, this.last});
+  const DayField({super.key, required this.label, required this.value, required this.onChanged, this.first, this.last, this.helper});
   final String label;
   final DateTime value;
   final ValueChanged<DateTime> onChanged;
+  final DateTime? first;
   final DateTime? last;
+  final String? helper;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +26,13 @@ class DayField extends StatelessWidget {
         final picked = await showDatePicker(
           context: context,
           initialDate: value,
-          firstDate: DateTime(2020),
+          firstDate: first ?? DateTime(2020),
           lastDate: last ?? DateTime.now().add(const Duration(days: 1)),
         );
         if (picked != null) onChanged(picked);
       },
       child: InputDecorator(
-        decoration: InputDecoration(labelText: label, suffixIcon: const Icon(Icons.calendar_today, size: 18)),
+        decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3, suffixIcon: const Icon(Icons.calendar_today, size: 18)),
         child: Text(formatDay(value)),
       ),
     );

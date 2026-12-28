@@ -8,64 +8,67 @@ import '../theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 
+/// The link the owner pastes to connect a branch, shown once.
+Future<void> showConnectionLink(BuildContext context, String clientName, LinkResult link, {String? note}) => showShownOnce(
+      context,
+      ShownOnce(
+        title: 'Send this link to $clientName',
+        text: link.url,
+        expiresAt: link.expiresAt,
+        whatsAppUrl: link.whatsAppUrl ??
+            'https://wa.me/?text=${Uri.encodeComponent('Coduo POS Online: open Coduo POS > Settings > Online, paste this link and press Connect.\n${link.url}')}',
+        note: 'They paste it in Coduo POS > Settings > Online on the shop PC.${note == null ? '' : ' $note'}',
+      ),
+    );
+
 /// One branch (one shop PC): its connection, contact over 24 hours, the data the cloud holds, and what can be done to it.
 class SiteScreen extends StatefulWidget {
-  const SiteScreen({super.key, required this.siteId, required this.clientName});
+  const SiteScreen({super.key, required this.siteId, this.clientName});
   final String siteId;
-  final String clientName;
+
+  /// Whose branch it is; looked up when not given (opened from "needs you").
+  final String? clientName;
 
   @override
   State<SiteScreen> createState() => _SiteScreenState();
 }
 
 class _SiteScreenState extends State<SiteScreen> {
-  final _page = GlobalKey<LoaderState<SiteDetail>>();
   SiteDetail? _detail;
+  late String? _clientName = widget.clientName;
 
   Future<SiteDetail> _load(AdminApi api) async {
     final d = await api.site(widget.siteId);
+    _clientName ??= (await api.client(d.site.clientId)).name;
     if (mounted) setState(() => _detail = d);
     return d;
   }
-
-  Future<void> _reload() async => _page.currentState?.reload();
 
   Future<void> _newLink() async {
     final api = context.read<Session>().api;
     LinkResult? link;
     if (!await act(context, () async => link = await api.newLink(widget.siteId))) return;
-    await _reload();
-    if (!mounted || link == null) return;
-    await showShownOnce(
-      context,
-      ShownOnce(
-        title: 'Send this link to ${widget.clientName}',
-        text: link!.url,
-        expiresAt: link!.expiresAt,
-        whatsAppUrl: link!.whatsAppUrl,
-        note: 'They paste it in Coduo POS > Settings > Online on the shop PC. Older unused links stop working.',
-      ),
-    );
+    if (mounted && link != null) await showConnectionLink(context, _clientName ?? 'the shop', link!, note: 'Older unused links stop working.');
   }
 
   Future<void> _action(String action, Site s) async {
     final api = context.read<Session>().api;
     switch (action) {
       case 'rename':
-        final result = await showDialog<(String, String)>(context: context, builder: (_) => _RenameDialog(s));
-        if (result != null && mounted && await act(context, () => api.updateSite(s.id, result.$1, machineId: result.$2), done: 'Saved')) await _reload();
+        final result = await showGlassDialog<(String, String)>(context, (_) => BranchDialog(site: s));
+        if (result != null && mounted) await act(context, () => api.updateSite(s.id, result.$1, machineId: result.$2), done: 'Saved');
       case 'resync':
-        if (!await confirm(context, title: 'Re-send everything?', message: 'At its next contact the shop PC sends all its data again. Use it when the cloud copy looks wrong.', yes: 'Re-send')) return;
-        if (mounted && await act(context, () => api.resync(s.id), done: 'The shop PC re-sends everything at its next contact')) await _reload();
+        if (!await confirm(context, title: 'Re-send everything?', message: 'This branch\'s cloud copy is wiped and the shop PC sends all its data again at its next contact. Use it after the shop restored a backup, or when the cloud copy looks wrong.', yes: 'Re-send')) return;
+        if (mounted) await act(context, () => api.resync(s.id), done: 'The shop PC re-sends everything at its next contact');
       case 'disconnect':
         if (!await confirm(context,
             title: 'Disconnect ${s.name}?',
-            message: 'The shop PC stops syncing until it is linked again with a new link. Its cloud data stays. The shop keeps selling.',
+            message: 'The shop PC stops syncing until it is linked again with a new link, and any unused link stops working. Its cloud data stays. The shop keeps selling.',
             yes: 'Disconnect',
             danger: true)) {
           return;
         }
-        if (mounted && await act(context, () => api.disconnect(s.id), done: 'Disconnected')) await _reload();
+        if (mounted) await act(context, () => api.disconnect(s.id), done: 'Disconnected');
       case 'disable':
         final off = !s.isDisabled;
         if (!await confirm(context,
@@ -75,7 +78,7 @@ class _SiteScreenState extends State<SiteScreen> {
             danger: off)) {
           return;
         }
-        if (mounted && await act(context, () => api.setSiteDisabled(s.id, off), done: off ? 'Branch disabled' : 'Branch enabled')) await _reload();
+        if (mounted) await act(context, () => api.setSiteDisabled(s.id, off), done: off ? 'Branch disabled' : 'Branch enabled');
       case 'remove':
         if (!await confirm(context,
             title: 'Remove ${s.name}?',
@@ -93,7 +96,7 @@ class _SiteScreenState extends State<SiteScreen> {
     final s = _detail?.site;
     return Scaffold(
       appBar: AppBar(
-        title: Text(s?.name ?? 'Branch'),
+        title: PageTitle(s?.name ?? 'Branch', _clientName),
         actions: [
           if (s != null)
             PopupMenuButton<String>(
@@ -102,7 +105,7 @@ class _SiteScreenState extends State<SiteScreen> {
               itemBuilder: (_) => [
                 const PopupMenuItem(value: 'rename', child: Text('Rename or set Machine ID')),
                 if (s.connected) const PopupMenuItem(value: 'resync', child: Text('Re-send everything')),
-                if (s.connected) const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
+                if (s.connected || s.connection == 'WaitingForShop') const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
                 PopupMenuItem(value: 'disable', child: Text(s.isDisabled ? 'Enable branch' : 'Disable branch')),
                 PopupMenuItem(value: 'remove', child: Text('Remove branch', style: TextStyle(color: Tokens.bad))),
               ],
@@ -110,13 +113,11 @@ class _SiteScreenState extends State<SiteScreen> {
         ],
       ),
       body: Loader<SiteDetail>(
-        key: _page,
         load: _load,
         builder: (context, d, reload) {
           final s = d.site;
           final (hTone, hLabel) = healthPill(s.health);
           return PageList(children: [
-            Text(widget.clientName, style: TextStyle(color: Tokens.muted)),
             SectionCard(
               title: 'Connection',
               trailing: Pill(s.connectionLabel, tone: connectionTone(s.connection), dot: true),
@@ -148,6 +149,7 @@ class _SiteScreenState extends State<SiteScreen> {
             SectionCard(
               title: 'The shop PC',
               children: [
+                InfoRow('Branch', s.code == null ? '${s.number}' : '${s.number} · ${s.code}'),
                 InfoRow('Machine ID', s.machineId ?? '', mono: true),
                 InfoRow('Licence plan', s.shopPlan ?? 'not reported yet'),
                 if (s.licenseKind != null)
@@ -175,7 +177,7 @@ class _SiteScreenState extends State<SiteScreen> {
                       child: Row(children: [
                         Icon(l.outcome == 'applied' ? Icons.check_circle : Icons.error_outline, size: 16, color: l.outcome == 'applied' ? Tokens.ok : Tokens.bad),
                         const SizedBox(width: 8),
-                        Expanded(child: Text('${formatTime(l.receivedAt)} · ${l.changes} change${l.changes == 1 ? '' : 's'}${l.error == null ? '' : ' · ${l.error}'}', style: const TextStyle(fontSize: 13))),
+                        Expanded(child: Text([formatTime(l.receivedAt), plural(l.changes, 'change'), if (l.initial) 'first upload', ?l.error].join(' · '), style: const TextStyle(fontSize: 13))),
                       ]),
                     ),
                 ],
@@ -191,17 +193,21 @@ class _SiteScreenState extends State<SiteScreen> {
   }
 }
 
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog(this.site);
-  final Site site;
+/// The name and Machine ID of a branch: a new one, or [site].
+class BranchDialog extends StatefulWidget {
+  const BranchDialog({super.key, this.site, this.next = 1});
+  final Site? site;
+
+  /// The number a new branch gets.
+  final int next;
 
   @override
-  State<_RenameDialog> createState() => _RenameDialogState();
+  State<BranchDialog> createState() => _BranchDialogState();
 }
 
-class _RenameDialogState extends State<_RenameDialog> {
-  late final _name = TextEditingController(text: widget.site.name);
-  late final _machine = TextEditingController(text: widget.site.machineId);
+class _BranchDialogState extends State<BranchDialog> {
+  late final _name = TextEditingController(text: widget.site?.name);
+  late final _machine = TextEditingController(text: widget.site?.machineId);
 
   @override
   void dispose() {
@@ -212,16 +218,40 @@ class _RenameDialogState extends State<_RenameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final adding = widget.site == null;
+    final n = widget.next;
     return AlertDialog(
-      title: const Text('Branch'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+      scrollable: true,
+      title: Text(adding ? 'Add a branch' : 'Branch'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: _name,
+          autofocus: adding,
+          onChanged: (_) => setState(() {}),
+          decoration: const InputDecoration(labelText: 'Name', hintText: 'Second shop'),
+        ),
         const SizedBox(height: 12),
-        TextField(controller: _machine, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Machine ID')),
+        TextField(
+          controller: _machine,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          decoration: const InputDecoration(labelText: 'Machine ID (optional)', hintText: 'XXXXX-XXXXX-XXXXX-XXXXX'),
+        ),
+        if (adding && n > 1) ...[
+          const SizedBox(height: 12),
+          MutedText(
+            'A further branch costs less: issue its key as a further branch. Its sale numbers start with ${'$n'.padLeft(2, '0')} and its invoices with B$n. '
+            'Its phone logins see only it; an admin login sees every branch.',
+            size: 13,
+          ),
+        ],
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(context, (_name.text.trim(), _machine.text.trim())), child: const Text('Save')),
+        FilledButton(
+          onPressed: _name.text.trim().isEmpty ? null : () => Navigator.pop(context, (_name.text.trim(), _machine.text.trim())),
+          child: Text(adding ? 'Add branch' : 'Save'),
+        ),
       ],
     );
   }

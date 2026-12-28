@@ -1,4 +1,5 @@
 import 'package:coduo_admin/api/models.dart';
+import 'package:coduo_admin/util/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_cloud.dart';
@@ -8,6 +9,12 @@ List<Json> list(String name) => jsonList(fixture(name));
 
 /// Every response the cloud sends parses into what the screens read.
 void main() {
+  test('days left are counted by the calendar, over a clock change too', () {
+    expect(until(DateTime(2027, 6, 23, 23, 59), now: DateTime(2026, 12, 26, 1, 40)), 'in 179 days');
+    expect(until(DateTime(2026, 12, 27), now: DateTime(2026, 12, 26, 23)), 'tomorrow');
+    expect(until(DateTime(2026, 12, 19), now: DateTime(2026, 12, 26)), '7 days ago');
+  });
+
   test('times without a zone are read as UTC', () {
     expect(utc('2026-11-24T16:43:55.7719475'), DateTime.utc(2026, 11, 24, 16, 43, 55, 771, 947).toLocal());
     expect(utc('2026-11-24T16:43:55Z'), DateTime.utc(2026, 11, 24, 16, 43, 55).toLocal());
