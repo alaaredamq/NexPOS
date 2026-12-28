@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, type ClientDetail, type LinkResult, type LoginHandOver, type OwnerLogin } from '../api'
 import { addMonths, ago, clock, connectionTone, day, isoToday, licencePill, money, planPill, span, until, utc } from '../format'
 import { CountUp, Item, Stagger } from '../fx'
-import { PaymentForm } from '../forms'
+import { ExpenseForm, PaymentForm } from '../forms'
 import { CopyButton, Count, Fold, Icon, LinkSlip, Loading, Pill, Problem, Pulse, useAction, useConfirm, useToast } from '../ui'
 import { AnimatePresence } from 'motion/react'
 import { MenuImport } from '../MenuImport'
@@ -53,6 +53,7 @@ export function ClientPage() {
 
       {(c.hasPos) && <Licences c={c} />}
       <Payments c={c} />
+      <Expenses c={c} />
       {handOver && <HandOver h={handOver} menuOnly={menuOnly} onClose={() => setHandOver(null)} />}
       <Item className="card" aria-labelledby="menu">
         <h2 id="menu">Online menu <Pill tone={c.menuLive ? 'ok' : 'bad'} style={{ marginInlineStart: 6 }}>{c.menuLive ? 'live' : 'offline'}</Pill></h2>
@@ -314,6 +315,54 @@ function Payments({ c }: { c: ClientDetail }) {
   )
 }
 
+/** What was spent for this client (hardware for them, the trip to install), and what they brought in once that is taken off. */
+function Expenses({ c }: { c: ClientDetail }) {
+  const expenses = useQuery({ queryKey: ['client-expenses', c.id], queryFn: () => api.clientExpenses(c.id) })
+  const payments = useQuery({ queryKey: ['client-payments', c.id], queryFn: () => api.clientPayments(c.id) })
+  const { run } = useAction()
+  const confirm = useConfirm()
+  const [all, setAll] = useState(false)
+  const rows = expenses.data ?? []
+  const spent = rows.reduce((s, x) => s + x.amount, 0)
+  const collected = (payments.data ?? []).reduce((s, x) => s + x.amount, 0)
+  return (
+    <Item className="card" id="expenses" aria-labelledby="h-expenses">
+      <div className="ph">
+        <h2 id="h-expenses">Expenses <Count n={rows.length} /></h2>
+        <Link className="btn ghost sm" to="/finance">Finance</Link>
+      </div>
+      {rows.length > 0 ? <>
+        <div className="ledger" style={{ marginBottom: 14 }}>
+          <div><b><CountUp value={spent} format={money} /></b><span>spent for them in all</span></div>
+          <div><b className={collected - spent < 0 ? 'neg' : undefined}><CountUp value={collected - spent} format={money} /></b><span>what they brought in (paid minus spent)</span></div>
+          <div><b>{rows[0].date}</b><span>last expense, {money(rows[0].amount)}</span></div>
+        </div>
+        <div className="tscroll">
+          <table className="t">
+            <thead><tr><th>Day</th><th>Spent on</th><th>Paid to</th><th className="r">Amount</th><th /></tr></thead>
+            <tbody>
+              {rows.slice(0, all ? undefined : 10).map((x) => (
+                <tr key={x.id}>
+                  <td className="nowrap">{x.date}</td>
+                  <td>{x.category}{x.note && <small className="muted d">{x.note}</small>}</td>
+                  <td>{x.payee ?? <span className="muted">–</span>}</td>
+                  <td className="r num nowrap">{money(x.amount)}</td>
+                  <td className="r"><button type="button" className="btn ghost sm" onClick={async () => {
+                    if (await confirm({ title: 'Delete this expense?', yes: 'Delete', text: `${money(x.amount)} on ${x.date}. It comes off every total.` }))
+                      await run(() => api.deleteExpense(x.id), 'Expense deleted.')
+                  }}>Delete</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {rows.length > 10 && !all && <p className="help"><button type="button" className="btn link" onClick={() => setAll(true)}>Show all {rows.length} expenses</button></p>}
+      </> : <p className="muted">Nothing spent for {c.name} yet. Record hardware you bought for them, the trip to install their shop, and so on.</p>}
+      <Fold title="Record an expense"><ExpenseForm clientId={c.id} /></Fold>
+    </Item>
+  )
+}
+
 function HandOver({ h, menuOnly, onClose }: { h: LoginHandOver; menuOnly: boolean; onClose: () => void }) {
   const text = `Sign in with: ${h.login.signIn}\nPassword: ${h.password}`
   return (
@@ -500,7 +549,7 @@ function Details({ c }: { c: ClientDetail }) {
             await run(() => api.makeMenuOnly(c.id), 'They are online menu only now.')
         }}>Make online menu only (no POS)</button>}
         <button type="button" className="btn sm danger" disabled={busy} onClick={async () => {
-          if (!await confirm({ title: `Remove ${c.name}?`, yes: 'Remove client', text: (n === 0 ? '' : `This also removes its ${n} branch${n === 1 ? '' : 'es'} and deletes their cloud copy of the data for good. `) + 'The subscription and history go too; its payments stay in Finance. Nothing is deleted at the shop, and it keeps selling. This cannot be undone.' })) return
+          if (!await confirm({ title: `Remove ${c.name}?`, yes: 'Remove client', text: (n === 0 ? '' : `This also removes its ${n} branch${n === 1 ? '' : 'es'} and deletes their cloud copy of the data for good. `) + 'The subscription and history go too; its payments and expenses stay in Finance. Nothing is deleted at the shop, and it keeps selling. This cannot be undone.' })) return
           if (await run(() => api.removeClient(c.id), `${c.name} removed.`) !== undefined) navigate('/')
         }}>Remove client</button>
       </div>

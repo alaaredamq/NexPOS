@@ -255,6 +255,8 @@ public sealed class PaymentInput
 /// <summary>What the "Record expense" form sends.</summary>
 public sealed class ExpenseInput
 {
+    /// <summary>The client it was spent for; empty for a general business cost.</summary>
+    public int? ClientId { get; set; }
     public string? Amount { get; set; }
     public DateOnly? Date { get; set; }
     public string? Category { get; set; }
@@ -296,7 +298,7 @@ public sealed class FinanceBook(ControlDbContext db, PortalFormat fmt)
         return null;
     }
 
-    private string? Fill(Expense expense, ExpenseInput input)
+    private async Task<string?> FillAsync(Expense expense, ExpenseInput input)
     {
         if (!FinanceRules.TryParseAmount(input.Amount, out var amount))
             return $"Enter the amount spent, more than 0 and at most {fmt.Money(FinanceRules.MaxAmount)}, with at most 2 decimals.";
@@ -304,7 +306,9 @@ public sealed class FinanceBook(ControlDbContext db, PortalFormat fmt)
         if (date > fmt.Today.AddDays(1)) return "The day it was paid cannot be in the future.";
         var category = FinanceRules.Clean(input.Category, 60);
         if (category is null) return "Pick what the money was spent on.";
+        if (input.ClientId is { } clientId && !await db.Clients.AnyAsync(c => c.Id == clientId)) return "That client no longer exists.";
 
+        expense.ClientId = input.ClientId;
         expense.Amount = amount;
         expense.SpentOn = date;
         expense.Category = category;
@@ -347,8 +351,9 @@ public sealed class FinanceBook(ControlDbContext db, PortalFormat fmt)
     public async Task<(Expense? Expense, string? Error)> RecordExpenseAsync(ExpenseInput input, string by)
     {
         var expense = new Expense { CreatedAt = fmt.Now, CreatedBy = by };
-        if (Fill(expense, input) is { } error) return (null, error);
+        if (await FillAsync(expense, input) is { } error) return (null, error);
         db.Expenses.Add(expense);
+        NoteForClient(expense.ClientId, $"Expense recorded: {fmt.Money(expense.Amount)} on {expense.SpentOn:yyyy-MM-dd} · {expense.Category}.");
         await db.SaveChangesAsync();
         return (expense, null);
     }
@@ -358,7 +363,9 @@ public sealed class FinanceBook(ControlDbContext db, PortalFormat fmt)
     {
         var expense = await db.Expenses.FindAsync(id);
         if (expense is null) return (null, null);
-        if (Fill(expense, input) is { } error) return (null, error);
+        var before = $"{fmt.Money(expense.Amount)} on {expense.SpentOn:yyyy-MM-dd}";
+        if (await FillAsync(expense, input) is { } error) return (null, error);
+        NoteForClient(expense.ClientId, $"Expense of {before} corrected: now {fmt.Money(expense.Amount)} on {expense.SpentOn:yyyy-MM-dd}.");
         await db.SaveChangesAsync();
         return (expense, null);
     }
@@ -382,6 +389,7 @@ public sealed class FinanceBook(ControlDbContext db, PortalFormat fmt)
         var expense = await db.Expenses.FindAsync(id);
         if (expense is null) return null;
         db.Expenses.Remove(expense);
+        NoteForClient(expense.ClientId, $"Expense of {fmt.Money(expense.Amount)} from {expense.SpentOn:yyyy-MM-dd} deleted.");
         await db.SaveChangesAsync();
         return expense;
     }

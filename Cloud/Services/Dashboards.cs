@@ -123,7 +123,7 @@ public sealed class FinanceDashboard(ControlDbContext db, PortalFormat fmt, Lice
     public async Task<FinanceView> BuildAsync(FinancePeriod period)
     {
         var payments = await db.Payments.AsNoTracking().Include(x => x.Client).ToListAsync();
-        var expenses = await db.Expenses.AsNoTracking().ToListAsync();
+        var expenses = await db.Expenses.AsNoTracking().Include(x => x.Client).ToListAsync();
         var budgets = await db.FinanceBudgets.AsNoTracking().ToListAsync();
         var report = FinanceReport.Build(period, payments, expenses, budgets);
 
@@ -131,7 +131,9 @@ public sealed class FinanceDashboard(ControlDbContext db, PortalFormat fmt, Lice
             .Select(x => new FinanceLine(true, x.Id, x.ReceivedOn, x.Client?.Name ?? x.Payer, x.ClientId,
                 string.Join(" · ", new[] { x.Purpose, x.Method, x.Reference }.Where(s => !string.IsNullOrWhiteSpace(s))), x.Note, x.Amount))
             .Concat(expenses.Where(x => period.Contains(x.SpentOn))
-                .Select(x => new FinanceLine(false, x.Id, x.SpentOn, x.Category, null, x.Payee ?? "", x.Note, x.Amount)))
+                // "Who" stays the category; the client it was for (if any) leads the details.
+                .Select(x => new FinanceLine(false, x.Id, x.SpentOn, x.Category, null,
+                    string.Join(" · ", new[] { x.Client is { } c ? "for " + c.Name : null, x.Payee }.Where(s => !string.IsNullOrWhiteSpace(s))), x.Note, x.Amount)))
             .OrderByDescending(x => x.Day).ThenByDescending(x => x.Id).ToList();
 
         var clients = await db.Clients.AsNoTracking().Include(c => c.Subscription).OrderBy(c => c.Name).ToListAsync();

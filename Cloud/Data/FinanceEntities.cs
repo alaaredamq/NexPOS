@@ -29,10 +29,16 @@ public class Payment
     public string CreatedBy { get; set; } = "";
 }
 
-/// <summary>Money the provider spent running the business: hosting, marketing, salaries, transport, ...</summary>
+/// <summary>
+/// Money the provider spent running the business: hosting, marketing, salaries, transport, ... Optionally for one client (a printer
+/// bought for them, the trip to install their shop), so the client's page shows what they cost against what they paid.
+/// </summary>
 public class Expense
 {
     public int Id { get; set; }
+    /// <summary>The client it was spent for, or null for a general business cost (and for a client that was since removed: the money was still spent).</summary>
+    public int? ClientId { get; set; }
+    public Client? Client { get; set; }
     public decimal Amount { get; set; }
     /// <summary>The day it was paid, in the provider's own calendar.</summary>
     public DateOnly SpentOn { get; set; }

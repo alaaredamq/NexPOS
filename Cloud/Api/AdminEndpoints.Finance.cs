@@ -27,6 +27,7 @@ public static partial class AdminEndpoints
         f.MapPost("/expenses", AddExpense);
         f.MapPut("/expenses/{id:int}", EditExpense);
         f.MapDelete("/expenses/{id:int}", DeleteExpense);
+        g.MapGet("/clients/{id:int}/expenses", ClientExpenses);
 
         f.MapGet("/budgets", ListBudgets);
         f.MapGet("/budgets/{month}", GetBudget);
@@ -45,7 +46,7 @@ public static partial class AdminEndpoints
 
     private static object Expense(Expense e) => new
     {
-        id = e.Id, amount = e.Amount, date = Iso(e.SpentOn), category = e.Category, payee = e.Payee, note = e.Note,
+        id = e.Id, clientId = e.ClientId, amount = e.Amount, date = Iso(e.SpentOn), category = e.Category, payee = e.Payee, note = e.Note,
         createdAtUtc = e.CreatedAt, createdBy = e.CreatedBy,
     };
 
@@ -178,23 +179,29 @@ public static partial class AdminEndpoints
 
     // ---- expenses ----
 
-    public sealed record ExpenseRequest(decimal? Amount, DateOnly? Date, string? Category, string? Payee, string? Note)
+    /// <summary>An expense as JSON. <c>clientId</c> is the client it was spent for; leave it out for a general business cost.</summary>
+    public sealed record ExpenseRequest(decimal? Amount, DateOnly? Date, string? Category, string? Payee, string? Note, int? ClientId = null)
     {
         public ExpenseInput ToInput(PortalFormat fmt) => new()
         {
-            Amount = Amount?.ToString(Inv), Date = Date ?? fmt.Today, Category = Category, Payee = Payee, Note = Note,
+            ClientId = ClientId, Amount = Amount?.ToString(Inv), Date = Date ?? fmt.Today, Category = Category, Payee = Payee, Note = Note,
         };
     }
 
-    private static async Task<IResult> ListExpenses(ControlDbContext db, DateOnly? from, DateOnly? to, string? category)
+    /// <summary>Expenses between <c>from</c> and <c>to</c> (inclusive, yyyy-MM-dd), optionally of one category or for one client; newest first.</summary>
+    private static async Task<IResult> ListExpenses(ControlDbContext db, DateOnly? from, DateOnly? to, string? category, int? clientId)
     {
         var q = db.Expenses.AsNoTracking();
         if (from is { } f) q = q.Where(e => e.SpentOn >= f);
         if (to is { } t) q = q.Where(e => e.SpentOn <= t);
+        if (clientId is { } c) q = q.Where(e => e.ClientId == c);
         var rows = await q.ToListAsync();
         if (!string.IsNullOrWhiteSpace(category)) rows = rows.Where(e => string.Equals(e.Category, category.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
         return Json(rows.OrderByDescending(e => e.SpentOn).ThenByDescending(e => e.Id).Select(Expense));
     }
+
+    private static async Task<IResult> ClientExpenses(int id, ControlDbContext db)
+        => await db.Clients.AnyAsync(c => c.Id == id) ? await ListExpenses(db, null, null, null, id) : NotFound("That client");
 
     private static async Task<IResult> GetExpense(int id, ControlDbContext db)
         => await db.Expenses.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id) is { } e ? Json(Expense(e)) : NotFound("That expense");

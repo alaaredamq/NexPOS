@@ -277,6 +277,9 @@ namespace Cloud.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -299,6 +302,8 @@ namespace Cloud.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SpentOn");
+
+                    b.HasIndex("ClientId", "SpentOn");
 
                     b.ToTable("Expenses");
                 });
@@ -1372,6 +1377,16 @@ namespace Cloud.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("Cloud.Data.Expense", b =>
+                {
+                    b.HasOne("Cloud.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("Cloud.Data.License", b =>

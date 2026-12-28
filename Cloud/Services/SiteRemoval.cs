@@ -68,6 +68,7 @@ public sealed class SiteRemoval(ControlDbContext db, MirrorStore mirrors, MenuCa
             await db.Subscriptions.Where(x => x.ClientId == clientId).ExecuteDeleteAsync();
             await db.ClientEvents.Where(x => x.ClientId == clientId).ExecuteDeleteAsync();
             await db.Payments.Where(x => x.ClientId == clientId).ExecuteUpdateAsync(p => p.SetProperty(x => x.ClientId, (int?)null));
+            await db.Expenses.Where(x => x.ClientId == clientId).ExecuteUpdateAsync(p => p.SetProperty(x => x.ClientId, (int?)null));
             await db.Licenses.Where(x => x.ClientId == clientId).ExecuteUpdateAsync(p => p.SetProperty(x => x.ClientId, (int?)null));
             await db.MenuItems.Where(x => menuIds.Contains(x.MenuId)).ExecuteDeleteAsync(); // their branch and type prices go with them
             await db.MenuOrderTypes.Where(x => menuIds.Contains(x.MenuId)).ExecuteDeleteAsync();

@@ -298,6 +298,9 @@ namespace Cloud.Data.MigrationsSqlServer
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)");
 
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -320,6 +323,8 @@ namespace Cloud.Data.MigrationsSqlServer
                     b.HasKey("Id");
 
                     b.HasIndex("SpentOn");
+
+                    b.HasIndex("ClientId", "SpentOn");
 
                     b.ToTable("Expenses");
                 });
@@ -1429,6 +1434,16 @@ namespace Cloud.Data.MigrationsSqlServer
                         .IsRequired();
 
                     b.Navigation("Site");
+                });
+
+            modelBuilder.Entity("Cloud.Data.Expense", b =>
+                {
+                    b.HasOne("Cloud.Data.Client", "Client")
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Client");
                 });
 
             modelBuilder.Entity("Cloud.Data.License", b =>

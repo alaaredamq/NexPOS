@@ -191,7 +191,7 @@ export function Finance() {
         </section>
         <section className="card s6" id="record-expense" aria-labelledby="h-exp">
           <h2 id="h-exp"><span className="sw" style={{ background: 'var(--spend)' }} />Record expense</h2>
-          <ExpenseForm />
+          <ExpenseForm clients={people} />
         </section>
       </Item>
 

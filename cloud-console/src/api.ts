@@ -107,6 +107,10 @@ export interface Payment {
   purpose: string; purposes: string[]; reference?: string | null; note?: string | null; createdBy?: string | null
 }
 
+export interface Expense {
+  id: number; clientId?: number | null; amount: number; date: string; category: string; payee?: string | null; note?: string | null; createdBy?: string | null
+}
+
 export interface ClientDetail {
   id: number; name: string; phone?: string | null; email?: string | null; notes?: string | null; isActive: boolean; createdAtUtc?: string
   type: ClientType; hasOnline: boolean; hasPos: boolean; menuLive: boolean; menuPublished?: boolean; hasMenu?: boolean
@@ -243,7 +247,8 @@ export const api = {
   savePayment: (b: { clientId?: number | null; payer?: string | null; amount: number; date: string; method: string; purposes: string[]; reference?: string | null; note?: string | null }) =>
     post<Payment>('/finance/payments', b),
   deletePayment: (id: number) => del(`/finance/payments/${id}`),
-  saveExpense: (b: { amount: number; date: string; category: string; payee?: string | null; note?: string | null }) => post('/finance/expenses', b),
+  clientExpenses: (clientId: number) => get<Expense[]>(`/clients/${clientId}/expenses`),
+  saveExpense: (b: { clientId?: number | null; amount: number; date: string; category: string; payee?: string | null; note?: string | null }) => post<Expense>('/finance/expenses', b),
   deleteExpense: (id: number) => del(`/finance/expenses/${id}`),
   setBudget: (month: string, b: { incomeTarget: number | null; spendingLimit: number | null }) => put(`/finance/budgets/${month}`, b),
   /** The CSV export needs the token, so it is fetched and handed to the browser as a download. */

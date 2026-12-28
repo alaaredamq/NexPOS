@@ -291,6 +291,9 @@ public class ControlDbContext : DbContext
             e.Property(x => x.Note).HasMaxLength(500);
             e.Property(x => x.CreatedBy).HasMaxLength(100);
             e.HasIndex(x => x.SpentOn);
+            e.HasIndex(x => new { x.ClientId, x.SpentOn });
+            // Money spent stays spent: removing a client detaches its expenses (SiteRemoval.RemoveClientAsync), never deletes them.
+            e.HasOne(x => x.Client).WithMany().HasForeignKey(x => x.ClientId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<FinanceBudget>(e =>

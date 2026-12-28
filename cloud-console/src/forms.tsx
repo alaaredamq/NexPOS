@@ -94,9 +94,11 @@ export function PaymentForm({ clientId, clients, onDone }: { clientId?: number; 
   )
 }
 
-export function ExpenseForm({ onDone }: { onDone?: () => void }) {
+/** Record an expense. With `clientId` it is spent for that client; otherwise "For" offers every client or a general business cost. */
+export function ExpenseForm({ clientId, clients, onDone }: { clientId?: number; clients?: { id: number; name: string }[]; onDone?: () => void }) {
   const options = useFinanceOptions()
   const { run, busy } = useAction()
+  const [forClient, setForClient] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(isoToday())
   const [category, setCategory] = useState('')
@@ -110,7 +112,7 @@ export function ExpenseForm({ onDone }: { onDone?: () => void }) {
     if (!(value > 0)) { setError('Type the amount spent.'); return }
     if (!category.trim()) { setError('Say what it was spent on.'); return }
     setError(null)
-    const ok = await run(() => api.saveExpense({ amount: value, date, category: category.trim(), payee: payee || null, note: note || null }), 'Expense recorded.')
+    const ok = await run(() => api.saveExpense({ clientId: clientId ?? (forClient ? Number(forClient) : null), amount: value, date, category: category.trim(), payee: payee || null, note: note || null }), 'Expense recorded.')
     if (ok !== undefined) { setAmount(''); setPayee(''); setNote(''); onDone?.() }
   }
   return (
@@ -125,6 +127,13 @@ export function ExpenseForm({ onDone }: { onDone?: () => void }) {
           <input id="e-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </div>
       </div>
+      {clientId === undefined && <>
+        <label htmlFor="e-client">For a client <span className="opt">(optional)</span></label>
+        <select id="e-client" value={forClient} onChange={(e) => setForClient(e.target.value)}>
+          <option value="">No: a general business cost</option>
+          {(clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </>}
       <label htmlFor="e-cat">Spent on</label>
       <input id="e-cat" list="e-cats" value={category} onChange={(e) => setCategory(e.target.value)} maxLength={60} placeholder="Pick or type" required />
       <datalist id="e-cats">{(options.data?.expenseCategories ?? []).map((c) => <option key={c} value={c} />)}</datalist>
